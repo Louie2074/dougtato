@@ -85,6 +85,14 @@ export class TowerScene extends Phaser.Scene {
     }
     this.spawnPlayer();
     this.trails = this.add.graphics().setDepth(6);
+    if (!this.anims.exists('boom')) {
+      this.anims.create({
+        key: 'boom',
+        frames: this.anims.generateFrameNumbers('boom', { start: 0, end: 3 }),
+        frameRate: 14,
+        repeat: 0,
+      });
+    }
     this.sparks = this.add.particles(0, 0, 'bullet', {
       emitting: false, maxAliveParticles: 120, speed: { min: 28, max: 85 },
       lifespan: 320, scale: { start: 0.9, end: 0 }, gravityY: 110,
@@ -592,10 +600,15 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private blast(x: number, y: number): void {
-    this.flash(x, y, 22, 0xffa44b);
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.cameras.main.shake(90, 0.004, false);
     }
+  }
+
+  private showExplosion(x: number, y: number, radius: number): void {
+    const boom = this.add.sprite(x, y, 'boom', 0).setDepth(14).setScale(Math.max(1.4, radius / 8));
+    boom.play('boom');
+    boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
   }
 
   private lightning(from: EnemySprite, to: EnemySprite): void {
@@ -633,6 +646,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private splash(x: number, y: number, radius: number, damage: number, skip?: EnemySprite): void {
+    this.showExplosion(x, y, radius);
     for (const child of [...this.enemies.getChildren()]) {
       const enemy = child as EnemySprite;
       if (!enemy.active || enemy === skip) {

@@ -60,6 +60,104 @@ function paint(
   texture.refresh();
 }
 
+function paintExplosionSheet(scene: Phaser.Scene): void {
+  const frames = [
+    [
+      '................',
+      '................',
+      '................',
+      '......yyyy......',
+      '.....ywwwwy.....',
+      '.....ywwwwy.....',
+      '......yyyy......',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+    [
+      '................',
+      '.......yy.......',
+      '.....yyyyyy.....',
+      '....yyooooyy....',
+      '...yyoowwooyy...',
+      '...yoowwwwooy...',
+      '...yyoowwooyy...',
+      '....yyooooyy....',
+      '.....yyyyyy.....',
+      '.......yy.......',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+    [
+      '.......yy.......',
+      '.....yyRRyy.....',
+      '...yyRoooooRyy..',
+      '..yRoowwwwwooRy.',
+      '.yRoowwwwwwwwooR',
+      '.yRoowwwwwwwwooR',
+      '..yRoowwwwwooRy.',
+      '...yyRoooooRyy..',
+      '.....yyRRyy.....',
+      '.......yy.......',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+    [
+      '................',
+      '......u..u......',
+      '....uU....Uu....',
+      '...u........u...',
+      '..u..........u..',
+      '..U..........U..',
+      '...u........u...',
+      '....uU....Uu....',
+      '......u..u......',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+    ],
+  ];
+
+  const texture = scene.textures.createCanvas('boom', 64, 16);
+  if (!texture) {
+    return;
+  }
+  const ctx = texture.getContext();
+  ctx.clearRect(0, 0, 64, 16);
+  frames.forEach((rows, frame) => {
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        const color = PAL[rows[y][x]];
+        if (!color) {
+          continue;
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(frame * 16 + x, y, 1, 1);
+      }
+    }
+    texture.add(frame, 0, frame * 16, 0, 16, 16);
+  });
+  texture.refresh();
+}
+
 function fillTile(
   scene: Phaser.Scene,
   key: string,
@@ -545,6 +643,8 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '....UUUUU.....',
     '....uuuuu.....',
   ]);
+
+  paintExplosionSheet(scene);
 
   paint(scene, 'prop-banner', [
     'n.............',
