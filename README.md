@@ -33,7 +33,7 @@ Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
 ## Loadout
 
-The pistol is your only gun. Shops separate upgrades into three groups.
+The pistol is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 - **Pistol mods** (gold) change how shots work. Fit up to six different mods.
 - **Items** (green) are passive. All 20 items stack without a copy limit or slot cost, including health, armor and boots.
@@ -41,7 +41,7 @@ The pistol is your only gun. Shops separate upgrades into three groups.
 
 ## Shop rolls
 
-Each shop offers four pistol mods, four items and up to two unowned abilities. Buy one copy per item offer. Use **Owned** to inspect your stacks or swap abilities. **Roll all** refreshes all three categories together for 15 gold, increasing by 5 gold per reroll until the next shop. Playtest keeps the full catalog.
+Each roll shows four cards together. At least one is a pistol mod and one is a stackable item. While abilities remain locked, each roll has a 65% chance to include one. Click a card to buy it. For abilities, choose Q or E to confirm. Sold cards stay in place until you reroll. **Reroll** costs 15 gold, increasing by 5 per reroll until the next shop. Playtest keeps the full catalog.
 
 | Tier | Bazaar | Floor 30 | Floor 54 | Item price | Ability price |
 | --- | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ Each shop offers four pistol mods, four items and up to two unowned abilities. B
 | Rare | 16% | 28% | 37.6% | 42–56g | 56–68g |
 | Epic | 2% | 11% | 18.2% | 78–96g | 86–98g |
 
-These odds apply per item or ability offer. If a tier has no eligible choices left, the remaining tiers share its odds proportionally.
+These odds apply per card. If a tier has no eligible choices left, the remaining tiers share its odds proportionally.
 
 ## Synergies
 
