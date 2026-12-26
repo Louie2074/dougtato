@@ -51,10 +51,12 @@ When the work is done, commit every local change and push it to the pull request
 
 After the pull request is made, enable auto-merge so it squash-merges into `main` as soon as it can.
 
-After the pull request merges, remove the worktree from the main checkout:
+After the pull request merges, delete the branch on the remote and locally, then remove the worktree from the main checkout:
 
 ```bash
+git push origin --delete <branch-name>
 git worktree remove .worktrees/<branch-name>
+git branch -D <branch-name>
 ```
 
 `.worktrees/` is gitignored. Do not commit worktree contents.

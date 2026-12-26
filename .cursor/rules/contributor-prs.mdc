@@ -16,3 +16,4 @@ Follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - When the work is done, commit every local change and push it to the pull request.
 - After the pull request is made, enable auto-merge so it squash-merges into `main`.
 - Any collaborator can merge to `main`. No review is needed.
+- After the merge, delete the branch on the remote and locally.
