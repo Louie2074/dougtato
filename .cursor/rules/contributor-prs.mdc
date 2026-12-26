@@ -1,0 +1,12 @@
+---
+description: Contributor rules for Conventional Commit PRs made from git worktrees
+alwaysApply: true
+---
+
+# Contributor pull requests
+
+Follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+- Land changes through a pull request, not a direct commit to `main`.
+- Create the branch in a git worktree under `.worktrees/`.
+- Use Conventional Commits for every commit message and for the pull request title.

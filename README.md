@@ -25,4 +25,6 @@ Then open the local URL Vite prints.
 | `npm run build` | Typecheck and create a production build in `dist` |
 | `npm run preview` | Preview the production build |
 
-Agents working in this repo should read [AGENTS.md](AGENTS.md) first.
+Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Pull requests use Conventional Commits and are made from a git worktree.
+
+Agents working in this repo should also read [AGENTS.md](AGENTS.md).

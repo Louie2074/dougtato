@@ -2,6 +2,10 @@
 
 Dougtato is a 2D Brotato-style game built with Phaser 4.
 
+## Contributor workflow
+
+Follow [CONTRIBUTING.md](CONTRIBUTING.md). Every pull request title and commit message uses Conventional Commits. Make each pull request from a git worktree under `.worktrees/`.
+
 ## Before writing Phaser code
 
 1. Read the `phaser4-core` skill at `.agents/skills/phaser4-core/SKILL.md` (also available in `node_modules/phaser/skills/phaser4-core/SKILL.md`), then the skill it names for the task.
