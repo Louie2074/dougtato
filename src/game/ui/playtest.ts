@@ -95,9 +95,9 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
         root.add(
           button(
             scene,
-            54 + (i % 5) * 93,
-            109 + Math.floor(i / 5) * 32,
-            89,
+            50 + (i % 5) * 95,
+            104 + Math.floor(i / 5) * 22,
+            93,
             name,
             () => {
               if (owned) mods.splice(mods.indexOf(id), 1);
@@ -110,12 +110,12 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
         );
       });
       root.add(
-        button(scene, 333, 205, 89, 'Clear mods', () => {
+        button(scene, 333, 218, 89, 'Clear mods', () => {
           mods.length = 0;
           show(tab);
         }),
       );
-      root.add(button(scene, 426, 205, 89, 'Bosses >', () => show('BOSSES'), true));
+      root.add(button(scene, 426, 218, 89, 'Bosses >', () => show('BOSSES'), true));
     }
   }
   show('BOSSES');

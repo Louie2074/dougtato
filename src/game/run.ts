@@ -65,15 +65,24 @@ export function gunStats(): GunStats {
   const weapon = weapons[run.weapon];
   const damageStacks = countMod('damage');
   const hasteStacks = countMod('haste');
-  const bootStacks = countMod('boots');
   const barrelStacks = countMod('barrel');
   const plateStacks = countMod('plating');
+  const godBoots = hasMod('boots') && hasMod('newboots') && hasMod('ultraboots');
 
   return {
-    damage: weapon.damage + damageStacks * 4,
+    damage:
+      weapon.damage +
+      damageStacks * 4 +
+      (hasMod('heavier') ? 8 : 0) +
+      (hasMod('heaviest') ? 12 : 0),
     fireDelay: Math.max(75, weapon.delay / (1 + hasteStacks * 0.18)),
     bulletSpeed: weapon.speed + barrelStacks * 40,
-    moveSpeed: 78 + bootStacks * 18,
+    moveSpeed:
+      78 +
+      (hasMod('boots') ? 18 : 0) +
+      (hasMod('newboots') ? 22 : 0) +
+      (hasMod('ultraboots') ? 26 : 0) +
+      (godBoots ? 30 : 0),
     armor: plateStacks * 2,
     bounce: hasMod('bounce'),
     explode: hasMod('explode'),

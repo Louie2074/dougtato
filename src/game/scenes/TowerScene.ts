@@ -5,7 +5,7 @@ import { finalBoss, minibosses, minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollShop, type Modifier } from '../data/modifiers';
-import { getRun, gunStats } from '../run';
+import { getRun, gunStats, hasMod } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
 import { createHud, type HudPanel } from '../ui/hud';
@@ -135,6 +135,7 @@ export class TowerScene extends Phaser.Scene {
       stats.chain && stats.poison && 'Contagion',
       stats.explode && stats.poison && 'Toxic Cloud',
       stats.explode && stats.blackhole && 'Implosion',
+      hasMod('boots') && hasMod('newboots') && hasMod('ultraboots') && 'God Boots',
     ].filter(Boolean);
     if (combos.length) {
       this.add.text(6, this.hud.bottom + 4, 'Combos: ' + combos.join(' + '), {

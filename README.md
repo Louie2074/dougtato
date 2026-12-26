@@ -43,6 +43,7 @@ Equip both items to activate a combo automatically. Active combos appear below y
 | Contagion | Arc Coil + Rot Tip | The chain target also gets poisoned. |
 | Toxic Cloud | Blast Cap + Rot Tip | Explosions leave a green cloud that applies poison for two seconds. |
 | Implosion | Well Hex + Blast Cap | Pull nearby enemies toward the impact for 240 ms before the blast. |
+| God Boots | Worn Boots + New Boots + Ultra Boots | +30 move speed on top of the three boot bonuses. |
 
 ## Mini-boss floors
 

@@ -2,8 +2,12 @@ export type Tier = 1 | 2 | 3;
 
 export type ModifierId =
   | 'damage'
+  | 'heavier'
+  | 'heaviest'
   | 'haste'
   | 'boots'
+  | 'newboots'
+  | 'ultraboots'
   | 'vitality'
   | 'barrel'
   | 'plating'
@@ -47,7 +51,11 @@ export const MODIFIERS: Modifier[] = [
   { id: 'pierce', name: 'Bodkin', tier: 2, cost: 66, desc: 'Bullets pierce one extra foe' },
   { id: 'split', name: 'Split Chamber', tier: 2, cost: 70, desc: 'Fire a second angled shot' },
   { id: 'knockback', name: 'Mule Kick', tier: 2, cost: 60, desc: 'Hits shove enemies back' },
+  { id: 'newboots', name: 'New Boots', tier: 2, cost: 64, desc: '+22 move speed' },
+  { id: 'heavier', name: 'Heavier Bullets', tier: 2, cost: 66, desc: '+8 bullet damage' },
   { id: 'freeze', name: 'Rime Shot', tier: 3, cost: 100, desc: 'Freeze enemies for 1.5s' },
+  { id: 'ultraboots', name: 'Ultra Boots', tier: 3, cost: 102, desc: '+26 move speed' },
+  { id: 'heaviest', name: 'Heaviest Bullets', tier: 3, cost: 106, desc: '+12 bullet damage' },
   { id: 'homing', name: 'Seeker Hex', tier: 3, cost: 110, desc: 'Bullets curve toward foes' },
   { id: 'chain', name: 'Arc Coil', tier: 3, cost: 105, desc: 'Hits jump to a nearby foe' },
   { id: 'vampire', name: 'Leech Brand', tier: 3, cost: 98, desc: 'Kills restore 3 health' },
