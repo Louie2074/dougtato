@@ -279,10 +279,6 @@ export class TowerScene extends Phaser.Scene {
       this,
       run.floor,
       this.shopOffers,
-      (bought) => {
-        this.shopOffers.mods = this.shopOffers.mods.filter((offer) => offer.id !== bought.id);
-        this.openShopOffers();
-      },
       () => {
         this.shopOffers = rollStock(run, this.shopOffers.refreshes + 1);
         this.openShopOffers();

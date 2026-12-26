@@ -65,38 +65,3 @@ export function shopWeights(floor: number): Record<Tier, number> {
     3: 2 + t * 18,
   };
 }
-
-export function rollShop(floor: number, owned: ModifierId[], count = 4): Modifier[] {
-  const weights = shopWeights(floor);
-  const pool = MODIFIERS.filter((mod) => !owned.includes(mod.id));
-  const picks: Modifier[] = [];
-  const used = new Set<ModifierId>();
-
-  while (picks.length < count && used.size < pool.length) {
-    const tier = rollTier(weights);
-    const options = pool.filter((mod) => mod.tier === tier && !used.has(mod.id));
-    const fallback = pool.filter((mod) => !used.has(mod.id));
-    const bag = options.length > 0 ? options : fallback;
-    if (bag.length === 0) {
-      break;
-    }
-    const choice = bag[Math.floor(Math.random() * bag.length)];
-    used.add(choice.id);
-    picks.push(choice);
-  }
-
-  return picks;
-}
-
-function rollTier(weights: Record<Tier, number>): Tier {
-  const total = weights[1] + weights[2] + weights[3];
-  let roll = Math.random() * total;
-  if (roll < weights[1]) {
-    return 1;
-  }
-  roll -= weights[1];
-  if (roll < weights[2]) {
-    return 2;
-  }
-  return 3;
-}
