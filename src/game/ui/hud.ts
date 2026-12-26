@@ -42,9 +42,14 @@ export function createHud(scene: Phaser.Scene): HudPanel {
     color: '#6aa0d8',
   });
   const modsRoot = scene.add.container(PAD, 18);
-  root.add([bg, heart, barBack, barFill, hpText, coin, goldText, floorIcon, floorText, modsRoot]);
+  const pistol = scene.add.text(PAD, 18, 'PISTOL', {
+    fontFamily: 'monospace',
+    fontSize: '8px',
+    color: '#ffcf62',
+  });
+  root.add([bg, pistol, heart, barBack, barFill, hpText, coin, goldText, floorIcon, floorText, modsRoot]);
 
-  let lastMods = '';
+  let lastMods = '-';
   let statsW = 220;
   let modsW = 0;
   let panelH = ROW_H + PAD * 2;
@@ -73,7 +78,7 @@ export function createHud(scene: Phaser.Scene): HudPanel {
       lastMods = key;
       modsRoot.removeAll(true);
       if (run.modifiers.length > 0) {
-        let x = 0;
+        let x = 38;
         let y = 0;
         modsW = 0;
         run.modifiers.forEach((id) => {
@@ -95,7 +100,7 @@ export function createHud(scene: Phaser.Scene): HudPanel {
         panelH = 18 + y + ROW_H + PAD;
       } else {
         modsW = 0;
-        panelH = ROW_H + PAD * 2;
+        panelH = 18 + ROW_H + PAD;
       }
     }
     bg.setSize(Math.max(statsW, modsW), panelH);
