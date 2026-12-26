@@ -1,3 +1,4 @@
+import type { Stock } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
 import { type RunState } from '../run';
@@ -8,10 +9,14 @@ export function gearPanel(
   parent: Phaser.GameObjects.Container,
   run: RunState,
   kind: 'items' | 'abilities',
-  free: boolean,
+  stock: Stock | true,
   back: () => void,
   changed: () => void,
 ) {
+  const free = stock === true;
+  let inventory = !free && !stock.abilities.length && kind === 'abilities';
+  const rarity = ['', 'BASIC', 'RARE', 'EPIC'];
+  const colors = ['', '#fff0d5', '#75d5ff', '#eba1ff'];
   const panel = scene.add.container(0, 0);
   parent.add(panel);
   const passive = kind === 'items';
@@ -24,54 +29,124 @@ export function gearPanel(
       label(scene, 15, 16, title, 12, color).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 465, 16, free ? 'PLAYTEST' : run.gold + ' GOLD', 11, gold).setOrigin(1, 0.5),
     ]);
-    const entries = passive ? itemIds.map((id) => items[id][0]) : abilityIds.map((id) => abilities[id][0]);
-    entries.forEach((name, i) => {
-      const cols = passive ? 4 : 5;
-      const x = 240 + ((i % cols) - (cols - 1) / 2) * (passive ? 115 : 93);
-      const y = (passive ? 42 : 48) + Math.floor(i / cols) * (passive ? 26 : 32);
-      const selected = index === i;
-      const owned = passive ? run.items[itemIds[i]] : run.abilities.includes(abilityIds[i]);
-      const bg = scene.add
-        .rectangle(x, y, passive ? 110 : 88, 22, selected ? 0x46395e : 0x28223e)
-        .setStrokeStyle(1, selected ? parseInt(color.slice(1), 16) : 0x524662)
-        .setInteractive({ useHandCursor: true })
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i));
-      const caption = label(
-        scene,
-        x,
-        y,
-        name + (passive && owned ? ' x' + owned : ''),
-        9,
-        owned || selected ? color : muted,
+    const sale = !free && !inventory;
+    const itemList = free ? itemIds : inventory ? itemIds.filter((id) => run.items[id]) : stock.items;
+    const powerList = free ? abilityIds : inventory ? run.abilities : stock.abilities;
+    const entries = passive ? itemList.map((id) => items[id][0]) : powerList.map((id) => abilities[id][0]);
+    panel.add(
+      button(scene, 68, 243, 108, '< Back', () => {
+        panel.destroy();
+        back();
+      }),
+    );
+    if (!free) {
+      const count = passive ? Object.values(run.items).filter(Boolean).length : run.abilities.length;
+      panel.add(
+        button(
+          scene,
+          240,
+          16,
+          132,
+          inventory ? 'Shop offers' : 'Owned (' + count + ')',
+          () => {
+            inventory = !inventory;
+            render(0);
+          },
+          false,
+          inventory ? passive || stock.abilities.length > 0 : count > 0,
+        ),
       );
-      caption.setScale(Math.min(1, (passive ? 104 : 82) / caption.width));
-      panel.add([bg, caption]);
-    });
+    }
+    if (sale) {
+      entries.forEach((name, i) => {
+        const item = itemList[i],
+          power = powerList[i];
+        const [cost, tier] = passive
+          ? [items[item][2], items[item][3]]
+          : [abilities[power][3], abilities[power][4]];
+        const sold = passive ? stock.sold.has(item) : run.abilities.includes(power);
+        const x = passive ? 69 + i * 114 : 129 + i * 222;
+        const y = passive ? 88 : 65;
+        const bg = scene.add
+          .rectangle(x, y, passive ? 106 : 208, passive ? 102 : 64, index === i ? 0x46395e : 0x28223e)
+          .setStrokeStyle(index === i ? 2 : 1, index === i ? parseInt(color.slice(1), 16) : 0x524662)
+          .setInteractive({ useHandCursor: true })
+          .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i));
+        panel.add([
+          bg,
+          label(scene, x, y - (passive ? 39 : 19), rarity[tier], 8, colors[tier]),
+          label(scene, x, y - (passive ? 24 : 2), name, 10, color).setFontStyle('bold'),
+          label(
+            scene,
+            x,
+            y + (passive ? 39 : 17),
+            sold ? (passive ? 'SOLD' : 'OWNED') : cost + 'g',
+            10,
+            sold ? muted : run.gold >= cost ? gold : '#ff958f',
+          ),
+        ]);
+        if (passive) panel.add(label(scene, x, y + 6, items[item][1], 9, muted).setWordWrapWidth(96));
+      });
+      if (passive)
+        panel.add(
+          label(scene, 240, 153, 'One copy per offer   /   Roll all in the main shop to restock', 9, muted),
+        );
+    } else {
+      entries.forEach((name, i) => {
+        const cols = passive ? 4 : 5;
+        const x = 240 + ((i % cols) - (cols - 1) / 2) * (passive ? 115 : 93);
+        const y = (passive ? 42 : 48) + Math.floor(i / cols) * (passive ? 26 : 32);
+        const selected = index === i;
+        const owned = passive ? run.items[itemList[i]] : run.abilities.includes(powerList[i]);
+        const bg = scene.add
+          .rectangle(x, y, passive ? 110 : 88, 22, selected ? 0x46395e : 0x28223e)
+          .setStrokeStyle(1, selected ? parseInt(color.slice(1), 16) : 0x524662)
+          .setInteractive({ useHandCursor: true })
+          .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i));
+        const caption = label(
+          scene,
+          x,
+          y,
+          name + (passive && owned ? ' x' + owned : ''),
+          9,
+          owned || selected ? color : muted,
+        );
+        caption.setScale(Math.min(1, (passive ? 104 : 82) / caption.width));
+        panel.add([bg, caption]);
+      });
+    }
     if (passive) {
-      const id = itemIds[index];
+      const id = itemList[index];
+      const sold = !free && stock.sold.has(id);
       const [name, desc, cost] = items[id];
       const count = run.items[id] ?? 0;
       panel.add([
         label(scene, 240, 175, name + '   /   x' + count, 11, color),
         label(scene, 240, 193, desc + ' per copy', 10),
         label(scene, 240, 212, 'Passive   /   Unlimited stacks   /   No pistol slots used', 9, muted),
-        button(
-          scene,
-          349,
-          243,
-          220,
-          free ? 'Add copy' : 'Buy +1   ' + cost + 'g',
-          () => {
-            if (!free && run.gold < cost) return;
-            if (!free) run.gold -= cost;
-            run.items[id] = count + 1;
-            changed();
-            render(index);
-          },
-          true,
-          free || run.gold >= cost,
-        ),
       ]);
+      if (!inventory)
+        panel.add(
+          button(
+            scene,
+            349,
+            243,
+            220,
+            free ? 'Add copy' : sold ? 'Sold out' : 'Buy +1   ' + cost + 'g',
+            () => {
+              if (!free) {
+                if (sold || run.gold < cost) return;
+                run.gold -= cost;
+                stock.sold.add(id);
+              }
+              run.items[id] = count + 1;
+              changed();
+              render(index);
+            },
+            true,
+            free || (!sold && run.gold >= cost),
+          ),
+        );
       if (free)
         panel.add(
           button(
@@ -89,7 +164,7 @@ export function gearPanel(
           ),
         );
     } else {
-      const id = abilityIds[index];
+      const id = powerList[index];
       const [name, desc, seconds, cost] = abilities[id];
       const owned = run.abilities.includes(id);
       panel.add([
@@ -135,12 +210,6 @@ export function gearPanel(
         ]);
       });
     }
-    panel.add(
-      button(scene, 68, 243, 108, '< Back', () => {
-        panel.destroy();
-        back();
-      }),
-    );
   }
   render(0);
 }

@@ -4,7 +4,7 @@ import { abilities, type Ability, itemCount } from '../data/gear';
 import { finalBoss, minibosses, minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
-import { rollShop, type Modifier } from '../data/modifiers';
+import { rollStock, type Stock } from '../data/stock';
 import { getRun, gunStats, godBoots, healPlayer, stacks } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
@@ -52,7 +52,7 @@ export class TowerScene extends Phaser.Scene {
   private invulnUntil = 0;
   private nextNova = 0;
   private shopUi?: Phaser.GameObjects.Container;
-  private shopOffers: Modifier[] = [];
+  private shopOffers!: Stock;
   private boss?: EnemySprite;
   private mini?: ReturnType<typeof minibossAt>;
   private bossBars: Phaser.GameObjects.Rectangle[] = [];
@@ -268,7 +268,7 @@ export class TowerScene extends Phaser.Scene {
   private openShopFloor(): void {
     const run = getRun();
     run.hp = Math.min(run.maxHp, run.hp + 25);
-    this.shopOffers = rollShop(run.floor, run.modifiers);
+    this.shopOffers = rollStock(run);
     this.openShopOffers();
   }
 
@@ -280,11 +280,11 @@ export class TowerScene extends Phaser.Scene {
       run.floor,
       this.shopOffers,
       (bought) => {
-        this.shopOffers = this.shopOffers.filter((offer) => offer.id !== bought.id);
+        this.shopOffers.mods = this.shopOffers.mods.filter((offer) => offer.id !== bought.id);
         this.openShopOffers();
       },
       () => {
-        this.shopOffers = rollShop(run.floor, getRun().modifiers);
+        this.shopOffers = rollStock(run, this.shopOffers.refreshes + 1);
         this.openShopOffers();
       },
       () => this.openShopOffers(),
