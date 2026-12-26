@@ -49,11 +49,19 @@ Equip both items to activate a combo automatically. Active combos appear below y
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |
 | 10 | The Butcher | Dodge the marked charge and stay away from the landing slam. |
-| 20 | Hive Mother | Clear the summoned swarms to unlock the stairs. |
+| 20 | Hive Mother | Dodge seven-stinger fans and clear the summoned swarms to unlock the stairs. |
 | 30 | The Warden | Shop first, then weave between rotating volleys. The stairs lead to floor 31. |
 | 40 | Plague King | Move out of the green circles before the poison pools form. |
 | 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
 
-The final boss remains on floor 60.
+Floor 60 pits you against **The Convergence**. Its 4,000 HP combines the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, rotating volleys, poison pools and teleporting gravity wells. Its attacks speed up as its health falls.
 
-Press Escape in the bazaar or tower and select **Playtest** to jump to any floor. Each jump restarts that floor with full health, your current modifiers and 1,000 gold. Floor 30 starts at the shop before the Warden.
+## Playtest
+
+Press Escape in the bazaar or tower and select **Playtest**. Each jump refills health and sets gold to 1,000.
+
+- **Loadout** lets you choose a pistol, SMG, shotgun or rifle and up to six modifiers. Switching tabs keeps your picks. Back cancels them.
+- **Bosses** starts a fight immediately, including the Warden without the shop.
+- **Floors** follows normal progression, including the floor 30 shop before the Warden.
+
+Starting a new run restores the standard pistol and clears all modifiers.

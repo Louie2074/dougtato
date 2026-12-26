@@ -1,7 +1,9 @@
+import { weapons, type Weapon } from './data/weapons';
 import { MAX_MODIFIERS, START_GOLD, START_HP } from './data/floors';
 import { MODIFIER_BY_ID, type ModifierId } from './data/modifiers';
 
 export type RunState = {
+  weapon: Weapon;
   gold: number;
   hp: number;
   maxHp: number;
@@ -33,6 +35,7 @@ let run = createRun();
 
 export function createRun(): RunState {
   return {
+    weapon: 'pistol',
     gold: START_GOLD,
     hp: START_HP,
     maxHp: START_HP,
@@ -59,6 +62,7 @@ export function hasMod(id: ModifierId): boolean {
 }
 
 export function gunStats(): GunStats {
+  const weapon = weapons[run.weapon];
   const damageStacks = countMod('damage');
   const hasteStacks = countMod('haste');
   const bootStacks = countMod('boots');
@@ -66,9 +70,9 @@ export function gunStats(): GunStats {
   const plateStacks = countMod('plating');
 
   return {
-    damage: 10 + damageStacks * 4,
-    fireDelay: Math.max(90, 280 / (1 + hasteStacks * 0.18)),
-    bulletSpeed: 180 + barrelStacks * 40,
+    damage: weapon.damage + damageStacks * 4,
+    fireDelay: Math.max(75, weapon.delay / (1 + hasteStacks * 0.18)),
+    bulletSpeed: weapon.speed + barrelStacks * 40,
     moveSpeed: 78 + bootStacks * 18,
     armor: plateStacks * 2,
     bounce: hasMod('bounce'),
