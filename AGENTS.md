@@ -15,9 +15,9 @@ Keep the game lean. Follow DRY, and finish each feature with the smallest change
 
 ## Current scope
 
-Dougtato is a single-player top-down tower shooter. The run starts in a bazaar, then climbs 60 floors: five combat floors, then a shop, with a boss on floor 60.
+Dougtato is a top-down tower shooter with single-player and online co-op modes. Single-player starts in a bazaar, then climbs 60 floors. Co-op supports up to four players in one shared first-floor arena.
 
-The boot path is `src/main.ts` → `src/game/main.ts` → `src/game/scenes/BootScene.ts`. `BootScene` builds pixel textures and opens `MenuScene`. Starting a run opens `BazaarScene`.
+The frontend boot path is `frontend/src/main.ts` → `frontend/src/game/main.ts` → `frontend/src/game/scenes/BootScene.ts`. `BootScene` builds pixel textures and opens `MenuScene`. Single Player opens `BazaarScene`. Online Co-op opens `CoopLobbyScene` and connects to the Colyseus server in `backend`.
 
 ## Where code goes
 
