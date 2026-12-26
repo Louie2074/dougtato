@@ -7,6 +7,11 @@ export class BootScene extends Phaser.Scene {
     super('BootScene');
   }
 
+  preload(): void {
+    this.load.image('floor-jumpscare', 'assets/floor-jumpscare.jpg');
+    this.load.audio('floor-jumpscare', 'assets/floor-jumpscare.mp3');
+  }
+
   create(): void {
     createPixelTextures(this);
     loadChipAudio(this, () => this.scene.start('MenuScene'));
