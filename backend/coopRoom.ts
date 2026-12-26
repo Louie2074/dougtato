@@ -7,6 +7,7 @@ const W = 480, H = 270;
 
 export class CoopRoom extends Room {
   maxClients = 4;
+  seatReservationTimeout = 30;
   state: State = { phase: 'lobby', host: '', players: {}, enemies: [] };
   private input = new Map<string, { x: number; y: number; aim: number; fire: boolean; at: number }>();
   private inputAt = new Map<string, number>();
@@ -17,7 +18,11 @@ export class CoopRoom extends Room {
     this.onMessage('start', (client) => {
       if (client.sessionId !== this.state.host || this.state.phase !== 'lobby' || this.clients.length < 2) return;
       this.state.phase = 'playing';
-      for (const [i, c] of this.clients.entries()) this.state.players[c.sessionId] = { x: 100 + i * 70, y: 130, hp: 40, down: false, name: `P${i + 1}` };
+      void this.lock();
+      for (const [i, player] of Object.values(this.state.players).entries()) {
+        player.x = 100 + i * 70;
+        player.y = 130;
+      }
       this.state.enemies = Array.from({ length: 6 }, (_, i) => ({ x: 120 + (i % 3) * 110, y: 55 + Math.floor(i / 3) * 130, hp: 18 }));
       this.broadcast('snapshot', this.state);
       this.setSimulationInterval((dt) => this.step(dt), 33);
@@ -37,13 +42,19 @@ export class CoopRoom extends Room {
     this.state.players[client.sessionId] = { x: 0, y: 0, hp: 40, down: false, name: `P${this.clients.length}` };
     this.broadcast('snapshot', this.state);
   }
+  onDrop(client: Client) {
+    this.input.delete(client.sessionId);
+    this.allowReconnection(client, 30);
+  }
+
   onLeave(client: Client) {
     delete this.state.players[client.sessionId]; this.input.delete(client.sessionId); this.inputAt.delete(client.sessionId);
     if (this.state.host === client.sessionId) this.state.host = this.clients[0]?.sessionId ?? '';
     this.broadcast('snapshot', this.state);
-    if (this.state.phase === 'playing' && !Object.keys(this.state.players).length) this.disconnect();
+    if (this.state.phase === 'playing' && !Object.keys(this.state.players).length) void this.disconnect();
   }
   private step(dt: number) {
+    if (this.state.phase !== 'playing') return;
     const seconds = Math.min(dt, 100) / 1000;
     for (const [id, p] of Object.entries(this.state.players)) {
       if (p.down) continue;
@@ -70,6 +81,7 @@ export class CoopRoom extends Room {
     this.state.enemies = this.state.enemies.filter(e => e.hp > 0);
     if (!Object.values(this.state.players).some(p => !p.down)) this.state.phase='defeated';
     else if (!this.state.enemies.length) this.state.phase='cleared';
+    if (this.state.phase !== 'playing') this.setSimulationInterval();
     this.broadcast('snapshot', this.state);
   }
 }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { type CoopRoom, type CoopState } from '../coop';
-import { label, gold } from '../ui/style';
+import { button, label, gold } from '../ui/style';
 
 export class CoopArenaScene extends Phaser.Scene {
   private room!: CoopRoom;
@@ -8,23 +8,68 @@ export class CoopArenaScene extends Phaser.Scene {
   private actors = new Map<string, Phaser.GameObjects.Arc>();
   private foes: Phaser.GameObjects.Arc[] = [];
   private keys!: Record<'W'|'A'|'S'|'D', Phaser.Input.Keyboard.Key>;
-  private aim = 0; private lastSent = 0;
+  private lastSent = 0;
   constructor() { super('CoopArenaScene'); }
-  init(data: { room: CoopRoom }) { this.room = data.room; }
+  init(data: { room: CoopRoom; snapshot: CoopState }) {
+    this.room = data.room;
+    this.state = data.snapshot;
+    this.actors.clear();
+    this.foes = [];
+    this.lastSent = 0;
+  }
   create() {
     this.add.rectangle(240,135,480,270,0x1a1a1a);
     label(this,240,10,'CO-OP FLOOR 1',9,gold).setDepth(5);
     this.add.rectangle(240,135,456,246,0x29233b).setStrokeStyle(2,0x8b759b);
     this.keys=this.input.keyboard!.addKeys('W,A,S,D') as Record<'W'|'A'|'S'|'D',Phaser.Input.Keyboard.Key>;
-    this.input.on(Phaser.Input.Events.POINTER_MOVE,(p: Phaser.Input.Pointer)=>{this.aim=Math.atan2(p.worldY-135,p.worldX-240);});
-    this.room.onMessage('snapshot',(s: CoopState)=>{ this.state=s; this.drawState(); if(s.phase==='cleared'||s.phase==='defeated') this.scene.start('CoopResultScene',{room:this.room,won:s.phase==='cleared'}); });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.input.removeAllListeners());
+    const status = label(this, 240, 225, '', 10, gold).setDepth(5);
+    let leaving = false;
+    const updateState = (snapshot: CoopState) => {
+      if (leaving) return;
+      this.state = snapshot;
+      if (snapshot.phase === 'cleared' || snapshot.phase === 'defeated') {
+        leaving = true;
+        this.scene.start('CoopResultScene', { result: snapshot.phase });
+        return;
+      }
+      this.drawState();
+    };
+    const dropped = () => status.setText('RECONNECTING...');
+    const reconnected = () => {
+      status.setText('');
+      this.room.send('snapshot');
+    };
+    const closed = () => {
+      leaving = true;
+      this.scene.start('CoopResultScene', { result: 'disconnected' });
+    };
+    const unsubscribe = this.room.onMessage('snapshot', updateState);
+    this.room.onDrop(dropped);
+    this.room.onReconnect(reconnected);
+    this.room.onLeave(closed);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubscribe();
+      this.room.onDrop.remove(dropped);
+      this.room.onReconnect.remove(reconnected);
+      this.room.onLeave.remove(closed);
+      void this.room.leave();
+    });
+    updateState(this.state);
+    if (!leaving) this.room.send('snapshot');
   }
+
   update(time: number) {
-    if(!this.state||this.state.phase!=='playing'||time-this.lastSent<50)return;
-    this.lastSent=time; const x=Number(this.keys.D.isDown)-Number(this.keys.A.isDown), y=Number(this.keys.S.isDown)-Number(this.keys.W.isDown);
-    this.room.send('input',{x,y,aim:this.aim,fire:this.input.activePointer.isDown});
+    if (this.state.phase !== 'playing' || !this.room.connection.isOpen || time - this.lastSent < 50) return;
+    const player = this.state.players[this.room.sessionId];
+    if (!player || player.down) return;
+    this.lastSent = time;
+    const x = Number(this.keys.D.isDown) - Number(this.keys.A.isDown);
+    const y = Number(this.keys.S.isDown) - Number(this.keys.W.isDown);
+    const pointer = this.input.activePointer;
+    const aim = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+    this.room.send('input', { x, y, aim, fire: pointer.isDown });
   }
+
   private drawState() {
     const present=new Set(Object.keys(this.state.players));
     for(const [id,a] of this.actors) if(!present.has(id)){a.destroy();this.actors.delete(id);}
@@ -36,8 +81,15 @@ export class CoopArenaScene extends Phaser.Scene {
 }
 
 export class CoopResultScene extends Phaser.Scene {
-  private room!: CoopRoom;
-  constructor(){super('CoopResultScene');}
-  init(data:{room:CoopRoom}){this.room=data.room;}
-  create(){label(this,240,95,'FLOOR 1 CLEARED',15,gold);label(this,240,130,'DOWNED PLAYERS RETURN NEXT FLOOR',8);label(this,240,165,'This co-op prototype ends here.',8); const b=this.add.text(240,210,'BACK TO MENU',{fontFamily:'monospace',fontSize:'10px',color:'#fff3d5'}).setOrigin(.5).setInteractive({useHandCursor:true});b.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP,()=>{this.room.leave();this.scene.start('MenuScene');});}
+  constructor() { super('CoopResultScene'); }
+
+  create({ result }: { result: 'cleared' | 'defeated' | 'disconnected' }) {
+    const titles = {
+      cleared: 'FLOOR 1 CLEARED',
+      defeated: 'TEAM DOWN',
+      disconnected: 'CONNECTION LOST',
+    };
+    label(this, 240, 105, titles[result], 15, gold);
+    button(this, 240, 170, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
+  }
 }
