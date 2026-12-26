@@ -10,3 +10,5 @@ Follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - Land changes through a pull request, not a direct commit to `main`.
 - Create the branch in a git worktree under `.worktrees/`.
 - Use Conventional Commits for every commit message and for the pull request title.
+- Follow DRY and finish each feature with the smallest change that works. Do not add bloat.
+- Prefer a widely used library over a large custom implementation when one already solves the feature.
