@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import { MAX_MODIFIERS } from '../data/floors';
 import { MODIFIER_BY_ID, TIER_COLOR, type Modifier, type ModifierId } from '../data/modifiers';
-import { buyModifier, getRun } from '../run';
+import { buyModifier, getRun, healPlayer, spendGold } from '../run';
+
+const SHOP_ACTION_COST = 15;
+const HEAL_AMOUNT = 20;
 
 export function drawShop(
   scene: Phaser.Scene,
@@ -9,6 +12,8 @@ export function drawShop(
   title: string,
   offers: Modifier[],
   onChange: (bought: Modifier) => void,
+  onRefresh: () => void,
+  onRedraw: () => void,
 ): Phaser.GameObjects.Container {
   const run = getRun();
   const root = scene.add.container(0, 0).setDepth(50);
@@ -26,11 +31,16 @@ export function drawShop(
   );
 
   const goldText = scene.add
-    .text(width / 2, 46, `Gold ${run.gold}   Slots ${run.modifiers.length}/${MAX_MODIFIERS}`, {
-      fontFamily: 'monospace',
-      fontSize: '10px',
-      color: '#f0d060',
-    })
+    .text(
+      width / 2,
+      46,
+      `HP ${Math.ceil(run.hp)}/${run.maxHp}   Gold ${run.gold}   Slots ${run.modifiers.length}/${MAX_MODIFIERS}`,
+      {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#f0d060',
+      },
+    )
     .setOrigin(0.5);
   root.add(goldText);
 
@@ -53,7 +63,46 @@ export function drawShop(
   });
   root.add(slots);
 
+  root.add(
+    makeActionButton(scene, width / 2 - 70, 226, `Refresh ${SHOP_ACTION_COST}g`, () => {
+      if (!spendGold(SHOP_ACTION_COST)) {
+        return;
+      }
+      onRefresh();
+    }),
+  );
+  root.add(
+    makeActionButton(scene, width / 2 + 70, 226, `Heal ${HEAL_AMOUNT} (${SHOP_ACTION_COST}g)`, () => {
+      if (run.hp >= run.maxHp || !spendGold(SHOP_ACTION_COST)) {
+        return;
+      }
+      healPlayer(HEAL_AMOUNT);
+      onRedraw();
+    }),
+  );
+
   return root;
+}
+
+function makeActionButton(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  label: string,
+  onClick: () => void,
+): Phaser.GameObjects.Text {
+  const button = scene.add
+    .text(x, y, label, {
+      fontFamily: 'monospace',
+      fontSize: '10px',
+      color: '#1a1210',
+      backgroundColor: '#f0d060',
+      padding: { x: 6, y: 3 },
+    })
+    .setOrigin(0.5)
+    .setInteractive({ useHandCursor: true });
+  button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, onClick);
+  return button;
 }
 
 function makeCard(

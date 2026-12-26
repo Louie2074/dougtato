@@ -60,10 +60,21 @@ export class BazaarScene extends Phaser.Scene {
 
   private refreshShop(): void {
     this.shop?.destroy();
-    this.shop = drawShop(this, 0, 'Bazaar Wares', this.offers, (bought) => {
-      this.offers = this.offers.filter((offer) => offer.id !== bought.id);
-      this.refreshShop();
-    });
+    this.shop = drawShop(
+      this,
+      0,
+      'Bazaar Wares',
+      this.offers,
+      (bought) => {
+        this.offers = this.offers.filter((offer) => offer.id !== bought.id);
+        this.refreshShop();
+      },
+      () => {
+        this.offers = rollShop(0, getRun().modifiers);
+        this.refreshShop();
+      },
+      () => this.refreshShop(),
+    );
   }
 
   private drawBazaar(): void {
