@@ -15,6 +15,7 @@
 ## Merge
 
 - [ ] Auto-merge is enabled so this pull request squash-merges into `main`
+- [ ] No review is required; any collaborator can merge this pull request
 
 ## Test plan
 

@@ -19,6 +19,8 @@ Land every change through a pull request. Keep `main` free of feature work.
 
 Pull requests squash-merge into `main`. Each merge becomes one commit on `main`, titled with the pull request title.
 
+Any collaborator can merge a pull request into `main`. No review is required.
+
 Make each pull request from a git worktree so the main checkout stays on `main`. Before starting work, fetch `origin` and create the branch from the latest `origin/main`:
 
 ```bash
