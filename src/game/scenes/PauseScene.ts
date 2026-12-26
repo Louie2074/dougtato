@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sfx';
-import { MAX_FLOOR } from '../data/floors';
-import { getRun, resetRun } from '../run';
+import { playtest } from '../ui/playtest';
+import { resetRun } from '../run';
 import { button, gold, label } from '../ui/style';
 
 export class PauseScene extends Phaser.Scene {
@@ -34,7 +34,10 @@ export class PauseScene extends Phaser.Scene {
       picker = undefined;
     };
     button(this, 240, 142, 160, 'PLAYTEST  >', () => {
-      picker = this.floorPicker(back);
+      picker = playtest(this, back, (direct) => {
+        this.scene.stop(this.from);
+        this.scene.start('TowerScene', { shopped: direct });
+      });
     });
 
     const resume = () => picker ? back() : this.resumeGame();
@@ -42,30 +45,6 @@ export class PauseScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-ESC', resume);
     });
-  }
-
-  private floorPicker(back: () => void): Phaser.GameObjects.Container {
-    const panel = this.add.container(0, 0);
-    panel.add([
-      this.add.rectangle(240, 135, 480, 270, 0x151226).setInteractive(),
-      label(this, 240, 18, 'PLAYTEST  /  JUMP TO FLOOR', 14, gold).setFontStyle('bold'),
-      label(this, 240, 39, '1,000 gold   /   Full HP   /   Keep equipped modifiers', 10),
-      button(this, 240, 246, 120, 'BACK', back),
-    ]);
-    for (let i = 0; i < MAX_FLOOR; i++) {
-      const floor = i + 1;
-      const x = 42 + (i % 10) * 44;
-      const y = 65 + Math.floor(i / 10) * 29;
-      panel.add(button(this, x, y, 38, String(floor), () => {
-        const run = getRun();
-        run.floor = floor;
-        run.gold = 1000;
-        run.hp = run.maxHp;
-        this.scene.stop(this.from);
-        this.scene.start('TowerScene', { shopped: false });
-      }, floor % 10 === 0));
-    }
-    return panel;
   }
 
   private resumeGame(): void {

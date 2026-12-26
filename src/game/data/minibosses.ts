@@ -124,3 +124,8 @@ export const minibosses = {
 export function minibossAt(floor: number) {
   return Object.hasOwn(minibosses, floor) ? minibosses[floor as keyof typeof minibosses] : undefined;
 }
+
+export const finalBoss = {
+  key: 'boss', name: 'The Convergence', color: '#ffcf62',
+  hp: Object.values(minibosses).reduce((total, boss) => total + boss.hp, 0),
+};

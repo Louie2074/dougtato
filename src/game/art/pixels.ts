@@ -219,6 +219,33 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '........',
   ]);
 
+  paint(scene, 'smg', [
+    '.....g....',
+    '..kgkkkk..',
+    '..kUUUgguk',
+    '..kuuuukk.',
+    '..k..g....',
+    '.....k....',
+    '..........',
+  ]);
+  paint(scene, 'shotgun', [
+    '..............',
+    '....kUUUUUUUUk',
+    '..nnuuuuuuuuuk',
+    '.nnnkkoook....',
+    'kk..n.kkk.....',
+    '....k.........',
+    '..............',
+  ]);
+  paint(scene, 'rifle', [
+    '......bbb.....',
+    '.......u......',
+    '..BbbbbbbbUUUk',
+    '.bbkuuukk.....',
+    'kk..k.u.......',
+    '......k.......',
+    '..............',
+  ]);
   paint(scene, 'bullet', [
     '..yy..',
     '.ywwy.',
@@ -575,40 +602,42 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '................',
   ]);
 
-  paint(scene, 'boss', [
-    '................................',
-    '............qqqqqqqq............',
-    '..........qqZZZZZZZZqq..........',
-    '.........qZZzzzzzzzzZZq.........',
-    '........qZzzkkzzzzkkzzZq........',
-    '........qZzzzzrrrrzzzzZq........',
-    '........qZzzzzzzzzzzzzZq........',
-    '.......qqZZzzzzzzzzzzZZqq.......',
-    '......qZ..ZzzzzzzzzzzZ..Zq......',
-    '......qZ..ZzzzzzzzzzzZ..Zq......',
-    '......qq..ZZzzzzzzzzZZ..qq......',
-    '..........Zzzz....zzzzZ.........',
-    '..........Zzz......zzzZ.........',
-    '.........ZZzz......zzZZ.........',
-    '.........qqq........qqq.........',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-    '................................',
-  ]);
+  paint(scene, 'stinger', ['.ok.....', 'kyyyyyyk', '.ok.....']);
+  // Warden armor, royal crest, horned mask, honeycomb wings and a void core.
+  const crown = [
+    '...........g...g',
+    '......k....gg.gg',
+    '.....kwk...glglg',
+    '.....kwwk..kgggg',
+    '.yy...kwrkkksskk',
+    'ywwyy.krRRRrrrrR',
+    'ywywwykRrrRrrrrR',
+    '.yywykkRrkkkkkkk',
+    '...yykkrrkwgggkk',
+    '.yykbbkkRkklggkk',
+    'ywkblbbkkskwwkwk',
+    'yyklbbbskskkkkkk',
+    '..kbbskkbbsppppp',
+    '.kssskkrkbpppkkk',
+    '.kbbbkrrkppkkppp',
+    '.kbwbkrRkpkkpwwp',
+    '.kbbskrrkpkkpwwp',
+    '..kskksskppkkppp',
+    '.kwRwk.kbbpppkkk',
+    'kwRRRwkksbbppppp',
+    'kwRRRwk.kssbbbbb',
+    'kwRRRwk.kggksssk',
+    '.kwRwk.ksggskppk',
+    '..kwk.kssgsk.kpk',
+    '...k..kppsk..kp.',
+    '.....kpkkp..kp..',
+    '.....p..p...p...',
+    '.......p........',
+  ];
+  paint(scene, 'boss', crown.map(row => row + [...row].reverse().join('')), {
+    k: '#150f26', w: '#fff9e6', g: '#91ec50', l: '#cfffff', s: '#36325a',
+    b: '#49caff', p: '#ce76ff', r: '#922936', R: '#ff5349', y: '#ffb324',
+  });
 
   fillTile(scene, 'tile-forest', '#3f6b32', '#4f7d3c', '#2d4e24');
   fillTile(scene, 'tile-castle', '#6a6a72', '#7a7a84', '#4a4a52');

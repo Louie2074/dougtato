@@ -74,6 +74,8 @@ export function createHud(scene: Phaser.Scene): HudPanel {
       modsRoot.removeAll(true);
       if (run.modifiers.length > 0) {
         let x = 0;
+        let y = 0;
+        modsW = 0;
         run.modifiers.forEach((id) => {
           const mod = MODIFIER_BY_ID[id];
           const label = scene.add.text(x, 0, mod.name, {
@@ -81,11 +83,16 @@ export function createHud(scene: Phaser.Scene): HudPanel {
             fontSize: '8px',
             color: TIER_COLOR[mod.tier],
           });
+          if (x + label.width > 214) {
+            x = 0;
+            y += ROW_H;
+          }
+          label.setPosition(x, y);
           modsRoot.add(label);
           x += label.width + 8;
+          modsW = Math.max(modsW, x);
         });
-        modsW = x + PAD;
-        panelH = 18 + ROW_H + PAD;
+        panelH = 18 + y + ROW_H + PAD;
       } else {
         modsW = 0;
         panelH = ROW_H + PAD * 2;
