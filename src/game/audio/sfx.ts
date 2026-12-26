@@ -3,6 +3,32 @@ import { buildChipAudio } from './chip';
 
 const lastPlayed = new Map<string, number>();
 let musicKey = '';
+let musicOn = true;
+let sfxOn = true;
+
+export function isMusicOn(): boolean {
+  return musicOn;
+}
+
+export function isSfxOn(): boolean {
+  return sfxOn;
+}
+
+export function setMusicOn(scene: Phaser.Scene, on: boolean): void {
+  musicOn = on;
+  if (!musicKey) {
+    return;
+  }
+  if (on) {
+    playMusic(scene, musicKey);
+    return;
+  }
+  scene.sound.stopByKey(musicKey);
+}
+
+export function setSfxOn(on: boolean): void {
+  sfxOn = on;
+}
 
 export function loadChipAudio(scene: Phaser.Scene, done: () => void): void {
   const sound = scene.sound as Phaser.Sound.WebAudioSoundManager;
@@ -15,7 +41,7 @@ export function loadChipAudio(scene: Phaser.Scene, done: () => void): void {
 }
 
 export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34): void {
-  if (!scene.cache.audio.exists(key)) {
+  if (!sfxOn || !scene.cache.audio.exists(key)) {
     return;
   }
   const now = scene.time.now;
@@ -31,13 +57,16 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
     return;
   }
   const start = () => {
-    if (musicKey === key && scene.sound.get(key)?.isPlaying) {
-      return;
-    }
-    if (musicKey) {
+    if (musicKey && musicKey !== key) {
       scene.sound.stopByKey(musicKey);
     }
     musicKey = key;
+    if (!musicOn) {
+      return;
+    }
+    if (scene.sound.get(key)?.isPlaying) {
+      return;
+    }
     const track = scene.sound.get(key) ?? scene.sound.add(key, { loop: true, volume: 0.28 });
     track.play({ loop: true, volume: 0.28 });
   };
