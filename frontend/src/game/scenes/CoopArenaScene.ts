@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import type { CoopRoom, CoopState } from '../coop';
-import type { EntityView, ShopView } from '../campaign';
+import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
-import { heroes } from '../run';
-import { isMusicOn, isSfxOn, playMusic, playSfx, setMusicOn, setSfxOn } from '../audio/sfx';
+import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
+import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
 import { button, gold, label } from '../ui/style';
@@ -12,7 +12,7 @@ import { button, gold, label } from '../ui/style';
 export class CoopArenaScene extends Phaser.Scene {
   private room!: CoopRoom;
   private state!: CoopState;
-  private entities = new Map<string, Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics>();
+  private combatView!: ReturnType<typeof createCombatView>;
   private keys!: Record<'W' | 'A' | 'S' | 'D' | 'Q' | 'E' | 'ESC', Phaser.Input.Keyboard.Key>;
   private shop?: Phaser.GameObjects.Container;
   private shopView?: ShopView;
@@ -32,7 +32,6 @@ export class CoopArenaScene extends Phaser.Scene {
   init({ room, snapshot }: { room: CoopRoom; snapshot: CoopState }) {
     this.room = room;
     this.state = snapshot;
-    this.entities.clear();
     this.bossHud = undefined;
     this.mapTitle = undefined;
     this.shop = undefined;
@@ -43,6 +42,7 @@ export class CoopArenaScene extends Phaser.Scene {
   }
 
   create() {
+    this.combatView = createCombatView(this);
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
@@ -133,8 +133,7 @@ export class CoopArenaScene extends Phaser.Scene {
     this.board.removeAll(true);
     this.mapTitle?.destroy();
     this.mapTitle = undefined;
-    for (const view of this.entities.values()) view.destroy();
-    this.entities.clear();
+    this.combatView.clear();
     this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.loadout.setVisible(false);
     this.stairs.setVisible(false);
@@ -179,17 +178,7 @@ export class CoopArenaScene extends Phaser.Scene {
       return this.finish(state.phase === 'won' ? 'THE CONVERGENCE DEFEATED' : 'TEAM DOWN');
     if (changed) this.setPhase();
     if (state.phase === 'shop') return;
-    for (const sound of state.sounds ?? []) playSfx(this, sound, 0.23);
-    const entries: [string, Omit<EntityView, 'id'>][] = state.entities.map(entity => ['e' + entity.id, entity]);
-    for (const [id, player] of Object.entries(state.players)) {
-      entries.push(['p' + id, { ...player, key: 'player', scale: 1.6,
-        tint: player.down ? 0x646077 : heroes[player.hero].tint, alpha: player.down ? 0.55 : 1 }]);
-      if (!player.down) entries.push(['g' + id, { ...player, key: 'gun', angle: player.aim, scale: 1 }]);
-    }
-    if (state.phase === 'cleared') entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);
-    const present = new Set(entries.map(([id]) => id));
-    for (const [id, view] of this.entities) if (!present.has(id)) { view.destroy(); this.entities.delete(id); }
-    for (const [id, entry] of entries) this.renderEntity(id, entry);
+    this.combatView.render(state.players, state.entities, state.phase === 'cleared', state.sounds, state.effects);
     this.hud.refresh();
     const loadout = state.players[this.room.sessionId]?.loadout;
     if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);
@@ -204,27 +193,6 @@ export class CoopArenaScene extends Phaser.Scene {
     }
   }
 
-  private renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
-    let view = this.entities.get(id);
-    if (!view) {
-      view = entity.key === 'hazard' ? this.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
-        : entity.key === 'charge' || entity.key === 'trail' ? this.add.graphics().setDepth(3)
-          : this.add.image(0, 0, entity.key).setDepth(id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
-      this.entities.set(id, view);
-    }
-    view.setPosition(entity.x, entity.y);
-    if (view instanceof Phaser.GameObjects.Graphics) {
-      const angle = entity.angle ?? 0;
-      const trail = entity.key === 'trail';
-      const length = trail ? entity.scale : 122;
-      view.clear().lineStyle(trail ? 12 : 4, trail ? 0xff7842 : 0xff5349, 0.65)
-        .lineBetween(0, 0, Math.cos(angle) * length, Math.sin(angle) * length);
-    } else if (view instanceof Phaser.GameObjects.Image) {
-      view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff).setAlpha(entity.alpha ?? 1);
-    } else {
-      view.setAlpha(entity.alpha ?? 1);
-    }
-  }
 }
 
 export class CoopResultScene extends Phaser.Scene {

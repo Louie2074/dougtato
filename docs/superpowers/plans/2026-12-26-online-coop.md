@@ -8,7 +8,7 @@
 
 **Stack.** TypeScript, Phaser 4, Vite, the existing Colyseus SDK and Node server, Vercel for the frontend, and the existing Fly app for the co-op server. Keep the current room codes and deployment layout.
 
-**Implementation status.** The campaign replaces the one-floor arena. `backend/coopRoom.ts` owns room lifecycle, private shop views, and progression. `backend/combat.ts` runs online combat with the existing balance data and player-state helpers. The Phaser co-op scene reuses the shop, asset, and audio code. Solo combat still runs in `TowerScene`; collision geometry, ability timing, and visual effects have not been proven identical between the two engines. The automated campaign check drives actual room clients and uses boosted gear to accelerate combat. It is not a normal-balance human playthrough.
+**Implementation status.** Solo and co-op use `frontend/src/game/combat.ts` for combat and `frontend/src/game/ui/combatView.ts` for presentation. The solo tower runs locally, while `backend/coopRoom.ts` steps the same engine on Fly and sends the authoritative state and effects to browsers. Both modes use the same HUD and shop rules. The shared collision model replaces solo's former Arcade Physics callbacks. The automated campaign test uses boosted gear to accelerate the online run through all floors, and combat tests cover projectile collision, effects, and Phoenix Feather revival.
 
 ## Gameplay contract
 

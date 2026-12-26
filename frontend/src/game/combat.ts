@@ -1,8 +1,10 @@
-import { abilities } from '../frontend/src/game/data/gear';
-import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from '../frontend/src/game/data/enemies';
-import { finalBoss, minibossAt, minibosses } from '../frontend/src/game/data/minibosses';
-import { damageFactor, gunStats, healPlayer, stacks, type RunState } from '../frontend/src/game/run';
-import type { EntityView, Position } from '../frontend/src/game/campaign';
+import { abilities } from './data/gear';
+import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from './data/enemies';
+import { finalBoss, minibossAt, minibosses } from './data/minibosses';
+import { damageFactor, gunStats, healPlayer, stacks, type RunState } from './run';
+import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
+
+export const COMBAT_STEP = 1000 / 60;
 
 const powers = Object.values(minibosses);
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -22,8 +24,34 @@ export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   bandage: number; renew: number; healTicks: number;
+  hurtUntil?: number;
   dash?: { from: Position; to: Position; start: number };
 };
+export function createFighter(run: RunState, x = 240, y = 135): Fighter {
+  return { run, x, y, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
+    invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0 };
+}
+
+export function fighterView(player: Fighter, name: string, time: number): PlayerView {
+  const { x, y, aim, run } = player;
+  return { x, y, aim, name, hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
+    hurt: (player.hurtUntil ?? 0) > time,
+    loadout: { gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
+      cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
+  };
+}
+
+export function touchesStairs(player: Fighter) {
+  return player.run.hp > 0 && Math.hypot(player.x - 240, player.y - 155) < 16;
+}
+
+function hitAlongPath(from: Position, to: Position, center: Position, radius: number) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const along = Math.max(0, Math.min(1,
+    ((center.x - from.x) * dx + (center.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(from.x + dx * along - center.x, from.y + dy * along - center.y) <= radius;
+}
+
 type Enemy = Position & {
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'gold' | 'scale'> & { id: EnemyId | 'boss' };
   key: string; hp: number; frozen: number; next: number; shot: number; elite?: 'volley' | 'rush';
@@ -42,6 +70,7 @@ export class Combat {
   enemies: Enemy[] = [];
   shots: Shot[] = [];
   sounds = new Set<string>();
+  private effects: CombatEffect[] = [];
   private zones: Zone[] = [];
   private trails: Trail[] = [];
   private jobs: { at: number; run: () => void }[] = [];
@@ -104,6 +133,14 @@ export class Combat {
     if (!this.players().some(player => player.run.hp > 0)) return 'defeated';
     if (this.won) return 'won';
     return !this.pending && !this.enemies.length ? 'cleared' : 'playing';
+  }
+
+  private effect(point: Position, effect: Omit<CombatEffect, 'id' | keyof Position>) {
+    this.effects.push({ ...effect, x: point.x, y: point.y, id: ++this.id });
+  }
+
+  drainEffects(): CombatEffect[] {
+    return this.effects.splice(0);
   }
 
   private later(ms: number, run: () => void) {
@@ -220,6 +257,8 @@ export class Combat {
       case 'renew': player.healTicks = 5; player.renew = this.time + 1000; break;
     }
     player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (1 + stacks('clock', run) * 0.1);
+    const radius = id === 'pulse' || id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
+    this.effect(player, { kind: 'aura', radius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
     this.sounds.add('nova');
   }
 
@@ -229,10 +268,12 @@ export class Combat {
     run.hp = Math.max(0, run.hp - Math.max(1, damage - gunStats(run).armor - (player.guard > this.time ? 8 : 0)));
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
     this.sounds.add('hurt');
+    player.hurtUntil = this.time + 120;
     if (!run.hp && stacks('feather', run)) {
       run.items.feather = stacks('feather', run) - 1;
       run.hp = Math.ceil(run.maxHp / 2);
       player.invuln = this.time + 2000;
+      this.effect(player, { kind: 'revive', radius: 40, color: 0xffcd60, text: 'PHOENIX / REVIVED' });
     }
   }
 
@@ -355,6 +396,7 @@ export class Combat {
         shot.angle += Math.max(-0.08, Math.min(0.08, delta)) * ms / (1000 / 60);
       }
     }
+    const from = { x: shot.x, y: shot.y };
     shot.x += Math.cos(shot.angle) * shot.speed * ms / 1000;
     shot.y += Math.sin(shot.angle) * shot.speed * ms / 1000;
     if (stats && stats.bounce) {
@@ -366,27 +408,42 @@ export class Combat {
       return;
     }
     if (!player || !stats) {
-      const victim = this.players().find(p => p.run.hp > 0 && distance(p, shot) < this.playerRadius(p) + 3);
+      const victim = this.players().find(p => p.run.hp > 0 && hitAlongPath(from, shot, p, this.playerRadius(p) + 3));
       if (victim) { this.hurt(victim, shot.damage); shot.expires = 0; }
       return;
     }
     for (const enemy of [...this.enemies]) {
       if (enemy.hp <= 0 || shot.lastHit === enemy.id ||
-          distance(shot, enemy) > this.enemyRadius(enemy) + (shot.wide ? 4 : 2)) continue;
+          !hitAlongPath(from, shot, enemy, this.enemyRadius(enemy) + (shot.wide ? 4 : 2))) continue;
       shot.lastHit = enemy.id;
       const run = player.run;
       let damage = shot.damage;
       if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') damage = Math.max(1, damage - 3);
       if (enemy.def.id === 'boss') damage += stacks('medal', run) * 6;
       const critical = Math.random() < 0.1 + stacks('clover', run) * 0.03;
-      this.damage(enemy, critical ? damage * 2 + stacks('fang', run) * 5 : damage, player);
-      if (stats.poison) enemy.poison = { player, until: this.time + 2500 };
-      if (stats.freeze && enemy.def.id !== 'boss') enemy.frozen = Math.max(enemy.frozen, this.time + 1500);
+      this.damage(enemy, critical ? damage * 2 + stacks('fang', run) * 5 : damage, player, true, critical);
+      if (stats.pierce > 1) this.sounds.add('pierce');
+      if (stats.poison) {
+        enemy.poison = { player, until: this.time + 2500 };
+        this.sounds.add('poison');
+      }
+      if (stats.freeze && enemy.def.id !== 'boss') {
+        enemy.frozen = Math.max(enemy.frozen, this.time + 1500);
+        this.sounds.add('freeze');
+      }
       if (stats.knockback) enemy.knockback = { angle: angleTo(player, enemy), until: this.time + 100 };
-      if (stats.explode) this.splash(enemy, 22, Math.ceil(damage / 2), player);
+      if (stats.explode) {
+        this.splash(enemy, 22, Math.ceil(damage / 2), player);
+        this.effect(enemy, { kind: 'blast', radius: 22 });
+        this.sounds.add('explode');
+      }
       if (stats.chain) {
         const other = nearest(enemy, this.enemies.filter(e => e !== enemy && e.hp > 0));
-        if (other) this.damage(other, Math.ceil(damage / 2), player);
+        if (other) {
+          this.effect(enemy, { kind: 'chain', to: { x: other.x, y: other.y } });
+          this.damage(other, Math.ceil(damage / 2), player);
+          this.sounds.add('chain');
+        }
       }
       if (stats.blackhole) for (const other of this.enemies)
         if (other !== enemy && distance(other, enemy) <= 56) other.pull = { x: enemy.x, y: enemy.y, until: this.time + 240 };
@@ -399,17 +456,21 @@ export class Combat {
       if (enemy !== point && distance(point, enemy) <= radius) this.damage(enemy, damage, owner);
   }
 
-  private damage(enemy: Enemy, amount: number, owner: Fighter, round = true) {
+  private damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false) {
     if (enemy.hp <= 0) return;
     const effective = amount * damageFactor(owner.run);
     const damage = round ? Math.round(effective) : effective;
     owner.run.damage += Math.min(damage, enemy.hp);
     enemy.hp -= damage;
+    if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) return;
     owner.run.kills++;
     for (const player of this.players()) player.run.gold += enemy.def.gold * (enemy.elite ? 3 : 1) * (1 + stacks('idol', player.run));
+    const reward = enemy.def.gold * (enemy.elite ? 3 : 1) * (1 + stacks('idol', owner.run));
+    this.effect(enemy, { kind: 'kill', text: '+' + reward + 'g', to: { x: owner.x, y: owner.y } });
     this.sounds.add('kill');
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
+      this.effect(enemy, { kind: 'blast', radius: 24 });
       const blast = enemy.def.id === 'bomber' ? 12 : 6;
       this.splash(enemy, 24, blast, owner);
       for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast);
@@ -425,12 +486,21 @@ export class Combat {
     }
   }
 
+  private trailColor(run: RunState) {
+    const stats = gunStats(run);
+    if (stats.poison) return 0x95ff54;
+    if (stats.freeze) return 0x70ebff;
+    if (stats.explode) return 0xff7842;
+    if (stats.chain) return 0x9fafff;
+    return stats.homing || stats.blackhole ? 0xe48aff : 0xffd672;
+  }
+
   entities(): EntityView[] {
     return [
       ...this.enemies.filter(e => e.hp > 0).map(e => ({ id: e.id, x: e.x, y: e.y, key: e.key,
         scale: e.def.id === 'boss' ? e.def.scale : e.def.scale * 1.45,
         tint: e.frozen > this.time ? 0x88ccee : e.elite === 'rush' ? 0xffb12d : e.elite === 'volley' ? 0xff62ee : undefined })),
-      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.wide ? 2 : 1, angle: s.angle })),
+      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.wide ? 2 : 1, angle: s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player.run) })),
       ...this.zones.map(z => ({ id: z.id, x: z.x, y: z.y, key: 'hazard', scale: 1, radius: z.gravity ? 65 : 28,
         tint: z.gravity ? 0xce76ff : 0x91ec50, alpha: z.begins > this.time ? 0.12 : 0.35 })),
       ...this.trails.map(t => ({ id: t.id, x: t.x, y: t.y, key: 'trail', scale: distance(t, t.to), angle: angleTo(t, t.to) })),
