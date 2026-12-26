@@ -51,6 +51,7 @@ export class TowerScene extends Phaser.Scene {
   private dashing = false;
   private regen = 0;
   private abilityText!: Phaser.GameObjects.Text;
+  private ending = false;
   private invulnUntil = 0;
 
   private shopUi?: Phaser.GameObjects.Container;
@@ -84,6 +85,7 @@ export class TowerScene extends Phaser.Scene {
     this.bossTitle = undefined;
     this.attackIndex = 0;
     this.stingerTime = this.time.now + 900;
+    this.ending = false;
     this.invulnUntil = 0;
     this.lastFire = 0;
 
@@ -191,6 +193,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    if (this.ending) return;
     if (this.shopUi || !this.player?.active) {
       this.refreshHud();
       return;
@@ -1022,13 +1025,14 @@ export class TowerScene extends Phaser.Scene {
       }
       this.zones = [];
       this.enemyShots.clear(true, true);
-    } else if (wasBoss) {
+    } else if (wasBoss && !this.ending) {
+      this.ending = true;
       this.scene.start('EndScene', { won: true });
     }
   }
 
   private hurtPlayer(amount: number): void {
-    if (this.time.now < this.invulnUntil) {
+    if (this.ending || this.time.now < this.invulnUntil) {
       return;
     }
     const run = getRun();
@@ -1039,7 +1043,19 @@ export class TowerScene extends Phaser.Scene {
     this.player.setTint(0xff6666);
     this.time.delayedCall(120, () => this.player.clearTint());
     if (run.hp <= 0) {
-      this.scene.start('EndScene', { won: false });
+      this.ending = true;
+      run.hp = 0;
+      this.hud.refresh();
+      this.player.setVisible(false);
+      this.gun.setVisible(false);
+      this.physics.pause();
+      this.scene.pause();
+      this.scene.launch('EndScene', {
+        won: false,
+        x: this.player.x,
+        y: this.player.y,
+        flip: this.player.flipX,
+      });
     }
   }
 
@@ -1083,7 +1099,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private climb(): void {
-    if (!this.cleared) {
+    if (this.ending || !this.cleared) {
       return;
     }
     this.cleared = false;

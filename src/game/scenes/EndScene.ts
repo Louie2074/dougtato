@@ -9,12 +9,87 @@ export class EndScene extends Phaser.Scene {
     super('EndScene');
   }
 
-  create(data: { won?: boolean }) {
+  create(data: { won?: boolean; x: number; y: number; flip: boolean }) {
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
+    if (data.won) {
+      this.results(true);
+      return;
+    }
+    const { x, y } = data;
+    const shade = this.add.rectangle(240, 135, 480, 270, 0x100919).setAlpha(0.25);
+    const hero = this.add.image(x, y, 'player').setScale(1.6).setFlipX(data.flip);
+    const landing = Phaser.Math.Clamp(y + 10, 24, 253);
+    this.tweens.add({ targets: shade, alpha: 0.92, duration: 1050 });
+    this.tweens.add({
+      targets: hero,
+      y: Math.max(12, y - 23),
+      angle: data.flip ? -30 : 30,
+      duration: 230,
+      ease: 'Quad.out',
+      onComplete: () => {
+        this.tweens.add({
+          targets: hero,
+          y: landing,
+          angle: data.flip ? -90 : 90,
+          duration: 240,
+          ease: 'Quad.in',
+          onComplete: () => {
+            hero.destroy();
+            for (let i = 0; i < 24; i++) {
+              const angle = (i * Math.PI) / 12;
+              const radius = 22 + (i % 4) * 9;
+              const bit = this.add.rectangle(x, landing, 3, 3, [0xff545d, 0xffcd70, 0xff9466][i % 3]);
+              this.tweens.add({
+                targets: bit,
+                x: x + radius * Math.cos(angle),
+                y: landing + radius * Math.sin(angle),
+                alpha: 0,
+                scale: 0.25,
+                duration: 550,
+                ease: 'Quad.out',
+              });
+            }
+            const heart = this.add.image(x, landing, 'hud-heart').setScale(2);
+            this.tweens.add({
+              targets: heart,
+              y: Math.max(10, landing - 50),
+              alpha: 0,
+              scale: 3,
+              duration: 700,
+              ease: 'Quad.out',
+            });
+          },
+        });
+      },
+    });
+    this.time.delayedCall(1190, () => {
+      this.scene.stop('TowerScene');
+      this.children.removeAll(true);
+      this.results(false);
+    });
+  }
+
+  private results(won: boolean) {
     skyline(this);
     const run = getRun();
-    label(this, 135, 64, data.won ? 'TOWER CLEARED' : 'RUN OVER', 22, gold).setFontStyle('bold');
+    if (!won) {
+      this.add.rectangle(240, 135, 480, 270, 0x170d27, 0.36);
+      this.add.image(135, 31, 'hud-heart').setScale(3);
+      for (const side of [-1, 1]) this.add.rectangle(135 + side * 50, 31, 54, 1, 0xff646e);
+    }
+    const title = label(
+      this,
+      135,
+      64,
+      won ? 'TOWER CLEARED' : 'GAME OVER',
+      won ? 22 : 30,
+      won ? gold : '#ff797e',
+    )
+      .setFontStyle('bold')
+      .setShadow(2, 3, '#54152c');
+    if (!won)
+      this.tweens.add({ targets: title, scale: { from: 0.8, to: 1 }, duration: 280, ease: 'Back.out' });
     label(this, 135, 99, `Floor ${run.floor}/60   /   ${run.gold} gold`, 11);
     button(
       this,
