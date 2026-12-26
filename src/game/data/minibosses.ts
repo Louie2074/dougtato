@@ -2,7 +2,7 @@
 export const minibosses = {
   10: {
     key: 'butcher', name: 'The Butcher', color: '#ff5349', shade: '#922936', light: '#ffab61',
-    hp: 150, cooldown: 2700,
+    hp: 200, cooldown: 2700,
     art: [
       '..k.......',
       '..kwk..kkk',
@@ -26,7 +26,7 @@ export const minibosses = {
   },
   20: {
     key: 'hive', name: 'Hive Mother', color: '#ffb324', shade: '#9b4e23', light: '#fff47a',
-    hp: 235, cooldown: 3100,
+    hp: 300, cooldown: 3100,
     art: [
       '.....kk..k',
       '......ckkl',
@@ -49,7 +49,7 @@ export const minibosses = {
   },
   30: {
     key: 'warden', name: 'The Warden', color: '#49caff', shade: '#36519b', light: '#9ffaff',
-    hp: 310, cooldown: 610,
+    hp: 400, cooldown: 610,
     art: [
       '....kk...k',
       '....klk.kc',
@@ -73,7 +73,7 @@ export const minibosses = {
   },
   40: {
     key: 'plague', name: 'Plague King', color: '#91ec50', shade: '#356142', light: '#ddff7d',
-    hp: 385, cooldown: 1800,
+    hp: 500, cooldown: 1800,
     art: [
       '.....k...k',
       '.....kl.kl',
@@ -97,7 +97,7 @@ export const minibosses = {
   },
   50: {
     key: 'void', name: 'Void Walker', color: '#ce76ff', shade: '#592886', light: '#ffacf9',
-    hp: 480, cooldown: 2400,
+    hp: 600, cooldown: 2400,
     art: [
       '.........l',
       '..c.....lc',
