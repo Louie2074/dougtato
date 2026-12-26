@@ -53,7 +53,9 @@ export class CoopRoom extends Room {
       const player = this.players.get(client.sessionId);
       if (this.phase !== 'playing' || !player?.connected || action?.revision !== this.revision ||
           (action.slot !== 0 && action.slot !== 1) || !Number.isFinite(action.aim)) return;
-      this.combat?.cast(player, action.slot, action.aim % (2 * Math.PI));
+      const target = action.target && Number.isFinite(action.target.x) && Number.isFinite(action.target.y)
+        ? { x: action.target.x, y: action.target.y } : undefined;
+      this.combat?.cast(player, action.slot, action.aim % (2 * Math.PI), target);
     });
     this.onMessage('shop', (client, message) => {
       const player = this.players.get(client.sessionId);
@@ -88,7 +90,7 @@ export class CoopRoom extends Room {
     const name = ['P1', 'P2', 'P3', 'P4'].find(slot => !slots.has(slot))!;
     this.players.set(client.sessionId, {
       name, run: createRun(), x: 240, y: 135, aim: 0, connected: true, ready: false, shopRevision: 0,
-      nextFire: 0, cooldown: [0, 0], invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0,
+      nextFire: 0, cooldown: [0, 0], dash: undefined, invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0,
     });
     this.publish();
   }
@@ -165,7 +167,7 @@ export class CoopRoom extends Room {
       if (player.run.hp === 0) player.run.hp = player.run.maxHp;
       player.run.floor = floor;
       Object.assign(player, { x: 216 + 16 * i++, y: 135, input: undefined, nextFire: 280,
-        cooldown: [0, 0], invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0, shop: undefined });
+        cooldown: [0, 0], dash: undefined, invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0, shop: undefined });
     }
     this.combat = new Combat(floor, () => [...this.players.values()]);
     this.publish();
@@ -216,12 +218,17 @@ export class CoopRoom extends Room {
   }
 
   private snapshot(): CampaignState {
-    const boss = this.combat?.boss;
+    const combat = this.combat;
+    const boss = combat?.boss;
     return {
       phase: this.phase, host: this.host, floor: this.floor, revision: this.revision, theme: this.theme,
       players: Object.fromEntries([...this.players].map(([id, p]) => [id, {
         x: p.x, y: p.y, name: p.name, hero: p.run.hero, hp: p.run.hp, maxHp: p.run.maxHp,
         aim: p.aim, down: p.run.hp <= 0,
+        loadout: combat && {
+          gold: p.run.gold, modifiers: p.run.modifiers, items: p.run.items, equipped: p.run.equipped,
+          cooldowns: p.cooldown.map(readyAt => Math.max(0, readyAt - combat.time)),
+        },
       }])),
       entities: this.combat?.entities() ?? [],
       boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,

@@ -12,7 +12,9 @@ export type EntityView = Position & {
   radius?: number;
   alpha?: number;
 };
-export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number };
+export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  loadout?: Pick<RunState, 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
+};
 export type CampaignState = {
   phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won' | 'closed';
   host: string;

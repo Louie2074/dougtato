@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
 import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from '../data/enemies';
-import { abilities, type Ability, itemCount } from '../data/gear';
+import { abilities, type Ability } from '../data/gear';
 import { finalBoss, minibosses, minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
+import { drawArena } from '../ui/arena';
 import { randomMap } from '../data/maps';
 import { rollStock, type Stock } from '../data/stock';
 import { heroes, damageFactor, getRun, gunStats, healPlayer, stacks } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
-import { createHud, type HudPanel } from '../ui/hud';
+import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
 import { drawShop } from '../ui/shop';
 
 const powers = Object.values(minibosses);
@@ -33,7 +34,7 @@ type BulletSprite = Phaser.Physics.Arcade.Sprite & {
 };
 
 export class TowerScene extends Phaser.Scene {
-  private itemLabel!: Phaser.GameObjects.Text;
+  private loadout!: ReturnType<typeof createLoadoutHud>;
   private player!: Phaser.Physics.Arcade.Sprite;
   private gun!: Phaser.GameObjects.Image;
   private trails!: Phaser.GameObjects.Graphics;
@@ -52,7 +53,6 @@ export class TowerScene extends Phaser.Scene {
   private guard = 0;
   private dashing = false;
   private regen = 0;
-  private abilityText!: Phaser.GameObjects.Text;
   private ending = false;
   private invulnUntil = 0;
 
@@ -60,8 +60,7 @@ export class TowerScene extends Phaser.Scene {
   private shopOffers!: Stock;
   private boss?: EnemySprite;
   private mini?: ReturnType<typeof minibossAt>;
-  private bossBars: Phaser.GameObjects.Rectangle[] = [];
-  private bossTitle?: Phaser.GameObjects.Text;
+  private bossHud?: ReturnType<typeof createBossHud>;
   private attackIndex = 0;
   private stingerTime = 0;
   private charge?: { angle: number; start: number };
@@ -83,8 +82,7 @@ export class TowerScene extends Phaser.Scene {
     this.mini = kind === 'miniboss' ? minibossAt(run.floor) : undefined;
     this.charge = undefined;
     this.zones = [];
-    this.bossBars = [];
-    this.bossTitle = undefined;
+    this.bossHud = undefined;
     this.attackIndex = 0;
     this.stingerTime = this.time.now + 900;
     this.ending = false;
@@ -96,7 +94,7 @@ export class TowerScene extends Phaser.Scene {
     this.boss = undefined;
     this.stairs = undefined;
     this.shopUi = undefined;
-    this.drawArena();
+    drawArena(this, randomMap(), !!this.mini || kind === 'boss');
     this.hud = createHud(this);
 
     bindPause(this);
@@ -134,24 +132,8 @@ export class TowerScene extends Phaser.Scene {
     this.sprint = this.guard = this.regen = 0;
     this.dashing = false;
     this.abilityKeys = ['Q', 'E'].map((key) => this.input.keyboard!.addKey(key));
-    this.abilityText = this.add
-      .text(5, 252, '', {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: '#e3c4ff',
-        backgroundColor: '#19152b',
-        padding: { x: 4, y: 2 },
-      })
-      .setDepth(41);
-    this.itemLabel = this.add
-      .text(5, 237, 'ITEMS  x' + itemCount(run.items), {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: '#78e4b4',
-        backgroundColor: '#19152b',
-        padding: { x: 4, y: 2 },
-      })
-      .setDepth(41);
+    this.loadout = createLoadoutHud(this);
+    this.loadout.refresh(run, this.cooldowns);
     this.trails = this.add.graphics().setDepth(6);
     if (!this.anims.exists('boom')) {
       this.anims.create({
@@ -230,30 +212,6 @@ export class TowerScene extends Phaser.Scene {
     this.refreshHud();
   }
 
-  private drawArena(): void {
-    const theme = randomMap();
-    const { width, height } = this.scale;
-    for (let y = 0; y < height; y += 16) {
-      for (let x = 0; x < width; x += 16) {
-        this.add.image(x, y, theme.tile).setOrigin(0).setTint(theme.tint);
-      }
-    }
-    for (let i = 0; i < 10; i += 1) {
-      const edge = i % 2 === 0;
-      const x = edge ? Phaser.Math.Between(8, 40) : Phaser.Math.Between(width - 40, width - 8);
-      const y = Phaser.Math.Between(24, height - 16);
-      this.add.image(x, y, theme.prop).setDepth(1);
-    }
-    this.add
-      .text(width - 8, this.mini || floorKind(getRun().floor) === 'boss' ? height - 15 : 5, theme.name, {
-        fontFamily: 'monospace',
-        fontSize: '8px',
-        color: '#f4f0e6',
-      })
-      .setOrigin(1, 0)
-      .setDepth(40);
-  }
-
   private openShopFloor(): void {
     const run = getRun();
     run.hp = Math.min(run.maxHp, run.hp + 25);
@@ -268,8 +226,8 @@ export class TowerScene extends Phaser.Scene {
       this,
       run.floor,
       this.shopOffers,
-      () => {
-        this.shopOffers = rollStock(run, this.shopOffers.refreshes + 1);
+      stock => {
+        this.shopOffers = stock;
         this.openShopOffers();
       },
       () => this.openShopOffers(),
@@ -363,28 +321,7 @@ export class TowerScene extends Phaser.Scene {
       gold: mini ? 30 + floor : 80,
       scale: mini ? 1.8 : 1.6,
     };
-    this.add.rectangle(364, 18, 224, 28, 0x171328, 0.96).setDepth(39);
-    this.bossTitle = this.add
-      .text(364, 12, '', {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: mini?.color ?? finalBoss.color,
-      })
-      .setOrigin(0.5)
-      .setDepth(40);
-    this.add.rectangle(364, 24, 210, 6, 0x43354c).setDepth(39);
-    const segments = mini ? [mini] : [...powers].reverse();
-    let left = 259;
-    for (const part of segments) {
-      const width = (210 * part.hp) / boss.hp;
-      this.bossBars.push(
-        this.add
-          .rectangle(left, 24, width, 6, parseInt(part.color.slice(1), 16))
-          .setOrigin(0, 0.5)
-          .setDepth(40),
-      );
-      left += width;
-    }
+    this.bossHud = createBossHud(this, floor);
     boss.frozenUntil = 0;
     boss.poisonRemainingMs = 0;
     boss.nextShot = 0;
@@ -412,26 +349,17 @@ export class TowerScene extends Phaser.Scene {
       healPlayer(stacks('bandage'));
       this.regen -= 4000;
     }
-    const slots = getRun().equipped.map((id, i) => {
+    getRun().equipped.forEach((id, i) => {
       this.cooldowns[i] = Math.max(0, this.cooldowns[i] - delta);
       const pressed = Phaser.Input.Keyboard.JustDown(this.abilityKeys[i]);
-      const key = i === 0 ? 'Q' : 'E';
-      if (!id) return key + '  -';
-      if (pressed && !this.cooldowns[i] && this.cast(id)) {
+      if (id && pressed && !this.cooldowns[i] && this.cast(id)) {
         this.cooldowns[i] = (abilities[id][2] * 1000) / (1 + stacks('clock') * 0.1);
 
         playSfx(this, 'nova', 0.24);
       }
-      return (
-        key +
-        ' ' +
-        abilities[id][0] +
-        ' ' +
-        (this.cooldowns[i] ? Math.ceil(this.cooldowns[i] / 1000) + 's' : 'OK')
-      );
     });
     this.gun.setTint(this.guard ? 0x98baff : this.sprint ? 0x78e4b4 : 0xffffff);
-    this.abilityText.setText('ABILITIES   ' + slots.join('   /   '));
+    this.loadout.refresh(getRun(), this.cooldowns);
   }
 
   private cast(id: Ability): boolean {
@@ -1112,7 +1040,7 @@ export class TowerScene extends Phaser.Scene {
     this.time.delayedCall(120, () => this.player.setTint(heroes[getRun().hero].tint));
     if (run.hp <= 0 && stacks('feather')) {
       run.items.feather = stacks('feather') - 1;
-      this.itemLabel.setText('ITEMS  x' + itemCount(run.items));
+      this.loadout.refresh(run, this.cooldowns);
       run.hp = Math.ceil(run.maxHp / 2);
       this.invulnUntil = this.time.now + 2000;
       this.flash(this.player.x, this.player.y, 40, 0xffcd60, 700);
@@ -1201,16 +1129,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    if (this.bossTitle && this.boss) {
-      const hp = Math.max(0, Math.ceil(this.boss.hp));
-      const max = this.boss.def.hp;
-      this.bossTitle.setText(`${this.mini?.name ?? finalBoss.name}   ${hp}/${max}`);
-      let remaining = (210 * hp) / max;
-      for (const bar of this.bossBars) {
-        bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);
-        remaining -= bar.width;
-      }
-    }
+    if (this.boss) this.bossHud?.refresh(this.boss.hp);
     this.hud.refresh();
   }
 }
