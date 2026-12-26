@@ -2,6 +2,8 @@
 
 A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your pistol in the bazaar and on shop floors, and fight the boss at the top.
 
+Online co-op lets up to four players join a room by code and clear a shared floor. The room server runs with the frontend in the same Fly app. A server restart ends active rooms.
+
 Move with WASD and shoot toward the mouse.
 
 ## Requirements
@@ -14,6 +16,7 @@ Move with WASD and shoot toward the mouse.
 ```bash
 npm install
 npm run dev
+npm run dev:server
 ```
 
 Then open the local URL Vite prints.
@@ -24,7 +27,8 @@ Then open the local URL Vite prints.
 | --- | --- |
 | `npm run dev` | Start the development server |
 | `npm run typecheck` | Run the TypeScript checker |
-| `npm run build` | Typecheck and create a production build in `dist` |
+| `npm run dev:server` | Start the local Colyseus co-op server on port 8080 |
+| `npm run build` | Typecheck and create a production build in `frontend/dist` |
 | `npm run preview` | Preview the production build |
 
 Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Start from an up-to-date `origin/main`, open pull requests from a git worktree with Conventional Commits, keep each change as small as the feature allows, and auto-merge the pull request after it is made. Any collaborator can merge to `main` with no review required. After the merge, delete the branch on the remote and locally.

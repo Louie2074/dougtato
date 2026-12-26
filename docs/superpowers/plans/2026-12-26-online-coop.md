@@ -1,5 +1,7 @@
 # Online Co-op Implementation Plan
 
+> **Implementation status:** The first co-op slice is deployed at `fly-io-setup.fly.dev` in PR #32. Source now lives in `frontend/` and `backend/`. It uses Colyseus 0.17 with a same-origin HTTPS/WebSocket server. Verification passed for four clients, fifth-seat rejection, shared floor clear, health, and the existing Single Player bazaar flow. Not yet implemented from the original design: 15-second reconnect seat reservation, next-floor respawn (the prototype ends after floor one), a dedicated result return button cleanup, and formal automated tests. The branch and deployed behavior are the source of truth for the current slice.
+
 > **For agentic workers:** Use superpowers:executing-plans for the Luna implementation handoff. Follow AGENTS.md and CONTRIBUTING.md. The checkboxes are ordered by dependency.
 
 **Goal.** Let two to four players join by lobby code and clear one shared combat floor on Fly. Keep the current single player run playable.
@@ -30,7 +32,7 @@ Use the built-in Colyseus room ID as the invite code. The current default is nin
 
 ## 1. Room server and lobby
 
-**Files.** Add `server/index.ts`, `server/CoopRoom.ts`, and `server/coopState.ts`. Add `src/game/scenes/CoopLobbyScene.ts` and `src/game/coop/client.ts`. Update `src/game/scenes/MenuScene.ts`, `src/game/main.ts`, `package.json`, and the lockfile.
+**Files.** `backend/index.ts` and `backend/coopRoom.ts`. `frontend/src/game/scenes/CoopLobbyScene.ts`, `frontend/src/game/coop.ts`, `frontend/src/game/scenes/MenuScene.ts`, and `frontend/src/game/main.ts`.
 
 - [ ] Register a `coop` room. Browser functions `createLobby()` and `joinLobby(code)` return the connected SDK room from `create('coop')` or `joinById(code.trim())`. Use local server configuration for Vite development and the page origin in production. Include the Colyseus matchmaking HTTP endpoints and WebSocket transport on the same server.
 - [ ] Set `maxClients = 4`. Synchronize phase (`lobby | playing | cleared | defeated`), host ID, and player entries keyed by server-assigned session ID. Each entry includes its slot and connection status. Limit lobby joins to the lobby phase with room locking at start and a server phase check at admission to cover in-flight reservations. Reserve reconnect seats during a short grace period.
@@ -40,7 +42,7 @@ Use the built-in Colyseus room ID as the invite code. The current default is nin
 
 ## 2. Run one authoritative combat floor
 
-**Files.** Add `server/coopCombat.ts` and `src/game/scenes/CoopArenaScene.ts`. Extend the room and state files. Read `TowerScene.ts`, `run.ts`, `data/enemies.ts`, `data/maps.ts`, and the art and audio helpers for existing controls, defaults, and assets. Read the repo's Phaser 4 core and relevant scene/input skills before writing Phaser code.
+**Files.** `backend/coopRoom.ts` and `frontend/src/game/scenes/CoopArenaScene.ts`. The prototype currently keeps combat stepping in the room class and renders server snapshots in Phaser. It uses a starter pistol and a finite floor-one wave. Future expansion can extract the simulation and add tower progression.
 
 - [ ] Define the input message as `{ moveX: number; moveY: number; aim: number; fire: boolean }`. Send current input at up to 20 Hz from the arena. Validate shape, finite coordinates and angle, ranges, sender state, and per-client rate on the server. Normalize diagonal speed, expire stale input after 250 ms, and clear input immediately on drop or scene blur where possible. Derive identities from the sending connection.
 - [ ] Implement `startFloor(state, floorNumber)` and `stepCombat(state, dtMs)` in the headless combat module. Initialize positions, starter HP and cooldowns, clear old bullets, and generate the wave. Reuse data-only enemy/map definitions and starter values. Use a fixed step around 30 Hz and state patches around 20 Hz as initial settings. Move enemies toward the nearest living player, clamp players to the arena, advance bullets, resolve hits and contact damage, and trigger the terminal outcome once. Use bounded circle collision and test for tunneling at starter bullet speed before reaching for a physics library. Keep Phaser and browser globals out of the server.
@@ -50,7 +52,7 @@ Use the built-in Colyseus room ID as the invite code. The current default is nin
 
 ## 3. Build and deploy to Fly
 
-**Files.** Add or replace `Dockerfile`, `.dockerignore`, and `fly.toml` in the implementation worktree. Update package scripts for local server development and production build/start. The earlier `.worktrees/fly-io-setup` checkout contains generated Fly files outside main. Use them for reference. Its Dockerfile serves raw source and needs replacing.
+**Files.** `Dockerfile`, `.dockerignore`, `fly.toml`, `package.json`, and `README.md`.
 
 - [ ] Build `dist/` with Vite and compile the server TypeScript for Node. Package compiled server code, production dependencies, and `dist/` in the runtime image. Serve only the built client assets and expose a simple `GET /healthz` that returns 200. Include a Docker ignore file for repository metadata, worktrees, local dependencies, and env files.
 - [ ] Use the existing `fly-io-setup` app and `iad` region. Bind `0.0.0.0:8080`, enable HTTPS, and point the HTTP health check at `/healthz`. Use a single Machine because room state is in process. The initial launch created two Machines, so check the live count and scale to one as part of the deploy. Keep that Machine running for the prototype to preserve reconnect windows during quiet periods. This incurs ongoing Machine usage.
