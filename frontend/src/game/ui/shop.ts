@@ -1,3 +1,4 @@
+import type { ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
 import { preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
@@ -20,8 +21,9 @@ export function drawShop(
   onRefresh: () => void,
   onRedraw: () => void,
   leave: () => void,
+  online?: { run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
 ) {
-  const run = getRun();
+  const run = online?.run ?? getRun();
   const offers = stock.offers;
   const root = scene.add.container(0, 0).setDepth(50);
   root.add([
@@ -51,8 +53,10 @@ export function drawShop(
     onRedraw();
   }
   function buy(offer: Offer) {
+    const index = offers.indexOf(offer);
     if (stock.sold.has(offer) || run.gold < offer.cost) return;
     if (offer.kind === 'item') {
+      if (online) return online.send({ type: 'buy', index });
       if (!spendGold(offer.cost)) return;
       run.items[offer.id] = (run.items[offer.id] ?? 0) + 1;
       refreshMaxHp();
@@ -78,6 +82,7 @@ export function drawShop(
             150,
             (i ? 'E' : 'Q') + '  /  ' + (id ? abilities[id][0] : 'Empty'),
             () => {
+              if (online) return online.send({ type: 'buy', index, slot: i });
               if (run.abilities.includes(offer.id) || !spendGold(offer.cost)) return;
               run.abilities.push(offer.id);
               run.equipped[i] = offer.id;
@@ -90,6 +95,7 @@ export function drawShop(
       return;
     }
     if (run.modifiers.length < MAX_MODIFIERS) {
+      if (online) return online.send({ type: 'buy', index });
       if (buyModifier(offer.id, undefined, stock.reward)) finish(offer);
       return;
     }
@@ -104,6 +110,7 @@ export function drawShop(
     run.modifiers.forEach((id, i) =>
       picker.add(
         button(scene, 181 + (i % 2) * 118, 106 + Math.floor(i / 2) * 31, 110, MODIFIER_BY_ID[id].name, () => {
+          if (online) return online.send({ type: 'buy', index, slot: i });
           if (buyModifier(offer.id, i, stock.reward)) finish(offer);
         }),
       ),
@@ -112,6 +119,7 @@ export function drawShop(
   }
 
   offers.forEach((offer, i) => {
+    if (!offer) return;
     const x = stock.reward ? 100 + i * 140 : 69 + i * 114;
     const color = tiers[offer.tier];
 
@@ -123,7 +131,7 @@ export function drawShop(
       offer.kind === 'ability'
         ? offer.seconds + 's cooldown'
         : offer.kind === 'item'
-          ? preview(offer.id)
+          ? preview(offer.id, run)
           : '';
     root.add([
       bg,
@@ -160,6 +168,7 @@ export function drawShop(
         .rectangle(x + 25, 147, 46, 18, locked ? 0xffcf62 : 0x403759)
         .setInteractive({ useHandCursor: true })
         .on('pointerup', () => {
+          if (online) return online.send({ type: 'lock', index: i });
           run.locks[i] = locked ? null : offer;
           onRedraw();
         });
@@ -207,7 +216,7 @@ export function drawShop(
       209,
       170,
       'Equip abilities  ' + run.abilities.length,
-      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp),
+      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp, online?.send),
       false,
       run.abilities.length > 0,
       gearColors[2],
@@ -235,6 +244,7 @@ export function drawShop(
             110,
             'Sell',
             () => {
+              if (online) return online.send({ type: 'sell', index: i });
               run.modifiers.splice(i, 1);
               run.gold += price;
               onRedraw();
@@ -253,6 +263,7 @@ export function drawShop(
       124,
       'Reroll ' + stock.refreshCost + 'g',
       () => {
+        if (online) return online.send({ type: 'reroll' });
         if (spendGold(stock.refreshCost)) onRefresh();
       },
       false,
@@ -265,6 +276,7 @@ export function drawShop(
       136,
       run.hp >= run.maxHp ? 'Full health' : 'Heal +20  15g',
       () => {
+        if (online) return online.send({ type: 'heal' });
         if (run.hp < run.maxHp && spendGold(cost)) {
           healPlayer(20);
           onRedraw();

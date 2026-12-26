@@ -14,7 +14,7 @@ function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, 
   while (result.length < Math.min(count, ids.length)) {
     const available = pools.filter((p) => p.ids.length);
     let roll = Math.random() * available.reduce((sum, p) => sum + p.weight, 0);
-    const pool = available.find((p) => (roll -= p.weight) < 0)!;
+    const pool = available.find((p) => (roll -= p.weight) < 0) ?? available[0];
     result.push(...pool.ids.splice(Math.floor(Math.random() * pool.ids.length), 1));
   }
   return result;

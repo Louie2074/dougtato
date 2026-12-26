@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { ShopAction } from '../data/shopActions';
 import { abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
 import { type RunState } from '../run';
 import { button, gold, label, muted } from './style';
@@ -11,6 +12,7 @@ export function gearPanel(
   free: boolean,
   back: () => void,
   changed: () => void,
+  send?: (action: ShopAction) => void,
 ) {
   const panel = scene.add.container(0, 0);
   parent.add(panel);
@@ -126,6 +128,7 @@ export function gearPanel(
             208,
             (active === id ? 'Unequip ' : 'Equip ') + key,
             () => {
+              if (send) return send({ type: 'equip', id, slot: i });
               if (!owned) {
                 run.abilities.push(id);
               }

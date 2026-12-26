@@ -2,7 +2,7 @@
 
 A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your pistol in the bazaar and on shop floors, and fight the boss at the top.
 
-Online co-op lets up to four players join a room by code and clear a shared floor. The room server runs with the frontend in the same Fly app. A server restart ends active rooms.
+Online co-op supports two to four players from the bazaar through the floor 60 boss. Create a lobby, copy the code for your friends, and pick a character. Everyone shops with their own gold and loadout. The team advances when everyone connected is ready at a shop or a living teammate takes the stairs after combat. Fly runs the shared game. A brief disconnect reserves your seat for 30 seconds. If the host leaves or misses that window, the run ends. A server restart clears active rooms.
 
 Move with WASD and shoot toward the mouse.
 
@@ -26,6 +26,7 @@ Then open the local URL Vite prints.
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Start the development server |
+| `npm test` | Run the server campaign integration check |
 | `npm run typecheck` | Run the TypeScript checker |
 | `npm run dev:server` | Start the local Colyseus co-op server on port 8080 |
 | `npm run build` | Typecheck and create a production build in `frontend/dist` |

@@ -1,11 +1,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 
-export type CoopState = {
-  phase: 'lobby' | 'playing' | 'cleared' | 'defeated';
-  host: string;
-  players: Record<string, { x: number; y: number; hp: number; down: boolean; name: string }>;
-  enemies: { x: number; y: number; hp: number }[];
-};
+import type { CampaignState as CoopState } from './campaign';
+export type { CampaignState as CoopState } from './campaign';
 
 const defaultServer = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
   ? 'http://localhost:8080'
