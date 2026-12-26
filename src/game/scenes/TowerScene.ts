@@ -476,6 +476,7 @@ export class TowerScene extends Phaser.Scene {
     if (!enemy.active) {
       return;
     }
+    enemy.setActive(false);
     const run = getRun();
     const stats = gunStats();
     run.gold += enemy.def.gold;
@@ -483,7 +484,7 @@ export class TowerScene extends Phaser.Scene {
       run.hp = Math.min(run.maxHp, run.hp + 3);
     }
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
-      this.splash(enemy.x, enemy.y, 24, enemy.def.id === 'bomber' ? 12 : 6);
+      this.splash(enemy.x, enemy.y, 24, enemy.def.id === 'bomber' ? 12 : 6, enemy);
       if (Phaser.Math.Distance.Between(enemy.x, enemy.y, this.player.x, this.player.y) < 24) {
         this.hurtPlayer(enemy.def.id === 'bomber' ? 12 : 6);
       }
