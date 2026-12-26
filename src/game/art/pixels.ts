@@ -656,4 +656,37 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     'n.............',
     'n.............',
   ]);
+
+  paint(scene, 'hud-heart', [
+    '.kk..kk.',
+    'kRRkkRRk',
+    'kRRRRRRk',
+    'kRRRRRRk',
+    '.kRRRRk.',
+    '..kRRk..',
+    '...kk...',
+    '........',
+  ]);
+
+  paint(scene, 'hud-coin', [
+    '..kkkk..',
+    '.kyyyyk.',
+    'kyoyyoyk',
+    'kyyyyyyk',
+    'kyoyyoyk',
+    '.kyyyyk.',
+    '..kkkk..',
+    '........',
+  ]);
+
+  paint(scene, 'hud-floor', [
+    'kkkkkkkk',
+    'kBBkkBBk',
+    'kBBkkBBk',
+    'kkkkkkkk',
+    'kBBkkBBk',
+    'kBBkkBBk',
+    'kkkkkkkk',
+    '........',
+  ]);
 }

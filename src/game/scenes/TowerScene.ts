@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from '../data/enemies';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
-import { MODIFIER_BY_ID, rollShop, type Modifier } from '../data/modifiers';
+import { rollShop, type Modifier } from '../data/modifiers';
 import { getRun, gunStats } from '../run';
+import { createHud, type HudPanel } from '../ui/hud';
 import { drawShop } from '../ui/shop';
 
 type EnemySprite = Phaser.Physics.Arcade.Sprite & {
@@ -34,8 +35,7 @@ export class TowerScene extends Phaser.Scene {
   private bullets!: Phaser.Physics.Arcade.Group;
   private enemyShots!: Phaser.Physics.Arcade.Group;
   private stairs?: Phaser.Physics.Arcade.Image;
-  private health!: Phaser.GameObjects.Rectangle;
-  private hud!: Phaser.GameObjects.Text;
+  private hud!: HudPanel;
   private pending = 0;
   private lastFire = 0;
   private invulnUntil = 0;
@@ -58,13 +58,7 @@ export class TowerScene extends Phaser.Scene {
     this.stairs = undefined;
     this.shopUi = undefined;
     this.drawArena();
-    this.add.rectangle(240, 10, 480, 20, 0x151226, 0.88).setDepth(38);
-    this.add.rectangle(46, 10, 76, 6, 0x553449).setDepth(39);
-    this.health = this.add.rectangle(8, 10, 76, 6, 0xff746e).setOrigin(0, 0.5).setDepth(39);
-    this.hud = this.add
-      .text(90, 5, '', { fontFamily: 'monospace', fontSize: '8px', color: '#f4f0e6' })
-      .setDepth(40)
-      .setScrollFactor(0);
+    this.hud = createHud(this);
 
     if (kind === 'shop') {
       this.openShopFloor();
@@ -72,17 +66,6 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
 
-    const mods = run.modifiers
-      .map((id) => {
-        const mod = MODIFIER_BY_ID[id];
-        return mod.name;
-      })
-      .join(', ');
-    if (mods) {
-      this.add.text(240, 261, mods, {
-        fontFamily: 'monospace', fontSize: '8px', color: '#fff3d5', backgroundColor: '#151226',
-      }).setOrigin(0.5).setDepth(40);
-    }
     this.spawnPlayer();
     this.trails = this.add.graphics().setDepth(6);
     if (!this.anims.exists('boom')) {
@@ -125,9 +108,9 @@ export class TowerScene extends Phaser.Scene {
       stats.explode && stats.blackhole && 'Implosion',
     ].filter(Boolean);
     if (combos.length) {
-      this.add.text(6, 22, 'Combos: ' + combos.join(' + '), {
+      this.add.text(6, this.hud.bottom + 4, 'Combos: ' + combos.join(' + '), {
         fontFamily: 'monospace', fontSize: '8px', color: '#ffdb70',
-      }).setDepth(40);
+      }).setDepth(40).setScrollFactor(0);
     }
     this.wasd = this.input.keyboard!.addKeys('W,A,S,D') as Record<
       'W' | 'A' | 'S' | 'D',
@@ -769,11 +752,6 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    const run = getRun();
-    this.health.displayWidth = 76 * Math.max(0, run.hp) / run.maxHp;
-    this.hud.setText(
-      `${Math.max(0, Math.ceil(run.hp))}/${run.maxHp}   Gold ${run.gold}   Floor ${run.floor}/60`,
-    );
-    this.hud.setColor('#f4f0e6');
+    this.hud.refresh();
   }
 }
