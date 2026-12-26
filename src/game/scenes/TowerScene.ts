@@ -10,7 +10,7 @@ type EnemySprite = Phaser.Physics.Arcade.Sprite & {
   def: EnemyDef | { id: 'boss'; hp: number; speed: number; damage: number; gold: number; scale: number };
   hp: number;
   frozenUntil: number;
-  poisonUntil: number;
+  poisonRemainingMs: number;
   nextShot: number;
   nextSpecial: number;
 };
@@ -91,7 +91,7 @@ export class TowerScene extends Phaser.Scene {
     this.refreshHud();
   }
 
-  update(time: number): void {
+  update(time: number, delta: number): void {
     const run = getRun();
     if (floorKind(run.floor) === 'shop' || !this.player?.active) {
       this.refreshHud();
@@ -100,7 +100,7 @@ export class TowerScene extends Phaser.Scene {
 
     this.movePlayer();
     this.aimAndFire(time);
-    this.updateEnemies(time);
+    this.updateEnemies(time, delta);
     this.updateBullets(time);
     this.updateNova(time);
     this.checkClear();
@@ -199,7 +199,7 @@ export class TowerScene extends Phaser.Scene {
     enemy.def = def;
     enemy.hp = scaledHp(def.hp, floor);
     enemy.frozenUntil = 0;
-    enemy.poisonUntil = 0;
+    enemy.poisonRemainingMs = 0;
     enemy.nextShot = 0;
     enemy.nextSpecial = 0;
     enemy.setScale(def.scale * 1.45).setDepth(8);
@@ -214,7 +214,7 @@ export class TowerScene extends Phaser.Scene {
     boss.def = { id: 'boss', hp: 420, speed: 22, damage: 18, gold: 80, scale: 1.4 };
     boss.hp = 420 + floor * 4;
     boss.frozenUntil = 0;
-    boss.poisonUntil = 0;
+    boss.poisonRemainingMs = 0;
     boss.nextShot = 0;
     boss.nextSpecial = 0;
     boss.setScale(1.4).setDepth(9).setCollideWorldBounds(true);
@@ -310,14 +310,16 @@ export class TowerScene extends Phaser.Scene {
     }
   }
 
-  private updateEnemies(time: number): void {
+  private updateEnemies(time: number, delta: number): void {
     for (const child of this.enemies.getChildren()) {
       const enemy = child as EnemySprite;
       if (!enemy.active) {
         continue;
       }
-      if (enemy.poisonUntil > time) {
-        enemy.hp -= 0.04;
+      if (enemy.poisonRemainingMs > 0) {
+        const elapsed = Math.min(delta, enemy.poisonRemainingMs);
+        enemy.poisonRemainingMs -= elapsed;
+        enemy.hp -= 2.4 * (elapsed / 1000);
         if (enemy.hp <= 0) {
           this.killEnemy(enemy);
           continue;
@@ -420,7 +422,7 @@ export class TowerScene extends Phaser.Scene {
     }
     enemy.hp -= damage;
     if (stats.poison) {
-      enemy.poisonUntil = this.time.now + 2500;
+      enemy.poisonRemainingMs = 2500;
     }
     if (stats.freeze) {
       enemy.frozenUntil = this.time.now + 1500;
@@ -458,7 +460,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private splash(x: number, y: number, radius: number, damage: number, skip?: EnemySprite): void {
-    for (const child of this.enemies.getChildren()) {
+    for (const child of [...this.enemies.getChildren()]) {
       const enemy = child as EnemySprite;
       if (!enemy.active || enemy === skip) {
         continue;
@@ -476,6 +478,7 @@ export class TowerScene extends Phaser.Scene {
     if (!enemy.active) {
       return;
     }
+    enemy.setActive(false); // Chain explosions must not kill this enemy again.
     const run = getRun();
     const stats = gunStats();
     run.gold += enemy.def.gold;
