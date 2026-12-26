@@ -5,7 +5,7 @@ import { finalBoss, minibosses, minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollStock, type Stock } from '../data/stock';
-import { getRun, gunStats, godBoots, healPlayer, stacks } from '../run';
+import { getRun, gunStats, healPlayer, stacks } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
 import { createHud, type HudPanel } from '../ui/hud';
@@ -46,11 +46,13 @@ export class TowerScene extends Phaser.Scene {
   private lastFire = 0;
   private abilityKeys: Phaser.Input.Keyboard.Key[] = [];
   private cooldowns = [0, 0];
-  private rush = 0;
+  private sprint = 0;
+  private guard = 0;
+  private dashing = false;
   private regen = 0;
   private abilityText!: Phaser.GameObjects.Text;
   private invulnUntil = 0;
-  private nextNova = 0;
+
   private shopUi?: Phaser.GameObjects.Container;
   private shopOffers!: Stock;
   private boss?: EnemySprite;
@@ -84,7 +86,7 @@ export class TowerScene extends Phaser.Scene {
     this.stingerTime = this.time.now + 900;
     this.invulnUntil = 0;
     this.lastFire = 0;
-    this.nextNova = 0;
+
     this.pending = 0;
     this.cleared = false;
     this.boss = undefined;
@@ -107,7 +109,8 @@ export class TowerScene extends Phaser.Scene {
 
     this.spawnPlayer();
     this.cooldowns = [0, 0];
-    this.rush = this.regen = 0;
+    this.sprint = this.guard = this.regen = 0;
+    this.dashing = false;
     this.abilityKeys = ['Q', 'E'].map((key) => this.input.keyboard!.addKey(key));
     this.abilityText = this.add
       .text(5, 252, '', {
@@ -158,43 +161,9 @@ export class TowerScene extends Phaser.Scene {
           return;
         }
         playSfx(this, 'bounce', 0.22);
-        if (!stats.split || this.bullets.getLength() >= 64) {
-          return;
-        }
-        const angle = body.velocity.angle();
-        const turn = 0.32;
-        const inward = (a: number) =>
-          (!body.blocked.left || Math.cos(a) > 0) &&
-          (!body.blocked.right || Math.cos(a) < 0) &&
-          (!body.blocked.up || Math.sin(a) > 0) &&
-          (!body.blocked.down || Math.sin(a) < 0);
-        this.fireBullet(
-          angle + (inward(angle + turn) ? turn : -turn),
-          body.center.x,
-          body.center.y,
-          bullet.born,
-        );
       });
     }
-    const combos = [
-      stats.bounce && stats.split && 'Ricochet',
-      stats.homing && stats.split && 'Swarm',
-      stats.freeze && stats.pierce > 1 && 'Shatter',
-      stats.chain && stats.poison && 'Contagion',
-      stats.explode && stats.poison && 'Toxic Cloud',
-      stats.explode && stats.blackhole && 'Implosion',
-      godBoots() && 'God Boots',
-    ].filter(Boolean);
-    if (combos.length) {
-      this.add
-        .text(6, this.hud.bottom + 4, 'Combos: ' + combos.join(' + '), {
-          fontFamily: 'monospace',
-          fontSize: '8px',
-          color: '#ffdb70',
-        })
-        .setDepth(40)
-        .setScrollFactor(0);
-    }
+
     this.wasd = this.input.keyboard!.addKeys('W,A,S,D') as Record<
       'W' | 'A' | 'S' | 'D',
       Phaser.Input.Keyboard.Key
@@ -207,10 +176,6 @@ export class TowerScene extends Phaser.Scene {
       const target = enemy as EnemySprite;
       if (this.time.now < this.invulnUntil || !target.active) return;
       this.hurtPlayer(target.def.damage);
-      if (stacks('spikes') && getRun().hp > 0) {
-        this.damageEnemy(target, 8 * stacks('spikes'));
-        if (target.hp <= 0) this.killEnemy(target);
-      }
     });
     this.physics.add.overlap(this.player, this.enemyShots, (_player, shot) => {
       shot.destroy();
@@ -236,7 +201,7 @@ export class TowerScene extends Phaser.Scene {
     this.aimAndFire(time);
     this.updateEnemies(time, delta);
     this.updateBullets(time);
-    this.updateNova(time);
+
     this.checkClear();
     this.refreshHud();
   }
@@ -392,7 +357,8 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private updateAbilities(delta: number): void {
-    this.rush = Math.max(0, this.rush - delta);
+    this.sprint = Math.max(0, this.sprint - delta);
+    this.guard = Math.max(0, this.guard - delta);
     this.regen += delta;
     if (this.regen >= 4000) {
       healPlayer(stacks('bandage'));
@@ -405,7 +371,7 @@ export class TowerScene extends Phaser.Scene {
       if (!id) return key + '  -';
       if (pressed && !this.cooldowns[i] && this.cast(id)) {
         this.cooldowns[i] = (abilities[id][2] * 1000) / (1 + stacks('clock') * 0.1);
-        healPlayer(3 * stacks('flask'));
+
         playSfx(this, 'nova', 0.24);
       }
       return (
@@ -416,7 +382,7 @@ export class TowerScene extends Phaser.Scene {
         (this.cooldowns[i] ? Math.ceil(this.cooldowns[i] / 1000) + 's' : 'OK')
       );
     });
-    this.gun.setTint(this.rush ? 0xff984a : 0xffffff);
+    this.gun.setTint(this.guard ? 0x98baff : this.sprint ? 0x78e4b4 : 0xffffff);
     this.abilityText.setText('ABILITIES   ' + slots.join('   /   '));
   }
 
@@ -437,6 +403,7 @@ export class TowerScene extends Phaser.Scene {
     };
     switch (id) {
       case 'blink': {
+        if (this.dashing) return false;
         const step = new Phaser.Math.Vector2(aim.x - x, aim.y - y).limit(85);
         this.player.body!.reset(
           Phaser.Math.Clamp(x + step.x, 12, 468),
@@ -459,43 +426,112 @@ export class TowerScene extends Phaser.Scene {
         this.splash(x, y, 80, 45 + power);
         break;
       case 'frost':
-        for (const child of this.enemies.getChildren())
-          (child as EnemySprite).frozenUntil = this.time.now + 3000;
-        this.flash(x, y, 110, 0x75d5ff);
+        for (const child of this.enemies.getChildren()) {
+          const enemy = child as EnemySprite;
+          if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= 80)
+            enemy.frozenUntil = this.time.now + 3000;
+        }
+        this.flash(x, y, 80, 0x75d5ff);
         break;
-      case 'storm':
-        for (let i = 0; i < 16; i++) this.fireBullet((i * Math.PI) / 8, x, y, this.time.now, power);
+      case 'dash':
+        if (this.dashing) return false;
+        this.fireDash(x, y, aim, 6 + power / 4);
+        protect(260);
         break;
-      case 'strike':
-        this.blast(aim.x, aim.y);
-        this.flash(aim.x, aim.y, 48, 0xff975d);
-        this.splash(aim.x, aim.y, 48, 100 + power);
+      case 'guard':
+        this.guard = 6000;
+        this.flash(x, y, 20, 0x98baff);
         break;
       case 'purge':
-        this.enemyShots.clear(true, true);
+        for (const child of [...this.enemyShots.getChildren()]) {
+          const shot = child as Phaser.Physics.Arcade.Sprite;
+          if (Phaser.Math.Distance.Between(x, y, shot.x, shot.y) <= 110) shot.destroy();
+        }
         protect(1000);
         this.flash(x, y, 110, 0xffdd98);
         break;
-      case 'bolt': {
-        const target = this.nearestEnemy(x, y);
-        if (!target) return false;
-        this.lightning(this.player, target);
-        this.damageEnemy(target, 130 + power);
-        if (target.hp <= 0) this.killEnemy(target);
+      case 'sprint':
+        this.sprint = 4000;
+        this.flash(x, y, 20, 0x78e4b4);
         break;
-      }
-      case 'rush':
-        this.rush = 5000;
+      case 'renew':
+        this.time.addEvent({
+          delay: 1000,
+          repeat: 4,
+          callback: () => {
+            healPlayer(10);
+            this.flash(this.player.x, this.player.y, 16, 0x78e4b4);
+          },
+        });
         break;
     }
     return true;
   }
 
+  private fireDash(x: number, y: number, aim: Phaser.Math.Vector2, damage: number): void {
+    const step = new Phaser.Math.Vector2(aim.x - x, aim.y - y).limit(100);
+    const endX = Phaser.Math.Clamp(x + step.x, 12, 468);
+    const endY = Phaser.Math.Clamp(y + step.y, 12, 258);
+    const path = new Phaser.Geom.Line(x, y, x, y);
+    const flames = this.add.graphics().setDepth(2);
+    this.dashing = true;
+    this.player.setVelocity(0);
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 160,
+      onUpdate: (tween) => {
+        const t = tween.getValue() ?? 0;
+        path.x2 = x + (endX - x) * t;
+        path.y2 = y + (endY - y) * t;
+        this.player.body!.reset(path.x2, path.y2);
+      },
+      onComplete: () => {
+        this.dashing = false;
+      },
+    });
+    // Draw and damage along one segment so overlapping flames only hit once per tick.
+    let tick = 0;
+    this.time.addEvent({
+      delay: 50,
+      repeat: 59,
+      callback: () => {
+        tick++;
+        flames.clear().lineStyle(12, 0xd53413, 0.55).strokeLineShape(path);
+        const count = Math.ceil(Phaser.Geom.Line.Length(path) / 4);
+        for (let i = 0; i <= count; i++) {
+          const point = path.getPoint(i / Math.max(count, 1));
+          const h = Phaser.Math.Between(4, 12);
+          flames.fillStyle(0xff671c).fillRect(point.x - 2, point.y - h, 5, h + 3);
+          flames.fillStyle(0xffdc53).fillRect(point.x - 1, point.y - h / 2, 3, h / 2 + 1);
+        }
+        if (tick % 5 === 0) {
+          for (const child of [...this.enemies.getChildren()]) {
+            const enemy = child as EnemySprite;
+            if (
+              enemy.active &&
+              Phaser.Geom.Intersects.LineToCircle(path, new Phaser.Geom.Circle(enemy.x, enemy.y, 10))
+            ) {
+              this.damageEnemy(enemy, damage);
+              if (enemy.hp <= 0) this.killEnemy(enemy);
+            }
+          }
+        }
+        if (tick === 60) flames.destroy();
+      },
+    });
+  }
+
   private movePlayer(): void {
-    const stats = gunStats();
+    if (this.dashing) {
+      this.gun.setPosition(this.player.x, this.player.y);
+      return;
+    }
+    const speed = gunStats().moveSpeed * (this.sprint ? 2 : 1);
+    this.player.setMaxVelocity(speed, speed);
     const vx = (this.wasd.D.isDown ? 1 : 0) - (this.wasd.A.isDown ? 1 : 0);
     const vy = (this.wasd.S.isDown ? 1 : 0) - (this.wasd.W.isDown ? 1 : 0);
-    const vec = new Phaser.Math.Vector2(vx, vy).normalize().scale(stats.moveSpeed);
+    const vec = new Phaser.Math.Vector2(vx, vy).normalize().scale(speed);
     for (const { ring: zone, gravity, active } of this.zones) {
       if (!active) continue;
       const pull = new Phaser.Math.Vector2(zone.x - this.player.x, zone.y - this.player.y);
@@ -521,39 +557,32 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     const stats = gunStats();
-    if (time - this.lastFire < stats.fireDelay / (this.rush > 0 ? 2 : 1)) {
+    if (time - this.lastFire < stats.fireDelay) {
       return;
     }
     this.lastFire = time;
     playSfx(this, stats.homing ? 'homing' : stats.split ? 'split' : 'shot', 0.28);
     this.fireBullet(angle);
+    if (stats.rear) this.fireBullet(angle + Math.PI);
+    if (stats.burst) this.time.delayedCall(120, () => this.fireBullet(angle));
     if (stats.split) {
       this.fireBullet(angle + 0.22);
-      if (stats.homing) {
-        this.fireBullet(angle - 0.22);
-        this.fireBullet(angle + 0.44);
-        this.fireBullet(angle - 0.44);
-      }
     }
   }
 
-  private fireBullet(
-    angle: number,
-    x = this.player.x,
-    y = this.player.y,
-    born = this.time.now,
-    bonus = 0,
-  ): void {
+  private fireBullet(angle: number): void {
+    const { x, y } = this.player;
     const stats = gunStats();
     const bullet = this.physics.add.sprite(x, y, 'bullet') as BulletSprite;
-    bullet.damage = stats.damage + bonus;
+    bullet.damage = stats.damage;
     bullet.pierce = stats.pierce;
-    bullet.born = born;
+    bullet.born = this.time.now;
     bullet.setDepth(12);
     this.bullets.add(bullet);
+    if (stats.wide) bullet.setScale(2);
     this.physics.velocityFromRotation(angle, stats.bulletSpeed, bullet.body!.velocity);
     if (stats.bounce) {
-      bullet.setCollideWorldBounds(true, 1, 1, stats.split);
+      bullet.setCollideWorldBounds(true, 1, 1, true);
       bullet.setBounce(1, 1);
     }
   }
@@ -590,7 +619,7 @@ export class TowerScene extends Phaser.Scene {
           this.physics.velocityFromRotation(next, gunStats().bulletSpeed, bullet.body!.velocity);
         }
       }
-      const tooOld = time - bullet.born > 1800;
+      const tooOld = time - bullet.born > 1800 + 600 * stacks('range');
       const out =
         bullet.x < -8 || bullet.y < -8 || bullet.x > this.scale.width + 8 || bullet.y > this.scale.height + 8;
       if (tooOld || (out && !stats.bounce)) {
@@ -809,16 +838,7 @@ export class TowerScene extends Phaser.Scene {
     const stats = gunStats();
     bullet.lastHit = enemy;
     let damage = bullet.damage;
-    const shatter = stats.freeze && stats.pierce > 1 && enemy.frozenUntil > this.time.now;
-    if (shatter) {
-      damage *= 2;
-      this.flash(enemy.x, enemy.y, 20, 0x90ecff);
-      this.splash(enemy.x, enemy.y, 20, bullet.damage, enemy);
-      if (!enemy.active) {
-        bullet.destroy();
-        return;
-      }
-    }
+
     if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') {
       damage = Math.max(1, damage - 3);
     }
@@ -833,7 +853,7 @@ export class TowerScene extends Phaser.Scene {
       playSfx(this, 'poison', 0.22);
     }
     if (stats.freeze) {
-      enemy.frozenUntil = shatter ? 0 : this.time.now + 1500;
+      enemy.frozenUntil = Math.max(enemy.frozenUntil, this.time.now + 1500);
       playSfx(this, 'freeze', 0.24);
     }
     if (stats.knockback) {
@@ -841,36 +861,13 @@ export class TowerScene extends Phaser.Scene {
       playSfx(this, 'knockback', 0.24);
     }
     if (stats.explode) {
-      const { x, y } = enemy;
-      const detonate = () => {
-        this.splash(x, y, 22, Math.ceil(damage / 2), enemy);
-        this.blast(x, y);
-        if (stats.poison) {
-          this.toxicCloud(x, y);
-        }
-      };
+      this.splash(enemy.x, enemy.y, 22, Math.ceil(damage / 2), enemy);
+      this.blast(enemy.x, enemy.y);
       playSfx(this, 'explode', 0.32);
-      if (stats.blackhole) {
-        playSfx(this, 'blackhole', 0.26);
-        this.flash(x, y, 56, 0xb986ff, 240);
-        for (const child of this.enemies.getChildren()) {
-          const other = child as EnemySprite;
-          if (other !== enemy && Phaser.Math.Distance.Between(x, y, other.x, other.y) <= 56) {
-            other.pull = { x, y, until: this.time.now + 240 };
-          }
-        }
-        this.time.delayedCall(240, detonate);
-      } else {
-        detonate();
-      }
     }
     if (stats.chain) {
       const other = this.nearestEnemy(enemy.x, enemy.y, enemy);
       if (other) {
-        if (stats.poison) {
-          other.poisonRemainingMs = 2500;
-          this.flash(other.x, other.y, 9, 0x93ef56);
-        }
         this.lightning(enemy, other);
         playSfx(this, 'chain', 0.24);
         this.damageEnemy(other, Math.ceil(damage / 2));
@@ -879,13 +876,12 @@ export class TowerScene extends Phaser.Scene {
         }
       }
     }
-    if (stats.blackhole && !stats.explode) {
+    if (stats.blackhole) {
       playSfx(this, 'blackhole', 0.26);
       for (const child of this.enemies.getChildren()) {
         const other = child as EnemySprite;
-        if (other.active) {
-          this.physics.moveTo(other, enemy.x, enemy.y, 40);
-        }
+        if (other !== enemy && Phaser.Math.Distance.Between(enemy.x, enemy.y, other.x, other.y) <= 56)
+          other.pull = { x: enemy.x, y: enemy.y, until: this.time.now + 240 };
       }
     }
     if (enemy.hp <= 0) {
@@ -967,20 +963,6 @@ export class TowerScene extends Phaser.Scene {
     this.time.delayedCall(duration, () => ring.destroy());
   }
 
-  private toxicCloud(x: number, y: number): void {
-    this.flash(x, y, 22, 0x93ef56, 2000);
-    const poison = () => {
-      for (const child of this.enemies.getChildren()) {
-        const enemy = child as EnemySprite;
-        if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= 22) {
-          enemy.poisonRemainingMs = 2500;
-        }
-      }
-    };
-    poison();
-    this.time.addEvent({ delay: 250, repeat: 6, callback: poison });
-  }
-
   private splash(x: number, y: number, radius: number, damage: number, skip?: EnemySprite): void {
     this.showExplosion(x, y, radius);
     for (const child of [...this.enemies.getChildren()]) {
@@ -1003,8 +985,8 @@ export class TowerScene extends Phaser.Scene {
     }
     enemy.setActive(false); // Chain explosions must not kill this enemy again.
     const run = getRun();
-    const stats = gunStats();
-    const reward = enemy.def.gold + stacks('purse');
+
+    const reward = enemy.def.gold;
     run.gold += reward;
     playSfx(this, 'kill', 0.22);
     this.sparks.explode(9, enemy.x, enemy.y);
@@ -1019,10 +1001,7 @@ export class TowerScene extends Phaser.Scene {
       onComplete: () => coin.destroy(),
     });
     this.floatText(enemy, '+' + reward + 'g', '#ffdc68', false, 12);
-    if (stats.vampire) {
-      run.hp = Math.min(run.maxHp, run.hp + 3);
-      playSfx(this, 'vampire', 0.24);
-    }
+
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
       this.blast(enemy.x, enemy.y);
       this.splash(enemy.x, enemy.y, 24, enemy.def.id === 'bomber' ? 12 : 6);
@@ -1054,7 +1033,7 @@ export class TowerScene extends Phaser.Scene {
     }
     const run = getRun();
     const stats = gunStats();
-    run.hp -= Math.max(1, amount - stats.armor);
+    run.hp -= Math.max(1, amount - stats.armor - (this.guard ? 8 : 0));
     playSfx(this, 'hurt', 0.3);
     this.invulnUntil = this.time.now + 500 + 50 * stacks('charm');
     this.player.setTint(0xff6666);
@@ -1062,15 +1041,6 @@ export class TowerScene extends Phaser.Scene {
     if (run.hp <= 0) {
       this.scene.start('EndScene', { won: false });
     }
-  }
-
-  private updateNova(time: number): void {
-    if (!gunStats().nova || time < this.nextNova) {
-      return;
-    }
-    this.nextNova = time + 2400;
-    playSfx(this, 'nova', 0.3);
-    this.splash(this.player.x, this.player.y, 36, 8);
   }
 
   private nearestEnemy(x: number, y: number, skip?: EnemySprite): EnemySprite | undefined {
@@ -1117,8 +1087,7 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     this.cleared = false;
-    getRun().gold += 5 * stacks('map');
-    healPlayer(5 * stacks('rations'));
+
     getRun().floor += 1;
     this.scene.restart({});
   }

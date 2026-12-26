@@ -10,15 +10,15 @@ export const items = {
   clover: ['Clover', '+3% critical hit chance', 26, 1],
   fang: ['Wolf Fang', '+5 damage on critical hits', 20, 1],
   medal: ['Hunter Pin', '+6 pistol damage against bosses', 44, 2],
-  purse: ['Coin Purse', '+1 gold per kill', 96, 3],
-  map: ['Treasure Map', '+5 gold when taking stairs', 52, 2],
-  rations: ['Rations', 'Heal 5 HP when taking stairs', 46, 2],
+  reserve: ['Heart Stone', '+65 maximum HP', 96, 3],
+  rounds: ['Heavy Rounds', '+5 pistol damage', 52, 2],
+  trigger: ['Quick Trigger', '+18% firing rate', 46, 2],
   bandage: ['Bandage', 'Recover 1 HP every 4 seconds', 78, 3],
   charm: ['Ghost Charm', '+50 ms immunity after damage', 24, 1],
   clock: ['Hourglass', 'Recharge abilities 10% faster', 48, 2],
-  flask: ['Life Flask', 'Heal 3 HP per ability cast', 82, 3],
-  battery: ['Battery', '+8 damage to offensive abilities', 30, 1],
-  spikes: ['Thorn Vest', 'Return 8 damage on contact hits', 42, 2],
+  core: ['Tungsten Core', '+10 pistol damage', 82, 3],
+  battery: ['Battery', '+8 ability power', 30, 1],
+  range: ['Long Barrel', '+0.6s bullet lifetime', 42, 2],
 } as const;
 export type Item = keyof typeof items;
 export const itemIds = Object.keys(items) as Item[];
@@ -30,12 +30,12 @@ export const abilities = {
   shield: ['Aegis', 'Ignore damage for 3 seconds', 14, 94, 3],
   heal: ['Mend', 'Restore 30 HP', 16, 60, 2],
   pulse: ['Shockwave', 'Deal 45 damage within 80px', 7, 38, 1],
-  frost: ['Ice Age', 'Freeze all current enemies for 3s', 12, 86, 3],
-  storm: ['Sunburst', 'Fire 16 pistol shots in a circle', 8, 56, 2],
-  strike: ['Meteor', 'Deal 100 damage within 48px of aim', 9, 68, 2],
-  purge: ['Deflect', 'Clear enemy shots and gain 1s immunity', 6, 36, 1],
-  bolt: ['Smite', 'Deal 130 damage to the closest enemy', 10, 46, 1],
-  rush: ['Overdrive', 'Double pistol fire rate for 5s', 15, 98, 3],
+  frost: ['Frost Aura', 'Freeze foes within 80px for 3s', 12, 86, 3],
+  dash: ['Fire Dash', 'Dash toward aim, burn trail for 3s', 8, 56, 2],
+  guard: ['Iron Skin', 'Take 8 less damage for 6s', 9, 68, 2],
+  purge: ['Deflect', 'Clear nearby shots, guard for 1s', 6, 36, 1],
+  sprint: ['Sprint', 'Double move speed for 4s', 10, 46, 1],
+  renew: ['Renew', 'Heal 10 HP per second for 5s', 15, 98, 3],
 } as const;
 export type Ability = keyof typeof abilities;
 export const abilityIds = Object.keys(abilities) as Ability[];

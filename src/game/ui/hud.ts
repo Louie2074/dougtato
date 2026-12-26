@@ -12,7 +12,6 @@ const PAD = 4;
 
 export type HudPanel = {
   refresh: () => void;
-  readonly bottom: number;
 };
 
 export function createHud(scene: Phaser.Scene): HudPanel {
@@ -107,10 +106,5 @@ export function createHud(scene: Phaser.Scene): HudPanel {
   };
 
   refresh();
-  return {
-    refresh,
-    get bottom() {
-      return PANEL_Y + panelH;
-    },
-  };
+  return { refresh };
 }
