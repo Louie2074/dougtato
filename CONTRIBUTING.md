@@ -19,7 +19,7 @@ Land every change through a pull request. Keep `main` free of feature work.
 
 Pull requests squash-merge into `main`. Each merge becomes one commit on `main`, titled with the pull request title.
 
-Make each pull request from a git worktree so the main checkout stays on `main`:
+Make each pull request from a git worktree so the main checkout stays on `main`. Before starting work, fetch `origin` and create the branch from the latest `origin/main`:
 
 ```bash
 git fetch origin
@@ -28,16 +28,26 @@ cd .worktrees/<branch-name>
 npm install
 ```
 
+If work continues on an existing branch, bring it up to date with `origin/main` before editing:
+
+```bash
+git fetch origin
+git merge origin/main
+```
+
 Work, commit, and push from that worktree:
 
 ```bash
 git push -u origin HEAD
 gh pr create
+gh pr merge --auto --squash
 ```
 
 The pull request title must follow Conventional Commits, same as the commits on the branch.
 
 When the work is done, commit every local change and push it to the pull request. Do not leave finished work uncommitted in the worktree.
+
+After the pull request is made, enable auto-merge so it squash-merges into `main` as soon as it can.
 
 After the pull request merges, remove the worktree from the main checkout:
 
