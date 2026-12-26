@@ -35,6 +35,8 @@ gh pr create
 
 The pull request title must follow Conventional Commits, same as the commits on the branch.
 
+When the work is done, commit every local change and push it to the pull request. Do not leave finished work uncommitted in the worktree.
+
 After the pull request merges, remove the worktree from the main checkout:
 
 ```bash

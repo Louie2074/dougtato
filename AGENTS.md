@@ -4,7 +4,7 @@ Dougtato is a 2D Brotato-style game built with Phaser 4.
 
 ## Contributor workflow
 
-Follow [CONTRIBUTING.md](CONTRIBUTING.md). Every pull request title and commit message uses Conventional Commits. Make each pull request from a git worktree under `.worktrees/`.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md). Every pull request title and commit message uses Conventional Commits. Make each pull request from a git worktree under `.worktrees/`. When the work is done, commit every local change and push it to the pull request.
 
 Keep the game lean. Follow DRY, and finish each feature with the smallest change that works. Do not add extra systems, abstractions, or unused code. If a widely used library already solves the feature, install it instead of writing a large custom implementation.
 
