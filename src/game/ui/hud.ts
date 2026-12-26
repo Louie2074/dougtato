@@ -20,8 +20,25 @@ export function createHud(scene: Phaser.Scene): HudPanel {
     .rectangle(0, 0, 240, ROW_H + PAD * 2, 0x1a1210, 0.92)
     .setOrigin(0)
     .setStrokeStyle(1, 0xc4a574);
-  const heart = scene.add.image(PAD, 5, 'hud-heart').setOrigin(0);
+  const heart = scene.add.image(PAD + 4, 10, 'hud-heart');
   const barBack = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0x3b2a22).setOrigin(0);
+  const loss = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0xffe5af).setOrigin(0);
+  const rim = scene.add.graphics().setDepth(38).setScrollFactor(0);
+  for (let i = 0; i < 16; i++) {
+    rim
+      .lineStyle(2, 0xff223d, 0.52 * (1 - i / 16) ** 2)
+      .strokeRect(1 + i * 2, 1 + i * 2, 478 - i * 4, 268 - i * 4);
+  }
+  const alert = scene.add.text(PAD, 0, '', {
+    fontFamily: 'monospace',
+    fontSize: '9px',
+    fontStyle: 'bold',
+    backgroundColor: '#341529',
+    padding: { x: 4, y: 2 },
+  });
+  let previous = 1;
+  let hitAt = -Infinity;
+  let lostFrom = 0;
   const barFill = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0xd4543c).setOrigin(0);
   const hpText = scene.add.text(84, 5, '', {
     fontFamily: 'monospace',
@@ -46,7 +63,21 @@ export function createHud(scene: Phaser.Scene): HudPanel {
     fontSize: '8px',
     color: '#ffcf62',
   });
-  root.add([bg, pistol, heart, barBack, barFill, hpText, coin, goldText, floorIcon, floorText, modsRoot]);
+  root.add([
+    bg,
+    pistol,
+    heart,
+    barBack,
+    loss,
+    barFill,
+    alert,
+    hpText,
+    coin,
+    goldText,
+    floorIcon,
+    floorText,
+    modsRoot,
+  ]);
 
   let lastMods = '-';
   let statsW = 220;
@@ -64,9 +95,32 @@ export function createHud(scene: Phaser.Scene): HudPanel {
     const run = getRun();
     const hp = Math.max(0, Math.ceil(run.hp));
     const ratio = run.maxHp > 0 ? Phaser.Math.Clamp(run.hp / run.maxHp, 0, 1) : 0;
+    const now = scene.time.now;
+    const critical = ratio <= 0.15;
+    const low = ratio <= 0.35;
+    const beat = Math.pow((1 + Math.cos((now * 2 * Math.PI) / (critical ? 570 : 940))) / 2, 4);
+    if (ratio < previous) {
+      hitAt = now;
+      lostFrom = previous;
+    }
+    previous = ratio;
+    const elapsed = now - hitAt;
+    const fade = Phaser.Math.Clamp(1 - (elapsed - 140) / 400, 0, 1);
+    loss.width = BAR_W * (ratio + Math.max(0, lostFrom - ratio) * fade);
+    loss.setVisible(fade > 0 && lostFrom > ratio);
+    heart.setScale(1 + (low ? beat * (critical ? 0.48 : 0.28) : 0));
+    const danger = critical ? 0.64 + 0.36 * beat : low ? 0.22 + 0.21 * beat : 0;
+    rim.setAlpha(Math.max(danger, 0.75 * (1 - elapsed / 190)));
+    const accent = critical ? 0xff465d : low ? 0xff9354 : 0xc4a574;
+    bg.setStrokeStyle(1, accent);
+    alert.setVisible(low && ratio > 0);
+    if (low) {
+      alert.setText(critical ? '!! CRITICAL' : '! LOW HP');
+      alert.setColor(critical ? '#ff8491' : '#ffc37a').setAlpha(0.8 + beat * 0.2);
+    }
     barFill.width = Math.max(1, Math.round(BAR_W * ratio));
     barFill.setVisible(ratio > 0);
-    barFill.setFillStyle(ratio > 0.5 ? 0x8fbf4a : ratio > 0.25 ? 0xe0a040 : 0xd4543c);
+    barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x8fbf4a : 0xe0b040);
     hpText.setText(`${hp}/${run.maxHp}`);
     goldText.setText(String(run.gold));
     floorText.setText(`${run.floor}/${MAX_FLOOR}`);
@@ -102,6 +156,7 @@ export function createHud(scene: Phaser.Scene): HudPanel {
         panelH = 18 + ROW_H + PAD;
       }
     }
+    alert.setY(panelH + 2);
     bg.setSize(Math.max(statsW, modsW), panelH);
   };
 
