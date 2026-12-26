@@ -13,6 +13,8 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
   const mods = [...run.modifiers];
   const root = scene.add.container(0, 0);
   const start = (floor: number, direct: boolean) => {
+    run.testing = true;
+    run.locks.fill(null);
     run.items = draft.items;
     run.equipped = draft.equipped;
     run.abilities = draft.abilities;

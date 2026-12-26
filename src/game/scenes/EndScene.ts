@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { record, clock, bests } from '../records';
 import { getRun, resetRun } from '../run';
 import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
@@ -10,6 +11,7 @@ export class EndScene extends Phaser.Scene {
   }
 
   create(data: { won?: boolean; x: number; y: number; flip: boolean }) {
+    record(getRun());
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
     if (data.won) {
@@ -91,6 +93,31 @@ export class EndScene extends Phaser.Scene {
     if (!won)
       this.tweens.add({ targets: title, scale: { from: 0.8, to: 1 }, duration: 280, ease: 'Back.out' });
     label(this, 135, 99, `Floor ${run.floor}/60   /   ${run.gold} gold`, 11);
+    label(
+      this,
+      135,
+      118,
+      run.kills + ' kills   /   ' + Math.floor(run.damage) + ' dmg   /   ' + clock(run.time),
+      10,
+      gold,
+    );
+    const high = bests();
+    label(
+      this,
+      135,
+      215,
+      run.testing
+        ? 'PLAYTEST   /   No records saved'
+        : 'BEST   F' +
+            high.floor +
+            '   ' +
+            high.kills +
+            ' kills   ' +
+            high.damage +
+            ' dmg   ' +
+            clock(high.time),
+      8,
+    );
     button(
       this,
       135,
@@ -98,7 +125,7 @@ export class EndScene extends Phaser.Scene {
       150,
       'NEW RUN',
       () => {
-        resetRun();
+        resetRun(run.hero);
         this.scene.start('BazaarScene');
       },
       true,

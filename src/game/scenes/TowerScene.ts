@@ -5,7 +5,7 @@ import { finalBoss, minibosses, minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollStock, type Stock } from '../data/stock';
-import { getRun, gunStats, healPlayer, stacks } from '../run';
+import { heroes, damageFactor, getRun, gunStats, healPlayer, stacks } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
 import { createHud, type HudPanel } from '../ui/hud';
@@ -17,6 +17,7 @@ type EnemySprite = Phaser.Physics.Arcade.Sprite & {
   def: EnemyDef | { id: 'boss'; hp: number; speed: number; damage: number; gold: number; scale: number };
   hp: number;
   frozenUntil: number;
+  elite?: { kind: 'volley' | 'rush'; outline: Phaser.GameObjects.Image[]; next: number };
   poisonTick?: number;
   pull?: { x: number; y: number; until: number };
   poisonRemainingMs: number;
@@ -32,6 +33,7 @@ type BulletSprite = Phaser.Physics.Arcade.Sprite & {
 };
 
 export class TowerScene extends Phaser.Scene {
+  private itemLabel!: Phaser.GameObjects.Text;
   private player!: Phaser.Physics.Arcade.Sprite;
   private gun!: Phaser.GameObjects.Image;
   private trails!: Phaser.GameObjects.Graphics;
@@ -75,7 +77,7 @@ export class TowerScene extends Phaser.Scene {
     super('TowerScene');
   }
 
-  create(data: { shopped?: boolean }): void {
+  create(data: { shopped?: boolean; reward?: boolean }): void {
     const run = getRun();
     const kind = floorKind(run.floor, data.shopped);
     this.mini = kind === 'miniboss' ? minibossAt(run.floor) : undefined;
@@ -103,6 +105,24 @@ export class TowerScene extends Phaser.Scene {
       kind === 'shop' ? 'music-shop' : kind === 'boss' || this.mini ? 'music-boss' : 'music-combat',
     );
 
+    if (data.reward) {
+      const reward = rollStock(run, 0, true);
+      this.shopOffers = reward;
+      this.shopUi = drawShop(
+        this,
+        run.floor,
+        reward,
+        () => {},
+        () => {},
+        () => {
+          if (this.ending) return;
+          this.ending = true;
+          run.floor++;
+          this.scene.restart({});
+        },
+      );
+      return;
+    }
     if (kind === 'shop') {
       this.openShopFloor();
       this.refreshHud();
@@ -123,7 +143,7 @@ export class TowerScene extends Phaser.Scene {
         padding: { x: 4, y: 2 },
       })
       .setDepth(41);
-    this.add
+    this.itemLabel = this.add
       .text(5, 237, 'ITEMS  x' + itemCount(run.items), {
         fontFamily: 'monospace',
         fontSize: '9px',
@@ -199,6 +219,7 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
 
+    getRun().time += delta;
     this.updateAbilities(delta);
     this.movePlayer();
     this.aimAndFire(time);
@@ -264,7 +285,9 @@ export class TowerScene extends Phaser.Scene {
     const stats = gunStats();
     this.player = this.physics.add.sprite(this.scale.width / 2, this.scale.height / 2, 'player');
     this.player.setCollideWorldBounds(true).setDepth(10).setScale(1.6);
-    this.player.setCircle(6, 2, 2);
+    const radius = Math.max(1, 6 * 0.7 ** stacks('tiny'));
+    this.player.setCircle(radius, 8 - radius, 8 - radius);
+    this.player.setTint(heroes[getRun().hero].tint);
     this.gun = this.add.image(this.player.x, this.player.y, 'gun').setDepth(11);
     this.player.setMaxVelocity(stats.moveSpeed, stats.moveSpeed);
   }
@@ -278,7 +301,8 @@ export class TowerScene extends Phaser.Scene {
         if (!this.sys.isActive()) {
           return;
         }
-        this.spawnEnemy(pickEnemy(floor).id);
+        const enemy = this.spawnEnemy(pickEnemy(floor).id);
+        if (floor >= 3 && Math.random() < 0.035 + floor * 0.0015) this.makeElite(enemy);
         this.pending -= 1;
       });
     }
@@ -299,6 +323,27 @@ export class TowerScene extends Phaser.Scene {
     enemy.setCollideWorldBounds(true);
     this.enemies.add(enemy);
     return enemy;
+  }
+
+  private makeElite(enemy: EnemySprite) {
+    const kind = Math.random() < 0.5 ? 'volley' : 'rush';
+    const color = kind === 'volley' ? 0xff62ee : 0xffb12d;
+    enemy.hp = Math.ceil(enemy.hp * 1.75);
+    const outline = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ].map(([dx, dy]) =>
+      this.add
+        .image(enemy.x + dx, enemy.y + dy, enemy.texture.key)
+        .setDepth(7)
+        .setScale(enemy.scale)
+        .setTint(color)
+        .setTintMode(Phaser.TintModes.FILL),
+    );
+    enemy.elite = { kind, outline, next: this.time.now + 1400 };
+    enemy.once('destroy', () => outline.forEach((edge) => edge.destroy()));
   }
 
   private spawnBoss(): void {
@@ -647,10 +692,17 @@ export class TowerScene extends Phaser.Scene {
       if (!enemy.active) {
         continue;
       }
+      enemy.elite?.outline.forEach((edge, i) =>
+        edge.setPosition(
+          enemy.x + (i === 0 ? -1 : i === 1 ? 1 : 0),
+          enemy.y + (i === 2 ? -1 : i === 3 ? 1 : 0),
+        ),
+      );
       if (enemy.poisonRemainingMs > 0) {
         const elapsed = Math.min(delta, enemy.poisonRemainingMs);
         enemy.poisonRemainingMs -= elapsed;
-        const tick = 2.4 * (elapsed / 1000);
+        const tick = 2.4 * (elapsed / 1000) * damageFactor();
+        getRun().damage += Math.min(tick, Math.max(0, enemy.hp));
         enemy.hp -= tick;
         enemy.poisonTick = (enemy.poisonTick ?? 0) + tick;
         if (enemy.poisonTick >= 1.2 || enemy.poisonRemainingMs === 0 || enemy.hp <= 0) {
@@ -682,7 +734,16 @@ export class TowerScene extends Phaser.Scene {
         continue;
       }
 
-      this.physics.moveToObject(enemy, this.player, enemy.def.speed);
+      const elite = enemy.elite;
+      if (elite && time >= elite.next) {
+        elite.next = time + 2800;
+        if (elite.kind === 'volley') {
+          this.flash(enemy.x, enemy.y, 18, 0xff62ee);
+          for (let i = 0; i < 6; i++) this.enemyFireAngle(enemy, (i * Math.PI) / 3, 70);
+        } else this.flash(enemy.x, enemy.y, 18, 0xffb12d);
+      }
+      const rushing = elite?.kind === 'rush' && elite.next - time > 2050;
+      this.physics.moveToObject(enemy, this.player, enemy.def.speed * (rushing ? 2.4 : 1));
 
       if (id === 'spitter' && time > enemy.nextShot) {
         enemy.nextShot = time + 1400;
@@ -921,6 +982,8 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private damageEnemy(enemy: EnemySprite, amount: number, critical = false): void {
+    amount = Math.round(amount * damageFactor());
+    getRun().damage += Math.min(amount, Math.max(0, enemy.hp));
     enemy.hp -= amount;
     this.floatText(enemy, String(amount) + (critical ? '!' : ''), critical ? '#ffe342' : '#ffffff', critical);
     enemy.setAlpha(0.4);
@@ -989,7 +1052,8 @@ export class TowerScene extends Phaser.Scene {
     enemy.setActive(false); // Chain explosions must not kill this enemy again.
     const run = getRun();
 
-    const reward = enemy.def.gold;
+    run.kills++;
+    const reward = enemy.def.gold * (enemy.elite ? 3 : 1) * (1 + stacks('idol'));
     run.gold += reward;
     playSfx(this, 'kill', 0.22);
     this.sparks.explode(9, enemy.x, enemy.y);
@@ -1041,7 +1105,25 @@ export class TowerScene extends Phaser.Scene {
     playSfx(this, 'hurt', 0.3);
     this.invulnUntil = this.time.now + 500 + 50 * stacks('charm');
     this.player.setTint(0xff6666);
-    this.time.delayedCall(120, () => this.player.clearTint());
+    this.time.delayedCall(120, () => this.player.setTint(heroes[getRun().hero].tint));
+    if (run.hp <= 0 && stacks('feather')) {
+      run.items.feather = stacks('feather') - 1;
+      this.itemLabel.setText('ITEMS  x' + itemCount(run.items));
+      run.hp = Math.ceil(run.maxHp / 2);
+      this.invulnUntil = this.time.now + 2000;
+      this.flash(this.player.x, this.player.y, 40, 0xffcd60, 700);
+      const revive = this.add
+        .text(240, 68, 'PHOENIX   /   REVIVED', {
+          fontFamily: 'monospace',
+          fontSize: '12px',
+          color: '#ffcf62',
+          backgroundColor: '#211c36',
+        })
+        .setOrigin(0.5)
+        .setDepth(42);
+      this.time.delayedCall(1400, () => revive.destroy());
+      return;
+    }
     if (run.hp <= 0) {
       this.ending = true;
       run.hp = 0;
@@ -1084,7 +1166,13 @@ export class TowerScene extends Phaser.Scene {
     if (alive > 0) {
       return;
     }
+    if (this.ending) return;
     this.cleared = true;
+    if (this.mini) {
+      this.ending = true;
+      this.scene.restart({ reward: true });
+      return;
+    }
     this.stairs = this.physics.add.staticImage(this.scale.width / 2, this.scale.height / 2 + 20, 'stairs');
     this.stairs.setDepth(5);
     this.physics.add.overlap(this.player, this.stairs, () => this.climb());

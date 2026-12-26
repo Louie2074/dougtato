@@ -31,33 +31,52 @@ Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Start from an
 
 Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
+## Characters and records
+
+Use the arrows on the main menu to choose Doug (100 HP, 78 speed, 10 damage), Scout (75 HP, 106 speed, 10 damage) or Tank (140 HP, 58 speed, 11 damage). New Run keeps the same character. All three start with a pistol.
+
+The end screen shows floor, kills, damage dealt and survival time. The timer counts active tower play, excluding shops, rewards and pauses. Damage excludes overkill. The browser saves each personal best locally at the end of a run or on Leave Game. Playtest runs do not update records.
+
 ## Loadout
 
 The pistol is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 - **Pistol mods** (gold) change bullet behavior. Each effect works independently. Fit up to six different mods.
-- **Items** (green) add passive stats. All 20 items stack without a copy limit or slot cost, including health, armor and boots.
+- **Items** (green) add passive stats. All 25 items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 ## Shop rolls
 
-Each roll shows four cards together. At least one is a pistol mod and one is a stackable item. While abilities remain locked, each roll has a 65% chance to include one. Click a card to buy it. For abilities, choose Q or E to confirm. Sold cards stay in place until you reroll. **Reroll** costs 15 gold, increasing by 5 per reroll until the next shop. Playtest keeps the full catalog.
+Buy from one row of four cards. Each fresh roll includes a pistol mod and a stackable item, with a 65% chance of an ability if one is available. Item cards preview the stat change. Pick Q or E when buying an ability.
 
-| Tier | Bazaar | Floor 30 | Floor 54 | Item price | Ability price |
-| --- | --- | --- | --- | --- | --- |
-| Basic | 82% | 61% | 44.2% | 18–34g | 36–46g |
-| Rare | 16% | 28% | 37.6% | 42–56g | 56–68g |
-| Epic | 2% | 11% | 18.2% | 78–96g | 86–98g |
+- **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
+- **Reroll** costs 15 gold plus 5 per previous reroll at this shop.
+- Click an equipped pistol mod to sell it for half its price, rounded down.
+- Playtest keeps the full catalog.
 
-These odds apply per card. If a tier has no eligible choices left, the remaining tiers share its odds proportionally.
+The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 at floor 60. Item rolls also include a legendary weight that grows from 1 to 6. Each draw uses the relative weights of tiers with eligible stock.
+
+| Legendary item | Effect per copy | Gold |
+| --- | --- | --- |
+| Phoenix Feather | Consumed to revive at half health with two seconds of protection | 145 |
+| Glass Cannon | +100% damage and 40% less maximum HP | 125 |
+| Blood Pact | +1% damage per 1% missing HP | 135 |
+| Golden Idol | +100% enemy gold | 150 |
+| Tiny Titan | 30% smaller hitbox radius, minimum one pixel | 120 |
+
+## Elites and boss rewards
+
+From floor 3, regular waves can include elites with 75% more health and triple gold. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
+
+Clear a mini-boss and its summons to choose one free upgrade before automatically advancing. The three cards include two items and a mod or ability. Rare, epic and legendary weights are 50, 35 and 15. Locked shop cards carry over. Floor 60 ends the run.
 
 ## Mini-boss floors
 
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |
 | 10 | The Butcher | Dodge the marked charge and stay away from the landing slam. |
-| 20 | Hive Mother | Dodge seven-stinger fans and clear the summoned swarms to unlock the stairs. |
-| 30 | The Warden | Shop first, then weave between rotating volleys. The stairs lead to floor 31. |
+| 20 | Hive Mother | Dodge seven-stinger fans and clear the summoned swarms to claim the reward. |
+| 30 | The Warden | Shop first, then weave between rotating volleys. Choose a reward to enter floor 31. |
 | 40 | Plague King | Move out of the green circles before the poison pools form. |
 | 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
 

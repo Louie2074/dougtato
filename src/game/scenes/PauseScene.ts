@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sfx';
 import { playtest } from '../ui/playtest';
-import { resetRun } from '../run';
+import { record } from '../records';
+import { getRun, resetRun } from '../run';
 import { button, gold, label } from '../ui/style';
 
 export class PauseScene extends Phaser.Scene {
@@ -40,7 +41,7 @@ export class PauseScene extends Phaser.Scene {
       });
     });
 
-    const resume = () => picker ? back() : this.resumeGame();
+    const resume = () => (picker ? back() : this.resumeGame());
     this.input.keyboard?.on('keydown-ESC', resume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-ESC', resume);
@@ -54,6 +55,7 @@ export class PauseScene extends Phaser.Scene {
 
   private leaveGame(): void {
     stopMusic(this);
+    record(getRun());
     resetRun();
     this.scene.stop(this.from);
     this.scene.stop();

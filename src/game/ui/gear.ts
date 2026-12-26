@@ -34,13 +34,13 @@ export function gearPanel(
       }),
     );
     entries.forEach((name, i) => {
-      const cols = passive ? 4 : 5;
-      const x = 240 + ((i % cols) - (cols - 1) / 2) * (passive ? 115 : 93);
+      const cols = 5;
+      const x = 240 + ((i % cols) - (cols - 1) / 2) * 93;
       const y = (passive ? 42 : 48) + Math.floor(i / cols) * (passive ? 26 : 32);
       const selected = index === i;
       const owned = passive ? run.items[itemList[i]] : run.abilities.includes(powerList[i]);
       const bg = scene.add
-        .rectangle(x, y, passive ? 110 : 88, 22, selected ? 0x46395e : 0x28223e)
+        .rectangle(x, y, 88, 22, selected ? 0x46395e : 0x28223e)
         .setStrokeStyle(1, selected ? parseInt(color.slice(1), 16) : 0x524662)
         .setInteractive({ useHandCursor: true })
         .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i));
@@ -52,7 +52,7 @@ export function gearPanel(
         9,
         owned || selected ? color : muted,
       );
-      caption.setScale(Math.min(1, (passive ? 104 : 82) / caption.width));
+      caption.setScale(Math.min(1, 82 / caption.width));
       panel.add([bg, caption]);
     });
     if (passive) {
