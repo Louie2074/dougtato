@@ -2,17 +2,20 @@ import Phaser from 'phaser';
 import { MAX_FLOOR, MAX_MODIFIERS } from '../data/floors';
 import { minibosses, finalBoss } from '../data/minibosses';
 import { MODIFIERS } from '../data/modifiers';
-import { weapons, type Weapon } from '../data/weapons';
+import { gearColors, itemCount } from '../data/gear';
+import { gearPanel } from './gear';
 import { getRun, refreshMaxHp } from '../run';
 import { button, gold, label } from './style';
 
 export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: boolean) => void) {
   const run = getRun();
-  let weapon = run.weapon;
+  const draft = structuredClone(run);
   const mods = [...run.modifiers];
   const root = scene.add.container(0, 0);
   const start = (floor: number, direct: boolean) => {
-    run.weapon = weapon;
+    run.items = draft.items;
+    run.equipped = draft.equipped;
+    run.abilities = draft.abilities;
     run.modifiers = mods;
     refreshMaxHp();
     run.floor = floor;
@@ -28,7 +31,14 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
       root.add(button(scene, 91 + i * 149, 20, 140, name, () => show(name), name === tab));
     });
     root.add(button(scene, 65, 248, 90, 'BACK', back));
-    const summary = weapons[weapon].name + '  /  ' + mods.length + ' of 6 mods  /  Full HP  /  1,000g';
+    const summary =
+      'Pistol ' +
+      mods.length +
+      '/6   Items x' +
+      itemCount(draft.items) +
+      '   Abilities ' +
+      draft.equipped.filter(Boolean).length +
+      '/2';
     root.add(label(scene, 297, 248, summary, 10, gold));
 
     if (tab === 'FLOORS') {
@@ -59,45 +69,58 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
         ]);
       });
     } else {
-      (Object.keys(weapons) as Weapon[]).forEach((key, i) => {
-        root.add(
-          button(
-            scene,
-            72 + i * 112,
-            55,
-            106,
-            weapons[key].name,
-            () => {
-              weapon = key;
-              show(tab);
-            },
-            weapon === key,
-          ),
-        );
-      });
-      const selected = weapons[weapon];
-      root.add(
-        label(
+      root.add([
+        label(scene, 82, 54, 'PISTOL MODS', 10, gearColors[0]),
+        button(
           scene,
           240,
-          83,
-          selected.damage +
-            ' damage' +
-            (weapon === 'shotgun' ? ' x 5 pellets' : '') +
-            '  /  ' +
-            selected.delay +
-            ' ms per shot  /  Choose up to six mods',
-          9,
+          54,
+          140,
+          'ITEMS',
+          () =>
+            gearPanel(
+              scene,
+              root,
+              draft,
+              'items',
+              true,
+              () => show(tab),
+              () => {},
+            ),
+          false,
+          true,
+          gearColors[1],
         ),
-      );
+        button(
+          scene,
+          398,
+          54,
+          140,
+          'ABILITIES',
+          () =>
+            gearPanel(
+              scene,
+              root,
+              draft,
+              'abilities',
+              true,
+              () => show(tab),
+              () => {},
+            ),
+          false,
+          true,
+          gearColors[2],
+        ),
+        label(scene, 240, 81, 'Select up to six pistol modifiers', 9),
+      ]);
       MODIFIERS.forEach(({ id, name }, i) => {
         const owned = mods.includes(id);
         root.add(
           button(
             scene,
-            50 + (i % 5) * 95,
-            104 + Math.floor(i / 5) * 22,
-            93,
+            66 + (i % 4) * 116,
+            104 + Math.floor(i / 4) * 26,
+            112,
             name,
             () => {
               if (owned) mods.splice(mods.indexOf(id), 1);
@@ -110,12 +133,12 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
         );
       });
       root.add(
-        button(scene, 333, 218, 89, 'Clear mods', () => {
+        button(scene, 298, 208, 112, 'Clear mods', () => {
           mods.length = 0;
           show(tab);
         }),
       );
-      root.add(button(scene, 426, 218, 89, 'Bosses >', () => show('BOSSES'), true));
+      root.add(button(scene, 414, 208, 112, 'Bosses >', () => show('BOSSES'), true));
     }
   }
   show('BOSSES');

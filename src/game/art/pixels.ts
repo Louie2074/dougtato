@@ -219,33 +219,6 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '........',
   ]);
 
-  paint(scene, 'smg', [
-    '.....g....',
-    '..kgkkkk..',
-    '..kUUUgguk',
-    '..kuuuukk.',
-    '..k..g....',
-    '.....k....',
-    '..........',
-  ]);
-  paint(scene, 'shotgun', [
-    '..............',
-    '....kUUUUUUUUk',
-    '..nnuuuuuuuuuk',
-    '.nnnkkoook....',
-    'kk..n.kkk.....',
-    '....k.........',
-    '..............',
-  ]);
-  paint(scene, 'rifle', [
-    '......bbb.....',
-    '.......u......',
-    '..BbbbbbbbUUUk',
-    '.bbkuuukk.....',
-    'kk..k.u.......',
-    '......k.......',
-    '..............',
-  ]);
   paint(scene, 'bullet', [
     '..yy..',
     '.ywwy.',

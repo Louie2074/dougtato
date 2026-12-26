@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from '../data/enemies';
-import { weapons } from '../data/weapons';
+import { abilities, type Ability, itemCount } from '../data/gear';
 import { finalBoss, minibosses, minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollShop, type Modifier } from '../data/modifiers';
-import { getRun, gunStats, hasMod } from '../run';
+import { getRun, gunStats, godBoots, healPlayer, stacks } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
 import { createHud, type HudPanel } from '../ui/hud';
@@ -44,6 +44,11 @@ export class TowerScene extends Phaser.Scene {
   private hud!: HudPanel;
   private pending = 0;
   private lastFire = 0;
+  private abilityKeys: Phaser.Input.Keyboard.Key[] = [];
+  private cooldowns = [0, 0];
+  private rush = 0;
+  private regen = 0;
+  private abilityText!: Phaser.GameObjects.Text;
   private invulnUntil = 0;
   private nextNova = 0;
   private shopUi?: Phaser.GameObjects.Container;
@@ -55,7 +60,12 @@ export class TowerScene extends Phaser.Scene {
   private attackIndex = 0;
   private stingerTime = 0;
   private charge?: { angle: number; start: number };
-  private zones: { ring: Phaser.GameObjects.Arc; core: Phaser.GameObjects.Arc; gravity: boolean; active: boolean }[] = [];
+  private zones: {
+    ring: Phaser.GameObjects.Arc;
+    core: Phaser.GameObjects.Arc;
+    gravity: boolean;
+    active: boolean;
+  }[] = [];
   private cleared = false;
 
   constructor() {
@@ -82,8 +92,12 @@ export class TowerScene extends Phaser.Scene {
     this.shopUi = undefined;
     this.drawArena();
     this.hud = createHud(this);
+
     bindPause(this);
-    playMusic(this, kind === 'shop' ? 'music-shop' : kind === 'boss' || this.mini ? 'music-boss' : 'music-combat');
+    playMusic(
+      this,
+      kind === 'shop' ? 'music-shop' : kind === 'boss' || this.mini ? 'music-boss' : 'music-combat',
+    );
 
     if (kind === 'shop') {
       this.openShopFloor();
@@ -92,6 +106,27 @@ export class TowerScene extends Phaser.Scene {
     }
 
     this.spawnPlayer();
+    this.cooldowns = [0, 0];
+    this.rush = this.regen = 0;
+    this.abilityKeys = ['Q', 'E'].map((key) => this.input.keyboard!.addKey(key));
+    this.abilityText = this.add
+      .text(5, 252, '', {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        color: '#e3c4ff',
+        backgroundColor: '#19152b',
+        padding: { x: 4, y: 2 },
+      })
+      .setDepth(41);
+    this.add
+      .text(5, 237, 'ITEMS  x' + itemCount(run.items), {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        color: '#78e4b4',
+        backgroundColor: '#19152b',
+        padding: { x: 4, y: 2 },
+      })
+      .setDepth(41);
     this.trails = this.add.graphics().setDepth(6);
     if (!this.anims.exists('boom')) {
       this.anims.create({
@@ -101,11 +136,17 @@ export class TowerScene extends Phaser.Scene {
         repeat: 0,
       });
     }
-    this.sparks = this.add.particles(0, 0, 'bullet', {
-      emitting: false, maxAliveParticles: 120, speed: { min: 28, max: 85 },
-      lifespan: 320, scale: { start: 0.9, end: 0 }, gravityY: 110,
-      tint: [0xff7445, 0xffce51, 0xfff2bf],
-    }).setDepth(11);
+    this.sparks = this.add
+      .particles(0, 0, 'bullet', {
+        emitting: false,
+        maxAliveParticles: 120,
+        speed: { min: 28, max: 85 },
+        lifespan: 320,
+        scale: { start: 0.9, end: 0 },
+        gravityY: 110,
+        tint: [0xff7445, 0xffce51, 0xfff2bf],
+      })
+      .setDepth(11);
     this.enemies = this.physics.add.group();
     this.bullets = this.physics.add.group();
     this.enemyShots = this.physics.add.group();
@@ -123,9 +164,16 @@ export class TowerScene extends Phaser.Scene {
         const angle = body.velocity.angle();
         const turn = 0.32;
         const inward = (a: number) =>
-          (!body.blocked.left || Math.cos(a) > 0) && (!body.blocked.right || Math.cos(a) < 0) &&
-          (!body.blocked.up || Math.sin(a) > 0) && (!body.blocked.down || Math.sin(a) < 0);
-        this.fireBullet(angle + (inward(angle + turn) ? turn : -turn), body.center.x, body.center.y, bullet.born);
+          (!body.blocked.left || Math.cos(a) > 0) &&
+          (!body.blocked.right || Math.cos(a) < 0) &&
+          (!body.blocked.up || Math.sin(a) > 0) &&
+          (!body.blocked.down || Math.sin(a) < 0);
+        this.fireBullet(
+          angle + (inward(angle + turn) ? turn : -turn),
+          body.center.x,
+          body.center.y,
+          bullet.born,
+        );
       });
     }
     const combos = [
@@ -135,12 +183,17 @@ export class TowerScene extends Phaser.Scene {
       stats.chain && stats.poison && 'Contagion',
       stats.explode && stats.poison && 'Toxic Cloud',
       stats.explode && stats.blackhole && 'Implosion',
-      hasMod('boots') && hasMod('newboots') && hasMod('ultraboots') && 'God Boots',
+      godBoots() && 'God Boots',
     ].filter(Boolean);
     if (combos.length) {
-      this.add.text(6, this.hud.bottom + 4, 'Combos: ' + combos.join(' + '), {
-        fontFamily: 'monospace', fontSize: '8px', color: '#ffdb70',
-      }).setDepth(40).setScrollFactor(0);
+      this.add
+        .text(6, this.hud.bottom + 4, 'Combos: ' + combos.join(' + '), {
+          fontFamily: 'monospace',
+          fontSize: '8px',
+          color: '#ffdb70',
+        })
+        .setDepth(40)
+        .setScrollFactor(0);
     }
     this.wasd = this.input.keyboard!.addKeys('W,A,S,D') as Record<
       'W' | 'A' | 'S' | 'D',
@@ -151,7 +204,13 @@ export class TowerScene extends Phaser.Scene {
       this.hitEnemy(bullet as BulletSprite, enemy as EnemySprite);
     });
     this.physics.add.overlap(this.player, this.enemies, (_player, enemy) => {
-      this.hurtPlayer((enemy as EnemySprite).def.damage);
+      const target = enemy as EnemySprite;
+      if (this.time.now < this.invulnUntil || !target.active) return;
+      this.hurtPlayer(target.def.damage);
+      if (stacks('spikes') && getRun().hp > 0) {
+        this.damageEnemy(target, 8 * stacks('spikes'));
+        if (target.hp <= 0) this.killEnemy(target);
+      }
     });
     this.physics.add.overlap(this.player, this.enemyShots, (_player, shot) => {
       shot.destroy();
@@ -172,6 +231,7 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
 
+    this.updateAbilities(delta);
     this.movePlayer();
     this.aimAndFire(time);
     this.updateEnemies(time, delta);
@@ -210,7 +270,6 @@ export class TowerScene extends Phaser.Scene {
     run.hp = Math.min(run.maxHp, run.hp + 25);
     this.shopOffers = rollShop(run.floor, run.modifiers);
     this.openShopOffers();
-
   }
 
   private openShopOffers(): void {
@@ -242,9 +301,7 @@ export class TowerScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(this.scale.width / 2, this.scale.height / 2, 'player');
     this.player.setCollideWorldBounds(true).setDepth(10).setScale(1.6);
     this.player.setCircle(6, 2, 2);
-    const weapon = getRun().weapon;
-    this.gun = this.add.image(this.player.x, this.player.y, weapon === 'pistol' ? 'gun' : weapon)
-      .setDepth(11).setTint(weapons[weapon].tint);
+    this.gun = this.add.image(this.player.x, this.player.y, 'gun').setDepth(11);
     this.player.setMaxVelocity(stats.moveSpeed, stats.moveSpeed);
   }
 
@@ -283,21 +340,40 @@ export class TowerScene extends Phaser.Scene {
   private spawnBoss(): void {
     const floor = getRun().floor;
     const mini = this.mini;
-    const boss = this.physics.add.sprite(this.scale.width / 2, mini ? 65 : 74, mini?.key ?? 'boss') as EnemySprite;
+    const boss = this.physics.add.sprite(
+      this.scale.width / 2,
+      mini ? 65 : 74,
+      mini?.key ?? 'boss',
+    ) as EnemySprite;
     boss.hp = mini?.hp ?? finalBoss.hp;
-    boss.def = { id: 'boss', hp: boss.hp, speed: mini ? 24 : 22, damage: mini ? 10 + floor / 5 : 18,
-      gold: mini ? 30 + floor : 80, scale: mini ? 1.8 : 1.6 };
+    boss.def = {
+      id: 'boss',
+      hp: boss.hp,
+      speed: mini ? 24 : 22,
+      damage: mini ? 10 + floor / 5 : 18,
+      gold: mini ? 30 + floor : 80,
+      scale: mini ? 1.8 : 1.6,
+    };
     this.add.rectangle(364, 18, 224, 28, 0x171328, 0.96).setDepth(39);
-    this.bossTitle = this.add.text(364, 12, '', {
-      fontFamily: 'monospace', fontSize: '9px', color: mini?.color ?? finalBoss.color,
-    }).setOrigin(0.5).setDepth(40);
+    this.bossTitle = this.add
+      .text(364, 12, '', {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        color: mini?.color ?? finalBoss.color,
+      })
+      .setOrigin(0.5)
+      .setDepth(40);
     this.add.rectangle(364, 24, 210, 6, 0x43354c).setDepth(39);
     const segments = mini ? [mini] : [...powers].reverse();
     let left = 259;
     for (const part of segments) {
-      const width = 210 * part.hp / boss.hp;
-      this.bossBars.push(this.add.rectangle(left, 24, width, 6, parseInt(part.color.slice(1), 16))
-        .setOrigin(0, 0.5).setDepth(40));
+      const width = (210 * part.hp) / boss.hp;
+      this.bossBars.push(
+        this.add
+          .rectangle(left, 24, width, 6, parseInt(part.color.slice(1), 16))
+          .setOrigin(0, 0.5)
+          .setDepth(40),
+      );
       left += width;
     }
     boss.frozenUntil = 0;
@@ -317,6 +393,106 @@ export class TowerScene extends Phaser.Scene {
     if (side === 1) return { x: Phaser.Math.Between(12, width - 12), y: height - 12 };
     if (side === 2) return { x: 12, y: Phaser.Math.Between(24, height - 12) };
     return { x: width - 12, y: Phaser.Math.Between(24, height - 12) };
+  }
+
+  private updateAbilities(delta: number): void {
+    this.rush = Math.max(0, this.rush - delta);
+    this.regen += delta;
+    if (this.regen >= 4000) {
+      healPlayer(stacks('bandage'));
+      this.regen -= 4000;
+    }
+    const slots = getRun().equipped.map((id, i) => {
+      this.cooldowns[i] = Math.max(0, this.cooldowns[i] - delta);
+      const pressed = Phaser.Input.Keyboard.JustDown(this.abilityKeys[i]);
+      const key = i === 0 ? 'Q' : 'E';
+      if (!id) return key + '  -';
+      if (pressed && !this.cooldowns[i] && this.cast(id)) {
+        this.cooldowns[i] = (abilities[id][2] * 1000) / (1 + stacks('clock') * 0.1);
+        healPlayer(3 * stacks('flask'));
+        playSfx(this, 'nova', 0.24);
+      }
+      return (
+        key +
+        ' ' +
+        abilities[id][0] +
+        ' ' +
+        (this.cooldowns[i] ? Math.ceil(this.cooldowns[i] / 1000) + 's' : 'OK')
+      );
+    });
+    this.gun.setTint(this.rush ? 0xff984a : 0xffffff);
+    this.abilityText.setText('ABILITIES   ' + slots.join('   /   '));
+  }
+
+  private cast(id: Ability): boolean {
+    const { x, y } = this.player;
+    const aim = this.input.activePointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
+    const power = 8 * stacks('battery');
+    const protect = (ms: number) => {
+      this.invulnUntil = Math.max(this.invulnUntil, this.time.now + ms);
+      const aura = this.add.circle(x, y, 14, 0x73dfff, 0.12).setStrokeStyle(1, 0x73dfff).setDepth(12);
+      this.tweens.add({
+        targets: aura,
+        alpha: 0.2,
+        duration: ms,
+        onUpdate: () => aura.setPosition(this.player.x, this.player.y),
+        onComplete: () => aura.destroy(),
+      });
+    };
+    switch (id) {
+      case 'blink': {
+        const step = new Phaser.Math.Vector2(aim.x - x, aim.y - y).limit(85);
+        this.player.body!.reset(
+          Phaser.Math.Clamp(x + step.x, 12, 468),
+          Phaser.Math.Clamp(y + step.y, 12, 258),
+        );
+        protect(350);
+        this.flash(x, y, 16, 0xcaa0ff);
+        break;
+      }
+      case 'shield':
+        protect(3000);
+        break;
+      case 'heal':
+        if (getRun().hp >= getRun().maxHp) return false;
+        healPlayer(30);
+        this.flash(x, y, 24, 0x78e4b4);
+        break;
+      case 'pulse':
+        this.flash(x, y, 80, 0xb698ff);
+        this.splash(x, y, 80, 45 + power);
+        break;
+      case 'frost':
+        for (const child of this.enemies.getChildren())
+          (child as EnemySprite).frozenUntil = this.time.now + 3000;
+        this.flash(x, y, 110, 0x75d5ff);
+        break;
+      case 'storm':
+        for (let i = 0; i < 16; i++) this.fireBullet((i * Math.PI) / 8, x, y, this.time.now, power);
+        break;
+      case 'strike':
+        this.blast(aim.x, aim.y);
+        this.flash(aim.x, aim.y, 48, 0xff975d);
+        this.splash(aim.x, aim.y, 48, 100 + power);
+        break;
+      case 'purge':
+        this.enemyShots.clear(true, true);
+        protect(1000);
+        this.flash(x, y, 110, 0xffdd98);
+        break;
+      case 'bolt': {
+        const target = this.nearestEnemy(x, y);
+        if (!target) return false;
+        this.lightning(this.player, target);
+        this.damageEnemy(target, 130 + power);
+        if (target.hp <= 0) this.killEnemy(target);
+        break;
+      }
+      case 'rush':
+        this.rush = 5000;
+        break;
+    }
+    return true;
   }
 
   private movePlayer(): void {
@@ -349,15 +525,12 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     const stats = gunStats();
-    if (time - this.lastFire < stats.fireDelay) {
+    if (time - this.lastFire < stats.fireDelay / (this.rush > 0 ? 2 : 1)) {
       return;
     }
     this.lastFire = time;
     playSfx(this, stats.homing ? 'homing' : stats.split ? 'split' : 'shot', 0.28);
     this.fireBullet(angle);
-    if (getRun().weapon === 'shotgun') {
-      for (const offset of [-0.32, -0.16, 0.16, 0.32]) this.fireBullet(angle + offset);
-    }
     if (stats.split) {
       this.fireBullet(angle + 0.22);
       if (stats.homing) {
@@ -368,10 +541,16 @@ export class TowerScene extends Phaser.Scene {
     }
   }
 
-  private fireBullet(angle: number, x = this.player.x, y = this.player.y, born = this.time.now): void {
+  private fireBullet(
+    angle: number,
+    x = this.player.x,
+    y = this.player.y,
+    born = this.time.now,
+    bonus = 0,
+  ): void {
     const stats = gunStats();
     const bullet = this.physics.add.sprite(x, y, 'bullet') as BulletSprite;
-    bullet.damage = stats.damage;
+    bullet.damage = stats.damage + bonus;
     bullet.pierce = stats.pierce;
     bullet.born = born;
     bullet.setDepth(12);
@@ -386,8 +565,17 @@ export class TowerScene extends Phaser.Scene {
   private updateBullets(time: number): void {
     const stats = gunStats();
     this.trails.clear();
-    const color = stats.poison ? 0x95ff54 : stats.freeze ? 0x70ebff : stats.explode ? 0xff7842
-      : stats.chain ? 0x9fafff : stats.homing || stats.blackhole ? 0xe48aff : 0xffd672;
+    const color = stats.poison
+      ? 0x95ff54
+      : stats.freeze
+        ? 0x70ebff
+        : stats.explode
+          ? 0xff7842
+          : stats.chain
+            ? 0x9fafff
+            : stats.homing || stats.blackhole
+              ? 0xe48aff
+              : 0xffd672;
     for (const child of this.bullets.getChildren()) {
       const bullet = child as BulletSprite;
       if (!bullet.active) {
@@ -491,7 +679,10 @@ export class TowerScene extends Phaser.Scene {
       }
       if (id === 'blinker' && time > enemy.nextSpecial) {
         enemy.nextSpecial = time + 2200;
-        enemy.setPosition(this.player.x + Phaser.Math.Between(-40, 40), this.player.y + Phaser.Math.Between(-40, 40));
+        enemy.setPosition(
+          this.player.x + Phaser.Math.Between(-40, 40),
+          this.player.y + Phaser.Math.Between(-40, 40),
+        );
       }
       if (id === 'warlord' && time > enemy.nextShot) {
         enemy.nextShot = time + 1600;
@@ -522,7 +713,7 @@ export class TowerScene extends Phaser.Scene {
     } else {
       // Cycle the five signature attacks faster as the combined health bar drains.
       this.attackIndex++;
-      boss.nextSpecial = time + 1400 + 600 * boss.hp / boss.def.hp;
+      boss.nextSpecial = time + 1400 + (600 * boss.hp) / boss.def.hp;
     }
     const { x, y } = this.player;
     switch (mini.key) {
@@ -530,15 +721,19 @@ export class TowerScene extends Phaser.Scene {
         const angle = Phaser.Math.Angle.BetweenPoints(boss, this.player);
         this.charge = { angle, start: time + 650 };
         const line = this.add.graphics().setDepth(4);
-        line.lineStyle(4, 0xff5349, 0.75).lineBetween(boss.x, boss.y,
-          boss.x + Math.cos(angle) * 122, boss.y + Math.sin(angle) * 122);
+        line
+          .lineStyle(4, 0xff5349, 0.75)
+          .lineBetween(boss.x, boss.y, boss.x + Math.cos(angle) * 122, boss.y + Math.sin(angle) * 122);
         this.time.delayedCall(650, () => line.destroy());
         break;
       }
       case 'hive':
         for (let i = -1; i <= 1 && this.enemies.countActive(true) < 10; i++) {
-          this.spawnEnemy('swarmling', Phaser.Math.Clamp(boss.x + i * 20, 12, 468),
-            Phaser.Math.Clamp(boss.y + 18, 12, 258));
+          this.spawnEnemy(
+            'swarmling',
+            Phaser.Math.Clamp(boss.x + i * 20, 12, 468),
+            Phaser.Math.Clamp(boss.y + 18, 12, 258),
+          );
         }
         break;
       case 'warden':
@@ -559,7 +754,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private wardenVolley(boss: EnemySprite): void {
-    for (let i = 0; i < 8; i++) this.enemyFireAngle(boss, boss.nextShot + i * Math.PI / 4, 82);
+    for (let i = 0; i < 8; i++) this.enemyFireAngle(boss, boss.nextShot + (i * Math.PI) / 4, 82);
     boss.nextShot += 0.24;
   }
 
@@ -631,8 +826,9 @@ export class TowerScene extends Phaser.Scene {
     if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') {
       damage = Math.max(1, damage - 3);
     }
-    const critical = Math.random() < 0.1;
-    this.damageEnemy(enemy, critical ? damage * 2 : damage, critical);
+    if (enemy.def.id === 'boss') damage += stacks('medal') * 6;
+    const critical = Math.random() < 0.1 + stacks('clover') * 0.03;
+    this.damageEnemy(enemy, critical ? damage * 2 + stacks('fang') * 5 : damage, critical);
     if (stats.pierce > 1) {
       playSfx(this, 'pierce', 0.2);
     }
@@ -708,13 +904,24 @@ export class TowerScene extends Phaser.Scene {
   private floatText(enemy: EnemySprite, value: string, color: string, large = false, offset = -8): void {
     const x = Phaser.Math.Clamp(enemy.x, 14, this.scale.width - 14);
     const y = Phaser.Math.Clamp(enemy.y + offset, 24, this.scale.height - 7);
-    const text = this.add.text(x, y, value, {
-      fontFamily: 'monospace', fontSize: large ? '14px' : '9px', fontStyle: 'bold',
-      color, stroke: '#201425', strokeThickness: 2,
-    }).setOrigin(0.5).setDepth(20);
+    const text = this.add
+      .text(x, y, value, {
+        fontFamily: 'monospace',
+        fontSize: large ? '14px' : '9px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#201425',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
     this.tweens.add({
-      targets: text, y: y - 16, alpha: 0, duration: large ? 700 : 520,
-      ease: 'Quad.in', onComplete: () => text.destroy(),
+      targets: text,
+      y: y - 16,
+      alpha: 0,
+      duration: large ? 700 : 520,
+      ease: 'Quad.in',
+      onComplete: () => text.destroy(),
     });
   }
 
@@ -734,19 +941,24 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private showExplosion(x: number, y: number, radius: number): void {
-    const boom = this.add.sprite(x, y, 'boom', 0).setDepth(14).setScale(Math.max(1.4, radius / 8));
+    const boom = this.add
+      .sprite(x, y, 'boom', 0)
+      .setDepth(14)
+      .setScale(Math.max(1.4, radius / 8));
     boom.play('boom');
     boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
   }
 
-  private lightning(from: EnemySprite, to: EnemySprite): void {
+  private lightning(from: Phaser.Physics.Arcade.Sprite, to: EnemySprite): void {
     const bolt = this.add.graphics().setDepth(13);
     const points = [new Phaser.Math.Vector2(from.x, from.y)];
     for (let i = 1; i < 8; i++) {
-      points.push(new Phaser.Math.Vector2(
-        Phaser.Math.Linear(from.x, to.x, i / 8) + Phaser.Math.Between(-4, 4),
-        Phaser.Math.Linear(from.y, to.y, i / 8) + Phaser.Math.Between(-4, 4),
-      ));
+      points.push(
+        new Phaser.Math.Vector2(
+          Phaser.Math.Linear(from.x, to.x, i / 8) + Phaser.Math.Between(-4, 4),
+          Phaser.Math.Linear(from.y, to.y, i / 8) + Phaser.Math.Between(-4, 4),
+        ),
+      );
     }
     points.push(new Phaser.Math.Vector2(to.x, to.y));
     bolt.lineStyle(3, 0x508aff, 0.65).strokePoints(points);
@@ -796,15 +1008,21 @@ export class TowerScene extends Phaser.Scene {
     enemy.setActive(false); // Chain explosions must not kill this enemy again.
     const run = getRun();
     const stats = gunStats();
-    run.gold += enemy.def.gold;
+    const reward = enemy.def.gold + stacks('purse');
+    run.gold += reward;
     playSfx(this, 'kill', 0.22);
     this.sparks.explode(9, enemy.x, enemy.y);
     const coin = this.add.circle(enemy.x, enemy.y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
     this.tweens.add({
-      targets: coin, x: this.player.x, y: this.player.y, scale: 0.35,
-      duration: 350, ease: 'Quad.in', onComplete: () => coin.destroy(),
+      targets: coin,
+      x: this.player.x,
+      y: this.player.y,
+      scale: 0.35,
+      duration: 350,
+      ease: 'Quad.in',
+      onComplete: () => coin.destroy(),
     });
-    this.floatText(enemy, '+' + enemy.def.gold + 'g', '#ffdc68', false, 12);
+    this.floatText(enemy, '+' + reward + 'g', '#ffdc68', false, 12);
     if (stats.vampire) {
       run.hp = Math.min(run.maxHp, run.hp + 3);
       playSfx(this, 'vampire', 0.24);
@@ -842,7 +1060,7 @@ export class TowerScene extends Phaser.Scene {
     const stats = gunStats();
     run.hp -= Math.max(1, amount - stats.armor);
     playSfx(this, 'hurt', 0.3);
-    this.invulnUntil = this.time.now + 500;
+    this.invulnUntil = this.time.now + 500 + 50 * stacks('charm');
     this.player.setTint(0xff6666);
     this.time.delayedCall(120, () => this.player.clearTint());
     if (run.hp <= 0) {
@@ -903,6 +1121,8 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     this.cleared = false;
+    getRun().gold += 5 * stacks('map');
+    healPlayer(5 * stacks('rations'));
     getRun().floor += 1;
     this.scene.restart({});
   }
@@ -912,7 +1132,7 @@ export class TowerScene extends Phaser.Scene {
       const hp = Math.max(0, Math.ceil(this.boss.hp));
       const max = this.boss.def.hp;
       this.bossTitle.setText(`${this.mini?.name ?? finalBoss.name}   ${hp}/${max}`);
-      let remaining = 210 * hp / max;
+      let remaining = (210 * hp) / max;
       for (const bar of this.bossBars) {
         bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);
         remaining -= bar.width;

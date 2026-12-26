@@ -1,9 +1,11 @@
-import { weapons, type Weapon } from './data/weapons';
+import type { Ability, Inventory, Item } from './data/gear';
 import { MAX_MODIFIERS, START_GOLD, START_HP } from './data/floors';
 import { MODIFIER_BY_ID, type ModifierId } from './data/modifiers';
 
 export type RunState = {
-  weapon: Weapon;
+  items: Inventory;
+  abilities: Ability[];
+  equipped: (Ability | null)[];
   gold: number;
   hp: number;
   maxHp: number;
@@ -35,7 +37,9 @@ let run = createRun();
 
 export function createRun(): RunState {
   return {
-    weapon: 'pistol',
+    items: {},
+    abilities: [],
+    equipped: [null, null],
     gold: START_GOLD,
     hp: START_HP,
     maxHp: START_HP,
@@ -61,29 +65,31 @@ export function hasMod(id: ModifierId): boolean {
   return run.modifiers.includes(id);
 }
 
+export function stacks(id: Item): number {
+  return run.items[id] ?? 0;
+}
+
+export function godBoots(): boolean {
+  return !!(stacks('boots') && stacks('newboots') && stacks('ultraboots'));
+}
+
 export function gunStats(): GunStats {
-  const weapon = weapons[run.weapon];
   const damageStacks = countMod('damage');
   const hasteStacks = countMod('haste');
   const barrelStacks = countMod('barrel');
-  const plateStacks = countMod('plating');
-  const godBoots = hasMod('boots') && hasMod('newboots') && hasMod('ultraboots');
 
   return {
     damage:
-      weapon.damage +
+      10 +
+      stacks('gloves') * 2 +
       damageStacks * 4 +
       (hasMod('heavier') ? 8 : 0) +
       (hasMod('heaviest') ? 12 : 0),
-    fireDelay: Math.max(75, weapon.delay / (1 + hasteStacks * 0.18)),
-    bulletSpeed: weapon.speed + barrelStacks * 40,
+    fireDelay: Math.max(75, 280 / (1 + hasteStacks * 0.18 + stacks('spring') * 0.08)),
+    bulletSpeed: 180 + stacks('powder') * 20 + barrelStacks * 40,
     moveSpeed:
-      78 +
-      (hasMod('boots') ? 18 : 0) +
-      (hasMod('newboots') ? 22 : 0) +
-      (hasMod('ultraboots') ? 26 : 0) +
-      (godBoots ? 30 : 0),
-    armor: plateStacks * 2,
+      78 + stacks('boots') * 18 + stacks('newboots') * 22 + stacks('ultraboots') * 26 + (godBoots() ? 30 : 0),
+    armor: stacks('plating') * 2,
     bounce: hasMod('bounce'),
     explode: hasMod('explode'),
     poison: hasMod('poison'),
@@ -100,7 +106,7 @@ export function gunStats(): GunStats {
 }
 
 export function refreshMaxHp(): void {
-  const next = START_HP + countMod('vitality') * 20;
+  const next = START_HP + stacks('vitality') * 20;
   const gained = next - run.maxHp;
   run.maxHp = next;
   if (gained > 0) {

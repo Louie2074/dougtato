@@ -1,6 +1,6 @@
 # Dougtato
 
-A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, buy gun modifiers in the bazaar and shop floors, and fight the boss at the top.
+A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your pistol in the bazaar and on shop floors, and fight the boss at the top.
 
 Move with WASD and shoot toward the mouse.
 
@@ -31,11 +31,19 @@ Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Start from an
 
 Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
-## Modifier synergies
+## Loadout
 
-Equip both items to activate a combo automatically. Active combos appear below your modifiers in combat. An item can power several combos at once.
+The pistol is your only gun. Shops separate upgrades into three groups.
 
-| Combo | Items | Effect |
+- **Pistol mods** (gold) change how shots work. Fit up to six different mods.
+- **Items** (green) are passive. All 20 items stack without a copy limit or slot cost, including health, armor and boots.
+- **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor.
+
+## Synergies
+
+Collect all listed upgrades to activate a combo automatically. Active combos appear below your pistol mods in combat.
+
+| Combo | Upgrades | Effect |
 | --- | --- | --- |
 | Ricochet | Rubber Core + Split Chamber | Wall bounces add a shot with the original expiry. Splitting stops at 64 active bullets. |
 | Swarm | Seeker Hex + Split Chamber | Fire five seeking shots in a fan. |
@@ -61,8 +69,8 @@ Floor 60 pits you against **The Convergence**. Its 4,000 HP combines the five mi
 
 Press Escape in the bazaar or tower and select **Playtest**. Each jump refills health and sets gold to 1,000.
 
-- **Loadout** lets you choose a pistol, SMG, shotgun or rifle and up to six modifiers. Switching tabs keeps your picks. Back cancels them.
+- **Loadout** lets you select up to six pistol mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
 - **Bosses** starts a fight immediately, including the Warden without the shop.
 - **Floors** follows normal progression, including the floor 30 shop before the Warden.
 
-Starting a new run restores the standard pistol and clears all modifiers.
+Starting a new run clears all pistol mods, items and abilities.

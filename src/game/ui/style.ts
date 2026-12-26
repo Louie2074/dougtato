@@ -24,10 +24,11 @@ export function button(
   action: () => void,
   primary = false,
   enabled = true,
+  color = cream,
 ) {
   const base = primary ? 0xffcf62 : 0x302945;
   const box = scene.add.rectangle(0, 0, width, 22, base).setStrokeStyle(1, primary ? 0xffec9e : 0x78658c);
-  const text = label(scene, 0, 0, title, 10, primary ? '#251628' : cream).setFontStyle('bold');
+  const text = label(scene, 0, 0, title, 10, primary ? '#251628' : color).setFontStyle('bold');
   const root = scene.add.container(x, y, [
     scene.add.rectangle(0, 3, width, 22, primary ? 0xc5603d : 0x0c0b19),
     box,

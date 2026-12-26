@@ -36,7 +36,7 @@ export class MenuScene extends Phaser.Scene {
         left += (letters[char][0].length + 1) * 4;
       }
     }
-    label(this, 133, 111, 'ONE GUN   /   SIX SLOTS   /   60 FLOORS', 8, gold);
+    label(this, 133, 111, 'ONE PISTOL   /   SIX MODS   /   60 FLOORS', 8, gold);
     const start = () => {
       resetRun();
       this.scene.start('BazaarScene');
@@ -63,11 +63,11 @@ export class MenuScene extends Phaser.Scene {
         this,
         240,
         132,
-        'Buy modifiers in the bazaar, then enter the tower.\nClear each floor and walk onto the stairs.\nDefeat the boss on floor 60 to win.',
+        'Equip six pistol mods. Stack unlimited passive items.\nClear each floor and walk onto the stairs.\nDefeat the boss on floor 60 to win.',
         10,
         muted,
       ).setLineSpacing(4),
-      label(this, 240, 181, 'Try Split Chamber + Seeker Hex for five seeking shots.', 9, gold),
+      label(this, 240, 181, 'Equip abilities in the shop. Press Q or E to cast.', 9, gold),
       button(this, 240, 216, 116, 'BACK', () => guide.destroy()),
     ]);
   }
