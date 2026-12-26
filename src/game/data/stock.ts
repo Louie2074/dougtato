@@ -4,9 +4,9 @@ import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
 import type { RunState } from '../run';
 
 // Redistribute the odds across remaining tiers when a tier sells out.
-function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number) {
-  const weights = shopWeights(floor);
-  const pools = ([1, 2, 3] as const).map((t) => ({
+function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false) {
+  const weights = reward ? { 1: 0, 2: 50, 3: 35, 4: 15 } : shopWeights(floor);
+  const pools = ([1, 2, 3, 4] as const).map((t) => ({
     weight: weights[t],
     ids: ids.filter((id) => tier(id) === t),
   }));
@@ -26,32 +26,42 @@ export type Offer =
   | (Details & { kind: 'item'; id: Item })
   | (Details & { kind: 'ability'; id: Ability; seconds: number });
 
-export function rollStock(run: RunState, refreshes = 0) {
-  const powers = abilityIds.filter((id) => !run.abilities.includes(id));
-  const powerCount = powers.length && Math.random() < 0.65 ? 1 : 0;
-  // Keep the pistol upgradable, with more room for stacks once all slots are full.
-  const modCount = Math.random() < (run.modifiers.length < MAX_MODIFIERS ? 0.65 : 0.25) ? 2 : 1;
-  const offers: Offer[] = [];
-  for (const mod of pick(
-    MODIFIERS.filter((m) => !run.modifiers.includes(m.id)),
-    (m) => m.tier,
-    run.floor,
-    modCount,
-  )) {
-    offers.push({ ...mod, kind: 'mod' });
-  }
-  for (const id of pick(itemIds, (id) => items[id][3], run.floor, 4 - modCount - powerCount)) {
+export function rollStock(run: RunState, refreshes = 0, reward = false) {
+  const locks = reward ? [null, null, null] : run.locks;
+  const held = locks.filter((o): o is Offer => !!o);
+  const eligible = (id: string) => !run.locks.some((o) => o?.id === id);
+  const powers = abilityIds.filter(
+    (id) => eligible(id) && !run.abilities.includes(id) && (!reward || abilities[id][4] > 1),
+  );
+  const mods = MODIFIERS.filter(
+    (m) => eligible(m.id) && !run.modifiers.includes(m.id) && (!reward || m.tier > 1),
+  );
+  const passives = itemIds.filter((id) => eligible(id) && (!reward || items[id][3] > 1));
+  const count = (kind: Offer['kind']) => held.filter((o) => o.kind === kind).length;
+  const slots = locks.length - held.length;
+  const powerCount = Number(
+    (reward || slots > Number(!count('mod')) + Number(!count('item'))) &&
+      powers.length > 0 &&
+      !count('ability') &&
+      Math.random() < (reward ? 0.5 : 0.65),
+  );
+  const target = Math.random() < (run.modifiers.length < MAX_MODIFIERS ? 0.65 : 0.25) ? 2 : 1;
+  const modCount = reward
+    ? 1 - powerCount
+    : Math.max(0, Math.min(target - count('mod'), slots - powerCount - Number(!count('item'))));
+  const itemCount = locks.length - held.length - modCount - powerCount;
+  const fresh: Offer[] = [];
+  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward)) fresh.push({ ...m, kind: 'mod' });
+  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward)) {
     const [name, desc, cost, tier] = items[id];
-    offers.push({ kind: 'item', id, name, desc, cost, tier });
+    fresh.push({ kind: 'item', id, name, desc, cost, tier });
   }
-  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount)) {
+  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward)) {
     const [name, desc, seconds, cost, tier] = abilities[id];
-    offers.push({ kind: 'ability', id, name, desc, cost, tier, seconds });
+    fresh.push({ kind: 'ability', id, name, desc, cost, tier, seconds });
   }
-  for (let i = offers.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [offers[i], offers[j]] = [offers[j], offers[i]];
-  }
-  return { offers, sold: new Set<Offer>(), refreshes, refreshCost: 15 + 5 * refreshes };
+  if (reward) for (const offer of fresh) offer.cost = 0;
+  const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
+  return { offers, reward, sold: new Set<Offer>(), refreshes, refreshCost: 15 + 5 * refreshes };
 }
 export type Stock = ReturnType<typeof rollStock>;

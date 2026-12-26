@@ -1,4 +1,4 @@
-export type Tier = 1 | 2 | 3;
+export type Tier = 1 | 2 | 3 | 4;
 
 export type ModifierId =
   | 'rear'
@@ -27,6 +27,7 @@ export const TIER_COLOR: Record<Tier, string> = {
   1: '#f4f0e6',
   2: '#6aa0d8',
   3: '#b07ad4',
+  4: '#ffbb48',
 };
 
 export const MODIFIERS: Modifier[] = [
@@ -55,5 +56,6 @@ export function shopWeights(floor: number): Record<Tier, number> {
     1: 82 - t * 42,
     2: 16 + t * 24,
     3: 2 + t * 18,
+    4: 1 + 5 * t,
   };
 }

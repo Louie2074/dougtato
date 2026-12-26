@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
 import { playMusic } from '../audio/sfx';
-import { resetRun } from '../run';
+import { bests, clock } from '../records';
+import { heroes, resetRun } from '../run';
 import { button, gold, label, muted } from '../ui/style';
 
 const letters: Record<string, string[]> = {
@@ -37,17 +38,40 @@ export class MenuScene extends Phaser.Scene {
       }
     }
     label(this, 133, 111, 'ONE PISTOL   /   SIX MODS   /   60 FLOORS', 8, gold);
+    let hero = 0;
+    const portrait = this.add.image(287, 213, 'player').setScale(4);
+    const name = label(this, 133, 136, '', 11, gold).setFontStyle('bold');
+    const stats = label(this, 133, 154, '', 9);
+    const choose = (step: number) => {
+      hero = (hero + step + heroes.length) % heroes.length;
+      const h = heroes[hero];
+      name.setText(h.name + ' / ' + h.desc);
+      stats.setText(h.hp + ' HP    ' + h.speed + ' speed    ' + h.damage + ' damage');
+      portrait.setTint(h.tint);
+    };
+    choose(0);
+    button(this, 31, 141, 26, '<', () => choose(-1));
+    button(this, 235, 141, 26, '>', () => choose(1));
+    const best = bests();
+    label(
+      this,
+      133,
+      246,
+      'BEST   F' + best.floor + '   ' + best.kills + ' kills   ' + best.damage + ' dmg   ' + clock(best.time),
+      8,
+      muted,
+    );
     const start = () => {
-      resetRun();
+      resetRun(hero);
       this.scene.start('BazaarScene');
     };
-    button(this, 133, 153, 154, '>  START RUN', start, true);
-    button(this, 133, 186, 154, 'HOW TO PLAY', () => this.guide());
-    label(this, 133, 240, 'ENTER  /  Start run', 8, muted);
+    button(this, 133, 181, 154, '>  START RUN', start, true);
+    button(this, 133, 214, 154, 'HOW TO PLAY', () => this.guide());
+
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (!this.children.getByName('guide')) start();
     });
-    this.add.image(287, 213, 'player').setScale(4);
+
     this.add.image(303, 214, 'gun').setScale(3);
   }
 
