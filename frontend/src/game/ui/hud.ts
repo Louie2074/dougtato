@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { MAX_FLOOR } from '../data/floors';
 import { MODIFIER_BY_ID, TIER_COLOR } from '../data/modifiers';
-import { getRun } from '../run';
+import { getRun, type RunState } from '../run';
+import { abilities, itemCount } from '../data/gear';
+import { finalBoss, minibossAt, minibosses } from '../data/minibosses';
 
 const PANEL_X = 4;
 const PANEL_Y = 4;
@@ -12,9 +14,12 @@ const PAD = 4;
 
 export type HudPanel = {
   refresh: () => void;
+  setVisible: (visible: boolean) => void;
 };
 
-export function createHud(scene: Phaser.Scene): HudPanel {
+export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'modifiers' | 'gold'>;
+
+export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
   const root = scene.add.container(PANEL_X, PANEL_Y).setDepth(40).setScrollFactor(0);
   const bg = scene.add
     .rectangle(0, 0, 240, ROW_H + PAD * 2, 0x1a1210, 0.92)
@@ -92,7 +97,7 @@ export function createHud(scene: Phaser.Scene): HudPanel {
   };
 
   const refresh = (): void => {
-    const run = getRun();
+    const run = read();
     const hp = Math.max(0, Math.ceil(run.hp));
     const ratio = run.maxHp > 0 ? Phaser.Math.Clamp(run.hp / run.maxHp, 0, 1) : 0;
     const now = scene.time.now;
@@ -122,7 +127,7 @@ export function createHud(scene: Phaser.Scene): HudPanel {
     barFill.setVisible(ratio > 0);
     barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x8fbf4a : 0xe0b040);
     hpText.setText(`${hp}/${run.maxHp}`);
-    goldText.setText(String(run.gold));
+    goldText.setText(run.gold < 0 ? '-' : String(run.gold));
     floorText.setText(`${run.floor}/${MAX_FLOOR}`);
     layoutStats();
 
@@ -161,5 +166,63 @@ export function createHud(scene: Phaser.Scene): HudPanel {
   };
 
   refresh();
-  return { refresh };
+  return { refresh, setVisible: visible => { root.setVisible(visible); rim.setVisible(visible); } };
+}
+
+
+export function createLoadoutHud(scene: Phaser.Scene) {
+  const text = (y: number, color: string) => scene.add.text(5, y, '', {
+    fontFamily: 'monospace', fontSize: '9px', color,
+    backgroundColor: '#19152b', padding: { x: 4, y: 2 },
+  }).setDepth(41);
+  const itemsText = text(237, '#78e4b4');
+  const abilitiesText = text(252, '#e3c4ff');
+  return {
+    refresh({ items, equipped }: Pick<RunState, 'items' | 'equipped'>, cooldowns: readonly number[]) {
+      itemsText.setText('ITEMS  x' + itemCount(items));
+      const slots = equipped.map((id, i) => {
+        const key = i === 0 ? 'Q' : 'E';
+        if (!id) return key + '  -';
+        const cooldown = cooldowns[i] ?? 0;
+        return key + ' ' + abilities[id][0] + ' ' + (cooldown > 0 ? Math.ceil(cooldown / 1000) + 's' : 'OK');
+      });
+      abilitiesText.setText('ABILITIES   ' + slots.join('   /   '));
+    },
+    setVisible(visible: boolean) {
+      itemsText.setVisible(visible);
+      abilitiesText.setVisible(visible);
+    },
+  };
+}
+
+export function createBossHud(scene: Phaser.Scene, floor: number) {
+  const mini = minibossAt(floor);
+  const { name, hp: max, color } = mini ?? finalBoss;
+  const root = scene.add.container(0, 0).setDepth(39);
+  const title = scene.add.text(364, 12, '', { fontFamily: 'monospace', fontSize: '9px', color }).setOrigin(0.5);
+  root.add([
+    scene.add.rectangle(364, 18, 224, 28, 0x171328, 0.96),
+    scene.add.rectangle(364, 24, 210, 6, 0x43354c),
+    title,
+  ]);
+  let left = 259;
+  const bars = (mini ? [mini] : Object.values(minibosses).reverse()).map(part => {
+    const width = 210 * part.hp / max;
+    const bar = scene.add.rectangle(left, 24, width, 6, parseInt(part.color.slice(1), 16)).setOrigin(0, 0.5);
+    root.add(bar);
+    left += width;
+    return bar;
+  });
+  return {
+    refresh(health: number) {
+      const hp = Math.max(0, Math.ceil(health));
+      title.setText(`${name}   ${hp}/${max}`);
+      let remaining = 210 * hp / max;
+      for (const bar of bars) {
+        bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);
+        remaining -= bar.width;
+      }
+    },
+    destroy: () => root.destroy(),
+  };
 }

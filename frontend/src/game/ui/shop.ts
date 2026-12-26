@@ -1,4 +1,4 @@
-import type { ShopAction } from '../data/shopActions';
+import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
 import { preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
@@ -8,17 +8,16 @@ import { MAX_MODIFIERS } from '../data/floors';
 import { MODIFIER_BY_ID } from '../data/modifiers';
 import { gearPanel } from './gear';
 import { abilities, gearColors, itemCount } from '../data/gear';
-import { refreshMaxHp, buyModifier, getRun, healPlayer, spendGold } from '../run';
+import { refreshMaxHp, getRun } from '../run';
 import { button, gold, label, muted } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
-const cost = 15;
 
 export function drawShop(
   scene: Phaser.Scene,
   floor: number,
   stock: Stock,
-  onRefresh: () => void,
+  onRefresh: (stock: Stock) => void,
   onRedraw: () => void,
   leave: () => void,
   online?: { run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
@@ -43,26 +42,21 @@ export function drawShop(
     label(scene, 310, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
     label(scene, 417, 18, run.gold + ' GOLD', 11, gold).setFontStyle('bold'),
   ]);
-  function finish(offer: Offer) {
-    if (stock.reward) {
-      leave();
+  function act(action: ShopAction) {
+    if (online) {
+      online.send(action);
       return;
     }
-    run.locks[offers.indexOf(offer)] = null;
-    stock.sold.add(offer);
-    onRedraw();
+    const updated = applyShopAction(run, stock, action);
+    if (!updated) return;
+    if (stock.reward && action.type === 'buy') leave();
+    else if (action.type === 'reroll') onRefresh(updated);
+    else onRedraw();
   }
   function buy(offer: Offer) {
     const index = offers.indexOf(offer);
     if (stock.sold.has(offer) || run.gold < offer.cost) return;
-    if (offer.kind === 'item') {
-      if (online) return online.send({ type: 'buy', index });
-      if (!spendGold(offer.cost)) return;
-      run.items[offer.id] = (run.items[offer.id] ?? 0) + 1;
-      refreshMaxHp();
-      finish(offer);
-      return;
-    }
+    if (offer.kind === 'item') return act({ type: 'buy', index });
     if (offer.kind === 'ability') {
       const dialog = scene.add.container(0, 0);
       root.add(dialog);
@@ -82,11 +76,7 @@ export function drawShop(
             150,
             (i ? 'E' : 'Q') + '  /  ' + (id ? abilities[id][0] : 'Empty'),
             () => {
-              if (online) return online.send({ type: 'buy', index, slot: i });
-              if (run.abilities.includes(offer.id) || !spendGold(offer.cost)) return;
-              run.abilities.push(offer.id);
-              run.equipped[i] = offer.id;
-              finish(offer);
+              act({ type: 'buy', index, slot: i });
             },
             true,
           ),
@@ -94,11 +84,7 @@ export function drawShop(
       });
       return;
     }
-    if (run.modifiers.length < MAX_MODIFIERS) {
-      if (online) return online.send({ type: 'buy', index });
-      if (buyModifier(offer.id, undefined, stock.reward)) finish(offer);
-      return;
-    }
+    if (run.modifiers.length < MAX_MODIFIERS) return act({ type: 'buy', index });
     const picker = scene.add.container(0, 0);
     picker.add([
       scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.86).setInteractive(),
@@ -110,8 +96,7 @@ export function drawShop(
     run.modifiers.forEach((id, i) =>
       picker.add(
         button(scene, 181 + (i % 2) * 118, 106 + Math.floor(i / 2) * 31, 110, MODIFIER_BY_ID[id].name, () => {
-          if (online) return online.send({ type: 'buy', index, slot: i });
-          if (buyModifier(offer.id, i, stock.reward)) finish(offer);
+          act({ type: 'buy', index, slot: i });
         }),
       ),
     );
@@ -168,9 +153,7 @@ export function drawShop(
         .rectangle(x + 25, 147, 46, 18, locked ? 0xffcf62 : 0x403759)
         .setInteractive({ useHandCursor: true })
         .on('pointerup', () => {
-          if (online) return online.send({ type: 'lock', index: i });
-          run.locks[i] = locked ? null : offer;
-          onRedraw();
+          act({ type: 'lock', index: i });
         });
       root.add([lock, label(scene, x + 25, 147, locked ? 'UNLOCK' : 'LOCK', 9, locked ? '#20152d' : muted)]);
       if (locked) bg.setStrokeStyle(2, 0xffcf62);
@@ -244,10 +227,7 @@ export function drawShop(
             110,
             'Sell',
             () => {
-              if (online) return online.send({ type: 'sell', index: i });
-              run.modifiers.splice(i, 1);
-              run.gold += price;
-              onRedraw();
+              act({ type: 'sell', index: i });
             },
             true,
           ),
@@ -263,8 +243,7 @@ export function drawShop(
       124,
       'Reroll ' + stock.refreshCost + 'g',
       () => {
-        if (online) return online.send({ type: 'reroll' });
-        if (spendGold(stock.refreshCost)) onRefresh();
+        act({ type: 'reroll' });
       },
       false,
       run.gold >= stock.refreshCost && !run.locks.every(Boolean),
@@ -276,14 +255,10 @@ export function drawShop(
       136,
       run.hp >= run.maxHp ? 'Full health' : 'Heal +20  15g',
       () => {
-        if (online) return online.send({ type: 'heal' });
-        if (run.hp < run.maxHp && spendGold(cost)) {
-          healPlayer(20);
-          onRedraw();
-        }
+        act({ type: 'heal' });
       },
       false,
-      run.hp < run.maxHp && run.gold >= cost,
+      run.hp < run.maxHp && run.gold >= 15,
     ),
     button(
       scene,

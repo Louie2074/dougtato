@@ -4,6 +4,8 @@ import type { EntityView, ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
 import { heroes } from '../run';
 import { isMusicOn, isSfxOn, playMusic, playSfx, setMusicOn, setSfxOn } from '../audio/sfx';
+import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
+import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
 import { button, gold, label } from '../ui/style';
 
@@ -15,8 +17,11 @@ export class CoopArenaScene extends Phaser.Scene {
   private shop?: Phaser.GameObjects.Container;
   private shopView?: ShopView;
   private board!: Phaser.GameObjects.Container;
-  private hud!: Phaser.GameObjects.Text;
-  private boss!: Phaser.GameObjects.Text;
+  private hud!: HudPanel;
+  private loadout!: ReturnType<typeof createLoadoutHud>;
+  private bossHud?: ReturnType<typeof createBossHud>;
+  private stairs!: Phaser.GameObjects.Text;
+  private mapTitle?: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
   private sent = 0;
   private leaving = false;
@@ -28,6 +33,8 @@ export class CoopArenaScene extends Phaser.Scene {
     this.room = room;
     this.state = snapshot;
     this.entities.clear();
+    this.bossHud = undefined;
+    this.mapTitle = undefined;
     this.shop = undefined;
     this.shopView = undefined;
     this.leavePanel = undefined;
@@ -37,8 +44,13 @@ export class CoopArenaScene extends Phaser.Scene {
 
   create() {
     this.board = this.add.container(0, 0).setDepth(-5);
-    this.hud = label(this, 240, 9, '', 9, gold).setDepth(40);
-    this.boss = label(this, 240, 24, '', 9).setDepth(40);
+    this.hud = createHud(this, () => {
+      const player = this.state.players[this.room.sessionId];
+      return { hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
+        gold: player?.loadout?.gold ?? -1, modifiers: player?.loadout?.modifiers ?? [] };
+    });
+    this.loadout = createLoadoutHud(this);
+    this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.status = label(this, 240, 220, '', 11, gold).setDepth(60);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,Q,E,ESC') as typeof this.keys;
     const drop = () => this.status.setText('RECONNECTING…');
@@ -63,6 +75,7 @@ export class CoopArenaScene extends Phaser.Scene {
   }
 
   update(time: number) {
+    if (this.state.phase === 'playing' || this.state.phase === 'cleared') this.hud.refresh();
     if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) this.toggleLeave();
     const casting = [this.keys.Q, this.keys.E].map(key => Phaser.Input.Keyboard.JustDown(key));
     if (this.leaving || !this.room.connection.isOpen ||
@@ -73,7 +86,7 @@ export class CoopArenaScene extends Phaser.Scene {
     const aim = Math.atan2(y - player.y, x - player.x);
     const revision = this.state.revision;
     if (!this.leavePanel) casting.forEach((pressed, slot) => {
-      if (pressed) this.room.send('ability', { slot, aim, revision });
+      if (pressed) this.room.send('ability', { slot, aim, revision, target: { x, y } });
     });
     if (time - this.sent < 50) return;
     this.sent = time;
@@ -118,19 +131,22 @@ export class CoopArenaScene extends Phaser.Scene {
     this.shop?.destroy();
     this.shopView = this.shop = undefined;
     this.board.removeAll(true);
+    this.mapTitle?.destroy();
+    this.mapTitle = undefined;
     for (const view of this.entities.values()) view.destroy();
     this.entities.clear();
-    this.hud.setText('');
-    this.boss.setText('');
+    this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
+    this.loadout.setVisible(false);
+    this.stairs.setVisible(false);
+    this.bossHud?.destroy();
+    this.bossHud = undefined;
     const { theme, phase, boss } = this.state;
     if (phase === 'shop') {
       playMusic(this, 'music-shop');
       return;
     }
     if (!theme) return;
-    for (let y = 0; y < 270; y += 16)
-      for (let x = 0; x < 480; x += 16)
-        this.board.add(this.add.image(x, y, theme.tile).setOrigin(0).setTint(theme.tint));
+    this.mapTitle = drawArena(this, theme, !!boss, this.board);
     playMusic(this, boss ? 'music-boss' : 'music-combat');
   }
 
@@ -174,11 +190,18 @@ export class CoopArenaScene extends Phaser.Scene {
     const present = new Set(entries.map(([id]) => id));
     for (const [id, view] of this.entities) if (!present.has(id)) { view.destroy(); this.entities.delete(id); }
     for (const [id, entry] of entries) this.renderEntity(id, entry);
-    this.hud.setText(`F${state.floor}   ` + Object.values(state.players).map(p =>
-      `${p.name} ${p.down ? 'DOWN' : `${Math.ceil(p.hp)}/${p.maxHp}`}`).join('   '));
-    this.boss.setText(state.phase === 'cleared' ? 'STAIRS UNLOCKED' : state.boss
-      ? `${state.boss.name}   ${Math.max(0, Math.ceil(state.boss.hp))}/${state.boss.maxHp}` : '');
-    this.boss.setColor(state.phase === 'cleared' ? gold : state.boss?.color ?? '#ffffff');
+    this.hud.refresh();
+    const loadout = state.players[this.room.sessionId]?.loadout;
+    if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);
+    this.loadout.setVisible(!!loadout);
+    this.stairs.setVisible(state.phase === 'cleared');
+    if (state.boss && state.phase === 'playing') {
+      this.bossHud ??= createBossHud(this, state.floor);
+      this.bossHud.refresh(state.boss.hp);
+    } else {
+      this.bossHud?.destroy();
+      this.bossHud = undefined;
+    }
   }
 
   private renderEntity(id: string, entity: Omit<EntityView, 'id'>) {

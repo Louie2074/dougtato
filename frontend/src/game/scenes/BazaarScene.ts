@@ -26,8 +26,8 @@ export class BazaarScene extends Phaser.Scene {
       this,
       0,
       this.offers,
-      () => {
-        this.offers = rollStock(getRun(), this.offers.refreshes + 1);
+      stock => {
+        this.offers = stock;
         this.refreshShop();
       },
       () => this.refreshShop(),

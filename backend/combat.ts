@@ -22,6 +22,7 @@ export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   bandage: number; renew: number; healTicks: number;
+  dash?: { from: Position; to: Position; start: number };
 };
 type Enemy = Position & {
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'gold' | 'scale'> & { id: EnemyId | 'boss' };
@@ -144,9 +145,16 @@ export class Combat {
         move(player, angleTo(player, zone), 46 * ms / 1000);
       } else this.hurt(player, 6);
     }
+    const dash = player.dash;
+    if (dash) {
+      const progress = Math.min(1, (this.time - dash.start) / 160);
+      teleport(player, dash.from.x + (dash.to.x - dash.from.x) * progress,
+        dash.from.y + (dash.to.y - dash.from.y) * progress);
+      if (progress === 1) player.dash = undefined;
+    }
     const input = player.input;
     if (!input || this.time - input.at > 250 || !player.connected) return;
-    this.movePlayer(player, input, ms);
+    if (!dash) this.movePlayer(player, input, ms);
     if (!input.fire || this.time < player.nextFire) return;
     player.nextFire = this.time + stats.fireDelay;
     this.sounds.add(stats.homing ? 'homing' : stats.split ? 'split' : 'shot');
@@ -172,14 +180,17 @@ export class Combat {
     teleport(player, player.x + input.x * speed / magnitude, player.y + input.y * speed / magnitude);
   }
 
-  cast(player: Fighter, slot: number, aim: number) {
+  cast(player: Fighter, slot: number, aim: number, target?: Position) {
     const run = player.run;
     const id = run.equipped[slot];
     if (!id || run.hp <= 0 || (player.cooldown[slot] ?? 0) > this.time) return;
     const power = 8 * stacks('battery', run);
     const protect = (ms: number) => { player.invuln = Math.max(player.invuln, this.time + ms); };
+    if (player.dash && (id === 'blink' || id === 'dash')) return;
+    if (target) aim = angleTo(player, target);
+    const range = target ? distance(player, target) : Infinity;
     switch (id) {
-      case 'blink': move(player, aim, 85); protect(350); break;
+      case 'blink': move(player, aim, Math.min(85, range)); protect(350); break;
       case 'shield': protect(3000); break;
       case 'heal':
         if (run.hp >= run.maxHp) return;
@@ -192,8 +203,10 @@ export class Combat {
         break;
       case 'dash': {
         const from = { x: player.x, y: player.y };
-        move(player, aim, 100);
-        this.trails.push({ ...from, id: ++this.id, to: { x: player.x, y: player.y },
+        const to = { ...from };
+        move(to, aim, Math.min(100, range));
+        player.dash = { from, to, start: this.time };
+        this.trails.push({ ...from, id: ++this.id, to,
           ends: this.time + 3000, next: this.time + 250, player, damage: 6 + power / 4 });
         protect(260);
         break;
