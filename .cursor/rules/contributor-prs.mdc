@@ -15,3 +15,4 @@ Follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - Prefer a widely used library over a large custom implementation when one already solves the feature.
 - When the work is done, commit every local change and push it to the pull request.
 - After the pull request is made, enable auto-merge so it squash-merges into `main`.
+- Any collaborator can merge to `main`. No review is needed.
