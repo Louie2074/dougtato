@@ -43,3 +43,15 @@ Equip both items to activate a combo automatically. Active combos appear below y
 | Contagion | Arc Coil + Rot Tip | The chain target also gets poisoned. |
 | Toxic Cloud | Blast Cap + Rot Tip | Explosions leave a green cloud that applies poison for two seconds. |
 | Implosion | Well Hex + Blast Cap | Pull nearby enemies toward the impact for 240 ms before the blast. |
+
+## Mini-boss floors
+
+| Floor | Mini-boss | Attack |
+| --- | --- | --- |
+| 10 | The Butcher | Dodge the marked charge and stay away from the landing slam. |
+| 20 | Hive Mother | Clear the summoned swarms to unlock the stairs. |
+| 30 | The Warden | Shop first, then weave between rotating volleys. The stairs lead to floor 31. |
+| 40 | Plague King | Move out of the green circles before the poison pools form. |
+| 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
+
+The final boss remains on floor 60.
