@@ -6,6 +6,7 @@ import { randomMap } from '../data/maps';
 import { rollShop, type Modifier } from '../data/modifiers';
 import { getRun, gunStats } from '../run';
 import { playMusic, playSfx } from '../audio/sfx';
+import { bindPause } from './PauseScene';
 import { createHud, type HudPanel } from '../ui/hud';
 import { drawShop } from '../ui/shop';
 
@@ -69,6 +70,7 @@ export class TowerScene extends Phaser.Scene {
     this.shopUi = undefined;
     this.drawArena();
     this.hud = createHud(this);
+    bindPause(this);
     playMusic(this, kind === 'shop' ? 'music-shop' : kind === 'boss' || this.mini ? 'music-boss' : 'music-combat');
 
     if (kind === 'shop') {

@@ -3,6 +3,7 @@ import { playMusic } from '../audio/sfx';
 import { rollShop, type Modifier } from '../data/modifiers';
 import { drawShop } from '../ui/shop';
 import { getRun } from '../run';
+import { bindPause } from './PauseScene';
 
 export class BazaarScene extends Phaser.Scene {
   private shop?: Phaser.GameObjects.Container;
@@ -14,6 +15,7 @@ export class BazaarScene extends Phaser.Scene {
 
   create(): void {
     playMusic(this, 'music-shop');
+    bindPause(this);
     this.offers = rollShop(0, getRun().modifiers);
     this.refreshShop();
   }
