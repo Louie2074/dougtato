@@ -1,6 +1,8 @@
 # Dougtato
 
-A 2D Brotato-style game built with Phaser 4. Gameplay is not implemented yet; this repo is the project scaffold.
+A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, buy gun modifiers in the bazaar and shop floors, and fight the boss at the top.
+
+Move with WASD and shoot toward the mouse.
 
 ## Requirements
 

@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { createPixelTextures } from '../art/pixels';
+import { resetRun } from '../run';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -6,14 +8,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor('#1a1a1a');
-
-    this.add
-      .text(this.scale.width / 2, this.scale.height / 2, 'Dougtato', {
-        fontFamily: 'sans-serif',
-        fontSize: 48,
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
+    createPixelTextures(this);
+    resetRun();
+    this.scene.start('BazaarScene');
   }
 }
