@@ -10,6 +10,7 @@ import { playMusic, playSfx } from '../audio/sfx';
 import { bindPause } from './PauseScene';
 import { createHud, type HudPanel } from '../ui/hud';
 import { drawShop } from '../ui/shop';
+import { showWeather } from '../ui/weather';
 
 const powers = Object.values(minibosses);
 
@@ -82,6 +83,7 @@ export class TowerScene extends Phaser.Scene {
     this.shopUi = undefined;
     this.drawArena();
     this.hud = createHud(this);
+    showWeather(this);
     bindPause(this);
     playMusic(this, kind === 'shop' ? 'music-shop' : kind === 'boss' || this.mini ? 'music-boss' : 'music-combat');
 
