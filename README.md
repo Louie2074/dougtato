@@ -30,3 +30,16 @@ Then open the local URL Vite prints.
 Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Start from an up-to-date `origin/main`, open pull requests from a git worktree with Conventional Commits, keep each change as small as the feature allows, and auto-merge the pull request after it is made. Any collaborator can merge to `main` with no review required.
 
 Agents working in this repo should also read [AGENTS.md](AGENTS.md).
+
+## Modifier synergies
+
+Equip both items to activate a combo automatically. Active combos appear below your modifiers in combat. An item can power several combos at once.
+
+| Combo | Items | Effect |
+| --- | --- | --- |
+| Ricochet | Rubber Core + Split Chamber | Wall bounces add a shot with the original expiry. Splitting stops at 64 active bullets. |
+| Swarm | Seeker Hex + Split Chamber | Fire five seeking shots in a fan. |
+| Shatter | Rime Shot + Bodkin | Hit a frozen enemy again to break the freeze, double the hit and damage nearby enemies. |
+| Contagion | Arc Coil + Rot Tip | The chain target also gets poisoned. |
+| Toxic Cloud | Blast Cap + Rot Tip | Explosions leave a green cloud that applies poison for two seconds. |
+| Implosion | Well Hex + Blast Cap | Pull nearby enemies toward the impact for 240 ms before the blast. |
