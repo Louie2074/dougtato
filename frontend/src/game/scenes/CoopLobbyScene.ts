@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { heroes } from '../run';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
 import { button, gold, label } from '../ui/style';
 
@@ -24,7 +25,7 @@ export class CoopLobbyScene extends Phaser.Scene {
         () => { if (active) status.setText('COULD NOT COPY. SHARE THE CODE ABOVE.'); },
       );
     }).setVisible(false);
-    const start = button(this, 240, 205, 156, 'START FLOOR', () => {
+    const start = button(this, 240, 205, 156, 'ENTER BAZAAR', () => {
       if (canStart && room?.connection.isOpen) room.send('start');
     }, true).setVisible(false);
     button(this, 240, 239, 100, 'BACK', () => this.scene.start('MenuScene'));
@@ -43,9 +44,25 @@ export class CoopLobbyScene extends Phaser.Scene {
       code.setText('');
       roster.setText('');
       copy.setVisible(false);
+      heroLabel.setVisible(false);
+      previous.setVisible(false);
+      next.setVisible(false);
+      create.setVisible(true);
+      join.setVisible(true);
       start.setVisible(false);
       status.setText('CONNECTION LOST. CREATE OR JOIN A LOBBY AGAIN.');
     };
+
+    let hero = 0;
+    const heroLabel = label(this, 240, 151, heroes[hero].name, 10, gold).setVisible(false);
+    const chooseHero = (delta: number) => {
+      if (!room?.connection.isOpen) return;
+      hero = (hero + delta + heroes.length) % heroes.length;
+      heroLabel.setText(heroes[hero].name);
+      room.send('hero', hero);
+    };
+    const previous = button(this, 145, 151, 28, '<', () => chooseHero(-1)).setVisible(false);
+    const next = button(this, 335, 151, 28, '>', () => chooseHero(1)).setVisible(false);
 
     const connect = async (make: boolean) => {
       if (pending || room) return;
@@ -60,6 +77,12 @@ export class CoopLobbyScene extends Phaser.Scene {
           return;
         }
         room = joined;
+        hero = 0;
+        heroLabel.setText(heroes[hero].name).setVisible(true);
+        previous.setVisible(true);
+        next.setVisible(true);
+        create.setVisible(false);
+        join.setVisible(false);
         code.setText(`LOBBY CODE  ${joined.roomId}`);
         copy.setVisible(true);
         status.setText('');
@@ -88,8 +111,8 @@ export class CoopLobbyScene extends Phaser.Scene {
       }
     };
 
-    button(this, 153, 150, 130, 'CREATE LOBBY', () => void connect(true));
-    button(this, 327, 150, 130, 'JOIN BY CODE', () => void connect(false));
+    const create = button(this, 153, 150, 130, 'CREATE LOBBY', () => void connect(true));
+    const join = button(this, 327, 150, 130, 'JOIN BY CODE', () => void connect(false));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       active = false;
       unsubscribe?.();

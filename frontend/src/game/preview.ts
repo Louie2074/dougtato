@@ -1,9 +1,7 @@
 import { getRun, gunStats, maxHealth, stacks } from './run';
 import type { Item } from './data/gear';
-export function preview(id: Item) {
-  const run = getRun(),
-    s = gunStats(),
-    n = stacks(id);
+export function preview(id: Item, run = getRun()) {
+  const s = gunStats(run), n = stacks(id, run);
   const delta = (label: string, before: number, after: number) =>
     label + ' ' + Number(before.toFixed(1)) + ' > ' + Number(after.toFixed(1));
   switch (id) {
@@ -13,7 +11,7 @@ export function preview(id: Item) {
       return delta(
         'HP',
         run.maxHp,
-        maxHealth(id === 'reserve' ? 65 : id === 'vitality' ? 20 : 0, Number(id === 'glass')),
+        maxHealth(id === 'reserve' ? 65 : id === 'vitality' ? 20 : 0, Number(id === 'glass'), run),
       );
     case 'boots':
     case 'newboots':
@@ -31,7 +29,7 @@ export function preview(id: Item) {
         1000 /
           Math.max(
             75,
-            280 / (1 + stacks('spring') * 0.08 + stacks('trigger') * 0.18 + (id === 'spring' ? 0.08 : 0.18)),
+            280 / (1 + stacks('spring', run) * 0.08 + stacks('trigger', run) * 0.18 + (id === 'spring' ? 0.08 : 0.18)),
           ),
       );
     case 'clover':

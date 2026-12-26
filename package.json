@@ -9,6 +9,7 @@
     "build": "tsc --project frontend/tsconfig.json && vite build frontend --config frontend/vite.config.ts",
     "start": "tsx backend/index.ts",
     "preview": "vite preview frontend --config frontend/vite.config.ts",
+    "test": "tsx --test backend/test/*.test.ts",
     "typecheck": "tsc --project frontend/tsconfig.json"
   },
   "dependencies": {

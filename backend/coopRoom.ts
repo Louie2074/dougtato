@@ -1,87 +1,254 @@
-import { Room, Client } from 'colyseus';
+import { Room, type Client } from 'colyseus';
+import { Combat, type Fighter } from './combat';
+import { floorKind, MAX_FLOOR } from '../frontend/src/game/data/floors';
+import { randomMap } from '../frontend/src/game/data/maps';
+import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
+import { rollStock, type Stock } from '../frontend/src/game/data/stock';
+import { applyShopAction, type ShopAction } from '../frontend/src/game/data/shopActions';
+import { createRun, healPlayer, heroes } from '../frontend/src/game/run';
+import type { CampaignState, ShopView } from '../frontend/src/game/campaign';
 
-type Player = { x: number; y: number; hp: number; down: boolean; name: string };
-type Enemy = { x: number; y: number; hp: number };
-type State = { phase: 'lobby' | 'playing' | 'cleared' | 'defeated'; host: string; players: Record<string, Player>; enemies: Enemy[] };
-const W = 480, H = 270;
+type Player = Fighter & { name: string; ready: boolean; shop?: Stock; shopRevision: number };
 
 export class CoopRoom extends Room {
   maxClients = 4;
   seatReservationTimeout = 30;
-  state: State = { phase: 'lobby', host: '', players: {}, enemies: [] };
-  private input = new Map<string, { x: number; y: number; aim: number; fire: boolean; at: number }>();
-  private inputAt = new Map<string, number>();
+  private host = '';
+  private phase: CampaignState['phase'] = 'lobby';
+  private floor = 0;
+  private revision = 0;
+  private reason?: string;
+  private theme = randomMap();
+  private players = new Map<string, Player>();
+  private combat?: Combat;
+  private elapsed = 0;
+  private snapshotElapsed = 0;
 
   onCreate() {
-    this.setState({ phase: 'lobby', host: '', players: {}, enemies: [] });
-    this.onMessage('snapshot', (client) => client.send('snapshot', this.state));
-    this.onMessage('start', (client) => {
-      if (client.sessionId !== this.state.host || this.state.phase !== 'lobby' || this.clients.length < 2) return;
-      this.state.phase = 'playing';
+    this.onMessage('snapshot', client => {
+      client.send('snapshot', this.snapshot());
+      this.sendShop(client);
+    });
+    this.onMessage('hero', (client, hero: number) => {
+      const player = this.players.get(client.sessionId);
+      if (this.phase !== 'lobby' || !player || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length) return;
+      player.run = createRun(hero);
+      this.publish();
+    });
+    this.onMessage('start', client => {
+      if (this.phase !== 'lobby' || client.sessionId !== this.host || this.connected().length < 2) return;
       void this.lock();
-      for (const [i, player] of Object.values(this.state.players).entries()) {
-        player.x = 100 + i * 70;
-        player.y = 130;
+      this.openShop();
+    });
+    this.onMessage('input', (client, input) => {
+      const player = this.players.get(client.sessionId);
+      if (!player?.connected || this.phase !== 'playing' && this.phase !== 'cleared' || !input) return;
+      const at = this.combat?.time ?? 0;
+      if (input.revision !== this.revision || player.input && at - player.input.at < 30 ||
+          ![input.x, input.y, input.aim].every(Number.isFinite) || typeof input.fire !== 'boolean') return;
+      const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+      player.input = { x: clamp(input.x), y: clamp(input.y), aim: input.aim % (2 * Math.PI), fire: input.fire, at };
+    });
+    this.onMessage('ability', (client, action) => {
+      const player = this.players.get(client.sessionId);
+      if (this.phase !== 'playing' || !player?.connected || action?.revision !== this.revision ||
+          (action.slot !== 0 && action.slot !== 1) || !Number.isFinite(action.aim)) return;
+      this.combat?.cast(player, action.slot, action.aim % (2 * Math.PI));
+    });
+    this.onMessage('shop', (client, message) => {
+      const player = this.players.get(client.sessionId);
+      const action: ShopAction | undefined = message?.action;
+      if (this.phase !== 'shop' || !player?.connected || !player.shop || player.ready ||
+          !action || message.phase !== this.revision || message.revision !== player.shopRevision) return;
+      if (action.type === 'ready' && player.shop.reward) return;
+      const stock = applyShopAction(player.run, player.shop, action);
+      if (!stock) return;
+      player.shop = stock;
+      player.shopRevision++;
+      if (action.type === 'ready' || stock.reward && action.type === 'buy') player.ready = true;
+      this.publishShop();
+      this.advanceShop();
+    });
+    this.setSimulationInterval(dt => {
+      this.elapsed += Math.min(dt, 100);
+      while (this.elapsed >= 1000 / 60) {
+        this.step(1000 / 60);
+        this.elapsed -= 1000 / 60;
       }
-      this.state.enemies = Array.from({ length: 6 }, (_, i) => ({ x: 120 + (i % 3) * 110, y: 55 + Math.floor(i / 3) * 130, hp: 18 }));
-      this.broadcast('snapshot', this.state);
-      this.setSimulationInterval((dt) => this.step(dt), 33);
-    });
-    this.onMessage('input', (client, raw) => {
-      if (this.state.phase !== 'playing' || !this.state.players[client.sessionId]) return;
-      if (Date.now() - (this.inputAt.get(client.sessionId) ?? 0) < 40) return;
-      const { x, y, aim, fire } = raw ?? {};
-      if (![x, y, aim].every(Number.isFinite) || typeof fire !== 'boolean') return;
-      this.inputAt.set(client.sessionId, Date.now());
-      this.input.set(client.sessionId, { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), aim, fire, at: Date.now() });
-    });
-  }
-  onJoin(client: Client) {
-    if (this.state.phase !== 'lobby') { client.leave(4000, 'Run already started'); return; }
-    if (!this.state.host) this.state.host = client.sessionId;
-    this.state.players[client.sessionId] = { x: 0, y: 0, hp: 40, down: false, name: `P${this.clients.length}` };
-    this.broadcast('snapshot', this.state);
-  }
-  onDrop(client: Client) {
-    this.input.delete(client.sessionId);
-    this.allowReconnection(client, 30);
+    }, 1000 / 60);
   }
 
-  onLeave(client: Client) {
-    delete this.state.players[client.sessionId]; this.input.delete(client.sessionId); this.inputAt.delete(client.sessionId);
-    if (this.state.host === client.sessionId) this.state.host = this.clients[0]?.sessionId ?? '';
-    this.broadcast('snapshot', this.state);
-    if (this.state.phase === 'playing' && !Object.keys(this.state.players).length) void this.disconnect();
+  onJoin(client: Client) {
+    if (this.phase !== 'lobby') {
+      client.leave(4000, 'Run already started');
+      return;
+    }
+    if (!this.host) this.host = client.sessionId;
+    const slots = new Set([...this.players.values()].map(player => player.name));
+    const name = ['P1', 'P2', 'P3', 'P4'].find(slot => !slots.has(slot))!;
+    this.players.set(client.sessionId, {
+      name, run: createRun(), x: 240, y: 135, aim: 0, connected: true, ready: false, shopRevision: 0,
+      nextFire: 0, cooldown: [0, 0], invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0,
+    });
+    this.publish();
   }
+
+  onDrop(client: Client) {
+    const player = this.players.get(client.sessionId);
+    if (!player || this.terminal()) return;
+    player.connected = false;
+    player.input = undefined;
+    this.allowReconnection(client, 30);
+    this.publish();
+    this.publishShop();
+    this.advanceShop();
+  }
+
+  onReconnect(client: Client) {
+    const player = this.players.get(client.sessionId);
+    if (player) player.connected = true;
+    this.publish();
+    this.publishShop();
+  }
+
+  onLeave(client: Client, code?: number) {
+    const player = this.players.get(client.sessionId);
+    this.players.delete(client.sessionId);
+    if (this.terminal()) return;
+    if (client.sessionId === this.host) {
+      this.finish('closed', player?.connected || code === 4000 ? 'HOST LEFT THE GAME' : 'HOST DISCONNECTED');
+      return;
+    }
+    this.publish();
+    this.publishShop();
+    this.advanceShop();
+  }
+
+  private connected() { return [...this.players.values()].filter(player => player.connected); }
+  private terminal() { return ['won', 'defeated', 'closed'].includes(this.phase); }
+
+  private openShop(reward = false) {
+    this.phase = 'shop';
+    this.revision++;
+    this.combat = undefined;
+    for (const player of this.players.values()) {
+      player.run.floor = this.floor;
+      player.ready = false;
+      player.shopRevision = 0;
+      if (this.floor && !reward && player.run.hp > 0) healPlayer(25, player.run);
+      player.shop = rollStock(player.run, 0, reward);
+    }
+    this.publish();
+    this.publishShop();
+  }
+
+  private advanceShop() {
+    if (this.phase !== 'shop') return;
+    const connected = this.connected();
+    if (!connected.length || connected.some(player => !player.ready)) return;
+    const reward = connected[0].shop?.reward;
+    if (this.floor && !reward && minibossAt(this.floor)) this.openFloor(this.floor, true);
+    else this.openFloor(this.floor + 1);
+  }
+
+  private openFloor(floor: number, shopped = false) {
+    this.floor = floor;
+    if (floorKind(floor, shopped) === 'shop') {
+      this.openShop();
+      return;
+    }
+    this.phase = 'playing';
+    this.revision++;
+    this.theme = randomMap();
+    let i = 0;
+    for (const player of this.players.values()) {
+      if (player.run.hp === 0) player.run.hp = player.run.maxHp;
+      player.run.floor = floor;
+      Object.assign(player, { x: 216 + 16 * i++, y: 135, input: undefined, nextFire: 280,
+        cooldown: [0, 0], invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0, shop: undefined });
+    }
+    this.combat = new Combat(floor, () => [...this.players.values()]);
+    this.publish();
+  }
+
   private step(dt: number) {
-    if (this.state.phase !== 'playing') return;
-    const seconds = Math.min(dt, 100) / 1000;
-    for (const [id, p] of Object.entries(this.state.players)) {
-      if (p.down) continue;
-      const saved = this.input.get(id);
-      const i = saved && Date.now() - saved.at < 250 ? saved : { x: 0, y: 0, aim: 0, fire: false, at: 0 };
-      const mag = Math.hypot(i.x, i.y) || 1;
-      p.x = Math.max(12, Math.min(W - 12, p.x + i.x / mag * 78 * seconds));
-      p.y = Math.max(24, Math.min(H - 12, p.y + i.y / mag * 78 * seconds));
-      if (i.fire && this.state.enemies.length) {
-        let target = this.state.enemies[0], best = Infinity;
-        for (const e of this.state.enemies) { const d = Math.abs(Math.atan2(e.y-p.y,e.x-p.x)-i.aim); if(d<best){best=d;target=e;} }
-        const dx=target.x-p.x,dy=target.y-p.y; const along=dx*Math.cos(i.aim)+dy*Math.sin(i.aim); const across=Math.abs(dx*Math.sin(i.aim)-dy*Math.cos(i.aim));
-        if (along > 0 && along < 220 && across < 7) target.hp -= 10;
+    const combat = this.combat;
+    if (!combat || this.terminal()) return;
+    if (this.phase === 'playing') {
+      const next = combat.step(dt);
+      if (next === 'defeated' || next === 'won') this.finish(next);
+      if (next === 'cleared') {
+        if (minibossAt(this.floor)) this.openShop(true);
+        else {
+          this.phase = 'cleared';
+          combat.shots = [];
+          this.publish();
+        }
+      }
+    } else if (this.phase === 'cleared') {
+      combat.time += dt;
+      for (const p of this.connected()) {
+        const input = p.input;
+        if (p.run.hp <= 0 || !input || combat.time - input.at > 250) continue;
+        combat.movePlayer(p, input, dt);
+        if (Math.hypot(p.x - 240, p.y - 155) < 16) {
+          if (this.floor < MAX_FLOOR) this.openFloor(this.floor + 1);
+          return;
+        }
       }
     }
-    for (const e of this.state.enemies) {
-      const living = Object.values(this.state.players).filter(p => !p.down);
-      if (!living.length) break;
-      const p = living.reduce((a,b) => Math.hypot(a.x-e.x,a.y-e.y) < Math.hypot(b.x-e.x,b.y-e.y) ? a : b);
-      const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy)||1;
-      if (d < 9) { p.hp -= 8 * seconds; if (p.hp <= 0) { p.hp=0; p.down=true; } }
-      else { e.x += dx/d*28*seconds; e.y += dy/d*28*seconds; }
+    this.snapshotElapsed += dt;
+    if (this.snapshotElapsed >= 50 && (this.phase === 'playing' || this.phase === 'cleared')) {
+      this.snapshotElapsed -= 50;
+      this.publish();
     }
-    this.state.enemies = this.state.enemies.filter(e => e.hp > 0);
-    if (!Object.values(this.state.players).some(p => !p.down)) this.state.phase='defeated';
-    else if (!this.state.enemies.length) this.state.phase='cleared';
-    if (this.state.phase !== 'playing') this.setSimulationInterval();
-    this.broadcast('snapshot', this.state);
+  }
+
+  private finish(phase: 'closed' | 'won' | 'defeated', reason?: string) {
+    this.phase = phase;
+    this.reason = reason;
+    this.revision++;
+    this.combat = undefined;
+    void this.lock();
+    this.publish();
+    this.setSimulationInterval();
+    this.clock.setTimeout(() => void this.disconnect(), 5000);
+  }
+
+  private snapshot(): CampaignState {
+    const boss = this.combat?.boss;
+    return {
+      phase: this.phase, host: this.host, floor: this.floor, revision: this.revision, theme: this.theme,
+      players: Object.fromEntries([...this.players].map(([id, p]) => [id, {
+        x: p.x, y: p.y, name: p.name, hero: p.run.hero, hp: p.run.hp, maxHp: p.run.maxHp,
+        aim: p.aim, down: p.run.hp <= 0,
+      }])),
+      entities: this.combat?.entities() ?? [],
+      boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,
+        hp: boss.hp, maxHp: boss.def.hp, color: (minibossAt(this.floor) ?? finalBoss).color },
+      reason: this.reason,
+      sounds: this.combat ? [...this.combat.sounds] : [],
+    };
+  }
+
+  private publish() {
+    this.broadcast('snapshot', this.snapshot());
+    this.combat?.sounds.clear();
+  }
+
+  private sendShop(client: Client) {
+    const player = this.players.get(client.sessionId);
+    if (this.phase !== 'shop' || !player?.shop) return;
+    const { sold, ...stock } = player.shop;
+    const view: ShopView = {
+      revision: player.shopRevision, floor: this.floor, run: player.run, stock,
+      sold: stock.offers.flatMap((offer, i) => sold.has(offer) ? [i] : []),
+      ready: player.ready, waiting: this.connected().filter(p => !p.ready).length,
+    };
+    client.send('shop', view);
+  }
+
+  private publishShop() {
+    for (const client of this.clients) this.sendShop(client);
   }
 }
