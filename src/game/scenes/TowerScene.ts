@@ -142,10 +142,21 @@ export class TowerScene extends Phaser.Scene {
   private openShopOffers(): void {
     const run = getRun();
     this.shopUi?.destroy();
-    this.shopUi = drawShop(this, run.floor, `Shop Floor ${run.floor}`, this.shopOffers, (bought) => {
-      this.shopOffers = this.shopOffers.filter((offer) => offer.id !== bought.id);
-      this.openShopOffers();
-    });
+    this.shopUi = drawShop(
+      this,
+      run.floor,
+      `Shop Floor ${run.floor}`,
+      this.shopOffers,
+      (bought) => {
+        this.shopOffers = this.shopOffers.filter((offer) => offer.id !== bought.id);
+        this.openShopOffers();
+      },
+      () => {
+        this.shopOffers = rollShop(run.floor, getRun().modifiers);
+        this.openShopOffers();
+      },
+      () => this.openShopOffers(),
+    );
   }
 
   private openShopLeave(): void {

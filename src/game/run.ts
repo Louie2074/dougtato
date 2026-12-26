@@ -97,6 +97,18 @@ export function refreshMaxHp(): void {
   }
 }
 
+export function spendGold(amount: number): boolean {
+  if (run.gold < amount) {
+    return false;
+  }
+  run.gold -= amount;
+  return true;
+}
+
+export function healPlayer(amount: number): void {
+  run.hp = Math.min(run.maxHp, run.hp + amount);
+}
+
 export function buyModifier(id: ModifierId, replaceIndex?: number): boolean {
   const mod = MODIFIER_BY_ID[id];
   if (run.gold < mod.cost) {
