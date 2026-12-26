@@ -65,8 +65,9 @@ export class MenuScene extends Phaser.Scene {
       resetRun(hero);
       this.scene.start('BazaarScene');
     };
-    button(this, 133, 181, 154, '>  START RUN', start, true);
-    button(this, 133, 214, 154, 'HOW TO PLAY', () => this.guide());
+    button(this, 133, 171, 154, '>  SINGLE PLAYER', start, true);
+    button(this, 133, 198, 154, 'ONLINE CO-OP', () => this.scene.start('CoopLobbyScene'));
+    button(this, 133, 225, 154, 'HOW TO PLAY', () => this.guide());
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (!this.children.getByName('guide')) start();

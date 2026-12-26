@@ -5,6 +5,8 @@ import { BootScene } from './scenes/BootScene';
 import { EndScene } from './scenes/EndScene';
 import { PauseScene } from './scenes/PauseScene';
 import { TowerScene } from './scenes/TowerScene';
+import { CoopLobbyScene } from './scenes/CoopLobbyScene';
+import { CoopArenaScene, CoopResultScene } from './scenes/CoopArenaScene';
 
 export function startGame(parent: string): Phaser.Game {
   return new Phaser.Game({
@@ -14,7 +16,7 @@ export function startGame(parent: string): Phaser.Game {
     parent,
     backgroundColor: '#1a1a1a',
     pixelArt: true,
-    scene: [BootScene, MenuScene, BazaarScene, TowerScene, EndScene, PauseScene],
+    scene: [BootScene, MenuScene, BazaarScene, TowerScene, EndScene, PauseScene, CoopLobbyScene, CoopArenaScene, CoopResultScene],
     physics: {
       default: 'arcade',
       arcade: { gravity: { x: 0, y: 0 }, debug: false },

@@ -21,15 +21,13 @@ The boot path is `src/main.ts` → `src/game/main.ts` → `src/game/scenes/BootS
 
 ## Where code goes
 
-- Scenes: `src/game/scenes`
-- Entities: `src/game/entities`
-- Systems: `src/game/systems`
-- Data: `src/game/data`
-- UI: `src/game/ui`
-- Static assets: `public/assets`
+- Frontend Phaser code: `frontend/src/game`
+- Backend room server: `backend`
+- Static assets: `frontend/public/assets`
 
 ## Commands
 
 - `npm run dev` — local Vite server
+- `npm run dev:server` — local Colyseus server
 - `npm run typecheck` — TypeScript check
 - `npm run build` — typecheck and production build
