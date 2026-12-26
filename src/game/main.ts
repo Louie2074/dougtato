@@ -1,0 +1,17 @@
+import Phaser from 'phaser';
+import { BootScene } from './scenes/BootScene';
+
+export function startGame(parent: string): Phaser.Game {
+  return new Phaser.Game({
+    type: Phaser.AUTO,
+    width: 1280,
+    height: 720,
+    parent,
+    backgroundColor: '#1a1a1a',
+    scene: [BootScene],
+    scale: {
+      mode: Phaser.Scale.FIT,
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+    },
+  });
+}
