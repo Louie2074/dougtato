@@ -10,6 +10,7 @@ type EnemySprite = Phaser.Physics.Arcade.Sprite & {
   def: EnemyDef | { id: 'boss'; hp: number; speed: number; damage: number; gold: number; scale: number };
   hp: number;
   frozenUntil: number;
+  pull?: { x: number; y: number; until: number };
   poisonRemainingMs: number;
   nextShot: number;
   nextSpecial: number;
@@ -19,6 +20,7 @@ type BulletSprite = Phaser.Physics.Arcade.Sprite & {
   damage: number;
   pierce: number;
   born: number;
+  lastHit?: EnemySprite;
 };
 
 export class TowerScene extends Phaser.Scene {
@@ -67,6 +69,34 @@ export class TowerScene extends Phaser.Scene {
     this.enemies = this.physics.add.group();
     this.bullets = this.physics.add.group();
     this.enemyShots = this.physics.add.group();
+    const stats = gunStats();
+    if (stats.bounce && stats.split) {
+      this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_BOUNDS, (body: Phaser.Physics.Arcade.Body) => {
+        const bullet = body.gameObject as BulletSprite;
+        if (!this.bullets.contains(bullet) || this.bullets.getLength() >= 64) {
+          return;
+        }
+        const angle = body.velocity.angle();
+        const turn = 0.32;
+        const inward = (a: number) =>
+          (!body.blocked.left || Math.cos(a) > 0) && (!body.blocked.right || Math.cos(a) < 0) &&
+          (!body.blocked.up || Math.sin(a) > 0) && (!body.blocked.down || Math.sin(a) < 0);
+        this.fireBullet(angle + (inward(angle + turn) ? turn : -turn), body.center.x, body.center.y, bullet.born);
+      });
+    }
+    const combos = [
+      stats.bounce && stats.split && 'Ricochet',
+      stats.homing && stats.split && 'Swarm',
+      stats.freeze && stats.pierce > 1 && 'Shatter',
+      stats.chain && stats.poison && 'Contagion',
+      stats.explode && stats.poison && 'Toxic Cloud',
+      stats.explode && stats.blackhole && 'Implosion',
+    ].filter(Boolean);
+    if (combos.length) {
+      this.add.text(6, 26, 'Combos: ' + combos.join(' + '), {
+        fontFamily: 'monospace', fontSize: '8px', color: '#ffdb70',
+      }).setDepth(40);
+    }
     this.wasd = this.input.keyboard!.addKeys('W,A,S,D') as Record<
       'W' | 'A' | 'S' | 'D',
       Phaser.Input.Keyboard.Key
@@ -268,20 +298,25 @@ export class TowerScene extends Phaser.Scene {
     this.fireBullet(angle);
     if (stats.split) {
       this.fireBullet(angle + 0.22);
+      if (stats.homing) {
+        this.fireBullet(angle - 0.22);
+        this.fireBullet(angle + 0.44);
+        this.fireBullet(angle - 0.44);
+      }
     }
   }
 
-  private fireBullet(angle: number): void {
+  private fireBullet(angle: number, x = this.player.x, y = this.player.y, born = this.time.now): void {
     const stats = gunStats();
-    const bullet = this.physics.add.sprite(this.player.x, this.player.y, 'bullet') as BulletSprite;
+    const bullet = this.physics.add.sprite(x, y, 'bullet') as BulletSprite;
     bullet.damage = stats.damage;
     bullet.pierce = stats.pierce;
-    bullet.born = this.time.now;
+    bullet.born = born;
     bullet.setDepth(12);
     this.bullets.add(bullet);
     this.physics.velocityFromRotation(angle, stats.bulletSpeed, bullet.body!.velocity);
     if (stats.bounce) {
-      bullet.setCollideWorldBounds(true, 1, 1);
+      bullet.setCollideWorldBounds(true, 1, 1, stats.split);
       bullet.setBounce(1, 1);
     }
   }
@@ -335,6 +370,11 @@ export class TowerScene extends Phaser.Scene {
           this.killEnemy(enemy);
           continue;
         }
+      }
+      if (enemy.pull && time < enemy.pull.until) {
+        const { x, y } = enemy.pull;
+        enemy.setVelocity((x - enemy.x) * 9, (y - enemy.y) * 9);
+        continue;
       }
       if (enemy.frozenUntil > time) {
         enemy.setVelocity(0, 0);
@@ -423,11 +463,22 @@ export class TowerScene extends Phaser.Scene {
   }
 
   private hitEnemy(bullet: BulletSprite, enemy: EnemySprite): void {
-    if (!bullet.active || !enemy.active) {
+    if (!bullet.active || !enemy.active || bullet.lastHit === enemy) {
       return;
     }
     const stats = gunStats();
+    bullet.lastHit = enemy;
     let damage = bullet.damage;
+    const shatter = stats.freeze && stats.pierce > 1 && enemy.frozenUntil > this.time.now;
+    if (shatter) {
+      damage *= 2;
+      this.flash(enemy.x, enemy.y, 20, 0x90ecff);
+      this.splash(enemy.x, enemy.y, 20, bullet.damage, enemy);
+      if (!enemy.active) {
+        bullet.destroy();
+        return;
+      }
+    }
     if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') {
       damage = Math.max(1, damage - 3);
     }
@@ -436,24 +487,49 @@ export class TowerScene extends Phaser.Scene {
       enemy.poisonRemainingMs = 2500;
     }
     if (stats.freeze) {
-      enemy.frozenUntil = this.time.now + 1500;
+      enemy.frozenUntil = shatter ? 0 : this.time.now + 1500;
     }
     if (stats.knockback) {
       this.physics.moveToObject(enemy, this.player, -80);
     }
     if (stats.explode) {
-      this.splash(enemy.x, enemy.y, 22, Math.ceil(damage / 2), enemy);
+      const { x, y } = enemy;
+      const detonate = () => {
+        this.splash(x, y, 22, Math.ceil(damage / 2), enemy);
+        if (stats.blackhole) {
+          this.flash(x, y, 22, 0xffa44b);
+        }
+        if (stats.poison) {
+          this.toxicCloud(x, y);
+        }
+      };
+      if (stats.blackhole) {
+        this.flash(x, y, 56, 0xb986ff, 240);
+        for (const child of this.enemies.getChildren()) {
+          const other = child as EnemySprite;
+          if (other !== enemy && Phaser.Math.Distance.Between(x, y, other.x, other.y) <= 56) {
+            other.pull = { x, y, until: this.time.now + 240 };
+          }
+        }
+        this.time.delayedCall(240, detonate);
+      } else {
+        detonate();
+      }
     }
     if (stats.chain) {
       const other = this.nearestEnemy(enemy.x, enemy.y, enemy);
       if (other) {
+        if (stats.poison) {
+          other.poisonRemainingMs = 2500;
+          this.flash(other.x, other.y, 9, 0x93ef56);
+        }
         other.hp -= Math.ceil(damage / 2);
         if (other.hp <= 0) {
           this.killEnemy(other);
         }
       }
     }
-    if (stats.blackhole) {
+    if (stats.blackhole && !stats.explode) {
       for (const child of this.enemies.getChildren()) {
         const other = child as EnemySprite;
         if (other.active) {
@@ -468,6 +544,25 @@ export class TowerScene extends Phaser.Scene {
     if (bullet.pierce <= 0) {
       bullet.destroy();
     }
+  }
+
+  private flash(x: number, y: number, radius: number, color: number, duration = 150): void {
+    const ring = this.add.circle(x, y, radius, color, 0.18).setStrokeStyle(1, color).setDepth(4);
+    this.time.delayedCall(duration, () => ring.destroy());
+  }
+
+  private toxicCloud(x: number, y: number): void {
+    this.flash(x, y, 22, 0x93ef56, 2000);
+    const poison = () => {
+      for (const child of this.enemies.getChildren()) {
+        const enemy = child as EnemySprite;
+        if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= 22) {
+          enemy.poisonRemainingMs = 2500;
+        }
+      }
+    };
+    poison();
+    this.time.addEvent({ delay: 250, repeat: 6, callback: poison });
   }
 
   private splash(x: number, y: number, radius: number, damage: number, skip?: EnemySprite): void {
