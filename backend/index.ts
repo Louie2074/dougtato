@@ -4,7 +4,7 @@ import { Server, WebSocketTransport } from 'colyseus';
 import { CoopRoom } from './coopRoom.js';
 
 const game = new Server({
-  transport: new WebSocketTransport(),
+  transport: new WebSocketTransport({ pingMaxRetries: 10 }),
   express: (app) => {
     app.get('/healthz', (_req, res) => res.sendStatus(200));
     app.use(express.static(resolve('frontend/dist')));
