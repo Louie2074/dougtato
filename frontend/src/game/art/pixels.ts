@@ -159,30 +159,6 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
   texture.refresh();
 }
 
-function fillTile(
-  scene: Phaser.Scene,
-  key: string,
-  base: string,
-  speck: string,
-  accent: string,
-): void {
-  const texture = scene.textures.createCanvas(key, 16, 16);
-  if (!texture) {
-    return;
-  }
-  const ctx = texture.getContext();
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 16, 16);
-  ctx.fillStyle = speck;
-  for (let i = 0; i < 10; i += 1) {
-    ctx.fillRect((i * 5 + 2) % 16, (i * 7 + 3) % 16, 1, 1);
-  }
-  ctx.fillStyle = accent;
-  ctx.fillRect(3, 11, 2, 1);
-  ctx.fillRect(12, 4, 1, 2);
-  texture.refresh();
-}
-
 export function createPixelTextures(scene: Phaser.Scene): void {
   for (const boss of Object.values(minibosses)) {
     paint(scene, boss.key, boss.art.map(row => row + [...row].reverse().join("")), {
@@ -611,59 +587,6 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     k: '#150f26', w: '#fff9e6', g: '#91ec50', l: '#cfffff', s: '#36325a',
     b: '#49caff', p: '#ce76ff', r: '#922936', R: '#ff5349', y: '#ffb324',
   });
-
-  fillTile(scene, 'tile-forest', '#3f6b32', '#4f7d3c', '#2d4e24');
-  fillTile(scene, 'tile-castle', '#6a6a72', '#7a7a84', '#4a4a52');
-  fillTile(scene, 'tile-grave', '#3a4038', '#4a5248', '#2a3028');
-  fillTile(scene, 'tile-dungeon', '#3a342c', '#4a4438', '#2a241c');
-  fillTile(scene, 'tile-swamp', '#3a4a32', '#4a5a38', '#2a3a28');
-  fillTile(scene, 'tile-ruins', '#6a5a42', '#7a6a50', '#4a3a28');
-  fillTile(scene, 'tile-snow', '#c8d4dc', '#dce6ec', '#9aafbc');
-  fillTile(scene, 'tile-desert', '#c2a060', '#d0b070', '#9a7840');
-  fillTile(scene, 'tile-cave', '#2c2c34', '#3a3a44', '#1c1c22');
-  fillTile(scene, 'tile-garden', '#4a7a3a', '#5a8a48', '#c07090');
-  fillTile(scene, 'tile-bazaar', '#8a6a3a', '#9a7a48', '#6a4a28');
-
-  paint(scene, 'prop-tree', [
-    '......GG......',
-    '.....GmmG.....',
-    '....GmmmmG....',
-    '...GmmmmmmG...',
-    '....GmmmmG....',
-    '......nn......',
-    '......nn......',
-    '......nn......',
-  ]);
-
-  paint(scene, 'prop-rock', [
-    '..............',
-    '.....UUU......',
-    '....UuuuU.....',
-    '...UuuuuuU....',
-    '....UUUUU.....',
-  ]);
-
-  paint(scene, 'prop-tomb', [
-    '.....UUU......',
-    '....UwwwU.....',
-    '....UwkwU.....',
-    '....UwwwU.....',
-    '....UUUUU.....',
-    '....uuuuu.....',
-  ]);
-
-  paintExplosionSheet(scene);
-
-  paint(scene, 'prop-banner', [
-    'n.............',
-    'nrrrr.........',
-    'nrRRrr........',
-    'nrrrrr........',
-    'nrrrr.........',
-    'n.............',
-    'n.............',
-    'n.............',
-  ]);
 
   paint(scene, 'hud-heart', [
     '.kk..kk.',

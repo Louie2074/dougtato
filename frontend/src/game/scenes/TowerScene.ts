@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
 import { floorKind } from '../data/floors';
-import { randomMap } from '../data/maps';
 import { minibossAt } from '../data/minibosses';
 import { rollStock, type Stock } from '../data/stock';
 import { getRun, healPlayer } from '../run';
@@ -38,7 +37,7 @@ export class TowerScene extends Phaser.Scene {
     this.phase = 'playing';
     this.elapsed = 0;
     bindPause(this);
-    drawArena(this, randomMap(), kind === 'boss' || kind === 'miniboss');
+    drawArena(this, run.floor, kind === 'boss' || kind === 'miniboss');
     this.hud = createHud(this);
     if (reward || kind === 'shop') {
       playMusic(this, reward ? 'music-boss' : 'music-shop');

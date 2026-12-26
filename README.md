@@ -79,6 +79,8 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 ## Mini-boss floors
 
+The arena changes every ten floors in solo and co-op. Iron Foundry (1–10), Amber Hive (11–20), Frost Citadel (21–30), Blight Marsh (31–40) and Void Rift (41–50) each reveal a stronger boss crest as you climb. Prism Sanctum (51–60) lights up the five crests in turn. All floor art is walkable.
+
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |
 | 10 | The Butcher | Dodge the marked charge and stay away from the landing slam. |

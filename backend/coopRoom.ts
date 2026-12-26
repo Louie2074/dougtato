@@ -1,7 +1,6 @@
 import { Room, type Client } from 'colyseus';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../frontend/src/game/combat';
 import { floorKind, MAX_FLOOR } from '../frontend/src/game/data/floors';
-import { randomMap } from '../frontend/src/game/data/maps';
 import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
 import { rollStock, type Stock } from '../frontend/src/game/data/stock';
 import { applyShopAction, type ShopAction } from '../frontend/src/game/data/shopActions';
@@ -18,7 +17,6 @@ export class CoopRoom extends Room {
   private floor = 0;
   private revision = 0;
   private reason?: string;
-  private theme = randomMap();
   private players = new Map<string, Player>();
   private combat?: Combat;
   private elapsed = 0;
@@ -161,7 +159,6 @@ export class CoopRoom extends Room {
     }
     this.phase = 'playing';
     this.revision++;
-    this.theme = randomMap();
     let i = 0;
     for (const player of this.players.values()) {
       if (player.run.hp === 0) player.run.hp = player.run.maxHp;
@@ -221,7 +218,7 @@ export class CoopRoom extends Room {
     const combat = this.combat;
     const boss = combat?.boss;
     return {
-      phase: this.phase, host: this.host, floor: this.floor, revision: this.revision, theme: this.theme,
+      phase: this.phase, host: this.host, floor: this.floor, revision: this.revision,
       players: Object.fromEntries([...this.players].map(([id, player]) => [id,
         fighterView(player, player.name, combat?.time ?? 0)])),
       entities: this.combat?.entities() ?? [],
