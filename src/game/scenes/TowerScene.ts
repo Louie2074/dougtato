@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from '../data/enemies';
 import { minibossAt } from '../data/minibosses';
-import { floorKind } from '../data/floors';
+import { floorKind, MAX_FLOOR } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollShop, type Modifier } from '../data/modifiers';
 import { getRun, gunStats } from '../run';
@@ -217,9 +217,11 @@ export class TowerScene extends Phaser.Scene {
       },
       () => this.openShopOffers(),
       () => {
-        const fight = !!minibossAt(run.floor);
-        if (!fight) run.floor += 1;
-        this.scene.restart({ shopped: fight });
+        if (minibossAt(run.floor)) {
+          this.scene.restart({ shopped: true });
+        } else {
+          this.advanceFloor();
+        }
       },
     );
   }
@@ -808,7 +810,7 @@ export class TowerScene extends Phaser.Scene {
       this.zones = [];
       this.enemyShots.clear(true, true);
     } else if (wasBoss) {
-      this.scene.start('EndScene', { won: true });
+      this.advanceFloor();
     }
   }
 
@@ -881,8 +883,19 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     this.cleared = false;
-    getRun().floor += 1;
-    this.scene.restart({});
+    this.advanceFloor();
+  }
+
+  private advanceFloor(): void {
+    const run = getRun();
+    const clearedFloor = run.floor;
+    const won = clearedFloor === MAX_FLOOR;
+    if (!won) run.floor += 1;
+    if (clearedFloor % 5 === 0) {
+      this.scene.start('JumpscareScene', { won });
+    } else {
+      this.scene.restart({});
+    }
   }
 
   private refreshHud(): void {
