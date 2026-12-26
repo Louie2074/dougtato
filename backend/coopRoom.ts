@@ -1,5 +1,5 @@
 import { Room, type Client } from 'colyseus';
-import { Combat, type Fighter } from './combat';
+import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../frontend/src/game/combat';
 import { floorKind, MAX_FLOOR } from '../frontend/src/game/data/floors';
 import { randomMap } from '../frontend/src/game/data/maps';
 import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
@@ -73,11 +73,11 @@ export class CoopRoom extends Room {
     });
     this.setSimulationInterval(dt => {
       this.elapsed += Math.min(dt, 100);
-      while (this.elapsed >= 1000 / 60) {
-        this.step(1000 / 60);
-        this.elapsed -= 1000 / 60;
+      while (this.elapsed >= COMBAT_STEP) {
+        this.step(COMBAT_STEP);
+        this.elapsed -= COMBAT_STEP;
       }
-    }, 1000 / 60);
+    }, COMBAT_STEP);
   }
 
   onJoin(client: Client) {
@@ -166,8 +166,8 @@ export class CoopRoom extends Room {
     for (const player of this.players.values()) {
       if (player.run.hp === 0) player.run.hp = player.run.maxHp;
       player.run.floor = floor;
-      Object.assign(player, { x: 216 + 16 * i++, y: 135, input: undefined, nextFire: 280,
-        cooldown: [0, 0], dash: undefined, invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0, shop: undefined });
+      Object.assign(player, createFighter(player.run, 240 + 16 * (i++ - (this.players.size - 1) / 2)),
+        { connected: player.connected, input: undefined, dash: undefined, hurtUntil: undefined, shop: undefined });
     }
     this.combat = new Combat(floor, () => [...this.players.values()]);
     this.publish();
@@ -193,7 +193,7 @@ export class CoopRoom extends Room {
         const input = p.input;
         if (p.run.hp <= 0 || !input || combat.time - input.at > 250) continue;
         combat.movePlayer(p, input, dt);
-        if (Math.hypot(p.x - 240, p.y - 155) < 16) {
+        if (touchesStairs(p)) {
           if (this.floor < MAX_FLOOR) this.openFloor(this.floor + 1);
           return;
         }
@@ -222,14 +222,8 @@ export class CoopRoom extends Room {
     const boss = combat?.boss;
     return {
       phase: this.phase, host: this.host, floor: this.floor, revision: this.revision, theme: this.theme,
-      players: Object.fromEntries([...this.players].map(([id, p]) => [id, {
-        x: p.x, y: p.y, name: p.name, hero: p.run.hero, hp: p.run.hp, maxHp: p.run.maxHp,
-        aim: p.aim, down: p.run.hp <= 0,
-        loadout: combat && {
-          gold: p.run.gold, modifiers: p.run.modifiers, items: p.run.items, equipped: p.run.equipped,
-          cooldowns: p.cooldown.map(readyAt => Math.max(0, readyAt - combat.time)),
-        },
-      }])),
+      players: Object.fromEntries([...this.players].map(([id, player]) => [id,
+        fighterView(player, player.name, combat?.time ?? 0)])),
       entities: this.combat?.entities() ?? [],
       boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,
         hp: boss.hp, maxHp: boss.def.hp, color: (minibossAt(this.floor) ?? finalBoss).color },
@@ -239,7 +233,9 @@ export class CoopRoom extends Room {
   }
 
   private publish() {
-    this.broadcast('snapshot', this.snapshot());
+    const snapshot = this.snapshot();
+    snapshot.effects = this.combat?.drainEffects();
+    this.broadcast('snapshot', snapshot);
     this.combat?.sounds.clear();
   }
 

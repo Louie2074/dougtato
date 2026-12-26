@@ -11,8 +11,20 @@ export type EntityView = Position & {
   tint?: number;
   radius?: number;
   alpha?: number;
+  flip?: boolean;
+  speed?: number;
+  trailColor?: number;
+};
+export type CombatEffect = Position & {
+  id: number;
+  kind: 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
+  radius?: number;
+  color?: number;
+  text?: string;
+  to?: Position;
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  hurt?: boolean;
   loadout?: Pick<RunState, 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
@@ -26,6 +38,7 @@ export type CampaignState = {
   boss?: { name: string; hp: number; maxHp: number; color: string };
   reason?: string;
   sounds?: string[];
+  effects?: CombatEffect[];
 };
 export type ShopView = {
   revision: number;

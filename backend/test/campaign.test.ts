@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import type { CampaignState, ShopView } from '../../frontend/src/game/campaign';
 import type { ShopAction } from '../../frontend/src/game/data/shopActions';
 import { CoopRoom } from '../coopRoom';
-import type { Combat, Fighter } from '../combat';
+import type { Combat, Fighter } from '../../frontend/src/game/combat';
 
 type MatchInternals = {
   combat?: Combat;
