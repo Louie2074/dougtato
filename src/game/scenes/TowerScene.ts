@@ -10,6 +10,7 @@ type EnemySprite = Phaser.Physics.Arcade.Sprite & {
   def: EnemyDef | { id: 'boss'; hp: number; speed: number; damage: number; gold: number; scale: number };
   hp: number;
   frozenUntil: number;
+  poisonTick?: number;
   pull?: { x: number; y: number; until: number };
   poisonRemainingMs: number;
   nextShot: number;
@@ -26,6 +27,8 @@ type BulletSprite = Phaser.Physics.Arcade.Sprite & {
 export class TowerScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private gun!: Phaser.GameObjects.Image;
+  private trails!: Phaser.GameObjects.Graphics;
+  private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private wasd!: Record<'W' | 'A' | 'S' | 'D', Phaser.Input.Keyboard.Key>;
   private enemies!: Phaser.Physics.Arcade.Group;
   private bullets!: Phaser.Physics.Arcade.Group;
@@ -66,6 +69,12 @@ export class TowerScene extends Phaser.Scene {
     }
 
     this.spawnPlayer();
+    this.trails = this.add.graphics().setDepth(6);
+    this.sparks = this.add.particles(0, 0, 'bullet', {
+      emitting: false, maxAliveParticles: 120, speed: { min: 28, max: 85 },
+      lifespan: 320, scale: { start: 0.9, end: 0 }, gravityY: 110,
+      tint: [0xff7445, 0xffce51, 0xfff2bf],
+    }).setDepth(11);
     this.enemies = this.physics.add.group();
     this.bullets = this.physics.add.group();
     this.enemyShots = this.physics.add.group();
@@ -323,11 +332,18 @@ export class TowerScene extends Phaser.Scene {
 
   private updateBullets(time: number): void {
     const stats = gunStats();
+    this.trails.clear();
+    const color = stats.poison ? 0x95ff54 : stats.freeze ? 0x70ebff : stats.explode ? 0xff7842
+      : stats.chain ? 0x9fafff : stats.homing || stats.blackhole ? 0xe48aff : 0xffd672;
     for (const child of this.bullets.getChildren()) {
       const bullet = child as BulletSprite;
       if (!bullet.active) {
         continue;
       }
+      const { x, y } = bullet;
+      const velocity = bullet.body!.velocity;
+      this.trails.lineStyle(2, color, 0.38).lineBetween(x, y, x - velocity.x * 0.065, y - velocity.y * 0.065);
+      this.trails.lineStyle(1, color, 0.95).lineBetween(x, y, x - velocity.x * 0.035, y - velocity.y * 0.035);
       if (stats.homing) {
         const target = this.nearestEnemy(bullet.x, bullet.y);
         if (target) {
@@ -365,7 +381,15 @@ export class TowerScene extends Phaser.Scene {
       if (enemy.poisonRemainingMs > 0) {
         const elapsed = Math.min(delta, enemy.poisonRemainingMs);
         enemy.poisonRemainingMs -= elapsed;
-        enemy.hp -= 2.4 * (elapsed / 1000);
+        const tick = 2.4 * (elapsed / 1000);
+        enemy.hp -= tick;
+        enemy.poisonTick = (enemy.poisonTick ?? 0) + tick;
+        if (enemy.poisonTick >= 1.2 || enemy.poisonRemainingMs === 0 || enemy.hp <= 0) {
+          if (enemy.poisonTick >= 0.05) {
+            this.floatText(enemy, enemy.poisonTick.toFixed(1), '#adff69');
+          }
+          enemy.poisonTick = 0;
+        }
         if (enemy.hp <= 0) {
           this.killEnemy(enemy);
           continue;
@@ -482,7 +506,8 @@ export class TowerScene extends Phaser.Scene {
     if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') {
       damage = Math.max(1, damage - 3);
     }
-    enemy.hp -= damage;
+    const critical = Math.random() < 0.1;
+    this.damageEnemy(enemy, critical ? damage * 2 : damage, critical);
     if (stats.poison) {
       enemy.poisonRemainingMs = 2500;
     }
@@ -496,9 +521,7 @@ export class TowerScene extends Phaser.Scene {
       const { x, y } = enemy;
       const detonate = () => {
         this.splash(x, y, 22, Math.ceil(damage / 2), enemy);
-        if (stats.blackhole) {
-          this.flash(x, y, 22, 0xffa44b);
-        }
+        this.blast(x, y);
         if (stats.poison) {
           this.toxicCloud(x, y);
         }
@@ -523,7 +546,8 @@ export class TowerScene extends Phaser.Scene {
           other.poisonRemainingMs = 2500;
           this.flash(other.x, other.y, 9, 0x93ef56);
         }
-        other.hp -= Math.ceil(damage / 2);
+        this.lightning(enemy, other);
+        this.damageEnemy(other, Math.ceil(damage / 2));
         if (other.hp <= 0) {
           this.killEnemy(other);
         }
@@ -544,6 +568,50 @@ export class TowerScene extends Phaser.Scene {
     if (bullet.pierce <= 0) {
       bullet.destroy();
     }
+  }
+
+  private floatText(enemy: EnemySprite, value: string, color: string, large = false, offset = -8): void {
+    const x = Phaser.Math.Clamp(enemy.x, 14, this.scale.width - 14);
+    const y = Phaser.Math.Clamp(enemy.y + offset, 24, this.scale.height - 7);
+    const text = this.add.text(x, y, value, {
+      fontFamily: 'monospace', fontSize: large ? '14px' : '9px', fontStyle: 'bold',
+      color, stroke: '#201425', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(20);
+    this.tweens.add({
+      targets: text, y: y - 16, alpha: 0, duration: large ? 700 : 520,
+      ease: 'Quad.in', onComplete: () => text.destroy(),
+    });
+  }
+
+  private damageEnemy(enemy: EnemySprite, amount: number, critical = false): void {
+    enemy.hp -= amount;
+    this.floatText(enemy, String(amount) + (critical ? '!' : ''), critical ? '#ffe342' : '#ffffff', critical);
+    enemy.setAlpha(0.4);
+    this.time.delayedCall(65, () => {
+      if (enemy.active) enemy.setAlpha(1);
+    });
+  }
+
+  private blast(x: number, y: number): void {
+    this.flash(x, y, 22, 0xffa44b);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.cameras.main.shake(90, 0.004, false);
+    }
+  }
+
+  private lightning(from: EnemySprite, to: EnemySprite): void {
+    const bolt = this.add.graphics().setDepth(13);
+    const points = [new Phaser.Math.Vector2(from.x, from.y)];
+    for (let i = 1; i < 8; i++) {
+      points.push(new Phaser.Math.Vector2(
+        Phaser.Math.Linear(from.x, to.x, i / 8) + Phaser.Math.Between(-4, 4),
+        Phaser.Math.Linear(from.y, to.y, i / 8) + Phaser.Math.Between(-4, 4),
+      ));
+    }
+    points.push(new Phaser.Math.Vector2(to.x, to.y));
+    bolt.lineStyle(3, 0x508aff, 0.65).strokePoints(points);
+    bolt.lineStyle(1, 0xe2ffff).strokePoints(points);
+    this.time.delayedCall(125, () => bolt.destroy());
   }
 
   private flash(x: number, y: number, radius: number, color: number, duration = 150): void {
@@ -572,7 +640,7 @@ export class TowerScene extends Phaser.Scene {
         continue;
       }
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= radius) {
-        enemy.hp -= damage;
+        this.damageEnemy(enemy, damage);
         if (enemy.hp <= 0) {
           this.killEnemy(enemy);
         }
@@ -588,10 +656,18 @@ export class TowerScene extends Phaser.Scene {
     const run = getRun();
     const stats = gunStats();
     run.gold += enemy.def.gold;
+    this.sparks.explode(9, enemy.x, enemy.y);
+    const coin = this.add.circle(enemy.x, enemy.y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
+    this.tweens.add({
+      targets: coin, x: this.player.x, y: this.player.y, scale: 0.35,
+      duration: 350, ease: 'Quad.in', onComplete: () => coin.destroy(),
+    });
+    this.floatText(enemy, '+' + enemy.def.gold + 'g', '#ffdc68', false, 12);
     if (stats.vampire) {
       run.hp = Math.min(run.maxHp, run.hp + 3);
     }
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
+      this.blast(enemy.x, enemy.y);
       this.splash(enemy.x, enemy.y, 24, enemy.def.id === 'bomber' ? 12 : 6);
       if (Phaser.Math.Distance.Between(enemy.x, enemy.y, this.player.x, this.player.y) < 24) {
         this.hurtPlayer(enemy.def.id === 'bomber' ? 12 : 6);
