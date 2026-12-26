@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
+import { playMusic } from '../audio/sfx';
 import { resetRun } from '../run';
 import { button, gold, label, muted } from '../ui/style';
 
@@ -18,6 +19,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    playMusic(this, 'music-menu');
     skyline(this);
     const logo = this.add.graphics();
     for (const offset of [4, 0]) {
