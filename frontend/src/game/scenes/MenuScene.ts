@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
-import { playMusic } from '../audio/sfx';
+import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { heroes, resetRun } from '../run';
 import { button, gold, label, muted } from '../ui/style';
@@ -37,11 +37,10 @@ export class MenuScene extends Phaser.Scene {
         left += (letters[char][0].length + 1) * 4;
       }
     }
-    label(this, 133, 111, 'ONE PISTOL   /   SIX MODS   /   60 FLOORS', 8, gold);
     let hero = 0;
     const portrait = this.add.image(287, 213, 'player').setScale(4);
-    const name = label(this, 133, 136, '', 11, gold).setFontStyle('bold');
-    const stats = label(this, 133, 154, '', 9);
+    const name = label(this, 133, 122, '', 11, gold).setFontStyle('bold');
+    const stats = label(this, 133, 140, '', 9);
     const choose = (step: number) => {
       hero = (hero + step + heroes.length) % heroes.length;
       const h = heroes[hero];
@@ -50,8 +49,8 @@ export class MenuScene extends Phaser.Scene {
       portrait.setTint(h.tint);
     };
     choose(0);
-    button(this, 31, 141, 26, '<', () => choose(-1));
-    button(this, 235, 141, 26, '>', () => choose(1));
+    button(this, 31, 127, 26, '<', () => choose(-1));
+    button(this, 235, 127, 26, '>', () => choose(1));
     const best = bests();
     label(
       this,
@@ -71,6 +70,33 @@ export class MenuScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (!this.children.getByName('guide')) start();
+    });
+    let settings: Phaser.GameObjects.Container | undefined;
+    const toggleSettings = () => {
+      if (settings) {
+        settings.destroy();
+        settings = undefined;
+        return;
+      }
+      settings = this.add.container(0, 0).setName('settings');
+      settings.add([
+        this.add.rectangle(240, 135, 480, 270, 0x090718, 0.8).setInteractive(),
+        this.add.rectangle(240, 135, 220, 152, 0x211c36).setStrokeStyle(1, 0x917099),
+        label(this, 240, 78, 'SETTINGS', 15, gold),
+      ]);
+      const audio = button(this, 240, 112, 160, isMusicOn() ? 'AUDIO  ON' : 'AUDIO  OFF', () => {
+        setMusicOn(this, !isMusicOn());
+        (audio.list[2] as Phaser.GameObjects.Text).setText(isMusicOn() ? 'AUDIO  ON' : 'AUDIO  OFF');
+      });
+      const sfx = button(this, 240, 145, 160, isSfxOn() ? 'SOUND FX  ON' : 'SOUND FX  OFF', () => {
+        setSfxOn(!isSfxOn());
+        (sfx.list[2] as Phaser.GameObjects.Text).setText(isSfxOn() ? 'SOUND FX  ON' : 'SOUND FX  OFF');
+      });
+      settings.add([audio, sfx, button(this, 240, 184, 100, 'CLOSE', toggleSettings)]);
+    };
+    this.input.keyboard?.on(Phaser.Input.Keyboard.Events.KEY_DOWN + 'ESC', toggleSettings);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off(Phaser.Input.Keyboard.Events.KEY_DOWN + 'ESC', toggleSettings);
     });
 
     this.add.image(303, 214, 'gun').setScale(3);
