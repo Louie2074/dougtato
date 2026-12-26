@@ -1,0 +1,44 @@
+import Phaser from 'phaser';
+
+export const gold = '#ffcf62';
+export const cream = '#fff3d5';
+export const muted = '#bcb7d5';
+
+export function label(scene: Phaser.Scene, x: number, y: number, text: string, size = 10, color = cream) {
+  return scene.add
+    .text(x, y, text, {
+      fontFamily: 'monospace',
+      fontSize: size + 'px',
+      color,
+      align: 'center',
+    })
+    .setOrigin(0.5);
+}
+
+export function button(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  width: number,
+  title: string,
+  action: () => void,
+  primary = false,
+  enabled = true,
+) {
+  const base = primary ? 0xffcf62 : 0x302945;
+  const box = scene.add.rectangle(0, 0, width, 22, base).setStrokeStyle(1, primary ? 0xffec9e : 0x78658c);
+  const text = label(scene, 0, 0, title, 10, primary ? '#251628' : cream).setFontStyle('bold');
+  const root = scene.add.container(x, y, [
+    scene.add.rectangle(0, 3, width, 22, primary ? 0xc5603d : 0x0c0b19),
+    box,
+    text,
+  ]);
+  if (!enabled) return root.setAlpha(0.48);
+  const events = Phaser.Input.Events;
+  box
+    .setInteractive({ useHandCursor: true })
+    .on(events.GAMEOBJECT_POINTER_OVER, () => box.setFillStyle(primary ? 0xffeb9d : 0x59446d))
+    .on(events.GAMEOBJECT_POINTER_OUT, () => box.setFillStyle(base))
+    .on(events.GAMEOBJECT_POINTER_UP, action);
+  return root;
+}

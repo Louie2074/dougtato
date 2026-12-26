@@ -1,205 +1,130 @@
 import Phaser from 'phaser';
 import { MAX_MODIFIERS } from '../data/floors';
-import { MODIFIER_BY_ID, TIER_COLOR, type Modifier, type ModifierId } from '../data/modifiers';
+import { MODIFIER_BY_ID, type Modifier } from '../data/modifiers';
 import { buyModifier, getRun, healPlayer, spendGold } from '../run';
+import { button, gold, label, muted } from './style';
 
-const SHOP_ACTION_COST = 15;
-const HEAL_AMOUNT = 20;
+const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff'];
+const cost = 15;
 
 export function drawShop(
   scene: Phaser.Scene,
   floor: number,
-  title: string,
   offers: Modifier[],
   onChange: (bought: Modifier) => void,
   onRefresh: () => void,
   onRedraw: () => void,
-): Phaser.GameObjects.Container {
+  leave: () => void,
+) {
   const run = getRun();
   const root = scene.add.container(0, 0).setDepth(50);
-  const { width, height } = scene.scale;
-
-  root.add(scene.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.72));
-  root.add(
-    scene.add
-      .text(width / 2, 28, title, {
-        fontFamily: 'monospace',
-        fontSize: '14px',
-        color: '#f4f0e6',
-      })
-      .setOrigin(0.5),
-  );
-
-  const goldText = scene.add
-    .text(
-      width / 2,
-      46,
-      `HP ${Math.ceil(run.hp)}/${run.maxHp}   Gold ${run.gold}   Slots ${run.modifiers.length}/${MAX_MODIFIERS}`,
-      {
-        fontFamily: 'monospace',
-        fontSize: '10px',
-        color: '#f0d060',
-      },
-    )
-    .setOrigin(0.5);
-  root.add(goldText);
-
-  offers.forEach((offer, index) => {
-    const x = 70 + index * 100;
-    const card = makeCard(scene, x, 120, offer, () => {
-      tryBuy(scene, offer, root, onChange);
-    });
-    root.add(card);
-  });
-
-  const slots = run.modifiers.map((id, index) => {
-    const mod = MODIFIER_BY_ID[id];
-    return scene.add
-      .text(16, 200 + index * 12, `${index + 1}. ${mod.name}`, {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: TIER_COLOR[mod.tier],
-      });
-  });
-  root.add(slots);
-
-  root.add(
-    makeActionButton(scene, width / 2 - 70, 226, `Refresh ${SHOP_ACTION_COST}g`, () => {
-      if (!spendGold(SHOP_ACTION_COST)) {
-        return;
-      }
-      onRefresh();
-    }),
-  );
-  root.add(
-    makeActionButton(scene, width / 2 + 70, 226, `Heal ${HEAL_AMOUNT} (${SHOP_ACTION_COST}g)`, () => {
-      if (run.hp >= run.maxHp || !spendGold(SHOP_ACTION_COST)) {
-        return;
-      }
-      healPlayer(HEAL_AMOUNT);
-      onRedraw();
-    }),
-  );
-
-  return root;
-}
-
-function makeActionButton(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  label: string,
-  onClick: () => void,
-): Phaser.GameObjects.Text {
-  const button = scene.add
-    .text(x, y, label, {
-      fontFamily: 'monospace',
-      fontSize: '10px',
-      color: '#1a1210',
-      backgroundColor: '#f0d060',
-      padding: { x: 6, y: 3 },
-    })
-    .setOrigin(0.5)
-    .setInteractive({ useHandCursor: true });
-  button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, onClick);
-  return button;
-}
-
-function makeCard(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  offer: Modifier,
-  onBuy: () => void,
-): Phaser.GameObjects.Container {
-  const card = scene.add.container(x, y);
-  const bg = scene.add.rectangle(0, 0, 90, 88, 0x1a1210, 0.92).setStrokeStyle(1, 0xf4f0e6);
-  const name = scene.add
-    .text(0, -30, offer.name, {
-      fontFamily: 'monospace',
-      fontSize: '10px',
-      color: TIER_COLOR[offer.tier],
-      align: 'center',
-      wordWrap: { width: 82 },
-    })
-    .setOrigin(0.5);
-  const desc = scene.add
-    .text(0, -4, offer.desc, {
-      fontFamily: 'monospace',
-      fontSize: '9px',
-      color: TIER_COLOR[offer.tier],
-      align: 'center',
-      wordWrap: { width: 82 },
-    })
-    .setOrigin(0.5);
-  const cost = scene.add
-    .text(0, 28, `${offer.cost}g`, {
-      fontFamily: 'monospace',
-      fontSize: '10px',
-      color: '#f0d060',
-    })
-    .setOrigin(0.5);
-  bg.setInteractive({ useHandCursor: true });
-  bg.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, onBuy);
-  card.add([bg, name, desc, cost]);
-  return card;
-}
-
-function tryBuy(
-  scene: Phaser.Scene,
-  offer: Modifier,
-  root: Phaser.GameObjects.Container,
-  onChange: (bought: Modifier) => void,
-): void {
-  const run = getRun();
-  if (run.gold < offer.cost) {
-    return;
-  }
-  if (run.modifiers.length < MAX_MODIFIERS) {
-    if (buyModifier(offer.id)) {
-      onChange(offer);
+  root.add([
+    scene.add.rectangle(240, 135, 480, 270, 0x151226),
+    scene.add.rectangle(240, 18, 480, 36, 0x272039),
+    scene.add.image(24, 24, 'stall').setScale(2),
+    label(scene, 46, 18, floor ? 'Shop  /  Floor ' + floor : 'Bazaar', 14, gold)
+      .setOrigin(0, 0.5)
+      .setFontStyle('bold'),
+    label(scene, 310, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
+    label(scene, 417, 18, run.gold + ' GOLD', 11, gold).setFontStyle('bold'),
+    label(scene, 16, 52, 'MODIFIERS', 9, muted).setOrigin(0, 0.5),
+    label(
+      scene,
+      464,
+      52,
+      offers.length ? 'Click a card to buy' : 'Sold out  /  Refresh for more',
+      9,
+      muted,
+    ).setOrigin(1, 0.5),
+  ]);
+  function buy(offer: Modifier) {
+    if (run.modifiers.length < MAX_MODIFIERS) {
+      if (buyModifier(offer.id)) onChange(offer);
+      return;
     }
-    return;
+    const picker = scene.add.container(0, 0);
+    picker.add([
+      scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.86).setInteractive(),
+      scene.add.rectangle(240, 135, 260, 206, 0x211c36).setStrokeStyle(1, 0x917099),
+      label(scene, 240, 57, 'Swap for ' + offer.name + '?', 12, gold),
+      label(scene, 240, 79, 'Choose a slot to replace', 9, muted),
+      button(scene, 240, 209, 114, 'Cancel', () => picker.destroy()),
+    ]);
+    run.modifiers.forEach((id, i) =>
+      picker.add(
+        button(scene, 181 + (i % 2) * 118, 106 + Math.floor(i / 2) * 31, 110, MODIFIER_BY_ID[id].name, () => {
+          if (buyModifier(offer.id, i)) onChange(offer);
+        }),
+      ),
+    );
+    root.add(picker);
   }
-  promptReplace(scene, offer, root, onChange);
-}
 
-function promptReplace(
-  scene: Phaser.Scene,
-  offer: Modifier,
-  root: Phaser.GameObjects.Container,
-  onChange: (bought: Modifier) => void,
-): void {
-  const run = getRun();
-  const id = offer.id;
-  const picker = scene.add.container(0, 0).setDepth(60);
-  picker.add(scene.add.rectangle(scene.scale.width / 2, scene.scale.height / 2, 220, 140, 0x120e0c, 0.96).setStrokeStyle(1, 0xf4f0e6));
-  picker.add(
-    scene.add
-      .text(scene.scale.width / 2, scene.scale.height / 2 - 54, 'Replace a modifier', {
-        fontFamily: 'monospace',
-        fontSize: '10px',
-        color: '#f4f0e6',
-      })
-      .setOrigin(0.5),
-  );
-  run.modifiers.forEach((owned, index) => {
-    const mod = MODIFIER_BY_ID[owned];
-    const row = scene.add
-      .text(scene.scale.width / 2, scene.scale.height / 2 - 34 + index * 14, `${index + 1}. ${mod.name}`, {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: TIER_COLOR[mod.tier],
-      })
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
-    row.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
-      if (buyModifier(id, index)) {
-        picker.destroy();
-        onChange(offer);
-      }
-    });
-    picker.add(row);
+  offers.forEach((offer, i) => {
+    const x = 69 + i * 114;
+    const color = tiers[offer.tier];
+    const bg = scene.add.rectangle(x, 111, 106, 94, 0x2a233f).setStrokeStyle(1, 0x554865);
+    const affordable = run.gold >= offer.cost;
+    root.add([
+      bg,
+      scene.add.rectangle(x, 65, 106, 2, parseInt(color.slice(1), 16)),
+      label(scene, x, 78, ['', 'BASIC', 'RARE', 'EPIC'][offer.tier], 8, color),
+      label(scene, x, 95, offer.name, 11).setFontStyle('bold'),
+      label(scene, x, 118, offer.desc, 9, muted).setWordWrapWidth(98),
+      label(scene, x, 145, offer.cost + 'g', 11, affordable ? gold : '#ff958f').setFontStyle('bold'),
+    ]);
+    if (affordable) {
+      bg.setInteractive({ useHandCursor: true })
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => bg.setFillStyle(0x463552))
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => bg.setFillStyle(0x2a233f))
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => buy(offer));
+    }
   });
-  root.add(picker);
+  root.add(
+    label(scene, 16, 175, 'EQUIPPED   ' + run.modifiers.length + '/' + MAX_MODIFIERS, 9, muted).setOrigin(
+      0,
+      0.5,
+    ),
+  );
+  for (let i = 0; i < MAX_MODIFIERS; i++) {
+    const x = 88 + (i % 3) * 152,
+      y = 192 + Math.floor(i / 3) * 18;
+    const mod = MODIFIER_BY_ID[run.modifiers[i]];
+    root.add([
+      scene.add.rectangle(x, y, 144, 16, 0x241e36),
+      label(scene, x - 62, y, String(i + 1), 9, muted),
+      label(scene, x + 4, y, mod ? mod.name : '-', 9, mod ? tiers[mod.tier] : muted),
+    ]);
+  }
+  root.add([
+    button(
+      scene,
+      78,
+      243,
+      124,
+      'Refresh  15g',
+      () => {
+        if (spendGold(cost)) onRefresh();
+      },
+      false,
+      run.gold >= cost,
+    ),
+    button(
+      scene,
+      218,
+      243,
+      136,
+      run.hp >= run.maxHp ? 'Full health' : 'Heal +20  15g',
+      () => {
+        if (run.hp < run.maxHp && spendGold(cost)) {
+          healPlayer(20);
+          onRedraw();
+        }
+      },
+      false,
+      run.hp < run.maxHp && run.gold >= cost,
+    ),
+    button(scene, 380, 243, 168, floor ? 'Climb  >' : 'Enter tower  >', leave, true),
+  ]);
+  return root;
 }

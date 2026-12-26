@@ -1,3 +1,4 @@
+import { MenuScene } from './scenes/MenuScene';
 import Phaser from 'phaser';
 import { BazaarScene } from './scenes/BazaarScene';
 import { BootScene } from './scenes/BootScene';
@@ -12,7 +13,7 @@ export function startGame(parent: string): Phaser.Game {
     parent,
     backgroundColor: '#1a1a1a',
     pixelArt: true,
-    scene: [BootScene, BazaarScene, TowerScene, EndScene],
+    scene: [BootScene, MenuScene, BazaarScene, TowerScene, EndScene],
     physics: {
       default: 'arcade',
       arcade: { gravity: { x: 0, y: 0 }, debug: false },

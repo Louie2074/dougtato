@@ -17,7 +17,7 @@ Keep the game lean. Follow DRY, and finish each feature with the smallest change
 
 Dougtato is a single-player top-down tower shooter. The run starts in a bazaar, then climbs 60 floors: five combat floors, then a shop, with a boss on floor 60.
 
-The boot path is `src/main.ts` → `src/game/main.ts` → `src/game/scenes/BootScene.ts`. `BootScene` builds pixel textures and opens `BazaarScene`.
+The boot path is `src/main.ts` → `src/game/main.ts` → `src/game/scenes/BootScene.ts`. `BootScene` builds pixel textures and opens `MenuScene`. Starting a run opens `BazaarScene`.
 
 ## Where code goes
 
