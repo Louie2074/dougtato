@@ -8,7 +8,7 @@
 
 **Stack.** TypeScript, Phaser 4, Vite, the existing Colyseus SDK and Node server, Vercel for the frontend, and the existing Fly app for the co-op server. Keep the current room codes and deployment layout.
 
-**Implementation status.** The campaign replaces the one-floor arena. `backend/coopRoom.ts` owns room lifecycle, private shop views, and progression. `backend/combat.ts` runs online combat with the existing balance data and player-state helpers. The Phaser co-op scene reuses the shop, asset, and audio code. Solo combat still runs in `TowerScene`; collision geometry, ability timing, and visual effects have not been proven identical between the two engines. The automated campaign check drives actual room clients and uses boosted gear to accelerate combat. It is not a normal-balance human playthrough.
+**Implementation status.** The campaign replaces the one-floor arena. `backend/coopRoom.ts` owns room lifecycle, private shop views, and progression. `backend/combat.ts` runs online combat with the existing balance data and player-state helpers. The Phaser co-op scene reuses the shop, asset, and audio code. Solo combat still runs in `TowerScene`; collision geometry, ability timing, and visual effects have not been proven identical between the two engines. The automated campaign check drives actual room clients and uses boosted gear to accelerate combat. It is not a normal-balance human playthrough. The live Fly check used two clients and normal stats to join by code, ready up in the bazaar, clear floor 1, reach floor 2 together, and confirm that the host leaving ends the run.
 
 ## Gameplay contract
 
