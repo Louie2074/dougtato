@@ -1,11 +1,9 @@
 export type Tier = 1 | 2 | 3;
 
 export type ModifierId =
-  | 'damage'
-  | 'heavier'
-  | 'heaviest'
-  | 'haste'
-  | 'barrel'
+  | 'rear'
+  | 'burst'
+  | 'wide'
   | 'bounce'
   | 'explode'
   | 'poison'
@@ -15,8 +13,6 @@ export type ModifierId =
   | 'freeze'
   | 'homing'
   | 'chain'
-  | 'vampire'
-  | 'nova'
   | 'blackhole';
 
 export type Modifier = {
@@ -34,22 +30,18 @@ export const TIER_COLOR: Record<Tier, string> = {
 };
 
 export const MODIFIERS: Modifier[] = [
-  { id: 'damage', name: 'Heavy Rounds', tier: 1, cost: 32, desc: '+4 bullet damage' },
-  { id: 'haste', name: 'Quick Trigger', tier: 1, cost: 34, desc: 'Faster fire rate' },
-  { id: 'barrel', name: 'Long Barrel', tier: 1, cost: 30, desc: 'Faster bullets' },
+  { id: 'rear', name: 'Backfire', tier: 1, cost: 32, desc: 'Also shoot behind you' },
+  { id: 'burst', name: 'Echo Chamber', tier: 1, cost: 34, desc: 'Repeat shot after 120ms' },
+  { id: 'wide', name: 'Big Bore', tier: 1, cost: 30, desc: 'Double bullet size' },
   { id: 'bounce', name: 'Rubber Core', tier: 2, cost: 62, desc: 'Bullets bounce off walls' },
   { id: 'explode', name: 'Blast Cap', tier: 2, cost: 68, desc: 'Bullets explode on hit' },
   { id: 'poison', name: 'Rot Tip', tier: 2, cost: 64, desc: 'Hits leave a damage rot' },
   { id: 'pierce', name: 'Bodkin', tier: 2, cost: 66, desc: 'Bullets pierce one extra foe' },
   { id: 'split', name: 'Split Chamber', tier: 2, cost: 70, desc: 'Fire a second angled shot' },
   { id: 'knockback', name: 'Mule Kick', tier: 2, cost: 60, desc: 'Hits shove enemies back' },
-  { id: 'heavier', name: 'Heavier Bullets', tier: 2, cost: 66, desc: '+8 bullet damage' },
   { id: 'freeze', name: 'Rime Shot', tier: 3, cost: 100, desc: 'Freeze enemies for 1.5s' },
-  { id: 'heaviest', name: 'Heaviest Bullets', tier: 3, cost: 106, desc: '+12 bullet damage' },
   { id: 'homing', name: 'Seeker Hex', tier: 3, cost: 110, desc: 'Bullets curve toward foes' },
   { id: 'chain', name: 'Arc Coil', tier: 3, cost: 105, desc: 'Hits jump to a nearby foe' },
-  { id: 'vampire', name: 'Leech Brand', tier: 3, cost: 98, desc: 'Kills restore 3 health' },
-  { id: 'nova', name: 'Grave Pulse', tier: 3, cost: 108, desc: 'Periodic blast around you' },
   { id: 'blackhole', name: 'Well Hex', tier: 3, cost: 112, desc: 'Hits pull nearby enemies in' },
 ];
 

@@ -35,9 +35,9 @@ Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
 The pistol is your only gun. Each shop mixes three kinds of upgrades in one row.
 
-- **Pistol mods** (gold) change how shots work. Fit up to six different mods.
-- **Items** (green) are passive. All 20 items stack without a copy limit or slot cost, including health, armor and boots.
-- **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor.
+- **Pistol mods** (gold) change bullet behavior. Each effect works independently. Fit up to six different mods.
+- **Items** (green) add passive stats. All 20 items stack without a copy limit or slot cost, including health, armor and boots.
+- **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 ## Shop rolls
 
@@ -50,20 +50,6 @@ Each roll shows four cards together. At least one is a pistol mod and one is a s
 | Epic | 2% | 11% | 18.2% | 78–96g | 86–98g |
 
 These odds apply per card. If a tier has no eligible choices left, the remaining tiers share its odds proportionally.
-
-## Synergies
-
-Collect all listed upgrades to activate a combo automatically. Active combos appear below your pistol mods in combat.
-
-| Combo | Upgrades | Effect |
-| --- | --- | --- |
-| Ricochet | Rubber Core + Split Chamber | Wall bounces add a shot with the original expiry. Splitting stops at 64 active bullets. |
-| Swarm | Seeker Hex + Split Chamber | Fire five seeking shots in a fan. |
-| Shatter | Rime Shot + Bodkin | Hit a frozen enemy again to break the freeze, double the hit and damage nearby enemies. |
-| Contagion | Arc Coil + Rot Tip | The chain target also gets poisoned. |
-| Toxic Cloud | Blast Cap + Rot Tip | Explosions leave a green cloud that applies poison for two seconds. |
-| Implosion | Well Hex + Blast Cap | Pull nearby enemies toward the impact for 240 ms before the blast. |
-| God Boots | Worn Boots + New Boots + Ultra Boots | +30 move speed on top of the three boot bonuses. |
 
 ## Mini-boss floors
 

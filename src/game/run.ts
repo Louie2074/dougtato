@@ -28,8 +28,9 @@ export type GunStats = {
   freeze: boolean;
   homing: boolean;
   chain: boolean;
-  vampire: boolean;
-  nova: boolean;
+  rear: boolean;
+  wide: boolean;
+  burst: boolean;
   blackhole: boolean;
 };
 
@@ -57,10 +58,6 @@ export function resetRun(): RunState {
   return run;
 }
 
-export function countMod(id: ModifierId): number {
-  return run.modifiers.filter((mod) => mod === id).length;
-}
-
 export function hasMod(id: ModifierId): boolean {
   return run.modifiers.includes(id);
 }
@@ -69,26 +66,15 @@ export function stacks(id: Item): number {
   return run.items[id] ?? 0;
 }
 
-export function godBoots(): boolean {
-  return !!(stacks('boots') && stacks('newboots') && stacks('ultraboots'));
-}
-
 export function gunStats(): GunStats {
-  const damageStacks = countMod('damage');
-  const hasteStacks = countMod('haste');
-  const barrelStacks = countMod('barrel');
-
   return {
-    damage:
-      10 +
-      stacks('gloves') * 2 +
-      damageStacks * 4 +
-      (hasMod('heavier') ? 8 : 0) +
-      (hasMod('heaviest') ? 12 : 0),
-    fireDelay: Math.max(75, 280 / (1 + hasteStacks * 0.18 + stacks('spring') * 0.08)),
-    bulletSpeed: 180 + stacks('powder') * 20 + barrelStacks * 40,
-    moveSpeed:
-      78 + stacks('boots') * 18 + stacks('newboots') * 22 + stacks('ultraboots') * 26 + (godBoots() ? 30 : 0),
+    damage: 10 + stacks('gloves') * 2 + stacks('rounds') * 5 + stacks('core') * 10,
+    fireDelay: Math.max(75, 280 / (1 + stacks('spring') * 0.08 + stacks('trigger') * 0.18)),
+    bulletSpeed: 180 + stacks('powder') * 20,
+    moveSpeed: 78 + stacks('boots') * 18 + stacks('newboots') * 22 + stacks('ultraboots') * 26,
+    rear: hasMod('rear'),
+    wide: hasMod('wide'),
+    burst: hasMod('burst'),
     armor: stacks('plating') * 2,
     bounce: hasMod('bounce'),
     explode: hasMod('explode'),
@@ -99,14 +85,12 @@ export function gunStats(): GunStats {
     freeze: hasMod('freeze'),
     homing: hasMod('homing'),
     chain: hasMod('chain'),
-    vampire: hasMod('vampire'),
-    nova: hasMod('nova'),
     blackhole: hasMod('blackhole'),
   };
 }
 
 export function refreshMaxHp(): void {
-  const next = START_HP + stacks('vitality') * 20;
+  const next = START_HP + stacks('vitality') * 20 + stacks('reserve') * 65;
   const gained = next - run.maxHp;
   run.maxHp = next;
   if (gained > 0) {
