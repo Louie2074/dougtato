@@ -17,6 +17,8 @@ Ship each feature with the smallest change that does the job.
 
 Land every change through a pull request. Keep `main` free of feature work.
 
+Pull requests squash-merge into `main`. Each merge becomes one commit on `main`, titled with the pull request title.
+
 Make each pull request from a git worktree so the main checkout stays on `main`:
 
 ```bash
