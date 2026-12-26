@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import { playMusic } from '../audio/sfx';
-import { rollShop, type Modifier } from '../data/modifiers';
+import { rollStock, type Stock } from '../data/stock';
 import { drawShop } from '../ui/shop';
 import { getRun } from '../run';
 import { bindPause } from './PauseScene';
 
 export class BazaarScene extends Phaser.Scene {
   private shop?: Phaser.GameObjects.Container;
-  private offers: Modifier[] = [];
+  private offers!: Stock;
 
   constructor() {
     super('BazaarScene');
@@ -16,7 +16,7 @@ export class BazaarScene extends Phaser.Scene {
   create(): void {
     playMusic(this, 'music-shop');
     bindPause(this);
-    this.offers = rollShop(0, getRun().modifiers);
+    this.offers = rollStock(getRun());
     this.refreshShop();
   }
 
@@ -27,11 +27,11 @@ export class BazaarScene extends Phaser.Scene {
       0,
       this.offers,
       (bought) => {
-        this.offers = this.offers.filter((offer) => offer.id !== bought.id);
+        this.offers.mods = this.offers.mods.filter((offer) => offer.id !== bought.id);
         this.refreshShop();
       },
       () => {
-        this.offers = rollShop(0, getRun().modifiers);
+        this.offers = rollStock(getRun(), this.offers.refreshes + 1);
         this.refreshShop();
       },
       () => this.refreshShop(),

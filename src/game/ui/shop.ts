@@ -1,3 +1,4 @@
+import type { Stock } from '../data/stock';
 import Phaser from 'phaser';
 import { minibossAt } from '../data/minibosses';
 import { MAX_MODIFIERS } from '../data/floors';
@@ -13,13 +14,14 @@ const cost = 15;
 export function drawShop(
   scene: Phaser.Scene,
   floor: number,
-  offers: Modifier[],
+  stock: Stock,
   onChange: (bought: Modifier) => void,
   onRefresh: () => void,
   onRedraw: () => void,
   leave: () => void,
 ) {
   const run = getRun();
+  const offers = stock.mods;
   const root = scene.add.container(0, 0).setDepth(50);
   root.add([
     scene.add.rectangle(240, 135, 480, 270, 0x151226),
@@ -38,7 +40,7 @@ export function drawShop(
       50,
       146,
       'ITEMS x' + itemCount(run.items),
-      () => gearPanel(scene, root, run, 'items', false, onRedraw, refreshMaxHp),
+      () => gearPanel(scene, root, run, 'items', stock, onRedraw, refreshMaxHp),
       false,
       true,
       gearColors[1],
@@ -49,7 +51,7 @@ export function drawShop(
       50,
       146,
       'ABILITIES ' + run.equipped.filter(Boolean).length + '/2',
-      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp),
+      () => gearPanel(scene, root, run, 'abilities', stock, onRedraw, refreshMaxHp),
       false,
       true,
       gearColors[2],
@@ -121,12 +123,12 @@ export function drawShop(
       78,
       243,
       124,
-      'Refresh  15g',
+      'Roll all ' + stock.refreshCost + 'g',
       () => {
-        if (spendGold(cost)) onRefresh();
+        if (spendGold(stock.refreshCost)) onRefresh();
       },
       false,
-      run.gold >= cost,
+      run.gold >= stock.refreshCost,
     ),
     button(
       scene,

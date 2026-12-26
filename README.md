@@ -39,6 +39,18 @@ The pistol is your only gun. Shops separate upgrades into three groups.
 - **Items** (green) are passive. All 20 items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor.
 
+## Shop rolls
+
+Each shop offers four pistol mods, four items and up to two unowned abilities. Buy one copy per item offer. Use **Owned** to inspect your stacks or swap abilities. **Roll all** refreshes all three categories together for 15 gold, increasing by 5 gold per reroll until the next shop. Playtest keeps the full catalog.
+
+| Tier | Bazaar | Floor 30 | Floor 54 | Item price | Ability price |
+| --- | --- | --- | --- | --- | --- |
+| Basic | 82% | 61% | 44.2% | 18–34g | 36–46g |
+| Rare | 16% | 28% | 37.6% | 42–56g | 56–68g |
+| Epic | 2% | 11% | 18.2% | 78–96g | 86–98g |
+
+These odds apply per item or ability offer. If a tier has no eligible choices left, the remaining tiers share its odds proportionally.
+
 ## Synergies
 
 Collect all listed upgrades to activate a combo automatically. Active combos appear below your pistol mods in combat.
