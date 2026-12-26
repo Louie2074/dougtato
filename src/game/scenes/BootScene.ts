@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createPixelTextures } from '../art/pixels';
+import { loadChipAudio } from '../audio/sfx';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -8,6 +9,6 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     createPixelTextures(this);
-    this.scene.start('MenuScene');
+    loadChipAudio(this, () => this.scene.start('MenuScene'));
   }
 }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic } from '../audio/sfx';
 import { rollShop, type Modifier } from '../data/modifiers';
 import { drawShop } from '../ui/shop';
 import { getRun } from '../run';
@@ -12,6 +13,7 @@ export class BazaarScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic(this, 'music-shop');
     this.offers = rollShop(0, getRun().modifiers);
     this.refreshShop();
   }

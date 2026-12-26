@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getRun, resetRun } from '../run';
+import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
 import { button, gold, label } from '../ui/style';
 
@@ -9,6 +10,8 @@ export class EndScene extends Phaser.Scene {
   }
 
   create(data: { won?: boolean }) {
+    stopMusic(this);
+    playSfx(this, data.won ? 'win' : 'lose', 0.4);
     skyline(this);
     const run = getRun();
     label(this, 135, 64, data.won ? 'TOWER CLEARED' : 'RUN OVER', 22, gold).setFontStyle('bold');

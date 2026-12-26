@@ -4,6 +4,7 @@ import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollShop, type Modifier } from '../data/modifiers';
 import { getRun, gunStats } from '../run';
+import { playMusic, playSfx } from '../audio/sfx';
 import { createHud, type HudPanel } from '../ui/hud';
 import { drawShop } from '../ui/shop';
 
@@ -59,6 +60,7 @@ export class TowerScene extends Phaser.Scene {
     this.shopUi = undefined;
     this.drawArena();
     this.hud = createHud(this);
+    playMusic(this, kind === 'shop' ? 'music-shop' : kind === 'boss' ? 'music-boss' : 'music-combat');
 
     if (kind === 'shop') {
       this.openShopFloor();
@@ -85,10 +87,14 @@ export class TowerScene extends Phaser.Scene {
     this.bullets = this.physics.add.group();
     this.enemyShots = this.physics.add.group();
     const stats = gunStats();
-    if (stats.bounce && stats.split) {
+    if (stats.bounce) {
       this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_BOUNDS, (body: Phaser.Physics.Arcade.Body) => {
         const bullet = body.gameObject as BulletSprite;
-        if (!this.bullets.contains(bullet) || this.bullets.getLength() >= 64) {
+        if (!this.bullets.contains(bullet)) {
+          return;
+        }
+        playSfx(this, 'bounce', 0.22);
+        if (!stats.split || this.bullets.getLength() >= 64) {
           return;
         }
         const angle = body.velocity.angle();
@@ -294,6 +300,7 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     this.lastFire = time;
+    playSfx(this, stats.homing ? 'homing' : stats.split ? 'split' : 'shot', 0.28);
     this.fireBullet(angle);
     if (stats.split) {
       this.fireBullet(angle + 0.22);
@@ -498,14 +505,20 @@ export class TowerScene extends Phaser.Scene {
     }
     const critical = Math.random() < 0.1;
     this.damageEnemy(enemy, critical ? damage * 2 : damage, critical);
+    if (stats.pierce > 1) {
+      playSfx(this, 'pierce', 0.2);
+    }
     if (stats.poison) {
       enemy.poisonRemainingMs = 2500;
+      playSfx(this, 'poison', 0.22);
     }
     if (stats.freeze) {
       enemy.frozenUntil = shatter ? 0 : this.time.now + 1500;
+      playSfx(this, 'freeze', 0.24);
     }
     if (stats.knockback) {
       this.physics.moveToObject(enemy, this.player, -80);
+      playSfx(this, 'knockback', 0.24);
     }
     if (stats.explode) {
       const { x, y } = enemy;
@@ -516,7 +529,9 @@ export class TowerScene extends Phaser.Scene {
           this.toxicCloud(x, y);
         }
       };
+      playSfx(this, 'explode', 0.32);
       if (stats.blackhole) {
+        playSfx(this, 'blackhole', 0.26);
         this.flash(x, y, 56, 0xb986ff, 240);
         for (const child of this.enemies.getChildren()) {
           const other = child as EnemySprite;
@@ -537,6 +552,7 @@ export class TowerScene extends Phaser.Scene {
           this.flash(other.x, other.y, 9, 0x93ef56);
         }
         this.lightning(enemy, other);
+        playSfx(this, 'chain', 0.24);
         this.damageEnemy(other, Math.ceil(damage / 2));
         if (other.hp <= 0) {
           this.killEnemy(other);
@@ -544,6 +560,7 @@ export class TowerScene extends Phaser.Scene {
       }
     }
     if (stats.blackhole && !stats.explode) {
+      playSfx(this, 'blackhole', 0.26);
       for (const child of this.enemies.getChildren()) {
         const other = child as EnemySprite;
         if (other.active) {
@@ -652,6 +669,7 @@ export class TowerScene extends Phaser.Scene {
     const run = getRun();
     const stats = gunStats();
     run.gold += enemy.def.gold;
+    playSfx(this, 'kill', 0.22);
     this.sparks.explode(9, enemy.x, enemy.y);
     const coin = this.add.circle(enemy.x, enemy.y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
     this.tweens.add({
@@ -661,6 +679,7 @@ export class TowerScene extends Phaser.Scene {
     this.floatText(enemy, '+' + enemy.def.gold + 'g', '#ffdc68', false, 12);
     if (stats.vampire) {
       run.hp = Math.min(run.maxHp, run.hp + 3);
+      playSfx(this, 'vampire', 0.24);
     }
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
       this.blast(enemy.x, enemy.y);
@@ -687,6 +706,7 @@ export class TowerScene extends Phaser.Scene {
     const run = getRun();
     const stats = gunStats();
     run.hp -= Math.max(1, amount - stats.armor);
+    playSfx(this, 'hurt', 0.3);
     this.invulnUntil = this.time.now + 500;
     this.player.setTint(0xff6666);
     this.time.delayedCall(120, () => this.player.clearTint());
@@ -700,6 +720,7 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
     this.nextNova = time + 2400;
+    playSfx(this, 'nova', 0.3);
     this.splash(this.player.x, this.player.y, 36, 8);
   }
 
