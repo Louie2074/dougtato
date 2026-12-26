@@ -7,7 +7,12 @@ export type CoopState = {
   enemies: { x: number; y: number; hp: number }[];
 };
 
-const client = new Client(import.meta.env.VITE_GAME_SERVER ?? location.origin);
+const defaultServer = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+  ? 'http://localhost:8080'
+  : location.hostname.endsWith('.fly.dev')
+    ? location.origin
+    : 'https://fly-io-setup.fly.dev';
+const client = new Client(import.meta.env.VITE_GAME_SERVER || defaultServer);
 export const createLobby = () => client.create<CoopState>('coop');
 export const joinLobby = (code: string) => client.joinById<CoopState>(code.trim(), {});
 export type CoopRoom = Room<CoopState>;
