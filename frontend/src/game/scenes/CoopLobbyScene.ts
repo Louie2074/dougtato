@@ -10,11 +10,11 @@ export class CoopLobbyScene extends Phaser.Scene {
     const code = label(this, 240, 76, '', 13, gold);
     let lobbyCode = '';
     const roster = label(this, 240, 112, '', 9);
-    const error = label(this, 240, 155, '', 8, '#ff8a77');
+    const error = label(this, 240, 176, '', 8, '#ff8a77');
     let transferring = false;
-    const start = button(this, 240, 195, 156, 'START FLOOR', () => this.room?.send('start'), true);
+    const start = button(this, 240, 205, 156, 'START FLOOR', () => this.room?.send('start'), true);
     const back = () => { this.room?.leave(); this.scene.start('MenuScene'); };
-    button(this, 240, 232, 100, 'BACK', back);
+    button(this, 240, 239, 100, 'BACK', back);
     const connect = async (make: boolean) => {
       error.setText('CONNECTING...');
       try {
@@ -30,7 +30,9 @@ export class CoopLobbyScene extends Phaser.Scene {
         });
         this.room.onLeave((code) => error.setText(code === 4000 ? 'RUN ALREADY STARTED' : 'CONNECTION CLOSED'));
         this.room.send('snapshot');
-      } catch (e) { error.setText(e instanceof Error ? e.message : 'Could not join lobby'); }
+      } catch (e) {
+        error.setText(e instanceof Error && e.message !== '[object Object]' ? e.message : 'Could not connect to the co-op server');
+      }
     };
     button(this, 153, 150, 130, 'CREATE LOBBY', () => void connect(true));
     button(this, 327, 150, 130, 'JOIN BY CODE', () => void connect(false));
