@@ -476,8 +476,7 @@ export class TowerScene extends Phaser.Scene {
       case 'frost':
         for (const child of this.enemies.getChildren()) {
           const enemy = child as EnemySprite;
-          if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= 80)
-            enemy.frozenUntil = this.time.now + 3000;
+          if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= 80) this.freezeEnemy(enemy, 3000);
         }
         this.flash(x, y, 80, 0x75d5ff);
         break;
@@ -895,6 +894,12 @@ export class TowerScene extends Phaser.Scene {
     this.physics.velocityFromRotation(angle, speed, shot.body!.velocity);
   }
 
+  private freezeEnemy(enemy: EnemySprite, duration: number): boolean {
+    if (enemy.def.id === 'boss') return false;
+    enemy.frozenUntil = Math.max(enemy.frozenUntil, this.time.now + duration);
+    return true;
+  }
+
   private hitEnemy(bullet: BulletSprite, enemy: EnemySprite): void {
     if (!bullet.active || !enemy.active || bullet.lastHit === enemy) {
       return;
@@ -916,8 +921,7 @@ export class TowerScene extends Phaser.Scene {
       enemy.poisonRemainingMs = 2500;
       playSfx(this, 'poison', 0.22);
     }
-    if (stats.freeze) {
-      enemy.frozenUntil = Math.max(enemy.frozenUntil, this.time.now + 1500);
+    if (stats.freeze && this.freezeEnemy(enemy, 1500)) {
       playSfx(this, 'freeze', 0.24);
     }
     if (stats.knockback) {
