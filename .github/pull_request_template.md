@@ -10,6 +10,11 @@
 ## Worktree
 
 - [ ] This branch was made in a git worktree under `.worktrees/`
+- [ ] The branch was up to date with `origin/main` when work started
+
+## Merge
+
+- [ ] Auto-merge is enabled so this pull request squash-merges into `main`
 
 ## Test plan
 
