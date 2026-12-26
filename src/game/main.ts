@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import { BazaarScene } from './scenes/BazaarScene';
 import { BootScene } from './scenes/BootScene';
 import { EndScene } from './scenes/EndScene';
-import { JumpscareScene } from './scenes/JumpscareScene';
 import { PauseScene } from './scenes/PauseScene';
 import { TowerScene } from './scenes/TowerScene';
 
@@ -15,7 +14,7 @@ export function startGame(parent: string): Phaser.Game {
     parent,
     backgroundColor: '#1a1a1a',
     pixelArt: true,
-    scene: [BootScene, MenuScene, BazaarScene, TowerScene, JumpscareScene, EndScene, PauseScene],
+    scene: [BootScene, MenuScene, BazaarScene, TowerScene, EndScene, PauseScene],
     physics: {
       default: 'arcade',
       arcade: { gravity: { x: 0, y: 0 }, debug: false },
