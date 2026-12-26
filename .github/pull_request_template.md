@@ -16,6 +16,7 @@
 
 - [ ] Auto-merge is enabled so this pull request squash-merges into `main`
 - [ ] No review is required; any collaborator can merge this pull request
+- [ ] After the merge, the branch will be deleted on the remote and locally
 
 ## Test plan
 
