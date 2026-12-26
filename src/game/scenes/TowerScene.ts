@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from '../data/enemies';
+import { minibossAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { randomMap } from '../data/maps';
 import { rollShop, type Modifier } from '../data/modifiers';
@@ -44,15 +45,23 @@ export class TowerScene extends Phaser.Scene {
   private shopUi?: Phaser.GameObjects.Container;
   private shopOffers: Modifier[] = [];
   private boss?: EnemySprite;
+  private mini?: ReturnType<typeof minibossAt>;
+  private bossBar?: Phaser.GameObjects.Rectangle;
+  private charge?: { angle: number; start: number };
+  private zones: { ring: Phaser.GameObjects.Arc; core: Phaser.GameObjects.Arc; active: boolean }[] = [];
   private cleared = false;
 
   constructor() {
     super('TowerScene');
   }
 
-  create(): void {
+  create(data: { shopped?: boolean }): void {
     const run = getRun();
-    const kind = floorKind(run.floor);
+    const kind = floorKind(run.floor, data.shopped);
+    this.mini = kind === 'miniboss' ? minibossAt(run.floor) : undefined;
+    this.charge = undefined;
+    this.zones = [];
+    this.bossBar = undefined;
     this.pending = 0;
     this.cleared = false;
     this.boss = undefined;
@@ -60,7 +69,7 @@ export class TowerScene extends Phaser.Scene {
     this.shopUi = undefined;
     this.drawArena();
     this.hud = createHud(this);
-    playMusic(this, kind === 'shop' ? 'music-shop' : kind === 'boss' ? 'music-boss' : 'music-combat');
+    playMusic(this, kind === 'shop' ? 'music-shop' : kind === 'boss' || this.mini ? 'music-boss' : 'music-combat');
 
     if (kind === 'shop') {
       this.openShopFloor();
@@ -134,7 +143,7 @@ export class TowerScene extends Phaser.Scene {
       this.hurtPlayer(8 + Math.floor(run.floor / 10));
     });
 
-    if (kind === 'boss') {
+    if (kind === 'boss' || this.mini) {
       this.spawnBoss();
     } else {
       this.spawnWave();
@@ -143,8 +152,7 @@ export class TowerScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    const run = getRun();
-    if (floorKind(run.floor) === 'shop' || !this.player?.active) {
+    if (this.shopUi || !this.player?.active) {
       this.refreshHud();
       return;
     }
@@ -207,8 +215,9 @@ export class TowerScene extends Phaser.Scene {
       },
       () => this.openShopOffers(),
       () => {
-        run.floor += 1;
-        this.scene.restart();
+        const fight = !!minibossAt(run.floor);
+        if (!fight) run.floor += 1;
+        this.scene.restart({ shopped: fight });
       },
     );
   }
@@ -256,15 +265,26 @@ export class TowerScene extends Phaser.Scene {
 
   private spawnBoss(): void {
     const floor = getRun().floor;
-    const boss = this.physics.add.sprite(this.scale.width / 2, 48, 'boss') as EnemySprite;
+    const mini = this.mini;
+    const boss = this.physics.add.sprite(this.scale.width / 2, mini ? 65 : 48, mini?.key ?? 'boss') as EnemySprite;
     boss.def = { id: 'boss', hp: 420, speed: 22, damage: 18, gold: 80, scale: 1.4 };
-    boss.hp = 420 + floor * 4;
+    boss.hp = mini?.hp ?? 420 + floor * 4;
+    if (mini) {
+      boss.def = { id: 'boss', hp: mini.hp, speed: 24, damage: 10 + floor / 5, gold: 30 + floor, scale: 1.8 };
+      this.add.rectangle(350, 32, 150, 22, 0x171328, 0.92).setDepth(39);
+      this.add.text(350, 27, mini.name, {
+        fontFamily: 'monospace', fontSize: '9px', color: mini.color,
+      }).setOrigin(0.5).setDepth(40);
+      this.bossBar = this.add.rectangle(280, 37, 140, 4, Number.parseInt(mini.color.slice(1), 16))
+        .setOrigin(0, 0.5).setDepth(40);
+    }
     boss.frozenUntil = 0;
     boss.poisonRemainingMs = 0;
     boss.nextShot = 0;
-    boss.nextSpecial = 0;
-    boss.setScale(1.4).setDepth(9).setCollideWorldBounds(true);
+    boss.nextSpecial = mini ? this.time.now + 1100 : 0;
+    boss.setScale(boss.def.scale).setDepth(9).setCollideWorldBounds(true);
     this.enemies.add(boss);
+    if (mini) boss.setCollideWorldBounds(true).setCircle(8, 2, 1);
     this.boss = boss;
   }
 
@@ -282,6 +302,17 @@ export class TowerScene extends Phaser.Scene {
     const vx = (this.wasd.D.isDown ? 1 : 0) - (this.wasd.A.isDown ? 1 : 0);
     const vy = (this.wasd.S.isDown ? 1 : 0) - (this.wasd.W.isDown ? 1 : 0);
     const vec = new Phaser.Math.Vector2(vx, vy).normalize().scale(stats.moveSpeed);
+    for (const { ring: zone, active } of this.zones) {
+      if (!active) continue;
+      const pull = new Phaser.Math.Vector2(zone.x - this.player.x, zone.y - this.player.y);
+      if (pull.length() > zone.radius) continue;
+      if (this.mini?.key === 'void') {
+        if (pull.length() < 12) this.hurtPlayer(12);
+        vec.add(pull.normalize().scale(46));
+      } else {
+        this.hurtPlayer(6);
+      }
+    }
     this.player.setVelocity(vec.x, vec.y);
     this.gun.setPosition(this.player.x, this.player.y);
   }
@@ -444,7 +475,80 @@ export class TowerScene extends Phaser.Scene {
     }
   }
 
+  private updateMini(boss: EnemySprite, time: number, mini: NonNullable<typeof this.mini>): void {
+    if (this.charge) {
+      const elapsed = time - this.charge.start;
+      if (elapsed < 0) {
+        boss.setVelocity(0, 0);
+      } else if (elapsed < 520) {
+        this.physics.velocityFromRotation(this.charge.angle, 235, boss.body!.velocity);
+      } else {
+        this.charge = undefined;
+        boss.setVelocity(0, 0);
+        this.flash(boss.x, boss.y, 36, 0xff5349, 260);
+        if (Phaser.Math.Distance.BetweenPoints(boss, this.player) <= 36) this.hurtPlayer(15);
+      }
+      return;
+    }
+    this.physics.moveToObject(boss, this.player, boss.def.speed);
+    if (time < boss.nextSpecial) return;
+    boss.nextSpecial = time + mini.cooldown;
+    const { x, y } = this.player;
+    switch (mini.key) {
+      case 'butcher': {
+        const angle = Phaser.Math.Angle.BetweenPoints(boss, this.player);
+        this.charge = { angle, start: time + 650 };
+        const line = this.add.graphics().setDepth(4);
+        line.lineStyle(4, 0xff5349, 0.75).lineBetween(boss.x, boss.y,
+          boss.x + Math.cos(angle) * 122, boss.y + Math.sin(angle) * 122);
+        this.time.delayedCall(650, () => line.destroy());
+        break;
+      }
+      case 'hive':
+        for (let i = -1; i <= 1 && this.enemies.countActive(true) < 10; i++) {
+          this.spawnEnemy('swarmling', Phaser.Math.Clamp(boss.x + i * 20, 12, 468),
+            Phaser.Math.Clamp(boss.y + 18, 12, 258));
+        }
+        break;
+      case 'warden':
+        for (let i = 0; i < 8; i++) this.enemyFireAngle(boss, boss.nextShot + i * Math.PI / 4, 82);
+        boss.nextShot += 0.24;
+        break;
+      case 'plague':
+        this.warnZone(boss, x, y, false);
+        break;
+      case 'void':
+        this.warnZone(boss, x, y, true);
+        break;
+    }
+  }
+
+  private warnZone(boss: EnemySprite, x: number, y: number, gravity: boolean): void {
+    const radius = gravity ? 65 : 28;
+    const color = gravity ? 0xce76ff : 0x91ec50;
+    const zone = this.add.circle(x, y, radius, color, 0.09).setStrokeStyle(1, color).setDepth(3);
+    const core = this.add.circle(x, y, gravity ? 12 : 4, color, 0.7).setDepth(4);
+    const hazard = { ring: zone, core, active: false };
+    this.zones.push(hazard);
+    this.time.delayedCall(700, () => {
+      if (!boss.active) return;
+      hazard.active = true;
+      zone.setFillStyle(color, 0.35);
+      if (gravity) {
+        core.setFillStyle(0x110922).setStrokeStyle(2, color);
+        boss.body!.reset(x < 240 ? 380 : 100, y < 135 ? 200 : 65);
+      }
+      this.time.delayedCall(gravity ? 1500 : 4200, () => {
+        if (!boss.active) return;
+        this.zones = this.zones.filter((item) => item !== hazard);
+        zone.destroy();
+        core.destroy();
+      });
+    });
+  }
+
   private updateBoss(boss: EnemySprite, time: number): void {
+    if (this.mini) return this.updateMini(boss, time, this.mini);
     this.physics.moveToObject(boss, this.player, 22);
     if (time > boss.nextShot) {
       boss.nextShot = time + 900;
@@ -694,7 +798,14 @@ export class TowerScene extends Phaser.Scene {
     }
     const wasBoss = enemy.def.id === 'boss';
     enemy.destroy();
-    if (wasBoss) {
+    if (wasBoss && this.mini) {
+      for (const { ring, core } of this.zones) {
+        ring.destroy();
+        core.destroy();
+      }
+      this.zones = [];
+      this.enemyShots.clear(true, true);
+    } else if (wasBoss) {
       this.scene.start('EndScene', { won: true });
     }
   }
@@ -769,10 +880,13 @@ export class TowerScene extends Phaser.Scene {
     }
     this.cleared = false;
     getRun().floor += 1;
-    this.scene.restart();
+    this.scene.restart({});
   }
 
   private refreshHud(): void {
+    if (this.bossBar && this.boss && this.mini) {
+      this.bossBar.displayWidth = 140 * Math.max(0, this.boss.hp) / this.mini.hp;
+    }
     this.hud.refresh();
   }
 }

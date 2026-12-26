@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minibossAt } from '../data/minibosses';
 import { MAX_MODIFIERS } from '../data/floors';
 import { MODIFIER_BY_ID, type Modifier } from '../data/modifiers';
 import { buyModifier, getRun, healPlayer, spendGold } from '../run';
@@ -124,7 +125,7 @@ export function drawShop(
       false,
       run.hp < run.maxHp && run.gold >= cost,
     ),
-    button(scene, 380, 243, 168, floor ? 'Climb  >' : 'Enter tower  >', leave, true),
+    button(scene, 380, 243, 168, minibossAt(floor) ? 'Fight Warden  >' : floor ? 'Climb  >' : 'Enter tower  >', leave, true),
   ]);
   return root;
 }
