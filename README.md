@@ -55,3 +55,5 @@ Equip both items to activate a combo automatically. Active combos appear below y
 | 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
 
 The final boss remains on floor 60.
+
+Press Escape in the bazaar or tower and select **Playtest** to jump to any floor. Each jump restarts that floor with full health, your current modifiers and 1,000 gold. Floor 30 starts at the shop before the Warden.
