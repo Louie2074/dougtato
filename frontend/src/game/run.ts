@@ -76,90 +76,90 @@ export function resetRun(hero = 0): RunState {
   return run;
 }
 
-export function hasMod(id: ModifierId): boolean {
-  return run.modifiers.includes(id);
+export function hasMod(id: ModifierId, state: RunState = run): boolean {
+  return state.modifiers.includes(id);
 }
 
-export function stacks(id: Item): number {
-  return run.items[id] ?? 0;
+export function stacks(id: Item, state: RunState = run): number {
+  return state.items[id] ?? 0;
 }
 
-export function gunStats(): GunStats {
+export function gunStats(state: RunState = run): GunStats {
   return {
-    damage: heroes[run.hero].damage + stacks('gloves') * 2 + stacks('rounds') * 5 + stacks('core') * 10,
-    fireDelay: Math.max(75, 280 / (1 + stacks('spring') * 0.08 + stacks('trigger') * 0.18)),
-    bulletSpeed: 180 + stacks('powder') * 20,
+    damage: heroes[state.hero].damage + stacks('gloves', state) * 2 + stacks('rounds', state) * 5 + stacks('core', state) * 10,
+    fireDelay: Math.max(75, 280 / (1 + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18)),
+    bulletSpeed: 180 + stacks('powder', state) * 20,
     moveSpeed:
-      heroes[run.hero].speed + stacks('boots') * 18 + stacks('newboots') * 22 + stacks('ultraboots') * 26,
-    rear: hasMod('rear'),
-    wide: hasMod('wide'),
-    burst: hasMod('burst'),
-    armor: stacks('plating') * 2,
-    bounce: hasMod('bounce'),
-    explode: hasMod('explode'),
-    poison: hasMod('poison'),
-    pierce: hasMod('pierce') ? 2 : 1,
-    split: hasMod('split'),
-    knockback: hasMod('knockback'),
-    freeze: hasMod('freeze'),
-    homing: hasMod('homing'),
-    chain: hasMod('chain'),
-    blackhole: hasMod('blackhole'),
+      heroes[state.hero].speed + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26,
+    rear: hasMod('rear', state),
+    wide: hasMod('wide', state),
+    burst: hasMod('burst', state),
+    armor: stacks('plating', state) * 2,
+    bounce: hasMod('bounce', state),
+    explode: hasMod('explode', state),
+    poison: hasMod('poison', state),
+    pierce: hasMod('pierce', state) ? 2 : 1,
+    split: hasMod('split', state),
+    knockback: hasMod('knockback', state),
+    freeze: hasMod('freeze', state),
+    homing: hasMod('homing', state),
+    chain: hasMod('chain', state),
+    blackhole: hasMod('blackhole', state),
   };
 }
 
-export function maxHealth(extra = 0, glass = 0) {
+export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
   return Math.max(
     1,
     Math.round(
-      (heroes[run.hero].hp + extra + stacks('vitality') * 20 + stacks('reserve') * 65) *
-        0.6 ** (stacks('glass') + glass),
+      (heroes[state.hero].hp + extra + stacks('vitality', state) * 20 + stacks('reserve', state) * 65) *
+        0.6 ** (stacks('glass', state) + glass),
     ),
   );
 }
-export function damageFactor() {
-  return 1 + stacks('glass') + stacks('blood') * (1 - run.hp / run.maxHp);
+export function damageFactor(state: RunState = run) {
+  return 1 + stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp);
 }
-export function refreshMaxHp(): void {
-  const next = maxHealth();
-  const gained = next - run.maxHp;
-  run.maxHp = next;
+export function refreshMaxHp(state: RunState = run): void {
+  const next = maxHealth(0, 0, state);
+  const gained = next - state.maxHp;
+  state.maxHp = next;
   if (gained > 0) {
-    run.hp = Math.min(run.maxHp, run.hp + gained);
+    state.hp = Math.min(state.maxHp, state.hp + gained);
   } else {
-    run.hp = Math.min(run.hp, run.maxHp);
+    state.hp = Math.min(state.hp, state.maxHp);
   }
 }
 
-export function spendGold(amount: number): boolean {
-  if (run.gold < amount) {
+export function spendGold(amount: number, state: RunState = run): boolean {
+  if (state.gold < amount) {
     return false;
   }
-  run.gold -= amount;
+  state.gold -= amount;
   return true;
 }
 
-export function healPlayer(amount: number): void {
-  run.hp = Math.min(run.maxHp, run.hp + amount);
+export function healPlayer(amount: number, state: RunState = run): void {
+  state.hp = Math.min(state.maxHp, state.hp + amount);
 }
 
-export function buyModifier(id: ModifierId, replaceIndex?: number, free = false): boolean {
+export function buyModifier(id: ModifierId, replaceIndex?: number, free = false, state: RunState = run): boolean {
   const mod = MODIFIER_BY_ID[id];
-  if (!free && run.gold < mod.cost) {
+  if (!free && state.gold < mod.cost) {
     return false;
   }
-  if (run.modifiers.includes(id)) {
+  if (state.modifiers.includes(id)) {
     return false;
   }
-  if (run.modifiers.length >= MAX_MODIFIERS) {
-    if (replaceIndex === undefined || replaceIndex < 0 || replaceIndex >= run.modifiers.length) {
+  if (state.modifiers.length >= MAX_MODIFIERS) {
+    if (replaceIndex === undefined || replaceIndex < 0 || replaceIndex >= state.modifiers.length) {
       return false;
     }
-    run.modifiers[replaceIndex] = id;
+    state.modifiers[replaceIndex] = id;
   } else {
-    run.modifiers.push(id);
+    state.modifiers.push(id);
   }
-  if (!free) run.gold -= mod.cost;
-  refreshMaxHp();
+  if (!free) state.gold -= mod.cost;
+  refreshMaxHp(state);
   return true;
 }
