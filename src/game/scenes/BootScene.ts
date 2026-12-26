@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { createPixelTextures } from '../art/pixels';
-import { resetRun } from '../run';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -9,7 +8,6 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     createPixelTextures(this);
-    resetRun();
-    this.scene.start('BazaarScene');
+    this.scene.start('MenuScene');
   }
 }

@@ -34,6 +34,7 @@ export class TowerScene extends Phaser.Scene {
   private bullets!: Phaser.Physics.Arcade.Group;
   private enemyShots!: Phaser.Physics.Arcade.Group;
   private stairs?: Phaser.Physics.Arcade.Image;
+  private health!: Phaser.GameObjects.Rectangle;
   private hud!: Phaser.GameObjects.Text;
   private pending = 0;
   private lastFire = 0;
@@ -57,8 +58,11 @@ export class TowerScene extends Phaser.Scene {
     this.stairs = undefined;
     this.shopUi = undefined;
     this.drawArena();
+    this.add.rectangle(240, 10, 480, 20, 0x151226, 0.88).setDepth(38);
+    this.add.rectangle(46, 10, 76, 6, 0x553449).setDepth(39);
+    this.health = this.add.rectangle(8, 10, 76, 6, 0xff746e).setOrigin(0, 0.5).setDepth(39);
     this.hud = this.add
-      .text(6, 4, '', { fontFamily: 'monospace', fontSize: '8px', color: '#f4f0e6' })
+      .text(90, 5, '', { fontFamily: 'monospace', fontSize: '8px', color: '#f4f0e6' })
       .setDepth(40)
       .setScrollFactor(0);
 
@@ -68,6 +72,17 @@ export class TowerScene extends Phaser.Scene {
       return;
     }
 
+    const mods = run.modifiers
+      .map((id) => {
+        const mod = MODIFIER_BY_ID[id];
+        return mod.name;
+      })
+      .join(', ');
+    if (mods) {
+      this.add.text(240, 261, mods, {
+        fontFamily: 'monospace', fontSize: '8px', color: '#fff3d5', backgroundColor: '#151226',
+      }).setOrigin(0.5).setDepth(40);
+    }
     this.spawnPlayer();
     this.trails = this.add.graphics().setDepth(6);
     this.sparks = this.add.particles(0, 0, 'bullet', {
@@ -102,7 +117,7 @@ export class TowerScene extends Phaser.Scene {
       stats.explode && stats.blackhole && 'Implosion',
     ].filter(Boolean);
     if (combos.length) {
-      this.add.text(6, 26, 'Combos: ' + combos.join(' + '), {
+      this.add.text(6, 22, 'Combos: ' + combos.join(' + '), {
         fontFamily: 'monospace', fontSize: '8px', color: '#ffdb70',
       }).setDepth(40);
     }
@@ -161,7 +176,7 @@ export class TowerScene extends Phaser.Scene {
       this.add.image(x, y, theme.prop).setDepth(1);
     }
     this.add
-      .text(width - 6, 4, `${theme.name}  ·  Floor ${getRun().floor}`, {
+      .text(width - 8, 5, theme.name, {
         fontFamily: 'monospace',
         fontSize: '8px',
         color: '#f4f0e6',
@@ -175,7 +190,7 @@ export class TowerScene extends Phaser.Scene {
     run.hp = Math.min(run.maxHp, run.hp + 25);
     this.shopOffers = rollShop(run.floor, run.modifiers);
     this.openShopOffers();
-    this.openShopLeave();
+
   }
 
   private openShopOffers(): void {
@@ -184,7 +199,6 @@ export class TowerScene extends Phaser.Scene {
     this.shopUi = drawShop(
       this,
       run.floor,
-      `Shop Floor ${run.floor}`,
       this.shopOffers,
       (bought) => {
         this.shopOffers = this.shopOffers.filter((offer) => offer.id !== bought.id);
@@ -195,26 +209,11 @@ export class TowerScene extends Phaser.Scene {
         this.openShopOffers();
       },
       () => this.openShopOffers(),
+      () => {
+        run.floor += 1;
+        this.scene.restart();
+      },
     );
-  }
-
-  private openShopLeave(): void {
-    const run = getRun();
-    const leave = this.add
-      .text(this.scale.width / 2, this.scale.height - 16, 'Leave shop and climb', {
-        fontFamily: 'monospace',
-        fontSize: '10px',
-        color: '#1a1210',
-        backgroundColor: '#f0d060',
-        padding: { x: 6, y: 3 },
-      })
-      .setOrigin(0.5)
-      .setDepth(80)
-      .setInteractive({ useHandCursor: true });
-    leave.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
-      run.floor += 1;
-      this.scene.restart();
-    });
   }
 
   private spawnPlayer(): void {
@@ -757,14 +756,9 @@ export class TowerScene extends Phaser.Scene {
 
   private refreshHud(): void {
     const run = getRun();
-    const mods = run.modifiers
-      .map((id) => {
-        const mod = MODIFIER_BY_ID[id];
-        return mod.name;
-      })
-      .join(', ');
+    this.health.displayWidth = 76 * Math.max(0, run.hp) / run.maxHp;
     this.hud.setText(
-      `HP ${Math.max(0, Math.ceil(run.hp))}/${run.maxHp}   Gold ${run.gold}   Floor ${run.floor}/60\n${mods || 'No modifiers'}`,
+      `${Math.max(0, Math.ceil(run.hp))}/${run.maxHp}   Gold ${run.gold}   Floor ${run.floor}/60`,
     );
     this.hud.setColor('#f4f0e6');
   }

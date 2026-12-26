@@ -1,33 +1,30 @@
 import Phaser from 'phaser';
-import { resetRun } from '../run';
+import { getRun, resetRun } from '../run';
+import { skyline } from '../art/skyline';
+import { button, gold, label } from '../ui/style';
 
 export class EndScene extends Phaser.Scene {
   constructor() {
     super('EndScene');
   }
 
-  create(data: { won?: boolean }): void {
-    const { width, height } = this.scale;
-    this.cameras.main.setBackgroundColor('#1a1210');
-    const won = Boolean(data.won);
-    this.add
-      .text(width / 2, height / 2 - 16, won ? 'The tower is yours' : 'You fell in the tower', {
-        fontFamily: 'monospace',
-        fontSize: '14px',
-        color: won ? '#f0d060' : '#d4543c',
-      })
-      .setOrigin(0.5);
-    const again = this.add
-      .text(width / 2, height / 2 + 16, 'Return to the bazaar', {
-        fontFamily: 'monospace',
-        fontSize: '10px',
-        color: '#f4f0e6',
-      })
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
-    again.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
-      resetRun();
-      this.scene.start('BazaarScene');
-    });
+  create(data: { won?: boolean }) {
+    skyline(this);
+    const run = getRun();
+    label(this, 135, 64, data.won ? 'TOWER CLEARED' : 'RUN OVER', 22, gold).setFontStyle('bold');
+    label(this, 135, 99, `Floor ${run.floor}/60   /   ${run.gold} gold`, 11);
+    button(
+      this,
+      135,
+      148,
+      150,
+      'NEW RUN',
+      () => {
+        resetRun();
+        this.scene.start('BazaarScene');
+      },
+      true,
+    );
+    button(this, 135, 181, 150, 'MAIN MENU', () => this.scene.start('MenuScene'));
   }
 }
