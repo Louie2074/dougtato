@@ -472,7 +472,8 @@ export class Combat {
       key: id,
       def,
       wave,
-      hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1)),
+      hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) *
+        (this.floor === 20 && def.id === 'swarmling' ? 0.65 : 1)),
       frozen: 0,
       next: 0,
       shot: 0,
@@ -1134,7 +1135,7 @@ export class Combat {
     const extra = this.players().filter(p => p.connected).length - 1;
     const count = (walls ? (extra ? 4 : 3) : 5) + extra;
     const offset = Math.random() * 2 * Math.PI;
-    for (let i = 0; i < count && this.enemies.length + this.arrivals.length < 15 + 3 * extra; i++) {
+    for (let i = 0; i < count && this.enemies.length + this.arrivals.length < (this.mini ? 10 + 2 * extra : 15 + 3 * extra); i++) {
       const a = offset + i * 2 * Math.PI / count;
       const x = walls ? (i % 2 ? RIGHT - 18 : LEFT + 18) : boss.x + Math.cos(a) * 68;
       const y = walls ? this.top + (BOTTOM - this.top) * (i + 0.5) / count : boss.y + Math.sin(a) * 68;
@@ -1157,8 +1158,8 @@ export class Combat {
     if ((!this.mini || this.mini.key === 'hive') && this.time >= this.stingerAt) {
       if (!this.mini) this.seals.set(1, this.time + 640);
       const spread = this.mini ? 3 : 2;
-      for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.27, 140, 'stinger');
-      this.stingerAt = this.time + (this.mini ? 1250 : 2000);
+      for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.27, this.mini ? 125 : 140, 'stinger');
+      this.stingerAt = this.time + (this.mini ? 1550 : 2000);
     }
     if (this.charge) {
       const { start, from, to, angle: heading } = this.charge;
