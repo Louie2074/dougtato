@@ -1,3 +1,4 @@
+import { textStyle } from '../display';
 import Phaser from 'phaser';
 
 export const gold = '#ffcf62';
@@ -7,7 +8,7 @@ export const muted = '#bcb7d5';
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, size = 10, color = cream) {
   return scene.add
     .text(x, y, text, {
-      fontFamily: 'monospace',
+      ...textStyle,
       fontSize: size + 'px',
       color,
       align: 'center',

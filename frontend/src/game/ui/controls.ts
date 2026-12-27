@@ -1,3 +1,4 @@
+import { resolution } from '../display';
 import { touchControls } from '../preferences';
 import Phaser from 'phaser';
 import { label } from './style';
@@ -30,7 +31,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       start(p: Phaser.Input.Pointer) {
         if (finger?.isDown) return;
         finger = p;
-        pad.setPosition(p.x, p.y);
+        pad.setPosition(p.x / resolution, p.y / resolution);
         hint.setVisible(false);
         knob.setVisible(true);
       },
@@ -39,7 +40,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
           if (finger) reset();
           return;
         }
-        const dx = finger.x - pad.x, dy = finger.y - pad.y;
+        const dx = finger.x / resolution - pad.x, dy = finger.y / resolution - pad.y;
         const distance = Math.hypot(dx, dy);
         const scale = distance < 3 ? 0 : 1 / Math.max(18, distance);
         knob.setPosition(dx * scale * 18, dy * scale * 18);
@@ -60,9 +61,9 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
   }
   scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
     if (!p.wasTouch || !panel.visible) return;
-    const button = buttons.find(b => Math.hypot(p.x - b.x, p.y - b.y) <= 21);
+    const button = buttons.find(b => Math.hypot(p.x / resolution - b.x, p.y / resolution - b.y) <= 21);
     if (button) button.press();
-    else (p.x < 240 ? move : shoot).start(p);
+    else (p.x / resolution < 240 ? move : shoot).start(p);
   });
   function reset() {
     move.reset();
@@ -88,7 +89,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       const touch = mobile && (scene.input.activePointer.wasTouch || aim || movement);
       const target = touch
         ? { x: player.x + 120 * Math.cos(angle), y: player.y + 120 * Math.sin(angle) }
-        : { x: mouse.x, y: mouse.y };
+        : { x: mouse.x / resolution, y: mouse.y / resolution };
       const casting = [keys.Q, keys.E].map((key, i) => Phaser.Input.Keyboard.JustDown(key) || pending[i]);
       pending.fill(false);
       return {

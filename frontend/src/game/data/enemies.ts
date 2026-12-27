@@ -61,7 +61,7 @@ export function pickEnemy(floor: number): EnemyDef {
 
 export function wavePlan(floor: number, party: number) {
   const extra = party - 1;
-  const size = Math.round((22 + floor * 0.45) * (1 + extra * 0.55));
+  const size = Math.round(1.1 * (22 + floor * 0.45) * (1 + extra * 0.55));
   const duration = 29000 + 200 * floor;
   return {
     size, interval: duration / (size - 1), hp: 1 + extra * 0.2,

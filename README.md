@@ -114,7 +114,7 @@ Floor 60 pits you against **The Convergence**. Its 4,000 HP combines the five mi
 
 ## Playtest
 
-Press Escape in the bazaar or tower and select **Playtest**. Each jump refills health and sets gold to 1,000.
+Open **Settings** on the main menu or press Escape in the bazaar or tower, then select **Playtest**. Each jump refills health and sets gold to 1,000.
 
 - **Loadout** lets you select up to six pistol mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
 - **Bosses** starts a fight immediately, including the Warden without the shop.

@@ -1,9 +1,10 @@
+import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { heroes } from '../run';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
 import { button, gold, label } from '../ui/style';
 
-export class CoopLobbyScene extends Phaser.Scene {
+export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
   create() {

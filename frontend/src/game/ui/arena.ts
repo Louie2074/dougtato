@@ -1,3 +1,4 @@
+import { textStyle } from '../display';
 import Phaser from 'phaser';
 import { mapForFloor } from '../data/maps';
 import { paintArena } from '../art/arena';
@@ -20,7 +21,7 @@ export function drawArena(
   ground?.add(image);
   return scene.add
     .text(473, boss ? 254 : 5, theme.name + '  ' + theme.stage + '/10', {
-      fontFamily: 'monospace',
+      ...textStyle,
       fontSize: '8px',
       color: theme.boss.color,
       backgroundColor: '#141222',

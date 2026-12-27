@@ -1,3 +1,4 @@
+import { GameScene } from '../display';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
@@ -14,7 +15,7 @@ import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
 import { label } from '../ui/style';
 
-export class TowerScene extends Phaser.Scene {
+export class TowerScene extends GameScene {
   private combat?: Combat;
   private player!: Fighter;
   private view!: ReturnType<typeof createCombatView>;

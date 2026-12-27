@@ -1,3 +1,4 @@
+import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sfx';
 import { playtest } from '../ui/playtest';
@@ -5,7 +6,7 @@ import { record } from '../records';
 import { getRun, resetRun } from '../run';
 import { button, gold, label } from '../ui/style';
 
-export class PauseScene extends Phaser.Scene {
+export class PauseScene extends GameScene {
   private from = 'TowerScene';
 
   constructor() {
