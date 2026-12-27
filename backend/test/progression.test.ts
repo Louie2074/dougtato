@@ -37,6 +37,14 @@ test('Jackpot applies on acquisition, undo restores price and free rerolls are s
   assert.equal(r.gold,95);
 });
 
+test('Hive Mother adds use the same health for damage thresholds as for spawning', () => {
+  const p = createFighter(createRun());
+  const fight = new Combat(20,()=>[p]);
+  fight['spawn']('swarmling',{x:5,y:5});
+  const bee = fight.enemies.at(-1)!;
+  assert.equal(fight['maxHealth'](bee),bee.hp);
+});
+
 test('banked upgrades require valid confirmation before rewards, preserve overflow and reject repeats', () => {
   const r = createRun();
   r.xp = levelCost(r)+17;

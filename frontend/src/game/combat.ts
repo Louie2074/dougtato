@@ -448,6 +448,11 @@ export class Combat {
     return gaps.find((pos) => players.every((p) => distance(p, pos) >= 45)) ?? gaps[0];
   }
 
+  private enemyHealth(def: Enemy['def'], elite?: Enemy['elite']) {
+    const hiveBee = this.floor === 20 && def.id === 'swarmling';
+    return Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) * (hiveBee ? 0.65 : 1));
+  }
+
   private spawn(id: EnemyId, position: Position, wave = false, pod = false) {
     const def = ENEMIES[id];
     let elite: Enemy['elite'];
@@ -472,8 +477,7 @@ export class Combat {
       key: id,
       def,
       wave,
-      hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) *
-        (this.floor === 20 && def.id === 'swarmling' ? 0.65 : 1)),
+      hp: this.enemyHealth(def, elite),
       frozen: 0,
       next: 0,
       shot: 0,
@@ -1601,7 +1605,7 @@ export class Combat {
   private maxHealth(enemy: Enemy) {
     return enemy.def.id === 'boss'
         ? enemy.def.hp
-        : Math.ceil(scaledHp(enemy.def.hp, this.floor) * this.plan.hp * (enemy.elite ? 1.75 : 1));
+        : this.enemyHealth(enemy.def, enemy.elite);
   }
 
   private damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false) {
