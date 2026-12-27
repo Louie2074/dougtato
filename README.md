@@ -216,13 +216,13 @@ Shieldbearers block frontal shots. Watch for Burrower rings, Sniper lasers, Assa
 
 ## Player accounts and cloud saves
 
-The hosted game can use Supabase Auth for email and password accounts. Players confirm their email and must be on the approved list before they can choose a username or play. Supabase enforces a unique username regardless of letter case. Fly checks the player profile before creating or joining a co-op room and sends its username to the lobby, shops, arena, and results.
+The hosted game uses Supabase Auth for email and password accounts. Players must use an approved email to sign up, choose a username, and play. Email ownership verification is currently disabled. Supabase enforces a unique username regardless of letter case. Fly checks the player profile before creating or joining a co-op room and sends its username to the lobby, shops, arena, and results.
 
 Supabase stores settings, the selected hero, collection and achievements, best runs, and the solo checkpoint. The browser reads from an account-scoped localStorage cache and writes changes to Supabase. Failed writes stay queued locally and retry. On the first approved sign-in in a browser, existing local saves seed any missing cloud entries for that account. Changes to different settings sync independently. If two devices edit the same entry before syncing, the last successful write wins. The collection and solo checkpoint are each a single entry.
 
 For rollout:
 
-1. Apply the migration in `supabase/migrations` to the Dougtato Supabase project.
-2. Manage approved emails in `public.approved_players` through the Supabase dashboard. Enter emails in lowercase. Deleting a row blocks account data access and new co-op matches for that email.
-3. Keep **Confirm email** enabled under **Authentication → Sign In / Providers** and use `https://dougtato.fly.dev` as the Site URL. Configure a custom SMTP sender that delivers to players before enabling **Allow new users to sign up**. The built-in sender is limited to members of the Supabase project team.
+1. Apply the migrations in `supabase/migrations`. In **Authentication → Auth Hooks**, set **Before User Created** to the Postgres function `public.check_signup_allowlist` before enabling public signup. This rejects unapproved emails before Supabase creates an account.
+2. Add approved email addresses to `public.approved_players` through the Supabase dashboard. Enter addresses in lowercase. Players create their own accounts. Deleting a row blocks account data access and new co-op matches for that email.
+3. Enable **Allow new users to sign up** under **Authentication → Sign In / Providers** and use `https://dougtato.fly.dev` as the Site URL. **Confirm email** is off for the current rollout, so signup sends no verification email. Configure custom SMTP before turning confirmation on for players outside the Supabase project team.
 4. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on Fly when ready to require accounts. Use the project's `sb_publishable_` key. With both settings absent, the game runs in its existing guest mode. For Vite development with accounts, set the corresponding `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the frontend environment and use a matching backend.
