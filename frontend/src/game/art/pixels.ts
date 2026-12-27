@@ -160,6 +160,7 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
 }
 
 export function createPixelTextures(scene: Phaser.Scene): void {
+  paintExplosionSheet(scene);
   for (const boss of Object.values(minibosses)) {
     paint(scene, boss.key, boss.art.map(row => row + [...row].reverse().join("")), {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,
