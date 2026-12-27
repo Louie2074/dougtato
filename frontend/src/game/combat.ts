@@ -339,7 +339,7 @@ export class Combat {
     if (!dash) this.movePlayer(player, input, ms);
     if (!input.fire || this.time < player.nextFire) return;
     player.nextFire = this.time + stats.fireDelay;
-    this.sounds.add(stats.homing ? 'homing' : stats.split ? 'split' : 'shot');
+    this.sounds.add(stats.split ? 'split' : 'shot');
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       this.shots.push({
@@ -589,14 +589,6 @@ export class Combat {
         shot.power = (shot.power ?? 1) * 0.68;
       }
     }
-    if (stats && stats.homing && !shot.fragment) {
-      const target = nearest(shot, this.enemies.filter(enemy => enemy.hp > 0));
-      if (target) {
-        const difference = angleTo(shot, target) - shot.angle;
-        const delta = Math.atan2(Math.sin(difference), Math.cos(difference));
-        shot.angle += Math.max(-0.08, Math.min(0.08, delta)) * ms / (1000 / 60);
-      }
-    }
     const from = { x: shot.x, y: shot.y };
     const dx = Math.cos(shot.angle), dy = Math.sin(shot.angle);
     const travel = rail ? Math.min((dx > 0 ? 480 - shot.x : shot.x) / Math.abs(dx || 1e-9),
@@ -756,7 +748,7 @@ export class Combat {
     if (stats.freeze) return 0x70ebff;
     if (stats.explode) return 0xff7842;
     if (stats.chain) return 0x9fafff;
-    return stats.homing || stats.blackhole ? 0xe48aff : 0xffd672;
+    return stats.blackhole ? 0xe48aff : 0xffd672;
   }
 
   entities(): EntityView[] {

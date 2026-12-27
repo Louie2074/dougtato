@@ -42,7 +42,6 @@ export type GunStats = {
   split: boolean;
   knockback: boolean;
   freeze: boolean;
-  homing: boolean;
   chain: boolean;
   rear: boolean;
   wide: boolean;
@@ -111,7 +110,6 @@ export function gunStats(state: RunState = run): GunStats {
     split: hasMod('split', state),
     knockback: hasMod('knockback', state),
     freeze: hasMod('freeze', state),
-    homing: hasMod('homing', state),
     chain: hasMod('chain', state),
     blackhole: hasMod('blackhole', state),
   };

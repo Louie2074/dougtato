@@ -83,7 +83,6 @@ const masks: Record<Offer['id'], string> = {
   split: '020408f008040200',
   knockback: '01091523f1231509',
   freeze: '105438fe38541000',
-  homing: '1c22418189122418',
   chain: '0e11152952948870',
   blackhole: '3c429da5b981423c',
 };

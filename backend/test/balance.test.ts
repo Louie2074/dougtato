@@ -50,7 +50,8 @@ test('fast clears still face a full wave and every player earns the same base pa
   }
 });
 
-test('locked prices survive district changes and mod charges match the card', () => {
+test('locked prices survive district changes and mod charges match the card', t => {
+  t.mock.method(Math, 'random', () => 0.2);
   const run = createRun();
   run.gold = 1000;
   run.floor = 54;
@@ -81,4 +82,23 @@ test('denser waves keep their original spawn windows', () => {
     assert.equal(plan.size, size);
     assert.equal(Math.round(plan.interval * (size - 1)), duration);
   }
+});
+
+test('regular shops offer at most one mod, with lower odds on a full rifle', t => {
+  let roll = 0.75;
+  t.mock.method(Math, 'random', () => roll);
+  const run = createRun();
+  const mods = () => rollStock(run).offers.filter(o => o.kind === 'mod');
+  assert.equal(mods().length, 0);
+  roll = 0.74;
+  assert.equal(mods().length, 1);
+  run.modifiers = ['rear', 'burst', 'wide', 'bounce', 'explode', 'poison'];
+  roll = 0.4;
+  assert.equal(mods().length, 0);
+  roll = 0.39;
+  const held = mods()[0];
+  assert.ok(held);
+  run.locks[0] = held;
+  assert.deepEqual(mods(), [held]);
+  assert.equal(rollStock(run).offers.length, 4);
 });

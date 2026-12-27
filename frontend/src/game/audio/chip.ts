@@ -128,7 +128,6 @@ export function buildChipAudio(): Array<{ key: string; data: ArrayBuffer }> {
     bounce: tone(520, 0.05, 'square', 0.2, 260),
     pierce: tone(1480, 0.04, 'square', 0.16, -200),
     knockback: tone(180, 0.08, 'square', 0.24, -60),
-    homing: tone(740, 0.08, 'triangle', 0.2, 180),
     chain: concat(tone(980, 0.04, 'square', 0.2), tone(1320, 0.05, 'square', 0.18)),
     nova: tone(220, 0.16, 'square', 0.26, 640),
     blackhole: tone(360, 0.18, 'triangle', 0.24, -240),

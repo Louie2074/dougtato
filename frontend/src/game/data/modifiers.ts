@@ -26,7 +26,6 @@ export type ModifierId =
   | 'split'
   | 'knockback'
   | 'freeze'
-  | 'homing'
   | 'chain'
   | 'blackhole';
 
@@ -56,7 +55,6 @@ export const MODIFIERS: Modifier[] = [
   { id: 'split', name: 'Split Chamber', tier: 2, cost: 70, desc: 'Fire a second angled shot' },
   { id: 'knockback', name: 'Mule Kick', tier: 2, cost: 60, desc: 'Hits shove enemies back' },
   { id: 'freeze', name: 'Rime Shot', tier: 3, cost: 100, desc: 'Freeze non-boss enemies for 1.5s' },
-  { id: 'homing', name: 'Seeker Hex', tier: 3, cost: 110, desc: 'Bullets curve toward foes' },
   { id: 'chain', name: 'Arc Coil', tier: 3, cost: 105, desc: 'Hits jump to a nearby foe' },
   { id: 'blackhole', name: 'Well Hex', tier: 3, cost: 112, desc: 'Hits pull nearby enemies in' },
   { id: 'side', name: 'Sidewinder', tier: 1, cost: 36, desc: 'Half-power shots to both sides' },
