@@ -62,11 +62,19 @@ export class CoopRoom extends Room {
       const player = this.players.get(client.sessionId);
       if (this.phase !== 'lobby' || !player || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length)
         return;
+      player.ready = false;
       player.run = createRun(hero);
       this.publish();
     });
+    this.onMessage('lobbyReady', (client, ready: boolean) => {
+      const player = this.players.get(client.sessionId);
+      if (this.phase !== 'lobby' || !player?.connected || typeof ready !== 'boolean') return;
+      player.ready = ready;
+      this.publish();
+    });
     this.onMessage('start', (client) => {
-      if (this.phase !== 'lobby' || client.sessionId !== this.host || this.connected().length < 2) return;
+      if (this.phase !== 'lobby' || client.sessionId !== this.host || this.players.size < 2 ||
+          [...this.players.values()].some(p => !p.connected || !p.ready)) return;
       void this.lock();
       this.openShop();
     });
@@ -169,6 +177,7 @@ export class CoopRoom extends Room {
       aim: 0,
       connected: true,
       ready: false,
+      rescued: false,
       shopRevision: 0,
       ack: 0,
       nextFire: 0,
@@ -188,6 +197,7 @@ export class CoopRoom extends Room {
     const player = this.players.get(client.sessionId);
     if (!player || this.terminal()) return;
     player.connected = false;
+    if (this.phase === 'lobby') player.ready = false;
     player.input = undefined;
     if (player.moves) player.moves.length = 0;
     this.allowReconnection(client, 30);
@@ -406,6 +416,7 @@ export class CoopRoom extends Room {
           id,
           {
             ...fighterView(player, player.name, combat?.time ?? 0),
+            lobbyStatus: this.phase !== 'lobby' ? undefined : !player.connected ? 'offline' : player.ready ? 'ready' : 'choosing',
             score: this.terminal()
               ? {
                   damage: Math.round(player.run.damage),

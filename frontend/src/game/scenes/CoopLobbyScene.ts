@@ -10,8 +10,10 @@ export class CoopLobbyScene extends GameScene {
   create(data: { hero?: number } = {}) {
     label(this, 240, 42, 'ONLINE CO-OP', 16, gold);
     const code = label(this, 190, 80, '', 13, gold);
-    const roster = label(this, 240, 119, '', 9);
-    const status = label(this, 240, 174, '', 8, '#ff8a77');
+    const roster = Array.from({ length: 4 }, (_, i) => label(this, 90 + i * 100, 115, '', 9));
+    const hint = label(this, 240, 174, '', 8);
+
+    const status = label(this, 240, 62, '', 8, '#ff8a77');
     let room: CoopRoom | undefined;
     let unsubscribe: (() => void) | undefined;
     let pending = false;
@@ -26,7 +28,11 @@ export class CoopLobbyScene extends GameScene {
         () => { if (active) status.setText('COULD NOT COPY. SHARE THE CODE ABOVE.'); },
       );
     }).setVisible(false);
-    const start = button(this, 240, 205, 156, 'ENTER BAZAAR', () => {
+    let ready = false;
+    const toggle = button(this, 240, 205, 132, 'READY UP', () => {
+      if (room?.connection.isOpen) room.send('lobbyReady', !ready);
+    }, true).setVisible(false);
+    const start = button(this, 319, 205, 148, 'ENTER BAZAAR', () => {
       if (canStart && room?.connection.isOpen) room.send('start');
     }, true).setVisible(false);
     button(this, 240, 239, 100, 'BACK', () => this.scene.start('MenuScene'));
@@ -43,7 +49,9 @@ export class CoopLobbyScene extends GameScene {
     const closed = () => {
       room = undefined;
       code.setText('');
-      roster.setText('');
+      roster.forEach(slot => slot.setText(''));
+      hint.setText('');
+      toggle.setVisible(false);
       copy.setVisible(false);
       heroLabel.setVisible(false);
       portrait.setVisible(false);
@@ -96,10 +104,25 @@ export class CoopLobbyScene extends GameScene {
             this.scene.start('CoopArenaScene', { room: joined, snapshot });
             return;
           }
-          const players = Object.values(snapshot.players);
-          roster.setText(`${players.length}/4 PLAYERS\n${players.map(player => player.name).join('    ')}`);
-          canStart = snapshot.host === joined.sessionId && players.length >= 2;
-          start.setVisible(snapshot.host === joined.sessionId).setAlpha(canStart ? 1 : 0.45);
+          const players = Object.entries(snapshot.players);
+          const host = snapshot.host === joined.sessionId;
+          ready = snapshot.players[joined.sessionId]?.lobbyStatus === 'ready';
+          const count = players.filter(([, p]) => p.lobbyStatus === 'ready').length;
+          canStart = host && players.length >= 2 && count === players.length;
+          roster.forEach((slot, i) => {
+            const entry = players[i];
+            if (!entry) return slot.setText('');
+            const [id, player] = entry;
+            const tag = id === joined.sessionId ? ' · YOU' : id === snapshot.host ? ' · HOST' : '';
+            slot.setX(240 + (i - (players.length - 1) / 2) * 100)
+              .setText(player.name + tag + '\n' + player.lobbyStatus?.toUpperCase())
+              .setColor(player.lobbyStatus === 'ready' ? '#78e4b4' : player.lobbyStatus === 'offline' ? '#ff8a77' : '#fff3d5');
+          });
+          toggle.setVisible(true).setX(host ? 165 : 240);
+          (toggle.list[2] as Phaser.GameObjects.Text).setText(ready ? 'UNREADY' : 'READY UP');
+          hint.setText(players.length < 2 ? 'WAITING FOR ANOTHER PLAYER' :
+            count + '/' + players.length + ' READY' + (!host && ready ? ' · WAITING FOR HOST' : ''));
+          start.setVisible(host).setAlpha(canStart ? 1 : 0.45);
         });
         joined.onDrop(dropped);
         joined.onReconnect(reconnected);
