@@ -1,3 +1,4 @@
+import type { Terrain } from './terrain';
 import type { RunState } from './run';
 import type { Stock } from './data/stock';
 
@@ -12,6 +13,8 @@ export type EntityView = Position & {
   alpha?: number;
   flip?: boolean;
   speed?: number;
+  terrain?: Terrain;
+  state?: 'idle' | 'warning' | 'active';
   trailColor?: number;
 };
 export type CombatEffect = Position & {
@@ -23,8 +26,10 @@ export type CombatEffect = Position & {
   to?: Position;
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  revive?: number;
+  score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean;
-  movement?: { ack: number; speed: number; dashing: boolean };
+  movement?: { ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
   loadout?: Pick<RunState, 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {

@@ -10,6 +10,8 @@ export const heroes = [
 ];
 export type RunState = {
   hero: number;
+  healing: number;
+  revives: number;
   kills: number;
   damage: number;
   time: number;
@@ -51,6 +53,7 @@ let run = createRun();
 export function createRun(hero = 0): RunState {
   return {
     hero,
+    healing: 0, revives: 0,
     kills: 0,
     damage: 0,
     time: 0,
@@ -140,7 +143,9 @@ export function spendGold(amount: number, state: RunState = run): boolean {
 }
 
 export function healPlayer(amount: number, state: RunState = run): void {
-  state.hp = Math.min(state.maxHp, state.hp + amount);
+  const restored = Math.min(state.maxHp - state.hp, amount);
+  state.hp += restored;
+  state.healing += restored;
 }
 
 export function buyModifier(id: ModifierId, replaceIndex?: number, free = false, state: RunState = run): boolean {

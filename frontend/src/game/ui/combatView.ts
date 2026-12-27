@@ -1,3 +1,4 @@
+import { drawPatch } from './terrain';
 import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
@@ -58,7 +59,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
   function renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
     let view = views.get(id);
     if (!view) {
-      view = entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
+      view = entity.terrain ? scene.add.graphics().setDepth(1)
+        : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
         : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
           : scene.add.image(0, 0, enemyTexture(scene, floor(), entity.key)).setDepth(id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       views.set(id, view);
@@ -66,6 +68,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
     view.setPosition(entity.x, entity.y);
     if (view instanceof Phaser.GameObjects.Graphics) {
       const angle = entity.angle ?? 0;
+      if (entity.terrain) {
+        if (view.name !== entity.state) {
+          drawPatch(view, entity);
+          view.name = entity.state!;
+        }
+        return;
+      }
       const flame = entity.key === 'trail';
       const length = flame ? entity.scale : 122;
       view.clear().lineStyle(flame ? 12 : 4, flame ? 0xff7842 : 0xff5349, 0.65)

@@ -251,9 +251,12 @@ export class CoopRoom extends Room {
     return {
       phase: this.phase, host: this.host, floor: this.floor, revision: this.revision,
       players: Object.fromEntries([...this.players].map(([id, player]) => [id,
-        { ...fighterView(player, player.name, combat?.time ?? 0), movement: combat && {
-          ack: player.ack, speed: moveSpeed(player, combat.time), dashing: this.phase === 'playing' && !!player.dash,
-        } }])),
+        { ...fighterView(player, player.name, combat?.time ?? 0),
+          score: this.terminal() ? { damage: Math.round(player.run.damage), kills: player.run.kills,
+            healing: player.run.healing, revives: player.run.revives } : undefined,
+          movement: combat && { ground: player.ground, drift: player.drift,
+            ack: player.ack, speed: moveSpeed(player, combat.time), dashing: this.phase === 'playing' && !!player.dash,
+          } }])),
       entities: this.combat?.entities() ?? [],
       boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,
         hp: boss.hp, maxHp: boss.def.hp, color: (minibossAt(this.floor) ?? finalBoss).color },

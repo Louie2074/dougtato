@@ -1,3 +1,4 @@
+import { RESCUE_RADIUS } from '../combat';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import type { CoopRoom, CoopState } from '../coop';
@@ -142,7 +143,19 @@ export class CoopArenaScene extends Phaser.Scene {
     this.markers.clear();
     for (const [session, player] of Object.entries(players)) {
       const x = Math.round(player.x);
-      const y = Math.max(0, Math.round(player.y) - 19);
+      const y = Math.max(0, Math.round(player.y) - 24);
+      if (session !== id && !player.down) {
+        const fill = player.hp / player.maxHp;
+        this.markers.fillStyle(0x110e20).fillRect(x - 8, y + 7, 16, 4);
+        this.markers.fillStyle(markerColors[player.name])
+          .fillRect(x - 7, y + 8, Math.ceil(14 * fill), 2);
+      }
+      if (player.down && player.revive !== undefined && this.state.phase === 'playing') {
+        this.markers.fillStyle(0x110e20).fillRect(x - 14, y + 7, 28, 5);
+        this.markers.fillStyle(0x78e4b4).fillRect(x - 13, y + 8, Math.floor(26 * player.revive), 3);
+        this.markers.lineStyle(1, 0x78e4b4, 0.7).strokeCircle(x, player.y, RESCUE_RADIUS);
+        this.markers.fillStyle(0x78e4b4).fillRect(x - 4, y + 16, 9, 3).fillRect(x - 1, y + 13, 3, 9);
+      }
       this.markers.fillStyle(0x110e20).fillTriangle(x - 6, y, x + 6, y, x, y + 7);
       this.markers.fillStyle(markerColors[player.name]).fillTriangle(x - 4, y + 1, x + 4, y + 1, x, y + 6);
       if (session === id) this.markers.fillStyle(0xffffff).fillRect(x - 2, y + 1, 4, 1);
@@ -152,7 +165,7 @@ export class CoopArenaScene extends Phaser.Scene {
   private finish(title: string) {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('CoopResultScene', { title, floor: this.state.floor });
+    this.scene.start('CoopResultScene', { title, floor: this.state.floor, players: this.state.players, local: this.room.sessionId });
   }
 
   private toggleLeave() {
@@ -186,6 +199,7 @@ export class CoopArenaScene extends Phaser.Scene {
     this.mapTitle?.destroy();
     this.mapTitle = undefined;
     this.markers.clear();
+    this.status.setText('');
     this.combatView.clear();
     this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.loadout.setVisible(false);
@@ -240,6 +254,8 @@ export class CoopArenaScene extends Phaser.Scene {
     if (state.phase === 'shop') return;
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
+    const rescue = state.phase === 'playing' && Object.values(state.players).some(p => p.down && p.revive !== undefined);
+    this.status.setText(rescue ? (player?.down ? 'DOWN • WAIT FOR A TEAMMATE' : 'STAND IN RING TO REVIVE') : '');
     this.combatView.play(state.sounds, state.effects);
     this.hud.refresh();
     const loadout = state.players[this.room.sessionId]?.loadout;
@@ -260,10 +276,27 @@ export class CoopArenaScene extends Phaser.Scene {
 export class CoopResultScene extends Phaser.Scene {
   constructor() { super('CoopResultScene'); }
 
-  create({ title, floor }: { title: string; floor: number }) {
+  create({ title, floor, players, local }: {
+    title: string; floor: number; players: CoopState['players']; local: string;
+  }) {
     playMusic(this, 'music-menu');
-    label(this, 240, 94, title, 15, gold);
-    if (floor) label(this, 240, 124, `FLOOR ${floor}`, 10);
-    button(this, 240, 170, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
+    this.cameras.main.setBackgroundColor(0x110f25);
+    label(this, 240, 29, title, 16, gold);
+    if (floor) label(this, 240, 51, 'FLOOR ' + floor, 10);
+    const rows = Object.entries(players).filter(([, p]) => p.score);
+    if (rows.length) {
+      const columns = [77, 167, 244, 319, 400];
+      ['PLAYER', 'DAMAGE', 'KILLS', 'HEALING', 'REVIVES'].forEach((name, i) =>
+        label(this, columns[i], 78, name, 9, gold));
+      rows.forEach(([id, player], index) => {
+        const y = 100 + index * 27;
+        this.add.rectangle(240, y, 418, 24, id === local ? 0x403452 : 0x231e39);
+        this.add.rectangle(41, y, 4, 16, markerColors[player.name]);
+        const { damage, kills, healing, revives } = player.score!;
+        [player.name + (id === local ? ' YOU' : ''), damage, kills, healing, revives].forEach((value, i) =>
+          label(this, columns[i], y, String(value), 11));
+      });
+    }
+    button(this, 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
   }
 }

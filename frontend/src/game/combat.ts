@@ -1,9 +1,12 @@
+import { terrainFor, patchState, type Terrain, type Patch } from './terrain';
 import { abilities } from './data/gear';
 import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
 import { damageFactor, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
+export const RESCUE_RADIUS = 26;
+const RESCUE_MS = 1500;
 export const COMBAT_STEP = 1000 / 60;
 
 const powers = Object.values(minibosses);
@@ -23,7 +26,15 @@ export type MoveInput = { x: number; y: number; aim: number; fire: boolean };
 export type Input = MoveInput & { at: number };
 export type MoveCommand = MoveInput & { seq: number };
 
-export function movePosition(player: Position, input: Position, speed: number, ms: number) {
+export function movePosition(player: Position, input: Position, speed: number, ms: number, ground?: Terrain, drift?: Position) {
+  if (ground === 'honey') speed *= 0.55;
+  if (drift) {
+    const mix = ground === 'ice' ? 1 - Math.exp(-ms / 190) : 1;
+    const norm = Math.max(1, Math.hypot(input.x, input.y));
+    drift.x += (input.x / norm - drift.x) * mix;
+    drift.y += (input.y / norm - drift.y) * mix;
+    input = drift;
+  }
   const step = speed * ms / (1000 * Math.max(1, Math.hypot(input.x, input.y)));
   teleport(player, player.x + input.x * step, player.y + input.y * step);
 }
@@ -35,17 +46,21 @@ export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   bandage: number; renew: number; healTicks: number;
+  reviveMs?: number;
+  drift?: Position;
+  ground?: Terrain;
   hurtUntil?: number;
   dash?: { from: Position; to: Position; start: number };
 };
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
-  return { run, x, y, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
+  return { run, x, y, drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
     invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0 };
 }
 
 export function fighterView(player: Fighter, name: string, time: number): PlayerView {
   const { x, y, aim, run } = player;
-  return { x, y, aim, name, hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
+  return { x, y, aim, name, revive: player.connected && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
+    hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
     hurt: (player.hurtUntil ?? 0) > time,
     loadout: { gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
@@ -92,10 +107,12 @@ export class Combat {
   private stingerAt = 900;
   private attackIndex = 0;
   private won = false;
+  readonly patches: Patch[];
   readonly mini;
   boss?: Enemy;
 
   constructor(readonly floor: number, readonly players: () => Fighter[]) {
+    this.patches = terrainFor(floor);
     this.mini = minibossAt(floor);
     this.pending = this.mini || floor === 60 ? 0 : waveSize(floor);
     if (this.mini || floor === 60) {
@@ -142,8 +159,16 @@ export class Combat {
     this.enemies = this.enemies.filter(enemy => enemy.hp > 0);
     this.shots = this.shots.filter(shot => shot.expires > this.time);
     if (!this.players().some(player => player.run.hp > 0)) return 'defeated';
-    if (this.won) return 'won';
-    return !this.pending && !this.enemies.length ? 'cleared' : 'playing';
+    if (this.won || (!this.pending && !this.enemies.length)) {
+      this.patches.length = 0;
+      for (const player of this.players()) {
+        player.ground = undefined;
+        player.reviveMs = 0;
+      }
+      return this.won ? 'won' : 'cleared';
+    }
+    this.rescue(ms);
+    return 'playing';
   }
 
   private effect(point: Position, effect: Omit<CombatEffect, 'id' | keyof Position>) {
@@ -173,10 +198,46 @@ export class Combat {
     });
   }
 
+  private rescue(ms: number) {
+    const players = this.players();
+    if (!players.some(p => p.run.hp <= 0)) return;
+    const helpers = players.filter(p => p.connected && p.run.hp > 0);
+    for (const ally of players) {
+      if (ally.run.hp > 0) continue;
+      const helper = nearest(ally, helpers);
+      if (!ally.connected || !helper || distance(ally, helper) > RESCUE_RADIUS) {
+        ally.reviveMs = 0;
+        continue;
+      }
+      ally.reviveMs = (ally.reviveMs ?? 0) + ms;
+      if (ally.reviveMs + 1e-6 < RESCUE_MS) continue;
+      ally.reviveMs = 0;
+      ally.run.hp = Math.ceil(ally.run.maxHp * 0.4);
+      ally.invuln = this.time + 1800;
+      helper.run.revives++;
+      this.effect(ally, { kind: 'revive', radius: RESCUE_RADIUS, color: 0x78e4b4, text: 'REVIVED' });
+    }
+  }
+
   private stepPlayer(player: Fighter, ms: number) {
     const { run } = player;
     const stats = gunStats(run);
     run.time += ms;
+    player.ground = undefined;
+    for (const patch of this.patches) {
+      const d = distance(player, patch);
+      if (d > patch.radius || patchState(patch, this.time) !== 'active') continue;
+      switch (patch.kind) {
+        case 'ice': case 'honey': player.ground = patch.kind; break;
+        case 'lava': this.hurt(player, 8); break;
+        case 'poison': this.hurt(player, 4); break;
+        case 'gravity':
+          if (d < 9) this.hurt(player, 5);
+          if (!player.dash) move(player, angleTo(player, patch), Math.min(d, 32 * ms / 1000));
+          break;
+      }
+    }
+    if (run.hp <= 0) return;
     if (this.time >= player.bandage) {
       healPlayer(stacks('bandage', run), run);
       player.bandage += 4000;
@@ -222,7 +283,7 @@ export class Combat {
 
   movePlayer(player: Fighter, input: Input, ms: number) {
     player.aim = input.aim;
-    movePosition(player, input, moveSpeed(player, this.time), ms);
+    movePosition(player, input, moveSpeed(player, this.time), ms, player.ground, player.drift);
   }
 
   cast(player: Fighter, slot: number, aim: number, target?: Position) {
@@ -505,6 +566,10 @@ export class Combat {
 
   entities(): EntityView[] {
     return [
+      ...this.patches.map((patch, i) => ({
+        id: -1 - i, key: 'terrain', x: patch.x, y: patch.y, scale: 1, radius: patch.radius,
+        terrain: patch.kind, state: patchState(patch, this.time),
+      })),
       ...this.enemies.filter(e => e.hp > 0).map(e => ({ id: e.id, x: e.x, y: e.y, key: e.key,
         scale: e.def.id === 'boss' ? e.def.scale : e.def.scale * 1.45,
         tint: e.frozen > this.time ? 0x88ccee : e.elite === 'rush' ? 0xffb12d : e.elite === 'volley' ? 0xff62ee : undefined })),

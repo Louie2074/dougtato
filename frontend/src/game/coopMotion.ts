@@ -2,6 +2,7 @@ import type { PlayerView, Position } from './campaign';
 import { COMBAT_STEP, movePosition, type MoveCommand, type MoveInput } from './combat';
 
 export class CoopMotion {
+  private drift = { x: 0, y: 0 };
   private pending: MoveCommand[] = [];
   private batch: MoveCommand[] = [];
   private elapsed = 0;
@@ -21,9 +22,10 @@ export class CoopMotion {
     const { x, y, movement, down } = player;
     if (!movement || down) return this.reset();
     this.pending = this.pending.filter(command => command.seq > movement.ack);
+    this.drift = movement.drift ? { ...movement.drift } : { x: 0, y: 0 };
     const corrected = { x, y };
     if (!movement.dashing) {
-      for (const command of this.pending) movePosition(corrected, command, movement.speed, COMBAT_STEP);
+      for (const command of this.pending) movePosition(corrected, command, movement.speed, COMBAT_STEP, movement.ground, this.drift);
     }
     if (this.position && !movement.dashing) {
       const dx = this.position.x + this.offset.x - corrected.x;
@@ -46,7 +48,7 @@ export class CoopMotion {
       const command = { ...input, seq: ++this.seq };
       this.batch.push(command);
       this.pending.push(command);
-      if (!movement.dashing) movePosition(this.position, command, movement.speed, COMBAT_STEP);
+      if (!movement.dashing) movePosition(this.position, command, movement.speed, COMBAT_STEP, movement.ground, this.drift);
     }
     // shortcut: cap replay at 500 ms, revisit if sustained connections need a larger window.
     if (this.pending.length > 30) {

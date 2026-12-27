@@ -163,6 +163,12 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
 
     await waitFor(() => rooms.every(r => view(r).phase === 'won'));
     assert.equal(view(host).floor, 60);
+    for (const [id, player] of match.players) {
+      assert.deepEqual(view(guest).players[id].score, {
+        damage: Math.round(player.run.damage), kills: player.run.kills,
+        healing: player.run.healing, revives: player.run.revives,
+      });
+    }
     assert.equal(rewards, 5);
     assert.deepEqual([...shopFloors], [6, 12, 18, 24, 30, 36, 42, 48, 54]);
     assert.deepEqual([...bosses], ['butcher', 'hive', 'warden', 'plague', 'void', 'boss']);
