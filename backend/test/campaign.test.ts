@@ -255,22 +255,65 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     for (let floor = 1; floor <= 60; floor++)
       assert.ok(visited.has(floor), `missing floor ${floor}`);
 
-    const secondHost = add(await sdk.create<CampaignState>('coop'));
-    const secondGuest = add(await sdk.joinById<CampaignState>(secondHost.roomId));
-    const third = add(await sdk.joinById<CampaignState>(secondHost.roomId));
-    const fourth = add(await sdk.joinById<CampaignState>(secondHost.roomId));
-    await waitFor(() => Object.keys(view(secondHost)?.players ?? {}).length === 4);
-    await assert.rejects(sdk.joinById(secondHost.roomId));
-    for (const room of [secondHost, secondGuest, third, fourth]) room.send('lobbyReady', true);
-    await waitFor(() => Object.values(view(secondHost).players).every(p => p.lobbyStatus === 'ready'));
-    secondHost.send('start');
-    await waitFor(() => view(secondGuest)?.phase === 'shop');
-    await fourth.leave();
-    await waitFor(() => Object.keys(view(secondGuest)?.players ?? {}).length === 3);
-    assert.equal(view(secondGuest).phase, 'shop');
-    await secondHost.leave();
-    await waitFor(() => [secondGuest, third].every(room => view(room)?.phase === 'closed'));
-    assert.equal(view(secondGuest).reason, 'HOST LEFT THE GAME');
+    const lobbyHost = add(await sdk.create<CampaignState>('coop'));
+    const bazaarHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
+    const combatHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
+    const survivor = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
+    await waitFor(() => Object.keys(view(lobbyHost)?.players ?? {}).length === 4);
+    await assert.rejects(sdk.joinById(lobbyHost.roomId));
+    await lobbyHost.leave();
+    await waitFor(() => view(bazaarHost)?.host === bazaarHost.sessionId);
+    assert.equal(view(bazaarHost).phase, 'lobby');
+
+    for (const room of [bazaarHost, combatHost, survivor]) room.send('lobbyReady', true);
+    await waitFor(() => Object.values(view(bazaarHost).players).every(p => p.lobbyStatus === 'ready'));
+    bazaarHost.send('start');
+    await waitFor(() => view(survivor)?.phase === 'shop');
+    const shopRevision = view(survivor).revision;
+    await bazaarHost.leave();
+    await waitFor(() => [combatHost, survivor].every(room => view(room).host === combatHost.sessionId));
+    assert.equal(view(survivor).revision, shopRevision);
+    assert.equal(view(survivor).phase, 'shop');
+
+    const secondAuthority = matchMaker.getLocalRoomById(survivor.roomId) as CoopRoom;
+    const secondMatch = secondAuthority as unknown as MatchInternals;
+    const reserve = secondAuthority.allowReconnection.bind(secondAuthority);
+    let expire: (() => void) | undefined;
+    secondAuthority.allowReconnection = (client, seconds) => {
+      assert.equal(seconds, 30);
+      const reservation = reserve(client, seconds);
+      // Trigger the same expiry as Colyseus' timer without making the suite wait 30 seconds.
+      expire = () => reservation.reject(false);
+      return reservation;
+    };
+    async function drop(room: Room<CampaignState>) {
+      expire = undefined;
+      room.reconnection.enabled = false;
+      room.connection.close();
+      await waitFor(() => !!expire && secondMatch.players.get(room.sessionId)?.connected === false);
+      assert.equal(view(survivor).host, room.sessionId);
+    }
+
+    const token = combatHost.reconnectionToken;
+    await drop(combatHost);
+    const reconnected = add(await sdk.reconnect<CampaignState>(token));
+    assert.equal(reconnected.sessionId, combatHost.sessionId);
+    await waitFor(() => view(reconnected)?.host === reconnected.sessionId && shops.get(reconnected.sessionId)?.floor === 0);
+    for (const room of [reconnected, survivor]) send(room, { type: 'ready' });
+    await waitFor(() => view(survivor).phase === 'playing' && view(survivor).floor === 1);
+    const combat = secondMatch.combat;
+    const floorRevision = view(survivor).revision;
+    await drop(reconnected);
+    expire!();
+    await waitFor(() => view(survivor).host === survivor.sessionId && !view(survivor).players[reconnected.sessionId]);
+    assert.equal(view(survivor).revision, floorRevision);
+    assert.equal(view(survivor).floor, 1);
+    assert.equal(secondMatch.combat, combat);
+    survivor.send('moves', { revision: floorRevision, commands: [{ seq: 1, x: 1, y: 0, aim: 0, fire: false }] });
+    await waitFor(() => view(survivor).players[survivor.sessionId].movement?.ack === 1);
+    assert.equal(view(survivor).phase, 'playing');
+    await survivor.leave();
+    await waitFor(() => !matchMaker.getLocalRoomById(survivor.roomId));
   } finally {
     await Promise.all(rooms.filter(room => room.connection.isOpen).map(room => room.leave()));
     await server.gracefullyShutdown(false);

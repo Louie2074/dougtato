@@ -208,18 +208,20 @@ export class CoopRoom extends Room {
 
   onReconnect(client: Client) {
     const player = this.players.get(client.sessionId);
-    if (player) player.connected = true;
+    if (player) {
+      player.connected = true;
+      this.host ||= client.sessionId;
+    }
     this.publish();
     this.publishShop();
   }
 
-  onLeave(client: Client, code?: number) {
-    const player = this.players.get(client.sessionId);
+  onLeave(client: Client) {
     this.players.delete(client.sessionId);
     if (this.terminal()) return;
     if (client.sessionId === this.host) {
-      this.finish('closed', player?.connected || code === 4000 ? 'HOST LEFT THE GAME' : 'HOST DISCONNECTED');
-      return;
+      // Map order is join order. If all seats are reserved, the first reconnect takes over.
+      this.host = [...this.players].find(([, player]) => player.connected)?.[0] ?? '';
     }
     this.publish();
     this.publishShop();

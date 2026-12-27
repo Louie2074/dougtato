@@ -4,7 +4,7 @@
 
 **Goal.** Two to four players join by lobby code, start in the bazaar, and play the complete Dougtato campaign through the floor 60 boss using the same gameplay rules and presentation as single player.
 
-**Architecture.** Extract shared rules from the existing game into TypeScript that runs in both the browser and Node. Single player runs those rules locally and keeps its current flow. For co-op, Fly runs one authoritative campaign per Colyseus room. Phaser sends player actions and renders the server's state using the existing game assets and UI. The lobby host starts and can end the run, while Fly resolves all gameplay.
+**Architecture.** Extract shared rules from the existing game into TypeScript that runs in both the browser and Node. Single player runs those rules locally and keeps its current flow. For co-op, Fly runs one authoritative campaign per Colyseus room. Phaser sends player actions and renders the server's state using the existing game assets and UI. The lobby host starts the run. Fly resolves gameplay and transfers the host role when the host leaves.
 
 **Stack.** TypeScript, Phaser 4, Vite, the existing Colyseus SDK and Node server, and the existing Fly app for the browser build and co-op server. Keep the current room codes.
 
@@ -18,7 +18,7 @@
 - Each player picks their own hero and has their own health, gold, inventory, offers, and cooldowns. Fly validates purchases, sales, rerolls, locks, and equipment changes against that player's state. Award earned gold to each teammate still in the run, including downed teammates. Keep single player reward amounts as the baseline.
 - Everyone shares the arena, enemies, damage outcomes, floor number, and transitions. After a floor clears, any living player can take the stairs to advance the team. When shopping or claiming a reward, each connected player marks themselves ready. The server advances once all connected players are ready. Reconnecting players resync with the current phase.
 - A downed player spectates and cannot act. Apply existing effects such as Phoenix Feather before marking a player down. If any teammate clears combat, downed players return at their current maximum HP on the next combat floor and can participate in intervening shops or rewards. Resolve an all-player wipe before declaring a simultaneous clear.
-- The host needs at least one other connected player to start. An explicit host exit ends the run for everyone with **Host left the game**. A network drop gives the host 30 seconds to reconnect. During that window, remaining players can play and Fly continues to run the room. If the window expires, end the run with **Host disconnected**. Apply the same host rules in the lobby, bazaar, shops, combat, and rewards. The host role stays with the original host.
+- Starting requires at least two players, with everyone connected and ready. If the host leaves, Fly promotes the earliest-joined connected teammate. A dropped host keeps the role for 30 seconds and retains it if they reconnect in time. On expiry Fly promotes a teammate. If everyone else is disconnected, the first teammate to reconnect takes over. Apply the same rules in the lobby, bazaar, shops, combat, and rewards.
 - A guest may leave without ending the run. Reserve their own seat for 30 seconds on an unexpected drop. After expiry, remove the guest from the run and readiness checks. Rejoining within the window restores the same player and their current state. The room code admits new members only before the run starts and the reconnect token stays private to the player.
 - Finish on the actual boss victory or team defeat screen. Co-op results include floor and run stats without writing to single player personal bests. Keep online play running while an individual player opens settings.
 
@@ -38,8 +38,8 @@
 - [ ] Replace the trial step in `CoopRoom` with the shared campaign. Use existing data for every phase. On start, initialize each player's chosen hero, lock new joins, and enter the bazaar. Route commands for movement, aim, fire, abilities, stairs, shop transactions, equipment, and ready through the room.
 - [ ] Derive player identity from the connection. Validate command shape, rate, phase, player status, and ownership on Fly. Apply accepted actions once. Expire stale movement and firing and clear input on disconnect. Keep shop offers and personal state scoped to the relevant player.
 - [ ] Send the full current state when entering a phase or reconnecting. Send updates for players, enemies, projectiles, pickups, boss effects, and events during play. Give each phase an ID and ignore stale commands or snapshots across transitions. Use Colyseus patches or bounded snapshots and measure traffic during a dense late floor.
-- [ ] Make the server decide each floor clear, wipe, victory, and host termination once. Hold reconnect seats, ignore absent players in readiness checks, and dispose empty rooms when reservations expire. On explicit host leave or host reconnect expiry, publish the corresponding terminal result to every remaining player before closing the room.
-- [ ] Verify with two and four clients that all receive the same floor transitions, kills, and results. Check that isolated rooms cannot affect one another, invalid actions leave state unchanged, reconnects restore the same seat, a guest departure allows play to continue, and host exit and host timeout produce the correct result in both combat and a shop.
+- [ ] Make the server decide each floor clear, wipe, and victory once. Hold reconnect seats, ignore absent players in shop readiness checks, and dispose empty rooms when reservations expire. Broadcast host handoff in the room snapshot without resetting the campaign.
+- [ ] Verify with two and four clients that all receive the same floor transitions, kills, and results. Check that isolated rooms cannot affect one another, invalid actions leave state unchanged, reconnects restore the same seat, a guest departure allows play to continue, and host exit and reconnect timeout promote a teammate while the campaign continues.
 
 ## 3. Use Dougtato's existing presentation
 
@@ -47,7 +47,7 @@
 
 - [ ] Keep Create Lobby, Join by Code, Copy Code beside the code, a separate roster, and readable connection status. Let players select their own hero before start. Disable repeated requests and detach room listeners at scene shutdown.
 - [ ] Show the existing bazaar, tower themes, sprites, weapons, hit and boss effects, shop, and results for co-op. Reuse their layout and assets. Add only the teammate health, downed, ready, and connection indicators needed for online play.
-- [ ] Render the latest authoritative phase on first entry and reconnect. Check that a snapshot cannot restart a scene that has already transitioned. Verify both clients load an arena immediately on Start and can return to the menu after victory, defeat, host exit, or disconnect.
+- [ ] Render the latest authoritative phase on first entry and reconnect. Check that a snapshot cannot restart a scene that has already transitioned. Verify both clients load an arena immediately on Start and can return to the menu after victory, defeat, voluntary leave, or disconnect.
 
 ## 4. Verify the full run and deploy
 
