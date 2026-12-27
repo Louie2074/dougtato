@@ -99,7 +99,6 @@ export const masks: Record<Offer['id'], string> = {
   devil: '81423c7e5a7e2418',
   shackles: '6090956a56090906',
   magazine: '7e425a425a427e3c',
-  bloodMoney: '08183c7e7e3c7e7e',
   broken: '8191abdf3b777e00',
   feather: '0e1f3d7b766c4080',
   glass: '7e423c181824427e',

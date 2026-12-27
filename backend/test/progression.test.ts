@@ -83,10 +83,10 @@ test('recovery respects the drain budget, full HP and pickup expiry', () => {
   const fight = new Combat(10,()=>[p]);
   fight['damage'](fight.boss!,500,p);
   fight['damage'](fight.boss!,100,p);
-  assert.equal(p.run.hp,25);
+  assert.equal(p.run.hp,23);
   fight.time = 1001;
   fight['damage'](fight.boss!,100,p);
-  assert.equal(p.run.hp,26);
+  assert.equal(p.run.hp,24);
   p.run.hp = p.run.maxHp;
   fight['drops'].push({owner:p,id:100,x:p.x,y:p.y,food:1,ends:1100});
   fight.step(COMBAT_STEP);
@@ -112,4 +112,28 @@ test('shared XP averages bonuses and food belongs to one player', () => {
   assert.equal(a.run.hp,60);
   assert.equal(b.run.hp,50);
   assert.equal(fight['drops'].length,0);
+});
+
+test('percentage armor banks fractional savings on small hits and scales with hit size', () => {
+  for (const hit of [4, 20]) {
+    const p = createFighter(createRun());
+    p.run.bonuses = {armor:1};
+    p.run.hp = p.run.maxHp = 1000;
+    const fight = new Combat(1,()=>[p]);
+    for (let i=0; i<25; i++) {
+      fight.time += 600;
+      fight['hurt'](p,hit);
+    }
+    assert.equal(p.run.taken,24*hit);
+  }
+});
+
+test('regen gear and level points heal at the same reduced rate', () => {
+  const p = createFighter(createRun());
+  p.run.hp = 50;
+  p.run.bonuses = {regen:2};
+  p.run.items = {bandage:1,heart:1};
+  const fight = new Combat(1,()=>[p]);
+  for (let i=0;i<16;i++) fight['stepPlayer'](p,1000);
+  assert.equal(p.run.hp,55);
 });

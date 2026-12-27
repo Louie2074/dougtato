@@ -9,7 +9,8 @@ export function luck(r: RunState) {
 export const xpBonus = (r: RunState) => (r.bonuses?.xp ?? 0) + 5*(r.items.guide ?? 0) +
   12*(r.items.notes ?? 0) + 30*(r.items.forbidden ?? 0) + 10*(r.items.fortune ?? 0);
 export const reach = (r: RunState) => 100 + (r.bonuses?.reach ?? 0) + 20*(r.items.magnet ?? 0) + 50*(r.items.horse ?? 0);
-export const regen = (r: RunState) => Math.max(0, (r.bonuses?.regen ?? 0) + (r.items.herbs ?? 0) +
+export const armorReduction = (points: number) => 1 - 0.96 ** points;
+export const regen = (r: RunState) => Math.max(0, (r.items.bandage ?? 0) + 2*(r.items.heart ?? 0) + (r.bonuses?.regen ?? 0) + (r.items.herbs ?? 0) +
   3*(r.items.kit ?? 0) + 5*(r.items.secondHeart ?? 0) + 8*(r.items.tree ?? 0) - 2*(r.items.batFang ?? 0));
 export const goldPercent = (run: RunState) =>
   (run.bonuses?.gold ?? 0) + 4*(run.items.purse ?? 0) + 5*(run.items.charmLuck ?? 0) + (20 + stacks('penny', run) + stacks('idol', run) * 4) * (run.items.shackles ? 8 : 5);

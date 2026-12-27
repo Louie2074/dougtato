@@ -12,7 +12,7 @@ import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
 import { gearPanel } from './gear';
 import { isCurse, abilities, items, gearColors, itemCount } from '../data/gear';
-import { heroName, shopPrice, cardPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
+import { heroName, shopPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
 import { button, gold, label, muted } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
@@ -57,8 +57,8 @@ export function drawShop(
       luck:'coin',regen:'herbs',drain:'vial',reach:'magnet',xp:'guide',gold:'purse'} as const;
     const tips = {hp:'Raises maximum health and heals the difference.',damage:'Boosts your damage this run.',
       rate:'Fire faster, up to the rifle speed limit.',speed:'Move faster in combat.',crit:'Increase critical hit chance.',
-      armor:'Reduce damage per hit. Up to 5 armor from levels.',luck:'Improve rarity and food drops. Maximum 100.',
-      regen:'Each point restores 1 HP every 5 seconds.',drain:'Heal from damage dealt, up to 5 HP per second before bonuses.',
+      armor:'Each point cuts remaining damage by 4%. Up to 5 from levels.',luck:'Improve rarity and food drops. Maximum 100.',
+      regen:'Each point restores 1 HP every 16 seconds.',drain:'Heal from damage dealt, up to 3 HP per second before bonuses.',
       reach:'Collect healing drops from farther away.',xp:'Increase shared XP. Team bonuses are averaged.',gold:'Earn more gold from enemies.'};
     const width = 456/choices.length;
     choices.forEach(({stat,tier,amount},i)=>{
@@ -88,7 +88,7 @@ export function drawShop(
   const limit = modLimit(run);
   const vampire = heroName(run) === 'Vampire';
   const healCost = shopPrice(run, 15);
-  const price = (o: Offer) => o.cost ? cardPrice(run, o.cost) + (run.items.bloodMoney ? ' HP' : 'g') : 'FREE';
+  const price = (o: Offer) => o.cost ? o.cost + 'g' : 'FREE';
   const root = scene.add.container(0, 0).setDepth(50);
   root.add([
     scene.add.rectangle(240, 135, 480, 270, 0x151226),

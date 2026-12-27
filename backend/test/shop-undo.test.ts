@@ -18,16 +18,16 @@ function fixture(run: RunState, id: Item) {
 test('undo restores locks, purchases, HP, healing, card status and prices', () => {
   const r = createRun();
   r.hp = 40;
-  r.items = { bloodMoney: 1, aid: 2 };
+  r.items = { aid: 2 };
   const stock = fixture(r, 'vitality');
   const initial = structuredClone(r);
   applyShopAction(r, stock, { type: 'lock', index: 0 });
   applyShopAction(r, stock, { type: 'buy', index: 0 });
-  assert.equal(r.hp, 51);
+  assert.equal(r.hp, 60);
   assert.equal(r.purchases.vitality, 1);
   const purchased = structuredClone(r);
   applyShopAction(r, stock, { type: 'heal' });
-  assert.equal(r.hp, 77);
+  assert.equal(r.hp, 86);
   applyShopAction(r, stock, { type: 'undo' });
   assert.deepEqual(r, purchased);
   assert.ok(stock.sold.has(stock.offers[0]));

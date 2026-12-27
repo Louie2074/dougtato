@@ -1,5 +1,5 @@
 import { abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, gunStats, modLimit, payCard, refreshMaxHp, stacks } from './run';
-import { blastRadius, bullets, dodge, goldPercent, hitbox, luck, rifle, targets } from './stats';
+import { armorReduction, regen, blastRadius, bullets, dodge, goldPercent, hitbox, luck, rifle, targets } from './stats';
 import { attachmentFull, type ModifierId } from './data/modifiers';
 import { items, abilities, type Ability, type Item } from './data/gear';
 export function preview(id: Item, run = getRun(), price = 0) {
@@ -7,7 +7,6 @@ export function preview(id: Item, run = getRun(), price = 0) {
   const delta = (label: string, before: number, after: number) =>
     label + ' ' + Number(before.toFixed(1)) + ' > ' + Number(after.toFixed(1));
   const next = { ...run, items: { ...run.items, [id]: n + 1 } };
-  // Pay from the original inventory: Blood Money never pays for itself.
   const paid = { ...run };
   payCard(price, paid);
   next.gold = paid.gold;
@@ -19,7 +18,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
     case 'devil': return delta('Hit', before.hit, after.hit);
     case 'shackles': return delta('Speed', s.moveSpeed, after.moveSpeed);
     case 'magazine': return after.fireDelay === 75 ? 'Rate cap! Half dmg' : delta('Shots/s', before.rate, after.rate);
-    case 'bloodMoney': return 'Cards cost HP';
+    case 'bandage': return delta('HP/16s', regen(run), regen(next));
     case 'broken': return delta('Slots', modLimit(run), modLimit(next));
     case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
       return delta('HP', run.maxHp, next.maxHp);
@@ -43,7 +42,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
     case 'clock':
       return delta('Charge %', s.rechargePercent, gunStats(next).rechargePercent);
     case 'plating':
-      return delta('Armor', s.armor, gunStats(next).armor);
+      return delta('Block %', 100*armorReduction(s.armor), 100*armorReduction(gunStats(next).armor));
     case 'tiny':
       return hitbox(next) === hitbox(run) ? 'Size capped' : delta('Radius', hitbox(run), hitbox(next));
     case 'penny': case 'idol':
@@ -60,7 +59,6 @@ export function preview(id: Item, run = getRun(), price = 0) {
           powder: ['Velocity', 180, 20],
           fang: ['Crit bonus', 0, 5],
           medal: ['Boss dmg +', 0, 6],
-          bandage: ['HP/4s', 2 * stacks('heart', run), 1],
           charm: ['Guard ms', 500, 50],
           range: ['Life s', 1.8, 0.6],
         } as const

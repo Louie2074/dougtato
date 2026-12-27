@@ -230,7 +230,6 @@ export class CoopRoom extends Room {
       invuln: 0,
       guard: 0,
       sprint: 0,
-      bandage: 4000,
       renew: 0,
       healTicks: 0,
     });

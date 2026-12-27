@@ -2,7 +2,7 @@ import { LEFT, RIGHT, TOP, BOTTOM, WIDTH, WINDOW_HEIGHT } from './field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
-import { luck, reach, regen, xpBonus, blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
+import { armorReduction, luck, reach, regen, xpBonus, blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
 import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
@@ -54,7 +54,7 @@ export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   drainStart?: number; drained?: number;
-  bandage: number; renew: number; healTicks: number;
+  renew: number; healTicks: number;
   reviveMs?: number; rescued: boolean;
   drift?: Position;
   ground?: Terrain;
@@ -73,7 +73,7 @@ export function returnTeammate(run: RunState, shop = false) {
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
   return { run, x, y, volley:0, rounds:0, hitCount:0, nextTesla:0, nextWave:0, firedAt:undefined, flameAt:undefined,
     drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, rescued: false, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
-    invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0 };
+    invuln: 0, guard: 0, sprint: 0, renew: 0, healTicks: 0 };
 }
 
 export function fighterView(player: Fighter, name: string, time: number): PlayerView {
@@ -546,11 +546,7 @@ export class Combat {
       }
     }
     if (run.hp <= 0) return;
-    if (regen(run) && Math.floor(previous/1000) < Math.floor(run.time/1000)) healPlayer(regen(run)/5,run);
-    if (this.time >= player.bandage) {
-      healPlayer(stacks('bandage', run) + 2 * stacks('heart', run), run);
-      player.bandage += 4000;
-    }
+    if (Math.floor(previous/1000) < Math.floor(run.time/1000)) healPlayer(regen(run)/16, run);
     if (player.healTicks && this.time >= player.renew) {
       healPlayer(10, run);
       player.healTicks--;
@@ -910,7 +906,12 @@ export class Combat {
       return;
     }
     const healthBefore = run.hp;
-    run.hp = Math.max(0, run.hp - Math.max(1, damage - gunStats(run).armor - (player.guard > this.time ? 8 : 0)));
+    const incoming = Math.max(1, damage - (player.guard > this.time ? 8 : 0));
+    // Bank fractional mitigation so small hits still benefit from one point of armor.
+    const credit = (run.armorCredit ?? 0) + incoming * armorReduction(gunStats(run).armor);
+    const blocked = Math.floor(credit + 1e-9);
+    run.armorCredit = Math.max(0, credit - blocked);
+    run.hp = Math.max(0, run.hp - Math.max(1, incoming - blocked));
     run.taken += healthBefore - run.hp;
     if (run.hp > 0) this.effect(player, { kind: 'damage', color: 0xff5484, text: '-' + (healthBefore - run.hp) });
     run.cause = cause;
@@ -1629,7 +1630,7 @@ export class Combat {
         owner.drainStart = this.time;
         owner.drained = 0;
       }
-      const amount = Math.min(dealt * drain / exposure, Math.max(0,5-(owner.drained ?? 0)));
+      const amount = Math.min(dealt * drain / exposure, Math.max(0,3-(owner.drained ?? 0)));
       owner.drained = (owner.drained ?? 0) + amount;
       if (amount) healPlayer(amount,run);
     }
