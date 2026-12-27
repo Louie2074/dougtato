@@ -38,4 +38,4 @@ jobs:
           fi
         shell: bash
         env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_API_TOKEN: ${{ secrets.FLY_DOUGTATO_DEPLOY_TOKEN }}

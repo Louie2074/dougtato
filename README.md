@@ -40,14 +40,14 @@ Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
 ## Deployment
 
-[Play Dougtato on Fly](https://fly-io-setup.fly.dev/). Fly serves the browser build and the co-op WebSocket server from the same release. Single player runs in your browser after the game loads. Fly runs the shared campaign when you choose Online Co-op. Vercel Git deployments are disabled.
+[Play Dougtato on Fly](https://dougtato.fly.dev/). Fly serves the browser build and the co-op WebSocket server from the same release. Single player runs in your browser after the game loads. Fly runs the shared campaign when you choose Online Co-op. Vercel Git deployments are disabled.
 
-The [Fly release workflow](.github/workflows/fly.yml) runs tests and builds on PRs and pushes to `main`. After those checks pass on `main`, GitHub Actions deploys the Fly app using the repository's app-scoped `FLY_API_TOKEN` secret. Check the workflow's deploy job and [Fly health endpoint](https://fly-io-setup.fly.dev/healthz) after a merge. Publishing a Fly release can end active rooms because they live in memory.
+The [Fly release workflow](.github/workflows/fly.yml) runs tests and builds on PRs and pushes to `main`. After those checks pass on `main`, GitHub Actions deploys the Fly app using the repository's app-scoped `FLY_DOUGTATO_DEPLOY_TOKEN` secret. Check the workflow's deploy job and [Fly health endpoint](https://dougtato.fly.dev/healthz) after a merge. Publishing a Fly release can end active rooms because they live in memory.
 
 To rotate the deploy token, create a new app-scoped token and replace the GitHub Actions secret:
 
 ```bash
-fly tokens create deploy -a fly-io-setup --expiry 8760h | gh secret set FLY_API_TOKEN --repo Louie2074/dougtato
+fly tokens create deploy -a dougtato --expiry 8760h | gh secret set FLY_DOUGTATO_DEPLOY_TOKEN --repo Louie2074/dougtato
 ```
 
 ## Characters and records
