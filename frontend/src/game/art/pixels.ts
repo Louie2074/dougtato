@@ -1,4 +1,4 @@
-import { portraits, heroPalette } from './heroes';
+import { portraits, heroPalette, walkingFrame } from './heroes';
 import { minibosses } from '../data/minibosses';
 import Phaser from 'phaser';
 
@@ -167,7 +167,11 @@ export function createPixelTextures(scene: Phaser.Scene): void {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,
     });
   }
-  for (const [name, rows] of Object.entries(portraits)) paint(scene, name, rows, heroPalette);
+  for (const [name, rows] of Object.entries(portraits)) {
+    paint(scene, name, rows, heroPalette);
+    paint(scene, name + '-left', walkingFrame(rows, false), heroPalette);
+    paint(scene, name + '-right', walkingFrame(rows, true), heroPalette);
+  }
   paint(scene, 'gun', [
     '.........kkkkk..........',
     '.........ByyUB....k.....',

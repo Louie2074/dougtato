@@ -5,7 +5,7 @@ import { createRun, heroes, gunStats, damageFactor, modLimit, buyModifier } from
 import { itemIds, items, isCurse } from '../../frontend/src/game/data/gear';
 import { rollStock } from '../../frontend/src/game/data/stock';
 import { applyShopAction } from '../../frontend/src/game/data/shopActions';
-import { portraits, heroPalette } from '../../frontend/src/game/art/heroes';
+import { portraits, heroPalette, walkingFrame } from '../../frontend/src/game/art/heroes';
 
 const character = (name: string) => createRun(heroes.findIndex(h => h.name === name));
 
@@ -13,6 +13,12 @@ test('each hero has a complete 16px portrait', () => {
   for (const hero of heroes) {
     const rows = portraits[hero.name];
     assert.equal(rows.length, 16);
+    for (const foot of [false, true]) {
+      const frame = walkingFrame(rows, foot);
+      assert.ok(frame.every(row => row.length === 16));
+      assert.deepEqual(frame.slice(0, 13), rows.slice(0, 13));
+      assert.notDeepEqual(frame, rows);
+    }
     assert.ok(rows.every(row => /[^.]/.test(row)), hero.name);
     for (const row of rows) {
       assert.equal(row.length, 16, hero.name + ' ' + row);
