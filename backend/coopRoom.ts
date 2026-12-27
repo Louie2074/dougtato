@@ -1,5 +1,5 @@
 import { shopCue } from '../frontend/src/game/audio/mix';
-import { choices, deal, grant, inDoor, secretAt } from '../frontend/src/game/secrets';
+import { choices, deal, grant, secretAt } from '../frontend/src/game/secrets';
 import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
@@ -62,7 +62,7 @@ export class CoopRoom extends Room {
       const room = this.shrine,
         p = this.players.get(client.sessionId);
       if (
-        !room ||
+        !room || room.resolved ||
         !p?.connected ||
         msg?.revision !== this.revision ||
         msg.voting !== room.voting ||
@@ -71,8 +71,13 @@ export class CoopRoom extends Room {
       )
         return;
       const i = msg.index;
+      const down = p.run.hp <= 0;
       const result = i === -1 ? 'Skip' : room.voting ? (i === 0 ? 'Enter' : '') : deal(p.run, room.kind, i);
-      if (result) room.answers[client.sessionId] = result;
+      if (down) p.run.hp = 0;
+      if (result) {
+        room.answers[client.sessionId] = result;
+        this.publish();
+      }
     });
     this.onMessage('snapshot', (client) => {
       client.send('snapshot', this.snapshot());
@@ -394,24 +399,22 @@ export class CoopRoom extends Room {
       const room = this.shrine;
       this.deadline -= dt;
       const ids = [...this.players].filter(([, p]) => p.connected).map(([id]) => id);
-      if (this.deadline <= 0 || ids.every((id) => room.answers[id])) {
+      if (this.deadline <= 0 || (!room.resolved && ids.every((id) => room.answers[id]))) {
         const enter = ids.filter((id) => room.answers[id] === 'Enter').length > ids.length / 2;
         if (room.voting && enter) {
-          this.transition('shrine_vote_resolved', { kind: room.kind, entered: true });
-          if (room.kind === 2) {
-            this.openFloor(this.floor, true, true);
-            return;
-          }
-          room.voting = false;
-          room.answers = {};
-          this.deadline = 30000;
-        } else {
-          this.transition(room.voting ? 'shrine_vote_resolved' : 'shrine_resolved',
-            { kind: room.kind, entered: !room.voting, timedOut: this.deadline <= 0 });
-          this.progress();
-          this.openFloor(this.floor + 1);
+          this.openFloor(this.floor, true, true);
           return;
         }
+        if (!room.voting && !room.resolved && ids.some(id => room.answers[id] && room.answers[id] !== 'Skip')) {
+          room.resolved = true;
+          this.deadline = 1800;
+          this.publish();
+          return;
+        }
+        this.transition('shrine_resolved', { kind: room.kind, timedOut: this.deadline <= 0 });
+        this.progress();
+        this.openFloor(this.floor + 1);
+        return;
       }
     } else if (this.phase === 'playing') {
       const before = combat.time;
@@ -440,16 +443,16 @@ export class CoopRoom extends Room {
         const input = p.input;
         if (p.run.hp <= 0 || !input || combat.time - input.at > 250) continue;
         combat.movePlayer(p, input, dt);
-        if (this.entrance >= 0 && inDoor(p)) {
+        if (this.entrance >= 0 && touchesStairs(p)) {
           const kind = this.entrance;
           this.entrance = -1;
           this.shrine = {
             kind,
-            voting: true,
+            voting: kind === 2,
             answers: {},
             options: Object.fromEntries([...this.players].map(([id, player]) => [id, choices(player.run, kind)])),
           };
-          this.deadline = 12000;
+          this.deadline = kind === 2 ? 12000 : 30000;
           this.transition('shrine_opened', { kind });
           this.publish();
           return;
@@ -486,7 +489,6 @@ export class CoopRoom extends Room {
     return {
       diagnosticsId: this.diagnosticsId,
       loot: this.loot,
-      entrance: this.entrance,
       shrine: this.shrine,
       introMs: this.introMs,
       phase: this.phase,

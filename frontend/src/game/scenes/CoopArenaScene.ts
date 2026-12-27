@@ -1,6 +1,6 @@
 import { edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
-import { finale, portal, shrine, intro } from '../ui/secrets';
+import { finale, shrine, intro } from '../ui/secrets';
 import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
 import { track, see } from '../collection';
 import { createRun, type RunState as ProgressRun } from '../run';
@@ -25,7 +25,6 @@ const markerColors: Record<string, number> = {
 };
 
 export class CoopArenaScene extends GameScene {
-  private door?:Phaser.GameObjects.Container;
   private roomPanel?:Phaser.GameObjects.Container;
   private roomKey="";
   private room!: CoopRoom;
@@ -234,7 +233,6 @@ export class CoopArenaScene extends GameScene {
   private setPhase() {
     closeStats(this);
     this.roomPanel?.destroy();this.roomPanel=undefined;this.roomKey='';
-    this.door?.destroy();this.door=undefined;
     this.statButton.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.shop?.destroy();
     this.shopView = this.shop = undefined;
@@ -302,11 +300,10 @@ export class CoopArenaScene extends GameScene {
       this.setPhase();
     }
     if (state.phase === 'shop') return;
-    if ((state.entrance ?? -1) >= 0 && !this.door) this.door = portal(this);
     if (state.shrine) {
       const room = state.shrine,
         id = this.room.sessionId;
-      const answer = room.answers[id],
+      const answer = room.answers[id] ?? (room.resolved ? "Skipped" : undefined),
         key = String(room.voting) + answer;
       if (key !== this.roomKey) {
         closeStats(this);
@@ -317,14 +314,14 @@ export class CoopArenaScene extends GameScene {
         this.roomPanel = shrine(
           this,
           room.kind,
-          answer ? [] : room.voting ? ['Vote to enter'] : (room.options[id] ?? []),
+          answer ? [] : room.voting ? ['Vote to open chest'] : (room.options[id] ?? []),
           (index) => this.room.send('shrine', { index, voting: room.voting, revision: state.revision }),
           answer
             ? answer + ' · Waiting for team'
             : room.voting
               ? 'Majority vote · 12 seconds'
-              : wallet + ' gold · 30 seconds',
-          room.voting,
+              : wallet + ' gold · ' + state.players[id]?.hp + '/' + state.players[id]?.maxHp + ' HP · 30 seconds',
+          room.voting, !!answer, true,
         );
       }
       return;

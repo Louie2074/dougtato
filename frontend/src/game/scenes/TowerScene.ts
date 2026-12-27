@@ -1,7 +1,7 @@
 import { health, trackPlayer } from '../ui/tracking';
 import { checkpoint, discard, type Resume } from '../checkpoint';
-import { portal, shrine, intro } from '../ui/secrets';
-import { choices, deal, inDoor, grant, secretAt } from '../secrets';
+import { shrine, intro } from '../ui/secrets';
+import { choices, deal, grant, secretAt } from '../secrets';
 import { bindStats, statsOpen } from '../ui/stats';
 import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
@@ -41,7 +41,6 @@ export class TowerScene extends GameScene {
   }
 
   private room?: Phaser.GameObjects.Container;
-  private door?: Phaser.GameObjects.Container;
   private ambush = false;
   private delay = 0;
 
@@ -53,8 +52,14 @@ export class TowerScene extends GameScene {
       r.flags.push('room' + r.floor);
       label(this, 240, 106, 'Treasure · ' + grant(r), 11, '#ffda71').setDepth(41);
       saveProgress(r);
-    } else if (secretAt(r.runId, r.floor) >= 0 && !r.flags.includes('room' + r.floor)) this.door = portal(this);
+    }
     checkpoint(r, { cleared: true, shopped: true });
+  }
+
+  private advance() {
+    this.phase = 'ending';
+    this.player.run.floor++;
+    this.scene.restart({});
   }
 
   private enter() {
@@ -70,16 +75,11 @@ export class TowerScene extends GameScene {
         list,
         (i) => {
           if (i < 0) {
-            this.room?.destroy();
-            this.room = undefined;
-            this.player.x = 280;
-            this.controls.show(true);
+            this.advance();
             return;
           }
           const result = deal(r, k, i);
           if (!result) return show('Cannot afford this offering');
-          this.door?.destroy();
-          this.door = undefined;
           if (k === 2) {
             this.phase = 'ending';
             this.scene.restart({ ambush: true, shopped: true });
@@ -90,7 +90,7 @@ export class TowerScene extends GameScene {
           saveProgress(r);
           show(result, true);
         },
-        !done && !list.some(Boolean) ? 'No eligible upgrades' : note,
+        note, false, done,
       );
     };
     show(r.gold + ' gold  ·  ' + r.hp + '/' + r.maxHp + ' HP');
@@ -99,7 +99,7 @@ export class TowerScene extends GameScene {
   create({ reward, shopped, cleared, ambush, stock }: Resume = {}) {
     this.delay = 0;
     this.ambush = !!ambush;
-    this.door = this.room = undefined;
+    this.room = undefined;
     const run = getRun();
     this.combat = undefined;
     this.bossHud = undefined;
@@ -205,14 +205,10 @@ export class TowerScene extends GameScene {
       if (this.phase === 'cleared') {
         combat.time += COMBAT_STEP;
         combat.movePlayer(player, input, COMBAT_STEP);
-        if (this.door && inDoor(player)) {
-          this.enter();
-          return;
-        }
         if (touchesStairs(player)) {
-          this.phase = 'ending';
-          player.run.floor++;
-          this.scene.restart({});
+          const r = player.run;
+          if (!this.ambush && !r.flags.includes('room' + r.floor) && secretAt(r.runId,r.floor) >= 0) this.enter();
+          else this.advance();
           return;
         }
         continue;
