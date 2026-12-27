@@ -94,7 +94,7 @@ export async function preparePlayer(): Promise<boolean> {
         mode.textContent = creating ? 'Back to sign in' : 'Create an account';
         submit.textContent = creating ? 'Create account' : 'Sign in';
         password.autocomplete = creating ? 'new-password' : 'current-password';
-        status.textContent = creating ? 'Confirm your email, then wait for approval to play.' : 'Sign in to play.';
+        status.textContent = creating ? 'Use an approved email to create your account.' : 'Sign in to play.';
       };
       form.onsubmit = async event => {
         event.preventDefault();
@@ -107,11 +107,10 @@ export async function preparePlayer(): Promise<boolean> {
               options: { emailRedirectTo: location.origin + location.pathname },
             });
             if (signupError) {
-              status.textContent = signupError.code === 'weak_password'
-                ? 'Choose a stronger password.'
-                : signupError.code === 'signup_disabled'
-                  ? 'Account creation is currently closed.'
-                  : 'Could not create the account. Check your details and try again.';
+              if (signupError.message === 'This email is not approved to play.') status.textContent = signupError.message;
+              else if (signupError.code === 'weak_password') status.textContent = 'Choose a stronger password.';
+              else if (signupError.code === 'signup_disabled') status.textContent = 'Account creation is currently closed.';
+              else status.textContent = 'Could not create the account. Check your details and try again.'
             } else if (data.session) location.reload();
             else status.textContent = 'Check your email to confirm the account. Open the link in this browser.';
           } else {
