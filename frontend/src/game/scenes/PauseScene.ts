@@ -71,7 +71,7 @@ function sfxLabel(): string {
   return isSfxOn() ? 'SOUND FX  ON' : 'SOUND FX  OFF';
 }
 
-export function bindPause(scene: Phaser.Scene): void {
+export function bindPause(scene: Phaser.Scene) {
   const open = () => {
     if (scene.scene.isPaused() || scene.scene.isActive('PauseScene')) {
       return;
@@ -83,4 +83,5 @@ export function bindPause(scene: Phaser.Scene): void {
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     scene.input.keyboard?.off('keydown-ESC', open);
   });
+  return open;
 }

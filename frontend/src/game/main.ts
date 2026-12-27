@@ -16,6 +16,7 @@ export function startGame(parent: string): Phaser.Game {
     parent,
     backgroundColor: '#1a1a1a',
     pixelArt: true,
+    input: { activePointers: 3 },
     scene: [BootScene, MenuScene, BazaarScene, TowerScene, EndScene, PauseScene, CoopLobbyScene, CoopArenaScene, CoopResultScene],
     physics: {
       default: 'arcade',

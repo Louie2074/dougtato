@@ -17,3 +17,22 @@ body {
   width: 100%;
   height: 100%;
 }
+
+body {
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  body::after {
+    content: "Rotate for a larger game view";
+    position: fixed;
+    bottom: 10%;
+    pointer-events: none;
+    color: #ffcf62;
+    font: bold 14px monospace;
+  }
+}

@@ -1,3 +1,4 @@
+import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
 import { floorKind } from '../data/floors';
@@ -19,8 +20,9 @@ export class TowerScene extends Phaser.Scene {
   private hud!: HudPanel;
   private loadout!: ReturnType<typeof createLoadoutHud>;
   private bossHud?: ReturnType<typeof createBossHud>;
-  private keys!: Record<'W' | 'A' | 'S' | 'D' | 'Q' | 'E', Phaser.Input.Keyboard.Key>;
+  private controls!: ReturnType<typeof combatControls>;
   private stairs!: Phaser.GameObjects.Text;
+  private pause!: () => void;
   private shop?: Phaser.GameObjects.Container;
   private stock!: Stock;
   private elapsed = 0;
@@ -36,7 +38,7 @@ export class TowerScene extends Phaser.Scene {
     this.shop = undefined;
     this.phase = 'playing';
     this.elapsed = 0;
-    bindPause(this);
+    this.pause = bindPause(this);
     drawArena(this, run.floor, kind === 'boss' || kind === 'miniboss');
     this.hud = createHud(this);
     if (reward || kind === 'shop') {
@@ -52,7 +54,7 @@ export class TowerScene extends Phaser.Scene {
     this.view = createCombatView(this, () => run.floor);
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,Q,E') as typeof this.keys;
+    this.controls = combatControls(this, this.pause);
     if (this.combat.boss) this.bossHud = createBossHud(this, run.floor);
     playMusic(this, this.combat.boss ? 'music-boss' : 'music-combat');
     this.renderCombat();
@@ -70,27 +72,24 @@ export class TowerScene extends Phaser.Scene {
       const fight = !this.stock.reward && !!minibossAt(run.floor);
       if (!fight) run.floor++;
       this.scene.restart({ shopped: fight });
-    });
+    }, this.pause);
   }
 
   update(_time: number, delta: number) {
     const combat = this.combat;
     if (!combat || this.phase === 'ending') return;
     const player = this.player;
-    const pointer = this.input.activePointer;
-    const target = { x: pointer.x, y: pointer.y };
+    const { target, casting, x, y, fire } = this.controls.read(player);
     const aim = Math.atan2(target.y - player.y, target.x - player.x);
     if (this.phase === 'playing') {
-      if (Phaser.Input.Keyboard.JustDown(this.keys.Q)) combat.cast(player, 0, aim, target);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.E)) combat.cast(player, 1, aim, target);
+      if (casting[0]) combat.cast(player, 0, aim, target);
+      if (casting[1]) combat.cast(player, 1, aim, target);
     }
     this.elapsed += Math.min(delta, 100);
     while (this.elapsed >= COMBAT_STEP) {
       this.elapsed -= COMBAT_STEP;
       const input = {
-        x: Number(this.keys.D.isDown) - Number(this.keys.A.isDown),
-        y: Number(this.keys.S.isDown) - Number(this.keys.W.isDown),
-        aim, fire: pointer.isDown, at: combat.time,
+        x, y, aim, fire, at: combat.time,
       };
       player.input = input;
       if (this.phase === 'cleared') {

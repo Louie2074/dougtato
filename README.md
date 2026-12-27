@@ -7,6 +7,7 @@ Online co-op supports two to four players from the bazaar through the floor 60 b
 Both modes run the same fixed-step combat engine for movement, hits, abilities, enemy attacks, and bosses. Single player runs it locally. Fly runs it for co-op and sends authoritative snapshots and combat effects to every browser over Colyseus 0.17. Each browser immediately displays its own movement and aim, replays unacknowledged movement after server corrections, and interpolates teammates and enemies between snapshots. Fly resolves damage, abilities, purchases, and floor transitions.
 
 Move with WASD and shoot toward the mouse.
+On touchscreens, rotate to landscape for a larger view. Drag on the left to move and on the right to aim and fire. Tap Q or E to cast in your last aim direction. Tap II for the menu. Online matches keep running while the menu is open.
 
 ## Requirements
 
