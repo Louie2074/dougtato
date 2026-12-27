@@ -49,7 +49,7 @@ export class TowerScene extends Phaser.Scene {
 
     this.player = createFighter(run);
     this.combat = new Combat(run.floor, () => [this.player]);
-    this.view = createCombatView(this);
+    this.view = createCombatView(this, () => run.floor);
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,Q,E') as typeof this.keys;

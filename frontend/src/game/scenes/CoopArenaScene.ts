@@ -42,7 +42,7 @@ export class CoopArenaScene extends Phaser.Scene {
   }
 
   create() {
-    this.combatView = createCombatView(this);
+    this.combatView = createCombatView(this, () => this.state.floor);
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
