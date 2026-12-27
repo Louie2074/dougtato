@@ -121,3 +121,46 @@ test('four rapid-fire rifles keep separate projectile and trail budgets', () => 
   }
   assert.deepEqual(peaks, [64, 64, 64, 64]);
 });
+
+test('spiral stays centered and advances even with acceleration', () => {
+  const { fight, advance } = volley('spiral', 'accelerate');
+  const shot = fight.shots[0];
+  for (let i = 0; i < 43; i++) {
+    const x = shot.x;
+    advance(1);
+    assert.ok(shot.x > x);
+    assert.ok(Math.abs(shot.y - 135) <= 6.001);
+  }
+});
+
+test('spiral returns through the muzzle and reflects away from walls', () => {
+  const back = volley('spiral', 'return');
+  back.advance(58);
+  const returning = back.fight.shots[0];
+  assert.ok(Math.hypot(returning.x - 240, returning.y - 135) < 10);
+  const wall = volley('spiral', 'bounce');
+  wall.fight.shots[0].x = 477;
+  wall.advance(21);
+  const reflected = wall.fight.shots[0];
+  assert.ok(reflected.x < 425);
+  assert.ok(Math.abs(reflected.y - 135) < 7);
+});
+
+test('spiral fractal branches fan symmetrically around the aim axis', () => {
+  const { fight, advance } = volley('spiral', 'fractal');
+  advance(29);
+  assert.equal(fight.shots.length, 4);
+  assert.equal(new Set(fight.shots.map(s => s.angle)).size, 4);
+  assert.ok(Math.abs(fight.shots.reduce((sum, s) => sum + s.angle, 0)) < 1e-6);
+});
+
+test('spiral ricochets turn toward the next target without inheriting the wave angle', () => {
+  const { fight, advance } = volley('spiral', 'redirect');
+  const boss = fight.boss!;
+  const first = { ...boss, id: 100, x: 280, y: 135 };
+  const next = { ...boss, id: 101, x: 280, y: 215 };
+  fight.enemies.push(first, next);
+  advance(42);
+  assert.ok(first.hp < boss.hp);
+  assert.ok(next.hp < boss.hp);
+});
