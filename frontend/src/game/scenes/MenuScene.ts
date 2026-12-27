@@ -3,7 +3,7 @@ import { playtest } from '../ui/playtest';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
-import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
+import { bindButtonSounds, playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { resume,discard } from '../checkpoint';
 import { heroes, heroTexture, resetRun } from '../run';
@@ -47,6 +47,7 @@ export class MenuScene extends GameScene {
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
     const menu = document.createElement('main');
+    bindButtonSounds(this, menu);
     menu.id = 'main-menu';
     menu.innerHTML = `
       <button id="collection">Collection</button>
@@ -151,7 +152,7 @@ export class MenuScene extends GameScene {
     refresh();
     for (const mode of modes) get(mode).onclick = () => { setControlMode(mode); refresh(); };
     get('music').onclick = () => { setMusicOn(this, !isMusicOn()); refresh(); };
-    get('effects').onclick = () => { setSfxOn(!isSfxOn()); refresh(); };
+    get('effects').onclick = () => { setSfxOn(!isSfxOn()); playSfx(this, 'click'); refresh(); };
     const fullscreen = get('fullscreen');
     const updateScreen = () => {
       fullscreen.textContent = document.fullscreenElement ? 'Windowed' : 'Fullscreen';

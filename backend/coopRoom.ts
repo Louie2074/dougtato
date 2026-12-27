@@ -1,3 +1,4 @@
+import { shopCue } from '../frontend/src/game/audio/mix';
 import { choices, deal, grant, inDoor, secretAt } from '../frontend/src/game/secrets';
 import { Room, type Client } from 'colyseus';
 import { COMBAT_STEP, Combat, createFighter, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
@@ -136,6 +137,7 @@ export class CoopRoom extends Room {
       if (action.type === 'ready' && player.shop.reward) return;
       const stock = applyShopAction(player.run, player.shop, action);
       if (!stock) return;
+      client.send('shopCue', shopCue(action.type,stock.reward));
       player.shop = stock;
       player.shopRevision++;
       if (action.type === 'ready' || (stock.reward && action.type === 'buy')) player.ready = true;

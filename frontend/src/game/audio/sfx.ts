@@ -47,8 +47,8 @@ export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34): void {
   if (!sfxOn || !scene.cache.audio.exists(key)) {
     return;
   }
-  const now = scene.time.now;
-  if (now - (lastPlayed.get(key) ?? 0) < 35) {
+  const now = performance.now();
+  if (now - (lastPlayed.get(key) ?? -Infinity) < (key === 'hover' ? 95 : 35)) {
     return;
   }
   lastPlayed.set(key, now);
@@ -85,4 +85,18 @@ export function stopMusic(scene: Phaser.Scene): void {
     scene.sound.stopByKey(musicKey);
     musicKey = '';
   }
+}
+
+export function bindButtonSounds(scene: Phaser.Scene, root: HTMLElement): void {
+  root.addEventListener('pointerover', event => {
+    const button = (event.target as Element).closest('button');
+    if (!button || button.disabled || event.pointerType === 'touch' ||
+        button.contains(event.relatedTarget as Node | null)) return;
+    playSfx(scene, 'hover', 0.22);
+  });
+  root.addEventListener('click', event => {
+    const button = (event.target as Element).closest('button');
+    if (!button || button.disabled || button.id === 'effects') return;
+    playSfx(scene, button.classList.contains('primary') ? 'confirm' : 'click');
+  }, true);
 }

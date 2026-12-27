@@ -1,3 +1,4 @@
+import { effects } from './effects';
 const RATE = 22050;
 
 type Wave = 'square' | 'triangle' | 'noise';
@@ -120,6 +121,7 @@ function melody(notes: Array<number | 0>, beats = 0.5, wave: Wave = 'square', vo
 
 export function buildChipAudio(): Array<{ key: string; data: ArrayBuffer }> {
   const clips: Record<string, Float32Array> = {
+    ...effects(RATE),
     step: mix(tone(155, 0.065, 'triangle', 0.16, -85), tone(100, 0.035, 'noise', 0.04)),
     phase: tone(170, 0.24, 'square', 0.19, -95),
     clear: tone(460, 0.17, 'square', 0.14, 510),

@@ -10,7 +10,7 @@ import type { CoopRoom, CoopState } from '../coop';
 import { CoopMotion, interpolatePosition } from '../coopMotion';
 import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
-import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
+import { playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { stageMusic } from '../data/maps';
 import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
@@ -107,6 +107,7 @@ export class CoopArenaScene extends GameScene {
     const reconnect = () => { this.status.setText(''); this.room.send('snapshot'); };
     const close = () => this.finish('CONNECTION LOST');
     const snapshot = this.room.onMessage('snapshot', (state: CoopState) => this.renderState(state));
+    const cue = this.room.onMessage('shopCue', (key:string) => playSfx(this,key));
     const shop = this.room.onMessage('shop', (view: ShopView) => this.renderShop(view));
     this.room.onDrop(drop);
     this.room.onReconnect(reconnect);
@@ -115,6 +116,7 @@ export class CoopArenaScene extends GameScene {
       window.removeEventListener('blur', blur);
       progress();
       snapshot();
+      cue();
       shop();
       this.room.onDrop.remove(drop);
       this.room.onReconnect.remove(reconnect);
