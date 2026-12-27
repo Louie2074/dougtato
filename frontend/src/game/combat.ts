@@ -15,6 +15,8 @@ export const COMBAT_STEP = 1000 / 60;
 
 const TOP = 14, BOTTOM = 270 - TOP;
 const powers = Object.values(minibosses);
+const exposedCore = { text: 'CORE EXPOSED', multiplier: 4, shotBonus: 7 };
+const meltdown = { text: 'MELTDOWN', multiplier: 24, shotBonus: 28 };
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleTo = (a: Position, b: Position) => Math.atan2(b.y - a.y, b.x - a.x);
 const teleport = (p: Position, x: number, y: number, top: number) => {
@@ -136,6 +138,8 @@ export class Combat {
   private jobs: { at: number; run: () => void }[] = [];
   private id = 0;
   private graves: (Position & { kind: EnemyId })[] = [];
+  private lastEdge?: number;
+  private nextElite?: Enemy['elite'];
   private spawnAt = 200;
   private pending: number;
   private cleared = false;
@@ -147,6 +151,7 @@ export class Combat {
   private attackIndex = 0;
   private plagueIndex = 0;
   private overgrown = false;
+  private core?: typeof exposedCore;
   private seals = new Map<number, number>();
   private arrivals: (Position & { id: number; at: number })[] = [];
   private won = false;
@@ -238,6 +243,15 @@ export class Combat {
   step(ms: number): 'playing' | 'cleared' | 'won' | 'defeated' {
     if (this.cleared) return 'cleared';
     this.time += ms;
+    if (this.boss && this.floor >= 20) {
+      const exposed = this.time >= (this.mini ? 55000 : 90000);
+      const phase = !this.mini && this.time >= 120000 ? meltdown : exposedCore;
+      if (exposed && this.core !== phase) {
+        this.core = phase;
+        this.effect(this.boss, { kind: 'aura', text: phase.text, color: 0xffca4c, radius: 36 });
+        this.sounds.add('phase');
+      }
+    }
     if (this.time >= this.nextTerrain && (!this.boss || this.enemies.length)) {
       const targets = this.players().filter((p) => p.connected && p.run.hp > 0);
       this.patches = terrainFor(this.floor, this.terrainWave++, this.time, targets);
@@ -386,7 +400,8 @@ export class Combat {
 
   private safeEdge() {
     const players = this.players().filter((p) => p.run.hp > 0);
-    const start = Math.floor(Math.random() * 4);
+    // Across the arena from the previous warning, with the usual safety checks.
+    const start = this.plan.flank && this.lastEdge !== undefined ? this.lastEdge ^ 1 : Math.floor(Math.random() * 4);
     // Rotate around the perimeter in case multiple players camp the same edge.
     for (let i = 0; i < 4; i++) {
       const x = 12 + Math.random() * 456;
@@ -397,7 +412,10 @@ export class Combat {
         { x: 12, y },
         { x: 468, y },
       ][(start + i) % 4];
-      if (players.every((p) => distance(p, pos) >= 72)) return pos;
+      if (players.every((p) => distance(p, pos) >= 72)) {
+        this.lastEdge = this.lastEdge === undefined ? (start + i) % 4 : undefined;
+        return pos;
+      }
     }
     const gaps = Array.from({ length: 5 }, (_, i) => ({ x: 40 + 100 * i, y: this.top + 13 }));
     return gaps.find((pos) => players.every((p) => distance(p, pos) >= 45)) ?? gaps[0];
@@ -405,12 +423,18 @@ export class Combat {
 
   private spawn(id: EnemyId, position: Position, wave = false, pod = false) {
     const def = ENEMIES[id];
-    const elite =
-      wave && this.floor >= 3 && Math.random() < 0.035 + this.floor * 0.0015
-        ? Math.random() < 0.5
-          ? 'volley'
-          : 'rush'
-        : undefined;
+    let elite: Enemy['elite'];
+    if (wave && this.floor >= 3) {
+      const chance = 0.035 + this.floor * 0.0015 + Math.max(0, this.plan.pressure - 0.8) * 0.6;
+      if (this.nextElite) {
+        elite = this.nextElite;
+        this.nextElite = undefined;
+      } else if (Math.random() < chance) {
+        elite = Math.random() < 0.5 ? 'volley' : 'rush';
+        // Use the next scheduled arrival, preserving the warning and gold budget.
+        if (this.plan.pressure > 0.4) this.nextElite = elite === 'rush' ? 'volley' : 'rush';
+      }
+    }
     if (elite) for (const { run } of this.players()) run.encounters[elite] = (run.encounters[elite] ?? 0) + 1;
     if (!pod) this.encounter(id);
     this.enemies.push({
@@ -914,11 +938,13 @@ export class Combat {
           enemy.tell = undefined;
         }
         if (enemy.tell === 'buried' || enemy.tell === 'laser') return;
+        const elitePeriod = 2800 - 600 * this.plan.pressure;
         if (enemy.elite && this.time >= enemy.eliteNext) {
-          enemy.eliteNext = this.time + 2800;
+          enemy.eliteNext = this.time + elitePeriod;
           if (enemy.elite === 'volley') for (let i = 0; i < 6; i++) this.enemyShot(enemy, (i * Math.PI) / 3, 70);
         }
-        let speed = enemy.def.speed * (enemy.elite === 'rush' && enemy.eliteNext - this.time > 2050 ? 2.4 : 1);
+        const rushing = enemy.elite === 'rush' && enemy.eliteNext - this.time > elitePeriod - 750;
+        let speed = enemy.def.speed * (1 + 0.55 * this.plan.pressure) * (rushing ? 2.4 : 1);
         if (this.time >= enemy.next) {
           const aim = angleTo(enemy, target);
           switch (id) {
@@ -1134,15 +1160,16 @@ export class Combat {
   private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet') {
     if (key === 'stinger' || key === 'spore') this.sounds.add(key);
     else if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
+    const bonus = enemy === this.boss ? this.core?.shotBonus ?? 0 : enemy.elite ? Math.floor(6 * this.plan.pressure) : 0;
     this.shots.push({
       id: ++this.id,
       x: enemy.x,
       y: enemy.y,
       key,
       angle,
-      speed,
+      speed: enemy.def.id === 'boss' ? speed : speed * (1 + 0.4 * this.plan.pressure),
       source: this.species(enemy.def.id),
-      damage: 8 + Math.floor(this.floor / 10),
+      damage: 8 + Math.floor(this.floor / 10) + bonus,
       pierce: 1,
       expires: Infinity,
     });
@@ -1442,7 +1469,8 @@ export class Combat {
     const max = this.maxHealth(enemy);
     const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
     const effective = amount * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
-    const damage = round ? Math.round(effective) : effective;
+    const exposure = enemy === this.boss ? this.core?.multiplier ?? 1 : 1;
+    const damage = round ? Math.round(effective * exposure) : effective * exposure;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
     if (enemy === this.boss && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
@@ -1451,7 +1479,7 @@ export class Combat {
     }
     run.maxHit = Math.max(run.maxHit, dealt);
     const drain = lifestealPercent(run) / 100;
-    if (run.hp > 0 && drain) healPlayer(dealt * drain, run);
+    if (run.hp > 0 && drain) healPlayer(dealt * drain / exposure, run);
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) {

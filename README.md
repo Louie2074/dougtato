@@ -105,7 +105,7 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 
 Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat. Clearing a boss floor restores everyone to full HP, including downed teammates. The five mini-bosses each grant a free reward afterward. Select a card, then confirm your choice. You can change your selection before confirming.
 
-Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
+Shop cards cost 10% more in district two, 20% more in district three, then 38%, 56% and 74% above base price in the final three districts. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
 - **Reroll** costs 20 gold plus 3 per district after the first and 8 per previous reroll at this shop.
@@ -135,9 +135,9 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 ## Elites and boss rewards
 
-Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Regular floors last 30 seconds in the first district, plus two seconds per subsequent district and two extra seconds on dungeon floors. The 54 waves take 32 minutes and 18 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional treasure ambushes last 12 seconds.
+Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 waves take 29 minutes and 27 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional treasure ambushes last 12 seconds.
 
-Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales to 1×, 2.15×, 3.6× and 5× for one through four players. All party sizes share the same wave times and per-player gold budget.
+Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales to 1×, 2.15×, 3.6× and 5× for one through four players. Starting on floor 11, regular enemies move and shoot faster as you climb. Co-op arrivals favor opposite edges in pairs. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget. Starting with floor 20, mini-bosses expose their core after 55 seconds. They take four times as much damage and their projectiles deal 7 more damage. The extra damage you deal does not grant extra lifesteal.
 
 A regular floor pays up to 22–48 base gold per player. Around 30% is reserved for surviving. Defeating scheduled enemies earns the rest. Summons and enemies left alive pay no kill gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 
@@ -159,7 +159,7 @@ On floors 6–10 of each region, stage hazards are active through the boss fight
 | 40 | The Plagueheart | Slip through spore gaps, sidestep roots, dodge the breath sweep, destroy pods and lead contagion trails away from teammates. Overgrowth begins at 30% HP. |
 | 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
 
-Floor 60 pits you against **The Convergence**. Its 20,850 solo HP combines the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, rotating volleys, spores, root eruptions and teleporting gravity wells. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls.
+Floor 60 pits you against **The Convergence**. Its 41,700 solo HP doubles the sum of the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, rotating volleys, spores, root eruptions and teleporting gravity wells. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls. After 90 seconds, CORE EXPOSED makes the boss take quadruple damage and raises its projectile damage from 14 to 21. At two minutes, MELTDOWN raises the multiplier to 24× and projectile damage to 42. Lifesteal uses the damage before this bonus.
 
 ## Playtest
 
