@@ -13,6 +13,8 @@ function volley(...mods: ModifierId[]) {
   player.nextFire = 0;
   player.input = { x: 0, y: 0, aim: 0, fire: true, at: 0 };
   const fight = new Combat(10, () => [player]);
+  // Weapon spacing fixtures use stationary, small targets.
+  fight.boss!.def.scale = 1.8;
   fight.boss!.frozen = Infinity;
   fight.step(COMBAT_STEP);
   player.input.fire = false;
@@ -251,7 +253,7 @@ test('co-op flame snapshots and damage follow each shooter independently', () =>
   const party = [createFighter(createRun()), createFighter(createRun())];
   const fight = new Combat(10, () => party);
   const boss = fight.boss!;
-  Object.assign(boss, { x: 305, y: 135, frozen: Infinity });
+  Object.assign(boss, { x: 330, y: 135, frozen: Infinity });
   for (const [i,p] of party.entries()) {
     p.run.modifiers = ['flamethrower'];
     p.input = { x:0, y:0, aim:i*Math.PI, fire:true, at:0 };

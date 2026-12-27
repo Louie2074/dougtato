@@ -303,10 +303,19 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         }
         return;
       }
-      const flame = entity.key === 'trail';
-      const length = flame ? entity.scale : 122;
-      view.clear().lineStyle(flame ? 12 : 4, flame ? 0xff7842 : 0xff5349, 0.65)
-        .lineBetween(0, 0, Math.cos(angle) * length, Math.sin(angle) * length);
+      const length = entity.scale;
+      view.clear().setRotation(angle);
+      if (entity.key === 'trail') {
+        view.lineStyle(12, 0xff7842, 0.65).lineBetween(0, 0, length, 0);
+      } else {
+        const r = entity.radius!;
+        view.fillStyle(0xff3828, 0.18).fillRect(0, -r, length, r * 2)
+          .fillCircle(length, 0, 68).lineStyle(2, 0xff7152, 0.85)
+          .lineBetween(0, -r, length, -r).lineBetween(0, r, length, r)
+          .strokeCircle(length, 0, 68);
+        for (let x = 28; x < length; x += 32)
+          view.lineStyle(3, 0xffcf62, 0.9).lineBetween(x - 7, -7, x, 0).lineBetween(x, 0, x - 7, 7);
+      }
     } else if (view instanceof Phaser.GameObjects.Image) {
       if (id[0] === 'p' && view.texture.key !== entity.key) view.setTexture(entity.key);
       view.setFlipY(entity.key === 'gun' && Math.cos(entity.angle ?? 0) < 0);

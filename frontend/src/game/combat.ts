@@ -154,7 +154,8 @@ export class Combat {
   private readonly plan;
   private waveKills = 0;
   private goldPaid = 0;
-  private charge?: { angle: number; start: number };
+  private charge?: { angle: number; start: number; from: Position; to: Position };
+  private hiveAt = 2400;
   private stingerAt = 900;
   private attackIndex = 0;
   private plagueIndex = 0;
@@ -206,14 +207,14 @@ export class Combat {
         id: ++this.id,
         key: mini?.key ?? finalBoss.key,
         x: 240,
-        y: mini ? 65 : 74,
+        y: mini ? 48 : 36,
         hp,
         def: {
           id: 'boss',
           hp,
-          speed: floor === 10 ? 30 : mini ? 24 : 22,
+          speed: floor === 10 ? 48 : mini ? 34 : 30,
           damage: mini ? 10 + floor / 5 : 18,
-          scale: mini ? 1.8 : 1.6,
+          scale: mini ? 5.4 : 4.8,
         },
         next: 1100,
         shot: 0,
@@ -279,7 +280,10 @@ export class Combat {
     }
     while (this.arrivals.length && this.arrivals[0].at <= this.time) {
       const { x, y } = this.arrivals.shift()!;
-      if (this.players().some((p) => p.run.hp > 0 && distance(p, { x, y }) < 38)) {
+      const occupied = this.players().some((p) => p.run.hp > 0 && distance(p, { x, y }) < 38);
+      if (this.boss) {
+        if (!occupied) this.spawn('swarmling', { x, y });
+      } else if (occupied) {
         this.arrivals.push({ ...this.safeEdge(), id: ++this.id, at: this.time + 420 });
       } else this.spawn(pickEnemy(this.floor).id, { x, y }, true);
     }
@@ -337,7 +341,7 @@ export class Combat {
             0,
             Math.min(1, ((enemy.x - trail.x) * dx + (enemy.y - trail.y) * dy) / (dx * dx + dy * dy || 1)),
           );
-          if (distance(enemy, { x: trail.x + dx * along, y: trail.y + dy * along }) <= 10)
+          if (distance(enemy, { x: trail.x + dx * along, y: trail.y + dy * along }) <= 10 + (enemy === this.boss ? this.enemyRadius(enemy) : 0))
             this.damage(enemy, trail.damage, trail.player);
         }
       }
@@ -1018,6 +1022,11 @@ export class Combat {
         else move(enemy, angleTo(enemy, target), speed * seconds, this.top);
       }
     }
+    if (enemy === this.boss) {
+      const pad = this.mini ? 54 : 77;
+      enemy.x = Math.max(LEFT + pad, Math.min(RIGHT - pad, enemy.x));
+      enemy.y = Math.max(this.top + pad, Math.min(BOTTOM - pad, enemy.y));
+    }
     // Forced movement and freeze skip the AI above, but warnings still protect the player.
     if (enemy.tell === 'buried' || enemy.tell === 'veil' || enemy.tell === 'laser') return;
     for (const player of alive)
@@ -1102,6 +1111,20 @@ export class Combat {
     }
   }
 
+  // Use the same warning markers as wave arrivals, without awarding wave gold.
+  private swarm(boss: Enemy, walls: boolean) {
+    const extra = this.players().filter(p => p.connected).length - 1;
+    const count = (walls ? (extra ? 4 : 3) : 5) + extra;
+    const offset = Math.random() * 2 * Math.PI;
+    for (let i = 0; i < count && this.enemies.length + this.arrivals.length < 15 + 3 * extra; i++) {
+      const a = offset + i * 2 * Math.PI / count;
+      const x = walls ? (i % 2 ? RIGHT - 18 : LEFT + 18) : boss.x + Math.cos(a) * 68;
+      const y = walls ? this.top + (BOTTOM - this.top) * (i + 0.5) / count : boss.y + Math.sin(a) * 68;
+      if (x < LEFT + 12 || x > RIGHT - 12 || y < this.top + 13 || y > BOTTOM - 13) continue;
+      this.arrivals.push({ id: ++this.id, x, y, at: this.time + 420 });
+    }
+  }
+
   private stepBoss(boss: Enemy, target: Fighter, seconds: number) {
     if (this.mini?.key === 'plague' && !this.overgrown && boss.hp <= boss.def.hp * 0.3) {
       this.overgrown = true;
@@ -1109,21 +1132,28 @@ export class Combat {
     }
     if (this.zones.some((z) => (z.kind === 'breath' || z.kind === 'bloom') && this.time < z.ends)) return;
     const angle = angleTo(boss, target);
+    if (this.mini?.key === 'hive' && this.time >= this.hiveAt) {
+      this.swarm(boss, true);
+      this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3000 : 4200);
+    }
     if ((!this.mini || this.mini.key === 'hive') && this.time >= this.stingerAt) {
       if (!this.mini) this.seals.set(1, this.time + 640);
       const spread = this.mini ? 3 : 2;
-      for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.28, 108, 'stinger');
-      this.stingerAt = this.time + (this.mini ? 1500 : 2200);
+      for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.27, 140, 'stinger');
+      this.stingerAt = this.time + (this.mini ? 1250 : 2000);
     }
     if (this.charge) {
-      const elapsed = this.time - this.charge.start;
-      if (elapsed >= 0 && elapsed < 520) move(boss, this.charge.angle, 235 * seconds, this.top);
-      if (elapsed >= 520) {
-        if (this.mini?.key === 'butcher' && boss.hp <= boss.def.hp / 2) {
-          for (let i = 0; i < 6; i++) this.enemyShot(boss, this.charge.angle + (i * Math.PI) / 3, 85);
-        }
+      const { start, from, to, angle: heading } = this.charge;
+      const t = Math.min(1, (this.time - start) / 620);
+      if (t < 0) return;
+      boss.x = from.x + (to.x - from.x) * t;
+      boss.y = from.y + (to.y - from.y) * t;
+      if (t === 1) {
+        const count = boss.hp <= boss.def.hp / 2 ? 8 : 4;
+        for (let i = 0; i < count; i++) this.enemyShot(boss, heading + i * 2 * Math.PI / count, 108);
         this.charge = undefined;
-        for (const p of this.players()) if (distance(p, boss) <= 36) this.hurt(p, 15);
+        this.effect(boss, { kind: 'blast', radius: 68, color: 0xff5349 });
+        for (const p of this.players()) if (distance(p, boss) <= 68) this.hurt(p, 15);
       }
       return;
     }
@@ -1135,12 +1165,18 @@ export class Combat {
     if (this.overgrown) boss.next -= 550;
     this.sounds.add('attack-' + attack.key);
     switch (attack.key) {
-      case 'butcher':
-        this.charge = { angle, start: this.time + 650 };
+      case 'butcher': {
+        const pad = this.mini ? 54 : 77;
+        const from = { x: boss.x, y: boss.y };
+        const to = {
+          x: Math.max(LEFT + pad, Math.min(RIGHT - pad, boss.x + Math.cos(angle) * 300)),
+          y: Math.max(this.top + pad, Math.min(BOTTOM - pad, boss.y + Math.sin(angle) * 300)),
+        };
+        this.charge = { angle: angleTo(from, to), start: this.time + 850, from, to };
         break;
+      }
       case 'hive':
-        for (let i = -1; i <= 1 && this.enemies.length < 10; i++)
-          this.spawn('swarmling', { x: boss.x + i * 20, y: boss.y + 18 });
+        this.swarm(boss, false);
         break;
       case 'warden': {
         const volley = () => {
@@ -1450,7 +1486,7 @@ export class Combat {
 
   private splash(point: Position, radius: number, damage: number, owner: Fighter) {
     for (const enemy of [...this.enemies])
-      if (enemy !== point && distance(point, enemy) <= radius) this.damage(enemy, damage, owner);
+      if (enemy !== point && distance(point, enemy) <= radius + (enemy === this.boss ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner);
   }
 
   private pay(reward: number, boss = false) {
@@ -1535,6 +1571,7 @@ export class Combat {
     if (enemy === this.boss) {
       this.zones = [];
       this.jobs = [];
+      this.arrivals = [];
       this.seals.clear();
       this.charge = undefined;
       for (const summon of this.enemies) if (summon !== enemy) summon.hp = 0;
@@ -1662,7 +1699,7 @@ export class Combat {
         angle: angleTo(t, t.to),
       })),
       ...(this.charge && this.boss && this.charge.start > this.time
-        ? [{ id: 0, x: this.boss.x, y: this.boss.y, key: 'charge', scale: 1, angle: this.charge.angle }]
+        ? [{ id: 0, x: this.boss.x, y: this.boss.y, key: 'charge', scale: distance(this.charge.from, this.charge.to), angle: this.charge.angle, radius: this.enemyRadius(this.boss) }]
         : []),
     ];
   }
