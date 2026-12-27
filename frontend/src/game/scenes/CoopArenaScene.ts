@@ -212,7 +212,7 @@ export class CoopArenaScene extends GameScene {
     }
     this.leavePanel = this.add.container(0, 0, [
       this.add.rectangle(240, 135, 480, 270, 0x090718, 0.85).setScrollFactor(0).setInteractive(),
-      label(this, 240, 60, this.state.host === this.room.sessionId ? 'LEAVING ENDS THE TEAM RUN' : 'LEAVE THE RUN?', 11, gold),
+      label(this, 240, 60, 'LEAVE THE RUN?', 11, gold),
       button(this, 240, 169, 150, 'KEEP PLAYING', () => this.toggleLeave(), true),
       button(this, 240, 202, 150, 'LEAVE RUN', () => {
         if (this.latest) track(this.latest, Object.keys(this.state.players).length, 'abandoned');
