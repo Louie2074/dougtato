@@ -1,24 +1,15 @@
-export type MapTheme = {
-  id: string;
-  name: string;
-  tile: string;
-  prop: string;
-  tint: number;
-};
+import { finalBoss, minibosses } from './minibosses';
 
-export const MAPS: MapTheme[] = [
-  { id: 'forest', name: 'Forest', tile: 'tile-forest', prop: 'prop-tree', tint: 0xffffff },
-  { id: 'castle', name: 'Castle', tile: 'tile-castle', prop: 'prop-banner', tint: 0xffffff },
-  { id: 'grave', name: 'Graveyard', tile: 'tile-grave', prop: 'prop-tomb', tint: 0xffffff },
-  { id: 'dungeon', name: 'Dungeon', tile: 'tile-dungeon', prop: 'prop-rock', tint: 0xffffff },
-  { id: 'swamp', name: 'Swamp', tile: 'tile-swamp', prop: 'prop-tree', tint: 0xdde8cc },
-  { id: 'ruins', name: 'Ruins', tile: 'tile-ruins', prop: 'prop-rock', tint: 0xffffff },
-  { id: 'snow', name: 'Snowfield', tile: 'tile-snow', prop: 'prop-rock', tint: 0xffffff },
-  { id: 'desert', name: 'Desert', tile: 'tile-desert', prop: 'prop-rock', tint: 0xffffff },
-  { id: 'cave', name: 'Cave', tile: 'tile-cave', prop: 'prop-rock', tint: 0xffffff },
-  { id: 'garden', name: 'Garden', tile: 'tile-garden', prop: 'prop-tree', tint: 0xffffff },
+const districts = [
+  { name: 'Iron Foundry', boss: minibosses[10], base: '#391d27', tile: '#522934', edge: '#77303a' },
+  { name: 'Amber Hive', boss: minibosses[20], base: '#3d251b', tile: '#59371c', edge: '#89521d' },
+  { name: 'Frost Citadel', boss: minibosses[30], base: '#132338', tile: '#1c3550', edge: '#2c5476' },
+  { name: 'Blight Marsh', boss: minibosses[40], base: '#122922', tile: '#203e2d', edge: '#36603a' },
+  { name: 'Void Rift', boss: minibosses[50], base: '#211632', tile: '#31204b', edge: '#523074' },
+  { name: 'Prism Sanctum', boss: finalBoss, base: '#121529', tile: '#242640', edge: '#444162' },
 ];
 
-export function randomMap(): MapTheme {
-  return MAPS[Math.floor(Math.random() * MAPS.length)];
+export function mapForFloor(floor: number) {
+  const index = Math.floor((Math.max(1, floor) - 1) / 10);
+  return { ...districts[index], stage: Math.max(1, floor) - index * 10 };
 }

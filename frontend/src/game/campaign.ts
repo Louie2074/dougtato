@@ -1,6 +1,5 @@
 import type { RunState } from './run';
 import type { Stock } from './data/stock';
-import type { MapTheme } from './data/maps';
 
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
@@ -32,7 +31,6 @@ export type CampaignState = {
   host: string;
   floor: number;
   revision: number;
-  theme?: MapTheme;
   players: Record<string, PlayerView>;
   entities: EntityView[];
   boss?: { name: string; hp: number; maxHp: number; color: string };

@@ -139,13 +139,13 @@ export class CoopArenaScene extends Phaser.Scene {
     this.stairs.setVisible(false);
     this.bossHud?.destroy();
     this.bossHud = undefined;
-    const { theme, phase, boss } = this.state;
+    const { floor, phase, boss } = this.state;
     if (phase === 'shop') {
       playMusic(this, 'music-shop');
       return;
     }
-    if (!theme) return;
-    this.mapTitle = drawArena(this, theme, !!boss, this.board);
+    if (!floor) return;
+    this.mapTitle = drawArena(this, floor, !!boss, this.board);
     playMusic(this, boss ? 'music-boss' : 'music-combat');
   }
 
