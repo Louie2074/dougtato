@@ -35,8 +35,7 @@ export class CoopMotion {
     this.position = corrected;
   }
 
-  advance(player: PlayerView, input: MoveInput, delta: number,
-    onStep?: (command: MoveCommand, pose: Position) => void) {
+  advance(player: PlayerView, input: MoveInput, delta: number) {
     const movement = player.movement;
     if (!movement || player.down) return;
     this.position ??= { x: player.x, y: player.y };
@@ -50,7 +49,6 @@ export class CoopMotion {
       this.batch.push(command);
       this.pending.push(command);
       if (!movement.dashing) movePosition(this.position, command, movement.speed, COMBAT_STEP, movement.ground, this.drift, movement.top);
-      if (onStep) onStep(command, this.pose(player));
     }
     // shortcut: cap replay at 500 ms, revisit if sustained connections need a larger window.
     if (this.pending.length > 30) {
