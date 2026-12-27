@@ -40,7 +40,7 @@ Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
 ## Deployment
 
-Vercel serves the browser build at [dougtato.vercel.app](https://dougtato.vercel.app/). Co-op connects to [fly-io-setup.fly.dev](https://fly-io-setup.fly.dev/) by default. Fly also serves the browser build from the same release as its server.
+[Play Dougtato on Fly](https://fly-io-setup.fly.dev/). Fly serves the browser build and the co-op WebSocket server from the same release. Single player runs in your browser after the game loads. Fly runs the shared campaign when you choose Online Co-op. Vercel Git deployments are disabled.
 
 The [Fly release workflow](.github/workflows/fly.yml) runs tests and builds on PRs and pushes to `main`. After those checks pass on `main`, GitHub Actions deploys the Fly app using the repository's app-scoped `FLY_API_TOKEN` secret. Check the workflow's deploy job and [Fly health endpoint](https://fly-io-setup.fly.dev/healthz) after a merge. Publishing a Fly release can end active rooms because they live in memory.
 

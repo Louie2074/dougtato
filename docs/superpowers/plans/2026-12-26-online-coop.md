@@ -6,7 +6,7 @@
 
 **Architecture.** Extract shared rules from the existing game into TypeScript that runs in both the browser and Node. Single player runs those rules locally and keeps its current flow. For co-op, Fly runs one authoritative campaign per Colyseus room. Phaser sends player actions and renders the server's state using the existing game assets and UI. The lobby host starts and can end the run, while Fly resolves all gameplay.
 
-**Stack.** TypeScript, Phaser 4, Vite, the existing Colyseus SDK and Node server, Vercel for the frontend, and the existing Fly app for the co-op server. Keep the current room codes and deployment layout.
+**Stack.** TypeScript, Phaser 4, Vite, the existing Colyseus SDK and Node server, and the existing Fly app for the browser build and co-op server. Keep the current room codes.
 
 **Implementation status.** Solo and co-op use `frontend/src/game/combat.ts` for combat and `frontend/src/game/ui/combatView.ts` for presentation. The solo tower runs locally, while `backend/coopRoom.ts` steps the same engine on Fly and sends the authoritative state and effects to browsers. Both modes use the same HUD and shop rules. The shared collision model replaces solo's former Arcade Physics callbacks. The automated campaign test uses boosted gear to accelerate the online run through all floors, and combat tests cover projectile collision, effects, and Phoenix Feather revival.
 
@@ -52,5 +52,5 @@
 ## 4. Verify the full run and deploy
 
 - [ ] Pass the production frontend build and backend type check. Verify offline solo from character selection through bazaar and combat. Use scripted shared-rule checks for all 60 floor transitions and at least one complete two-player playthrough from bazaar to final boss on a staging build. Check four-player joins, fifth-seat rejection, and a late-floor performance sample.
-- [ ] Keep the existing Vercel output path and use Fly for matchmaking and WebSockets. Build the same version of the protocol for both. Validate the Fly health check, the production browser lobby flow, and the solo path. Record the playthrough and disconnect checks in the implementation PR.
+- [ ] Ship the browser build and the co-op server in the same Fly release so both use the same version of the protocol. Validate the Fly health check, the production browser lobby flow, and the solo path. Record the playthrough and disconnect checks in the implementation PR.
 - [ ] Deploy the full mode once the checks pass. The current Fly setup stores active rooms in memory, so a Machine restart or deployment ends active games. Keep that limit visible in the rollout notes.
