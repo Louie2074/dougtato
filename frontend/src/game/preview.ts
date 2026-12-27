@@ -82,10 +82,9 @@ export function abilityPreview(id: Ability, run: RunState) {
 
 export function modPreview(id: ModifierId, run: RunState) {
   const next = { ...run, modifiers: [...run.modifiers, id] };
-  const rail = run.modifiers.includes('rail');
-  if (rail && ['accelerate', 'return', 'bounce', 'spiral', 'pierce'].includes(id)) return 'Rail overrides this';
   if (bullets(next) > bullets(run)) return 'Volley ' + bullets(run) + ' > ' + bullets(next);
-  if (id === 'rail') return 'Pierce all targets';
+  if (id === 'rail') return 'Piercing beam x1.5';
+  if (id === 'grenade') return 'Blast ' + blastRadius(run) * 1.5 + 'px';
   if (id === 'explode') return 'Blast ' + blastRadius(run) + 'px';
   if (targets(next) > targets(run)) return 'Targets ' + targets(run) + ' > ' + targets(next);
   return run.modifiers.length === modLimit(run) ? 'Replace a mod' : 'Slot ' + next.modifiers.length + ' / ' + modLimit(run);

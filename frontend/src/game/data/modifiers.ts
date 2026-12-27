@@ -12,6 +12,7 @@ export type ModifierId =
   | 'scorch'
   | 'flamethrower'
   | 'grow'
+  | 'grenade'
   | 'rail'
   | 'replicate'
   | 'storm'
@@ -69,7 +70,8 @@ export const MODIFIERS: Modifier[] = [
   { id: 'scorch', name: 'Fire Trail', tier: 3, cost: 106, desc: 'Leave a burning trail' },
   { id: 'grow', name: 'Gravity Cannon', tier: 3, cost: 86, desc: 'Shots expand as they fly' },
   { id: 'flamethrower', name: 'Flamethrower', tier: 3, cost: 112, desc: 'Fire a short cone with rifle' },
-  { id: 'rail', name: 'Railgun', tier: 4, cost: 170, desc: 'Instant beams pierce all foes' },
+  { id: 'grenade', name: 'Grenade Launcher', tier: 3, cost: 115, desc: 'Lob a bomb every 5 volleys' },
+  { id: 'rail', name: 'Railgun', tier: 4, cost: 170, desc: 'Extra beam every 3 volleys' },
   { id: 'replicate', name: 'Replicator', tier: 4, cost: 148, desc: 'Copy shots after 0.4s' },
   { id: 'storm', name: 'Storm Core', tier: 4, cost: 142, desc: 'Arc between nearby rounds' },
   { id: 'singularity', name: 'Singularity', tier: 4, cost: 138, desc: 'Dying rounds form gravity wells' },
@@ -93,3 +95,4 @@ export function shopWeights(floor: number): Record<Tier, number> {
 // Shared by authoritative hit checks and the local pixel plume.
 export const FLAME_RANGE = 76;
 export const FLAME_SPREAD = 0.36;
+export const GRENADE_MS = 300;

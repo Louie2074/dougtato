@@ -1,4 +1,4 @@
-import { FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
+import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
 import { blastRadius, dodge, hitbox, lifetime } from './stats';
@@ -527,8 +527,15 @@ export class Combat {
     // Preserve sub-frame time during held fire, but never bank shots while idle.
     const late = this.time - player.nextFire;
     player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
-    const layer = accent(run.modifiers, player.volley ?? 0);
-    player.volley = (player.volley ?? 0) + 1;
+    const volley = player.volley ?? 0;
+    player.volley = volley + 1;
+    const layer = accent(run.modifiers, volley);
+    const beam = volley % 3 === 0 && hasMod('rail', run);
+    const bomb = volley % 5 === 0 && hasMod('grenade', run);
+    if (beam || bomb) {
+      const damage = stats.damage * (run.items.magazine ? 0.5 : 1) * 0.85 ** stacks('overclock', run);
+      this.attachments(player, input.aim, damage, beam, bomb);
+    }
     if (layer) this.sounds.add(layer);
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
@@ -560,6 +567,43 @@ export class Combat {
     if (stats.rear) shoot(input.aim + Math.PI);
     if (stats.split) shoot(input.aim + 0.22);
     if (stats.burst) this.later(120, () => shoot(input.aim));
+  }
+
+  // One auxiliary shot per attachment, independent of splits, bursts and fragments.
+  private attachments(player: Fighter, aim: number, damage: number, beam: boolean, bomb: boolean) {
+    const dx = Math.cos(aim), dy = Math.sin(aim);
+    const wall = Math.min(
+      (dx > 0 ? 480 - player.x : player.x) / Math.abs(dx || 1e-9),
+      (dy > 0 ? BOTTOM - player.y : player.y - this.top) / Math.abs(dy || 1e-9),
+    );
+    const point = (length: number) => ({ x: player.x + dx * length, y: player.y + dy * length });
+    let range = Math.min(wall, 160);
+    if (beam) {
+      this.sounds.add('mod-rail');
+      this.effect(player, { kind: 'rail', to: point(wall), color: 0x73ffff });
+    }
+    for (const enemy of [...this.enemies]) {
+      if (enemy.hp <= 0 || enemy.tell === 'buried') continue;
+      const x = enemy.x - player.x, y = enemy.y - player.y;
+      const along = x * dx + y * dy;
+      if (along < 0 || Math.abs(x * dy - y * dx) > this.enemyRadius(enemy) + 2) continue;
+      range = Math.min(range, along);
+      if (beam) {
+        enemy.awake = true;
+        this.damage(enemy, damage * 1.5, player);
+      }
+    }
+    if (bomb) {
+      const to = point(range);
+      const radius = blastRadius(player.run) * 1.5;
+      this.sounds.add('mod-grenade');
+      this.effect(player, { kind: 'grenade', to });
+      this.later(GRENADE_MS, () => {
+        this.sounds.add('detonate');
+        this.effect(to, { kind: 'blast', radius });
+        this.splash(to, radius, damage * 2, player);
+      });
+    }
   }
 
   movePlayer(player: Fighter, input: Input, ms: number) {
@@ -962,7 +1006,6 @@ export class Combat {
     const player = shot.player;
     const stats = player && this.roundStats.get(player)!;
     const mods = player?.run.modifiers;
-    const rail = !shot.fragment && mods?.includes('rail');
     if (player && mods && !shot.fragment) {
       const age = (shot.age = (shot.age ?? 0) + ms);
       if (mods.includes('orbit') && age < 360) {
@@ -986,14 +1029,14 @@ export class Combat {
         shot.angle = angleTo(shot, player);
         shot.spiralPhase = 0;
       }
-      if (mods.includes('replicate') && !shot.copied && (rail || flight >= 400)) {
+      if (mods.includes('replicate') && !shot.copied && flight >= 400) {
         shot.copied = true;
         this.fork(shot, 0.14, 0.75, {});
       }
       while (
         mods.includes('fractal') &&
         (shot.generation ?? 0) < 2 &&
-        (rail || flight >= ((shot.generation ?? 0) + 1) * 220)
+        flight >= ((shot.generation ?? 0) + 1) * 220
       ) {
         shot.generation = (shot.generation ?? 0) + 1;
         const spread = shot.generation === 1 ? 0.16 : 0.08;
@@ -1005,23 +1048,18 @@ export class Combat {
     const from = { x: shot.x, y: shot.y };
     const dx = Math.cos(shot.angle),
       dy = Math.sin(shot.angle);
-    const travel = rail
-      ? Math.min(
-          (dx > 0 ? 480 - shot.x : shot.x) / Math.abs(dx || 1e-9),
-          (dy > 0 ? BOTTOM - shot.y : shot.y - this.top) / Math.abs(dy || 1e-9),
-        )
-      : (shot.speed * ms) / 1000;
+    const travel = (shot.speed * ms) / 1000;
     // Keep aim independent from the wave. Integrating sideways velocity into
     // the heading would also rotate later splits, returns and wall reflections.
     let lateral = 0;
-    if (!rail && !shot.fragment && mods?.includes('spiral')) {
+    if (!shot.fragment && mods?.includes('spiral')) {
       const phase = shot.spiralPhase ?? 0;
       shot.spiralPhase = phase + (ms * Math.PI) / 200;
       lateral = (shot.mirrored ? -6 : 6) * (Math.sin(shot.spiralPhase) - Math.sin(phase));
     }
     shot.x += dx * travel - dy * lateral;
     shot.y += dy * travel + dx * lateral;
-    if (!rail && stats?.bounce) {
+    if (stats?.bounce) {
       if (shot.x < 2 || shot.x > 478) {
         this.sounds.add('mod-bounce');
         this.effect({ x: shot.x < 2 ? 2 : 478, y: shot.y }, { kind: 'spark' });
@@ -1038,14 +1076,9 @@ export class Combat {
       }
     }
     if (shot.spiralPhase !== undefined) shot.travelAngle = angleTo(from, shot);
-    if (rail) {
-      shot.expires = 0;
-      this.sounds.add('mod-rail');
-      this.effect(from, { kind: 'rail', to: { x: shot.x, y: shot.y }, color: 0x73ffff });
-    }
     if (player && !shot.fragment && mods?.includes('scorch')) {
       shot.trailStart ??= from;
-      if (rail || this.time >= (shot.nextTrail ?? 0)) {
+      if (this.time >= (shot.nextTrail ?? 0)) {
         this.trails.push({
           scorch: true,
           ...shot.trailStart,
@@ -1160,7 +1193,6 @@ export class Combat {
         for (const other of this.enemies)
           if (other !== enemy && distance(other, enemy) <= 56)
             other.pull = { x: enemy.x, y: enemy.y, until: this.time + 240 };
-      if (rail) continue;
       if (!shot.redirected && hasMod('redirect', run)) {
         const target = nearest(
           enemy,

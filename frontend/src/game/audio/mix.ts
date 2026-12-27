@@ -22,6 +22,7 @@ const onImpact = new Set<ModifierId>([
   'storm',
   'flamethrower',
   'singularity',
+  'grenade',
   'rail',
 ]);
 export function accent(mods: readonly ModifierId[], volley: number) {
@@ -34,6 +35,7 @@ export function accent(mods: readonly ModifierId[], volley: number) {
 export function channel(key: string): [string, number, number] {
   if (key === 'rifle') return ['rifle', 52, 0.32];
   if (key === 'mod-flamethrower') return ['flame', 72, 0.32];
+  if (key === 'detonate' || key === 'mod-grenade') return [key, 100, 0.36];
   if (key === 'mod-rail') return ['beam', 90, 0.25];
   if (key === 'stinger' || key === 'spore') return ['salvo', 155, 0.32];
   if (key.startsWith('mod-')) return [onImpact.has(key.slice(4) as ModifierId) ? 'contact' : 'mod', 90, 0.25];

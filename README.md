@@ -87,7 +87,7 @@ The end screen shows floor, kills, damage dealt and survival time. The timer cou
 
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
-- **Rifle mods** (gold) change bullet behavior. Choose from 27 mods. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
+- **Rifle mods** (gold) change bullet behavior. Choose from 29 mods. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
 - **Items** (green) add passive stats. The 45 standard items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
@@ -131,7 +131,7 @@ The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 a
 
 Boxing Gloves boost hits within 60 pixels. Binoculars boost hits at 140 pixels or more. Rabbit Foot rolls 4% dodge per copy. Vampire Teeth starts at 2% of actual damage dealt and approaches 10% with repeated copies. Fractional healing carries over. Bounty Contract pays each owner 10 extra gold per copy on boss kills.
 
-Railgun hits every enemy in a straight line instantly, so flight effects like Boomerang and Accelerator are best used on other builds. Replicator copies a round once. Fractal Rounds split for two generations. Shrapnel fragments cannot trigger more fragments. Storm Core links nearby rounds. Singularity creates teal wells that pull regular enemies, while purple wells threaten players. Combat retains the newest 64 live rounds and 20 fire trail segments per player.
+Railgun adds a piercing beam on the first volley and every third volley afterward. Grenade Launcher lobs a grenade on the first volley and every fifth volley afterward. Flamethrower adds a close-range cone. All three work together alongside normal rifle shots, including Boomerang and Accelerator. Replicator copies a round once. Fractal Rounds split for two generations. Shrapnel fragments cannot trigger more fragments. Storm Core links nearby rounds. Singularity creates teal wells that pull regular enemies, while purple wells threaten players. Combat retains the newest 64 live rounds and 20 fire trail segments per player.
 
 ## Elites and boss rewards
 

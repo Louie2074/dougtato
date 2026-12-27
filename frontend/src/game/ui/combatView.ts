@@ -1,4 +1,4 @@
-import { FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
+import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
@@ -131,6 +131,27 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     lastEffect = effect.id;
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (kind === 'grenade' && to) {
+      const shell = scene.add.graphics().setDepth(13);
+      const mark = scene.add.graphics().setDepth(5);
+      const draw = (t: number) => {
+        const px = Math.round(x + (to.x - x) * t), py = Math.round(y + (to.y - y) * t);
+        const lift = calm ? 0 : Math.round(88 * t * (1 - t));
+        mark.clear().lineStyle(1, 0xffbd55, 0.8).strokeCircle(to.x, to.y, 6)
+          .fillStyle(0x150e21, 0.55).fillEllipse(px, py, 10, 4);
+        shell.setPosition(px, py - lift).clear()
+          .fillStyle(0x1b1224).fillRect(-4, -5, 8, 10).fillRect(-5, -3, 10, 6)
+          .fillStyle(0xb8c54f).fillRect(-3, -3, 6, 6)
+          .fillStyle(0x415234).fillRect(-3, 1, 6, 2)
+          .fillStyle(0xffef92).fillRect(-2, -3, 2, 2)
+          .fillStyle(0xff7b22).fillRect(-2, -6, 4, 2);
+        if (!calm) shell.fillStyle(0xffdb52).fillRect(1, -8, 2, 2).fillRect(-3, -10, 1, 1);
+      };
+      draw(0);
+      scene.tweens.addCounter({ from: 0, to: 1, duration: GRENADE_MS,
+        onUpdate: tween => draw(tween.getValue() ?? 0),
+        onComplete: () => { shell.destroy(); mark.destroy(); } });
+    }
     if (!calm && kind === 'muzzle' && to) {
       const flash = scene.add.image(x, y, 'flash').setDepth(12).setRotation(Math.atan2(y - to.y, x - to.x));
       scene.tweens.add({ targets: flash, scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72,

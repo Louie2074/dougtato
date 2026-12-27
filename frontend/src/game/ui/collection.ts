@@ -143,7 +143,8 @@ const notes: Record<string,string>={
   heal:'First Aid Kit improves healing. Cannot cast at full health.',
   freeze:'Bosses resist freezing.',
   pierce:'Spiral Barrel adds another target.',
-  rail:'Replaces travelling rounds with instant beams.',
+  rail:'Adds a piercing beam for 150% damage on the first volley and every 3 volleys after.',
+  grenade:'Lobs a 200% damage grenade on the first volley and every 5 after. Demolitionist increases blast size.',
 };
 function rule(g:typeof catalog[number]){
   const base=g.kind==='ability'?abilities[g.id][2]+'s base cooldown. Equip on Q or E. Recharge shortens cooldowns.':

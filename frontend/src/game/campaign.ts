@@ -21,7 +21,7 @@ export type EntityView = Position & {
 };
 export type CombatEffect = Position & {
   id: number;
-  kind: 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
+  kind: 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
   species?: string;
   radius?: number;
   color?: number;

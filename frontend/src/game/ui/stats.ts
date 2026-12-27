@@ -24,14 +24,13 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
   const hp = run.hp, max = run.maxHp;
   const n = (id: keyof RunState['items']) => stacks(id, run);
   const has = (id: string) => heroName(run) === id;
-  const rail = run.modifiers.includes('rail');
   const cap = (capped: boolean) => capped ? gold : cream;
   if (!details) return [
     ['RIFLE', gold, [
       ['Hit damage', s.hit], ['Shots / sec', fmt(s.rate), cap(s.fireDelay === 75)],
       ['Crit chance', s.critPercent + '%', cap(s.critPercent === 100)], ['Critical hit', s.critical],
-      ['Rounds / volley', bullets(run)], ['Targets / round', rail ? 'All' : targets(run)],
-      ['Bullet speed', rail ? 'Instant' : s.bulletSpeed], ['Lifetime', rail ? 'Beam' : fmt(lifetime(run) / 1000) + 's'],
+      ['Rounds / volley', bullets(run)], ['Targets / round', targets(run)],
+      ['Bullet speed', s.bulletSpeed], ['Lifetime', fmt(lifetime(run) / 1000) + 's'],
       ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
     ]],
     ['DEFENSE', mint, [
