@@ -61,7 +61,7 @@ export class CoopLobbyScene extends GameScene {
     const chooseHero = (delta: number) => {
       if (!room?.connection.isOpen) return;
       hero = (hero + delta + heroes.length) % heroes.length;
-      portrait.setTexture(heroTexture(hero)).setTint(heroes[hero].tint).setVisible(true);
+      portrait.setTexture(heroTexture(hero)).setVisible(true);
       heroLabel.setText(heroes[hero].name + '\n' + heroes[hero].desc).setVisible(true);
       room.send('hero', hero);
     };

@@ -4,19 +4,19 @@ import { MODIFIER_BY_ID, type ModifierId } from './data/modifiers';
 
 import type { Offer } from './data/stock';
 export const heroes = [
-  { name: 'Doug', desc: 'Balanced', hp: START_HP, speed: 78, damage: 10, tint: 0xffffff },
-  { name: 'Scout', desc: 'Fast / fragile', hp: 75, speed: 106, damage: 10, tint: 0x79ffdb },
-  { name: 'Tank', desc: 'Heavy / slow', hp: 140, speed: 58, damage: 11, tint: 0xff9365 },
-  { name: 'Engineer', desc: '7 slots / -20% damage', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
-  { name: 'Vampire', desc: '3% drain / no shop heal', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
-  { name: 'Merchant', desc: '20% off / -25 HP', hp: 75, speed: 78, damage: 10, tint: 0xffffff },
-  { name: 'Gunslinger', desc: '+35% rate / -20% dmg', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
-  { name: 'Demolitionist', desc: '+50% blast / slow', hp: 100, speed: 63, damage: 10, tint: 0xffffff },
-  { name: 'Gambler', desc: 'Better rolls / random stats', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
+  { name: 'Doug', desc: 'Knight / +10% ability recharge', hp: START_HP, speed: 78, damage: 10 },
+  { name: 'Scout', desc: 'Fast / +8% crit chance / 75 HP', hp: 75, speed: 106, damage: 10 },
+  { name: 'Tank', desc: '+2 armor / slow', hp: 130, speed: 58, damage: 10 },
+  { name: 'Engineer', desc: '7 slots / -20% damage', hp: 100, speed: 78, damage: 10 },
+  { name: 'Vampire', desc: '3% lifesteal / no shop heal', hp: 100, speed: 78, damage: 10 },
+  { name: 'Merchant', desc: '20% off shop / -25 HP', hp: 75, speed: 78, damage: 10 },
+  { name: 'Gunslinger', desc: '+35% fire rate / -20% damage', hp: 100, speed: 78, damage: 10 },
+  { name: 'Demolitionist', desc: '+50% blast size / slow', hp: 100, speed: 63, damage: 10 },
+  { name: 'Gambler', desc: 'Better rolls / random stats', hp: 100, speed: 78, damage: 10 },
 ] as const;
 
 export const heroName = (run: RunState) => heroes[run.hero].name;
-export const heroTexture = (hero: number) => hero < 3 ? 'player' : heroes[hero].name;
+export const heroTexture = (hero: number) => heroes[hero].name;
 export const modLimit = (run: RunState) =>
   MAX_MODIFIERS + Number(heroName(run) === 'Engineer') - Number(!!run.items.broken);
 export const shopPrice = (run: RunState, cost: number) =>
@@ -52,6 +52,8 @@ export type GunStats = {
   fireDelay: number;
   bulletSpeed: number;
   moveSpeed: number;
+  critPercent: number;
+  rechargePercent: number;
   armor: number;
   bounce: boolean;
   explode: boolean;
@@ -125,7 +127,9 @@ export function gunStats(state: RunState = run): GunStats {
     rear: hasMod('rear', state),
     wide: hasMod('wide', state),
     burst: hasMod('burst', state),
-    armor: stacks('plating', state) * 2 + stacks('vest', state),
+    critPercent: Math.min(100, (heroName(state) === 'Scout' ? 18 : 10) + stacks('clover', state) * 3),
+    rechargePercent: (heroName(state) === 'Doug' ? 110 : 100) + stacks('clock', state) * 10 + stacks('reactor', state) * 15,
+    armor: (heroName(state) === 'Tank' ? 2 : 0) + stacks('plating', state) * 2 + stacks('vest', state),
     bounce: hasMod('bounce', state),
     explode: hasMod('explode', state),
     poison: hasMod('poison', state),

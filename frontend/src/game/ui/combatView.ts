@@ -4,7 +4,7 @@ import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import type { CombatEffect, EntityView, PlayerView } from '../campaign';
-import { heroes, heroTexture } from '../run';
+import { heroTexture } from '../run';
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
@@ -120,7 +120,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       for (const [id, player] of Object.entries(players)) {
         entries.push(['p' + id, { ...player, key: heroTexture(player.hero), scale: 1.6, flip: Math.cos(player.aim) < 0,
-          tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : heroes[player.hero].tint,
+          tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : 0xffffff,
           alpha: player.down ? 0.55 : 1 }]);
         if (!player.down) entries.push(['g' + id, { ...player, key: 'gun', angle: player.aim, scale: 1 }]);
       }

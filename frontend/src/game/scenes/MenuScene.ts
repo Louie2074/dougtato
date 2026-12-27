@@ -40,7 +40,7 @@ export class MenuScene extends GameScene {
       }
     }
     let hero = 0;
-    const portrait = this.add.image(296, 206, 'player').setScale(4);
+    const portrait = this.add.image(296, 206, heroTexture(hero)).setScale(4);
     this.add.image(311, 221, 'gun').setScale(3);
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
@@ -90,7 +90,7 @@ export class MenuScene extends GameScene {
       const damage = h.name === 'Engineer' || h.name === 'Gunslinger' ? 8 : h.damage;
       get('stats').textContent = h.name === 'Gambler' ? '75–125 HP · 63–93 speed · 7–13 dmg'
         : h.hp + ' HP · ' + h.speed + ' speed · ' + damage + ' damage';
-      portrait.setTexture(heroTexture(hero)).setTint(h.tint);
+      portrait.setTexture(heroTexture(hero));
     };
     choose(0);
     get('prev').onclick = () => choose(-1);

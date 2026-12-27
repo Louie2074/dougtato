@@ -411,7 +411,7 @@ export class Combat {
       case 'sprint': player.sprint = this.time + 4000; break;
       case 'renew': player.healTicks = 5; player.renew = this.time + 1000; break;
     }
-    player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (1 + stacks('clock', run) * 0.1 + stacks('reactor', run) * 0.15);
+    player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (gunStats(run).rechargePercent / 100);
     const radius = id === 'pulse' ? pulseRadius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
     this.effect(player, { kind: 'aura', radius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
     this.sounds.add('nova');
@@ -656,7 +656,7 @@ export class Combat {
       if (enemy.elite) damage += 8 * stacks('stone', run);
       if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') damage = Math.max(1, damage - 3);
       if (enemy.def.id === 'boss') damage += stacks('medal', run) * 6;
-      const critical = Math.random() < 0.1 + stacks('clover', run) * 0.03;
+      const critical = Math.random() < stats.critPercent / 100;
       const power = (shot.power ?? 1) * 0.85 ** stacks('overclock', run);
       this.damage(enemy, (critical ? damage * 2 + stacks('fang', run) * 5 : damage) * power, player, true, critical);
       damage *= power;
