@@ -1,5 +1,7 @@
 # Dougtato
 
+**[Play Dougtato](https://dougtato.fly.dev/)**
+
 A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your rifle in the bazaar and between fights, and fight the boss at the top.
 
 Each arena spans 720×364 world units. The 480×270 view follows your character while the HUD stays fixed. Health bars travel with players, and colored arrows point to off-screen teammates. A green cross marks a teammate you can revive. A red cross marks a downed teammate who cannot currently be rescued.
@@ -47,15 +49,9 @@ Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
 ## Deployment
 
-[Play Dougtato on Fly](https://dougtato.fly.dev/). Fly serves the browser build and the co-op WebSocket server from the same release. Single player runs in your browser after the game loads. Fly runs the shared campaign when you choose Online Co-op. Vercel Git deployments are disabled.
+Fly serves the browser build and the co-op WebSocket server together at [dougtato.fly.dev](https://dougtato.fly.dev/). Solo runs in the browser after the game loads. Fly runs the shared campaign in online co-op.
 
-The [Fly release workflow](.github/workflows/fly.yml) runs tests and builds on PRs and pushes to `main`. After those checks pass on `main`, GitHub Actions deploys the Fly app using the repository's app-scoped `FLY_DOUGTATO_DEPLOY_TOKEN` secret. Check the workflow's deploy job and [Fly health endpoint](https://dougtato.fly.dev/healthz) after a merge. Publishing a Fly release can end active rooms because they live in memory.
-
-To rotate the deploy token, create a new app-scoped token and replace the GitHub Actions secret:
-
-```bash
-fly tokens create deploy -a dougtato --expiry 8760h | gh secret set FLY_DOUGTATO_DEPLOY_TOKEN --repo Louie2074/dougtato
-```
+Fly's native GitHub integration deploys pushes to `main`. It builds the root Dockerfile, which runs the tests and builds the frontend before deployment. Run `npm test` and `npm run build` locally when reviewing a pull request. Check the [Fly deployment history](https://fly.io/apps/dougtato/deployments) and [health endpoint](https://dougtato.fly.dev/healthz) after merging. A deploy can end active co-op rooms because they live in memory.
 
 ## Collection and run controls
 
@@ -71,7 +67,7 @@ In a regular shop, **Undo** reverses up to 16 recent actions, including purchase
 
 Run `fly logs -a dougtato --json` for app and platform logs. Matchmaking responses carry `X-Dougtato-Request-Id`. Use that ID to find the HTTP outcome and room join, then use the generated internal `roomId` to trace departures, reconnects, host changes, floor and shop transitions, and disposal. The internal room ID cannot be used to join. Browser connection failures include the same request ID when available.
 
-The server emits one runtime summary per minute while active, with tick callback duration, capped ticks, event-loop delay, CPU, memory, room count, rejected inputs, and estimates of browser RTT and snapshot gaps. Browser samples are collected from visible combat sessions. A shop waiting on ready players for two minutes logs one warning. Shutdown logs the number of active rooms and runs before the process closes them. Release and region are attached to server entries.
+The server emits one runtime summary per minute while active, with tick callback duration, capped ticks, event-loop delay, CPU, memory, room count, rejected inputs, and estimates of browser RTT and snapshot gaps. Browser samples are collected from visible combat sessions. A shop waiting on ready players for two minutes logs one warning. Shutdown logs the number of active rooms and runs before the process closes them. Server entries include the build fingerprint and Fly region. Browser reports include the same fingerprint when available.
 
 Browser reports use a small body limit, an allowlist, deduplication, and a per-Machine rate cap. They can be missed if the browser cannot reach Fly. Logs omit lobby codes, tokens, session IDs, IP addresses, raw payloads, asset requests, health probes, and per-frame updates. Fly still provides its own infrastructure logs.
 

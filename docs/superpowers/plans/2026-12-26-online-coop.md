@@ -10,7 +10,7 @@
 
 **Implementation status.** Solo and co-op use `frontend/src/game/combat.ts` for combat and `frontend/src/game/ui/combatView.ts` for presentation. The solo tower runs locally, while `backend/coopRoom.ts` steps the same engine on Fly and sends the authoritative state and effects to browsers. Both modes use the same HUD and shop rules. The shared collision model replaces solo's former Arcade Physics callbacks. The automated campaign test uses boosted gear to accelerate the online run through all floors, and combat tests cover projectile collision, effects, and Phoenix Feather revival.
 
-**Latency and releases.** The co-op browser predicts local movement with the shared fixed-step movement rules and points its gun at the local cursor. The room consumes numbered movement inputs at its own tick rate and returns the last applied sequence in each snapshot. The browser replays only inputs still awaiting acknowledgement and interpolates remote visuals. Combat outcomes and progression stay on Fly. GitHub Actions verifies PRs and deploys Fly after successful checks on `main`. See [Deployment](../../../README.md#deployment) for release verification and token rotation.
+**Latency and releases.** The co-op browser predicts local movement with the shared fixed-step movement rules and points its gun at the local cursor. The room consumes numbered movement inputs at its own tick rate and returns the last applied sequence in each snapshot. The browser replays only inputs still awaiting acknowledgement and interpolates remote visuals. Combat outcomes and progression stay on Fly. Fly’s native GitHub integration builds, tests, and deploys pushes to `main`. See [Deployment](../../../README.md#deployment) for release verification.
 
 ## Gameplay contract
 
