@@ -1205,7 +1205,7 @@ export class Combat {
     if (phase === 0) {
       // Commit to the slide at cast time. Turning across the line beats the intercept.
       const aim = predict(Math.min(1.25, 0.45 + distance(boss, target) / 215));
-      this.zone('frost', aim, 24, 900, 220);
+      this.zone('frost', aim, 24, 1100, 220);
       const heading = angleTo(boss, aim);
       for (let wave = 0; wave < (rage ? 3 : 2); wave++) {
         this.later(420 + wave * 240, () => {
@@ -1219,7 +1219,7 @@ export class Combat {
       for (let row = 0; row < 2; row++) {
         const gap = center + (row ? (drift.x > 0 ? -38 : 38) : 0);
         for (let x = LEFT + 12; x < RIGHT; x += 24) {
-          if (Math.abs(x - gap) < (rage ? 28 : 36)) continue;
+          if (Math.abs(x - gap) < 1.2 * (rage ? 28 : 36)) continue;
           const point = { x, y: this.top + 16 };
           const delay = 620 + row * 720;
           this.later(row * 720, () => this.zone('rift', point, 9, 620, 90, Math.PI / 2));
@@ -1240,27 +1240,35 @@ export class Combat {
     const center = { x: target.x, y: target.y };
     const heading = angleTo(boss, center);
     if (phase === 2) {
+      const speed = this.players().filter(p => p.connected).length === 1 ? 122 : 136;
       // Rotating spiral arms change handedness halfway through the cast.
       for (let i = 0; i < 14; i++) this.later(i * 115, () => {
         const a = heading + Math.min(i, 13 - i) * 0.34;
         const arms = rage ? 4 : 3;
-        for (let j = 0; j < arms; j++) this.enemyShot(boss, a + j * 2 * Math.PI / arms, 136, 'umbra');
+        for (let j = 0; j < arms; j++) this.enemyShot(boss, a + j * 2 * Math.PI / arms, speed, 'umbra');
       });
       return;
     }
     // Alternating crossfire, then a collapsing ring with an escape sector.
-    const count = phase === 0 ? 4 : rage ? 14 : 11;
+    const allies = phase === 0 && this.mini
+      ? this.players().filter(p => p !== target && p.connected && p.run.hp > 0)
+      : [];
+    const count = phase === 0 ? 4 + 2 * allies.length : rage ? 14 : 11;
     for (let i = 0; i < count; i++) {
       if (phase === 1 && i < 2) continue;
-      const a = heading + i * 2 * Math.PI / count;
-      const point = { ...center };
+      // Keep the primary cross intact. Each teammate gets a lighter opposing pair.
+      const pair = phase === 0 && i >= 4 ? Math.floor((i - 4) / 2) : -1;
+      const focus = pair < 0 ? center : { x: allies[pair].x, y: allies[pair].y };
+      const a = pair < 0 ? heading + i * 2 * Math.PI / (phase === 0 ? 4 : count)
+        : angleTo(boss, focus) + Math.PI * (0.25 + i % 2);
+      const point = { ...focus };
       move(point, a, phase === 0 ? 125 : 145, this.top);
-      if (distance(point, center) < 54) continue;
-      const aim = angleTo(point, center);
-      const delay = phase === 0 ? 750 + (i % 2) * 450 : 900;
+      if (distance(point, focus) < 54) continue;
+      const aim = angleTo(point, focus);
+      const delay = pair >= 0 ? 950 + pair * 250 : phase === 0 ? 750 + (i % 2) * 450 : 900;
       this.zone('rift', point, 14, delay, 150, aim);
       this.later(delay, () => {
-        const spread = phase === 0 ? (rage ? 3 : 2) : 0;
+        const spread = pair >= 0 ? 1 : phase === 0 ? (rage ? 3 : 2) : 0;
         for (let j = -spread; j <= spread; j++)
           this.enemyShot(boss, aim + j * 0.2, phase === 0 ? 166 : distance(point, center) / 0.85, 'umbra', point);
       });
