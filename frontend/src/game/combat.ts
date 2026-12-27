@@ -148,6 +148,7 @@ export class Combat {
   private id = 0;
   private graves: (Position & { kind: EnemyId })[] = [];
   private lastEdge?: number;
+  private cursedSpawns = 0;
   private nextElite?: Enemy['elite'];
   private spawnAt = 200;
   private pending: number;
@@ -385,7 +386,7 @@ export class Combat {
         this.clearWave();
         if (this.plan.survivalGold) this.pay(this.plan.survivalGold);
       }
-      if (this.floor < 60 && this.plan.duration !== 12000)
+      if (this.floor < 60 && !this.plan.ambush)
         this.gainXp((100 + this.floor*3) * (this.boss ? 1.6 : 0.6));
       const allAlive = this.players().every((p) => p.connected && p.run.hp > 0);
       this.patches.length = 0;
@@ -456,7 +457,11 @@ export class Combat {
   private spawn(id: EnemyId, position: Position, wave = false, pod = false) {
     const def = ENEMIES[id];
     let elite: Enemy['elite'];
-    if (wave && this.floor >= 3) {
+    if (wave && this.plan.ambush) {
+      // Alternate elite types on the second arrival and every fifth thereafter.
+      const index = this.cursedSpawns++;
+      if (index % 5 === 1) elite = index % 10 === 1 ? 'rush' : 'volley';
+    } else if (wave && this.floor >= 3) {
       const chance = 0.035 + this.floor * 0.0015 + Math.max(0, this.plan.pressure - 0.8) * 0.6;
       if (this.nextElite) {
         elite = this.nextElite;
@@ -981,7 +986,7 @@ export class Combat {
           if (enemy.elite === 'volley') for (let i = 0; i < 6; i++) this.enemyShot(enemy, (i * Math.PI) / 3, 70);
         }
         const rushing = enemy.elite === 'rush' && enemy.eliteNext - this.time > elitePeriod - 750;
-        let speed = enemy.def.speed * (1 + 0.55 * this.plan.pressure) * (rushing ? 2.4 : 1);
+        let speed = enemy.def.speed * (this.plan.ambush ? 1.15 : 1) * (1 + 0.55 * this.plan.pressure) * (rushing ? 2.4 : 1);
         if (this.time >= enemy.next) {
           const aim = angleTo(enemy, target);
           switch (id) {
@@ -1655,7 +1660,7 @@ export class Combat {
     // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
     let reward = enemy === this.boss ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
     if (enemy.wave) {
-      if (this.plan.duration !== 12000) {
+      if (!this.plan.ambush) {
         this.gainXp((100 + 3*this.floor)*0.4*(enemy.elite ? 2 : 1)/this.plan.size);
         for (const p of this.players()) {
           const r = p.run, quality = luck(r)/100;
@@ -1674,7 +1679,7 @@ export class Combat {
     this.effect(enemy, {
       kind: 'kill',
       species: enemy.key,
-      xp: !!enemy.wave && this.plan.duration !== 12000,
+      xp: !!enemy.wave && !this.plan.ambush,
       text: reward ? '+' + reward + 'g' : undefined,
       to: reward || enemy.wave ? { x: owner.x, y: owner.y } : undefined,
     });
@@ -1754,7 +1759,7 @@ export class Combat {
                 ? 0xffb12d
                 : e.elite === 'volley'
                   ? 0xff62ee
-                  : undefined,
+                  : this.plan.ambush ? 0xec89ff : undefined,
         })),
       ...this.enemies
         .filter((e) => (e.drillUntil ?? 0) > this.time)

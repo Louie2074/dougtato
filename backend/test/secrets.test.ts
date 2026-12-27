@@ -113,7 +113,7 @@ test('checkpoints preserve stock identity, cleared floor, and exclude playtest',
 test('special enemies telegraph before they attack and ambush has a finite budget', () => {
   const p = createFighter(createRun());
   const fight = new Combat(48, () => [p], true);
-  assert.equal(fight.remaining, 11);
+  assert.equal(fight.remaining, 18);
   for (const id of ['shield', 'shade', 'digger', 'sniper', 'mimic', 'caller', 'lich'] as const)
     fight['spawn'](id, { x: 40, y: 120 });
   fight.step(16);
@@ -139,5 +139,18 @@ test('interrupted enemy warnings never deal early contact damage', () => {
       combat.step(16);
       assert.equal(player.run.hp, player.run.maxHp, kind + ' during ' + interrupt);
     }
+  }
+});
+
+test('cursed waves alternate guaranteed elites and end at 20 seconds for every party size', () => {
+  for (const count of [1, 2, 3, 4]) {
+    const players = Array.from({ length: count }, () => createFighter(createRun()));
+    const fight = new Combat(1, () => players, true);
+    for (const player of players) player.run.hp = 10000;
+    for (let i = 0; i < 1199; i++) fight.step(1000 / 60);
+    assert.equal(fight.waveSeconds, 1);
+    const seen = players[0].run.encounters;
+    assert.ok(seen.rush >= 2 && seen.volley >= 2);
+    assert.equal(fight.step(1000 / 60), 'cleared');
   }
 });

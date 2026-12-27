@@ -79,7 +79,10 @@ function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, '
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
-export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo') {
+export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo', ambush = () => false) {
+  // Shade only the scenery, beneath terrain warnings, players and shots.
+  const dusk = scene.add.rectangle(0, 0, 480, 270, 0x150525, 0.46)
+    .setOrigin(0).setScrollFactor(0).setDepth(0).setVisible(false);
   const walks = new Map<string, { x: number; y: number; distance: number; lastMove: number }>();
 
   function stride(id: string, player: PlayerView) {
@@ -460,6 +463,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
+      dusk.setVisible(!cleared && ambush());
       lowFX = minimal();
       pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
@@ -495,6 +499,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     },
     clear() {
       for (const view of views.values()) view.destroy();
+      dusk.setVisible(false);
       views.clear();
       walks.clear();
       shadows.clear();

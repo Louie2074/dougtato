@@ -194,6 +194,9 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         assert.equal(ally.run.hp, Math.ceil(ally.run.maxHp * 0.2));
         assert.equal(ally.rescued, false);
       }
+      if (combat.floor === 6 && visits === 2) {
+        await waitFor(() => rooms.every(r => view(r).ambush && view(r).waveSeconds === 20));
+      }
       visited.add(combat.floor);
       if (combat.boss) bosses.add(combat.boss.key);
       const shooter = match.players.get(host.sessionId)!;

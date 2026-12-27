@@ -134,8 +134,8 @@ test('empty arenas cannot end early and a lethal last hit beats the timer', () =
 test('secret ambushes award no wave gold, cleared saves cannot pay twice and bosses never time out', () => {
   const p = createFighter(createRun());
   const ambush = new Combat(48, () => [p], true);
-  assert.equal(ambush.waveSeconds, 12);
-  ambush.time = 11999;
+  assert.equal(ambush.waveSeconds, 20);
+  ambush.time = 19999;
   assert.equal(ambush.step(1), 'cleared');
   const restored = new Combat(1, () => [p]);
   restored.clearWave();

@@ -521,6 +521,7 @@ export class CoopRoom extends Room {
         ]),
       ),
       entities: this.combat?.entities() ?? [],
+      ambush: this.ambush,
       waveSeconds: combat?.waveSeconds,
       boss: boss && {
         name: (minibossAt(this.floor) ?? finalBoss).name,
