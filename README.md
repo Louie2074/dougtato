@@ -157,11 +157,11 @@ On floors 6–10 of each region, stage hazards are active through the boss fight
 | --- | --- | --- |
 | 10 | The Butcher | Sidestep the marked rush and landing blast. Four shots fan out on impact, doubling below half health. |
 | 20 | Hive Mother | Dodge seven-stinger fans and swarms from both the queen and hive walls. Wall waves accelerate below half health. |
-| 30 | The Warden | Shop first, then weave between rotating volleys. Choose a reward to enter floor 31. |
+| 30 | The Warden | Turn across the predicted icicle fan, steer through shifting gaps and leave the marked ice fractures. |
 | 40 | The Plagueheart | Slip through spore gaps, sidestep roots, dodge the breath sweep, destroy pods and lead contagion trails away from teammates. Overgrowth begins at 30% HP. |
-| 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
+| 50 | Void Walker | Evade portal crossfire, slip through the collapsing ring and reverse with the spiral. |
 
-Floor 60 pits you against **The Convergence**. Its 41,700 solo HP doubles the sum of the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, rotating volleys, spores, root eruptions and teleporting gravity wells. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls. After 90 seconds, CORE EXPOSED makes the boss take quadruple damage and raises its projectile damage from 14 to 21. At two minutes, MELTDOWN raises the multiplier to 24× and projectile damage to 42. Lifesteal uses the damage before this bonus.
+Floor 60 pits you against **The Convergence**. Its 41,700 solo HP doubles the sum of the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, ice intercepts, spores, root eruptions and portal crossfire. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls. After 90 seconds, CORE EXPOSED makes the boss take quadruple damage and raises its projectile damage from 14 to 21. At two minutes, MELTDOWN raises the multiplier to 24× and projectile damage to 42. Lifesteal uses the damage before this bonus.
 
 ## Playtest
 

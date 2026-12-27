@@ -305,3 +305,43 @@ test('hive warns before queen and wall spawns, skips occupied spots and cancels 
   fight['damage'](fight.boss!, 1e6, p);
   assert.equal(warnings().length, 0);
 });
+
+test('Warden locks a slide intercept and fires only ice through all three casts', () => {
+  const p = createFighter(createRun(), 240, 190);
+  p.invuln = Infinity;
+  const fight = new Combat(30, () => [p]);
+  p.drift = { x: 1, y: 0 };
+  fight['warden'](fight.boss!, p);
+  const mark = () => fight.entities().find(e => e.key === 'frost')!;
+  const locked = mark().x;
+  assert.ok(locked > p.x);
+  p.drift.x = -1;
+  fight.step(COMBAT_STEP);
+  assert.equal(mark().x, locked);
+  fight.boss!.next = Infinity;
+  for (let i = 0; i < 32; i++) fight.step(COMBAT_STEP);
+  assert.ok(fight.shots.length >= 5);
+  fight['warden'](fight.boss!, p);
+  fight.step(COMBAT_STEP);
+  assert.ok(fight.entities().some(e => e.key === 'iceGate'));
+  fight['warden'](fight.boss!, p);
+  assert.ok(fight.entities().filter(e => e.key === 'frost').length >= 5);
+  assert.ok(fight.shots.every(s => s.key === 'icicle'));
+});
+
+test('Void Walker warns before crossfire and cancels queued volleys on death', () => {
+  const p = createFighter(createRun(), 240, 140);
+  const fight = new Combat(50, () => [p]);
+  const boss = fight.boss!;
+  fight['voidWalker'](boss, p);
+  assert.equal(fight.entities().filter(e => e.key === 'rift').length, 4);
+  assert.equal(fight.shots.length, 0);
+  for (let i = 0; i < 48; i++) fight.step(COMBAT_STEP);
+  assert.ok(fight.shots.length && fight.shots.every(s => s.key === 'umbra'));
+  fight['voidWalker'](boss, p);
+  fight['voidWalker'](boss, p);
+  fight['damage'](boss, 1e6, p);
+  assert.equal(fight['jobs'].length, 0);
+  assert.equal(fight.shots.length, 0);
+  assert.ok(!fight.entities().some(e => e.key === 'rift'));
+});

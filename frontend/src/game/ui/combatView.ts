@@ -1,4 +1,4 @@
-import { TOP, HEIGHT, ART_HEIGHT } from '../field';
+import { TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
@@ -279,11 +279,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
 
   let pulse = 0, lowFX = false;
   function renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
+    const shard = entity.key === 'icicle' || entity.key === 'umbra';
+    const mark = entity.key === 'rift' || entity.key === 'iceGate' || entity.key === 'frost';
     const hostile = entity.key === 'spore' || entity.key === 'ebullet' || entity.key === 'stinger';
     const round = entity.key === 'bullet' && entity.trailColor !== undefined;
     let view = views.get(id);
     if (!view) {
-      view = warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
+      view = shard || mark ? scene.add.graphics().setDepth(shard ? 18 : 3)
+        : warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
         : entity.terrain ? scene.add.graphics().setDepth(1)
         : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
         : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
@@ -292,6 +295,47 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     view.setPosition(entity.x, entity.y);
     if (view instanceof Phaser.GameObjects.Graphics) {
+      if (shard || mark) {
+        const ice = entity.key !== 'rift' && entity.key !== 'umbra';
+        const bright = ice ? 0x85faff : 0xff80ff;
+        const dark = ice ? 0x10286b : 0x200a40;
+        view.clear().setRotation(entity.angle ?? 0);
+        if (shard) {
+          if (!lowFX) view.fillStyle(bright, 0.38).fillRect(-17, -1, 14, 3);
+          if (ice) {
+            view.fillStyle(dark).fillTriangle(9, 0, -6, -6, -6, 6)
+              .fillStyle(bright).fillTriangle(7, 0, -5, -4, -5, 4)
+              .fillStyle(0xffffff).fillTriangle(6, 0, -4, -3, -4, 0);
+          } else {
+            view.fillStyle(dark).fillCircle(0, 0, 6)
+              .lineStyle(2, bright).strokeCircle(0, 0, 4)
+              .fillStyle(0xffffff).fillRect(2, -1, 3, 2);
+          }
+        } else {
+          const r = entity.radius!;
+          const active = entity.state === 'active';
+          view.fillStyle(active ? bright : dark, active ? 0.84 : 0.52).fillCircle(0, 0, r)
+            .lineStyle(3, dark).strokeCircle(0, 0, r)
+            .lineStyle(1.5, bright).strokeCircle(0, 0, r);
+          if (entity.key === 'iceGate' && !active) {
+            // The top wall may be outside the camera. Carry each lane into view.
+            const length = BOTTOM - entity.y;
+            view.lineStyle(2, bright, 0.32).lineBetween(r, 0, length, 0);
+            for (let x = 32; x < length; x += 56)
+              view.lineStyle(2, dark, 0.75).lineBetween(x - 4, -4, x, 0).lineBetween(x, 0, x - 4, 4);
+          }
+          if (entity.key === 'frost') {
+            for (let i = 0; i < 6; i++) {
+              const a = i * Math.PI / 3;
+              view.lineStyle(2, 0xffffff).lineBetween(0, 0, Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7);
+            }
+          } else {
+            view.lineStyle(2, 0xffffff).lineBetween(r - 4, -4, r + 1, 0).lineBetween(r + 1, 0, r - 4, 4)
+              .lineStyle(1, bright).strokeCircle(0, 0, r * 0.5 + pulse);
+          }
+        }
+        return;
+      }
       if (warnings.has(entity.key)) return paintWarning(view, entity, pulse);
       const angle = entity.angle ?? 0;
       if (entity.terrain) {

@@ -123,7 +123,7 @@ function shotScale(shot: Shot) {
 }
 type Zone = Position & {
   id: number; begins: number; ends: number; radius: number;
-  kind: 'gravity' | 'root' | 'breath' | 'blight' | 'bloom'; angle: number;
+  kind: 'frost' | 'rift' | 'gravity' | 'root' | 'breath' | 'blight' | 'bloom'; angle: number;
 };
 function direction(z: Zone, time: number) {
   if (z.kind !== 'breath') return z.angle;
@@ -537,7 +537,9 @@ export class Combat {
     }
     for (const zone of this.zones) {
       if (zone.begins > this.time || zone.ends <= this.time || distance(zone, player) > zone.radius) continue;
-      if (zone.kind === 'gravity') {
+      if (zone.kind === 'rift') continue; // Portal mouths only telegraph projectile origins.
+      if (zone.kind === 'frost') this.hurt(player, 12);
+      else if (zone.kind === 'gravity') {
         if (distance(zone, player) < 12) this.hurt(player, 12);
         move(player, angleTo(player, zone), (46 * ms) / 1000, this.top);
       } else if (zone.kind === 'breath') {
@@ -1178,38 +1180,101 @@ export class Combat {
       case 'hive':
         this.swarm(boss, false);
         break;
-      case 'warden': {
-        const volley = () => {
-          if (boss.hp <= 0) return;
-          for (let i = 0; i < 8; i++) this.enemyShot(boss, boss.shot + (i * Math.PI) / 4, 82);
-          boss.shot += 0.24;
-        };
-        volley();
-        if (!this.mini) this.later(490, volley);
+      case 'warden':
+        this.warden(boss, target);
         break;
-      }
       case 'plague':
         this.plague(boss, target, angle);
         break;
-      case 'void': {
-        const { x, y } = target;
-        this.zone('gravity', target, 65, 700, 1500);
-        this.later(700, () => {
-          if (boss.hp > 0) teleport(boss, x < 240 ? 380 : 100, y < 135 ? 200 : 65, this.top);
-        });
+      case 'void':
+        this.voidWalker(boss, target);
         break;
-      }
     }
   }
 
-  private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet') {
+  private warden(boss: Enemy, target: Fighter) {
+    const phase = this.mini ? boss.shot++ % 3 : 0;
+    const rage = boss.hp <= boss.def.hp / 2;
+    const drift = target.drift ?? { x: 0, y: 0 };
+    const predict = (seconds: number) => {
+      const point = { x: target.x, y: target.y };
+      const lead = moveSpeed(target, this.time) * seconds;
+      teleport(point, point.x + drift.x * lead, point.y + drift.y * lead, this.top);
+      return point;
+    };
+    if (phase === 0) {
+      // Commit to the slide at cast time. Turning across the line beats the intercept.
+      const aim = predict(Math.min(1.25, 0.45 + distance(boss, target) / 215));
+      this.zone('frost', aim, 24, 900, 220);
+      const heading = angleTo(boss, aim);
+      for (let wave = 0; wave < (rage ? 3 : 2); wave++) {
+        this.later(420 + wave * 240, () => {
+          for (let i = -2; i <= 2; i++)
+            this.enemyShot(boss, heading + i * 0.19 + wave * 0.055, 215, 'icicle');
+        });
+      }
+    } else if (phase === 1) {
+      // Two descending curtains with a moving opening. Steer early to line up both gaps.
+      const center = Math.max(LEFT + 75, Math.min(RIGHT - 75, predict(0.7).x));
+      for (let row = 0; row < 2; row++) {
+        const gap = center + (row ? (drift.x > 0 ? -38 : 38) : 0);
+        for (let x = LEFT + 12; x < RIGHT; x += 24) {
+          if (Math.abs(x - gap) < (rage ? 28 : 36)) continue;
+          const point = { x, y: this.top + 16 };
+          const delay = 620 + row * 720;
+          this.later(row * 720, () => this.zone('rift', point, 9, 620, 90, Math.PI / 2));
+          this.later(delay, () => this.enemyShot(boss, Math.PI / 2, 158, 'icicle', point));
+        }
+      }
+    } else {
+      // Fractures race along the slide while a radial burst discourages stopping.
+      for (let i = 0; i < 5; i++) this.zone('frost', predict(i * 0.36), 21, 750 + i * 180, 350);
+      const n = rage ? 18 : 14;
+      for (let i = 0; i < n; i++) this.enemyShot(boss, i * 2 * Math.PI / n, 125, 'icicle');
+    }
+  }
+
+  private voidWalker(boss: Enemy, target: Fighter) {
+    const phase = this.mini ? boss.shot++ % 3 : 0;
+    const rage = boss.hp <= boss.def.hp / 2;
+    const center = { x: target.x, y: target.y };
+    const heading = angleTo(boss, center);
+    if (phase === 2) {
+      // Rotating spiral arms change handedness halfway through the cast.
+      for (let i = 0; i < 14; i++) this.later(i * 115, () => {
+        const a = heading + Math.min(i, 13 - i) * 0.34;
+        const arms = rage ? 4 : 3;
+        for (let j = 0; j < arms; j++) this.enemyShot(boss, a + j * 2 * Math.PI / arms, 136, 'umbra');
+      });
+      return;
+    }
+    // Alternating crossfire, then a collapsing ring with an escape sector.
+    const count = phase === 0 ? 4 : rage ? 14 : 11;
+    for (let i = 0; i < count; i++) {
+      if (phase === 1 && i < 2) continue;
+      const a = heading + i * 2 * Math.PI / count;
+      const point = { ...center };
+      move(point, a, phase === 0 ? 125 : 145, this.top);
+      if (distance(point, center) < 54) continue;
+      const aim = angleTo(point, center);
+      const delay = phase === 0 ? 750 + (i % 2) * 450 : 900;
+      this.zone('rift', point, 14, delay, 150, aim);
+      this.later(delay, () => {
+        const spread = phase === 0 ? (rage ? 3 : 2) : 0;
+        for (let j = -spread; j <= spread; j++)
+          this.enemyShot(boss, aim + j * 0.2, phase === 0 ? 166 : distance(point, center) / 0.85, 'umbra', point);
+      });
+    }
+  }
+
+  private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet', origin: Position = enemy) {
     if (key === 'stinger' || key === 'spore') this.sounds.add(key);
     else if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
     const bonus = enemy === this.boss ? this.core?.shotBonus ?? 0 : enemy.elite ? Math.floor(6 * this.plan.pressure) : 0;
     this.shots.push({
       id: ++this.id,
-      x: enemy.x,
-      y: enemy.y,
+      x: origin.x,
+      y: origin.y,
       key,
       angle,
       speed: enemy.def.id === 'boss' ? speed : speed * (1 + 0.4 * this.plan.pressure),
@@ -1671,7 +1736,7 @@ export class Combat {
         id: z.id,
         x: z.x,
         y: z.y,
-        key: z.kind === 'gravity' ? 'hazard' : z.kind,
+        key: z.kind === 'rift' && this.mini?.key === 'warden' ? 'iceGate' : z.kind === 'gravity' ? 'hazard' : z.kind,
         scale: 1,
         radius: z.radius,
         angle: direction(z, this.time),

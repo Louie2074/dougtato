@@ -49,7 +49,7 @@ export const minibosses = {
   },
   30: {
     key: 'warden', name: 'The Warden', color: '#49caff', shade: '#36519b', light: '#9ffaff',
-    hp: 3900, cooldown: 610,
+    hp: 3900, cooldown: 2200,
     art: [
       '....kk...k',
       '....klk.kc',
