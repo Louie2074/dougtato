@@ -8,7 +8,7 @@ export const heroes = [
   { name: 'Scout', desc: 'Fast / +8% crit chance / 75 HP', hp: 75, speed: 106, damage: 10 },
   { name: 'Tank', desc: '+2 armor / slow', hp: 130, speed: 58, damage: 10 },
   { name: 'Engineer', desc: '7 slots / -20% damage', hp: 100, speed: 78, damage: 10 },
-  { name: 'Vampire', desc: '3% lifesteal / no paid heals', hp: 100, speed: 78, damage: 10 },
+  { name: 'Vampire', desc: '1.5% lifesteal / no paid heals', hp: 100, speed: 78, damage: 10 },
   { name: 'Merchant', desc: '20% off shop / -25 HP', hp: 75, speed: 78, damage: 10 },
   { name: 'Gunslinger', desc: '+35% fire rate / -20% damage', hp: 100, speed: 78, damage: 10 },
   { name: 'Demolitionist', desc: '+50% blast size / slow', hp: 100, speed: 63, damage: 10 },
@@ -213,7 +213,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
 }
 
 export const lifestealPercent = (state: RunState) =>
-  (heroName(state) === 'Vampire' ? 3 : 0) + 10 * (1 - 0.8 ** stacks('vampire', state));
+  (heroName(state) === 'Vampire' ? 1.5 : 0) + 10 * (1 - 0.8 ** stacks('vampire', state));
 
 export const abilitySeconds = (id: Ability, state: RunState) =>
   abilities[id][2] * 100 / gunStats(state).rechargePercent;
