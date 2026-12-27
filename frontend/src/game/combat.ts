@@ -1,9 +1,8 @@
 import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
-import { abilities } from './data/gear';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
-import { heroName, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
+import { dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, heroName, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -14,12 +13,12 @@ const TOP = 14, BOTTOM = 270 - TOP;
 const powers = Object.values(minibosses);
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleTo = (a: Position, b: Position) => Math.atan2(b.y - a.y, b.x - a.x);
-const teleport = (p: Position, x: number, y: number) => {
+const teleport = (p: Position, x: number, y: number, top: number) => {
   p.x = Math.max(12, Math.min(468, x));
-  p.y = Math.max(TOP + 13, Math.min(BOTTOM - 13, y));
+  p.y = Math.max(top + 13, Math.min(BOTTOM - 13, y));
 };
-const move = (p: Position, angle: number, length: number) =>
-  teleport(p, p.x + Math.cos(angle) * length, p.y + Math.sin(angle) * length);
+const move = (p: Position, angle: number, length: number, top: number) =>
+  teleport(p, p.x + Math.cos(angle) * length, p.y + Math.sin(angle) * length, top);
 const nearest = <T extends Position>(point: Position, targets: T[]): T | undefined =>
   targets.reduce<T | undefined>((best, target) =>
     !best || distance(point, target) < distance(point, best) ? target : best, undefined);
@@ -28,7 +27,7 @@ export type MoveInput = { x: number; y: number; aim: number; fire: boolean };
 export type Input = MoveInput & { at: number };
 export type MoveCommand = MoveInput & { seq: number };
 
-export function movePosition(player: Position, input: Position, speed: number, ms: number, ground?: Terrain, drift?: Position) {
+export function movePosition(player: Position, input: Position, speed: number, ms: number, ground?: Terrain, drift?: Position, top = TOP) {
   if (ground === 'honey') speed *= 0.55;
   if (drift) {
     const mix = ground === 'ice' ? 1 - Math.exp(-ms / 190) : 1;
@@ -38,7 +37,7 @@ export function movePosition(player: Position, input: Position, speed: number, m
     input = drift;
   }
   const step = speed * ms / (1000 * Math.max(1, Math.hypot(input.x, input.y)));
-  teleport(player, player.x + input.x * step, player.y + input.y * step);
+  teleport(player, player.x + input.x * step, player.y + input.y * step, top);
 }
 
 export function moveSpeed(player: Fighter, time: number) {
@@ -129,7 +128,11 @@ export class Combat {
   readonly mini;
   boss?: Enemy;
 
+  readonly top: number;
+
   constructor(readonly floor: number, readonly players: () => Fighter[]) {
+    // The terrace parapet ends at row 29 of the 135px background.
+    this.top = outdoors(floor) ? TOP + Math.ceil(29 * (BOTTOM - TOP) / 135) : TOP;
     if (outdoors(floor)) this.nextTerrain = Infinity;
     else if (floor > 20 && floor <= 30) {
       this.patches = terrainFor(floor, 0, 0, []);
@@ -144,7 +147,7 @@ export class Combat {
       const hp = (mini?.hp ?? finalBoss.hp) * party;
       const boss: Enemy = {
         id: ++this.id, key: mini?.key ?? finalBoss.key, x: 240, y: mini ? 65 : 74, hp,
-        def: { id: 'boss', hp, speed: mini ? 24 : 22, damage: mini ? 10 + floor / 5 : 18,
+        def: { id: 'boss', hp, speed: floor === 10 ? 30 : mini ? 24 : 22, damage: mini ? 10 + floor / 5 : 18,
           scale: mini ? 1.8 : 1.6 },
         next: 1100, shot: 0, frozen: 0, eliteNext: 0,
       };
@@ -208,8 +211,8 @@ export class Combat {
         enemy.pull = { x: well.x, y: well.y, until: this.time + 60 };
     }
     for (const trail of this.trails) {
-      if (this.time < trail.ends && this.time >= trail.next) {
-        trail.next = this.time + 250;
+      if (trail.next <= trail.ends && this.time >= trail.next) {
+        trail.next += 250;
         const dx = trail.to.x - trail.x, dy = trail.to.y - trail.y;
         for (const enemy of [...this.enemies]) {
           const along = Math.max(0, Math.min(1,
@@ -263,14 +266,14 @@ export class Combat {
   private spawn(id: EnemyId, position?: Position, wave = false) {
     if (!position) {
       const x = 12 + Math.random() * 456;
-      const y = TOP + 13 + Math.random() * (BOTTOM - TOP - 26);
-      position = [{ x, y: TOP + 13 }, { x, y: BOTTOM - 13 }, { x: 12, y }, { x: 468, y }][Math.floor(Math.random() * 4)];
+      const y = this.top + 13 + Math.random() * (BOTTOM - this.top - 26);
+      position = [{ x, y: this.top + 13 }, { x, y: BOTTOM - 13 }, { x: 12, y }, { x: 468, y }][Math.floor(Math.random() * 4)];
     }
     const def = ENEMIES[id];
     const elite = wave && this.floor >= 3 && Math.random() < 0.035 + this.floor * 0.0015
       ? Math.random() < 0.5 ? 'volley' : 'rush' : undefined;
     this.enemies.push({
-      ...position, id: ++this.id, key: id, def, wave, hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1)),
+      ...position, y: Math.max(position.y, this.top + 13), id: ++this.id, key: id, def, wave, hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1)),
       frozen: 0, next: 0, shot: 0, elite, eliteNext: this.time + 1400,
     });
   }
@@ -318,7 +321,7 @@ export class Combat {
         case 'poison': this.hurt(player, 4 - protection); break;
         case 'gravity':
           if (d < 9) this.hurt(player, 5 - protection);
-          if (!player.dash) move(player, angleTo(player, patch), Math.min(d, 32 * ms / 1000));
+          if (!player.dash) move(player, angleTo(player, patch), Math.min(d, 32 * ms / 1000), this.top);
           break;
       }
     }
@@ -336,21 +339,23 @@ export class Combat {
       if (zone.begins > this.time || distance(zone, player) > (zone.gravity ? 65 : 28)) continue;
       if (zone.gravity) {
         if (distance(zone, player) < 12) this.hurt(player, 12);
-        move(player, angleTo(player, zone), 46 * ms / 1000);
+        move(player, angleTo(player, zone), 46 * ms / 1000, this.top);
       } else this.hurt(player, 6);
     }
     const dash = player.dash;
     if (dash) {
       const progress = Math.min(1, (this.time - dash.start) / 160);
       teleport(player, dash.from.x + (dash.to.x - dash.from.x) * progress,
-        dash.from.y + (dash.to.y - dash.from.y) * progress);
+        dash.from.y + (dash.to.y - dash.from.y) * progress, this.top);
       if (progress === 1) player.dash = undefined;
     }
     const input = player.input;
     if (!input || this.time - input.at > 250 || !player.connected) return;
     if (!dash) this.movePlayer(player, input, ms);
     if (!input.fire || this.time < player.nextFire) return;
-    player.nextFire = this.time + stats.fireDelay;
+    // Preserve sub-frame time during held fire, but never bank shots while idle.
+    const late = this.time - player.nextFire;
+    player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
     this.sounds.add(stats.split ? 'split' : 'shot');
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
@@ -372,27 +377,26 @@ export class Combat {
 
   movePlayer(player: Fighter, input: Input, ms: number) {
     player.aim = input.aim;
-    movePosition(player, input, moveSpeed(player, this.time), ms, player.ground, player.drift);
+    movePosition(player, input, moveSpeed(player, this.time), ms, player.ground, player.drift, this.top);
   }
 
   cast(player: Fighter, slot: number, aim: number, target?: Position) {
     const run = player.run;
     const id = run.equipped[slot];
     if (!id || run.hp <= 0 || (player.cooldown[slot] ?? 0) > this.time) return;
-    const power = 8 * stacks('battery', run) + 12 * stacks('reactor', run);
     const protect = (ms: number) => { player.invuln = Math.max(player.invuln, this.time + ms); };
     if (player.dash && (id === 'blink' || id === 'dash')) return;
     if (target) aim = angleTo(player, target);
     const range = target ? distance(player, target) : Infinity;
-    const pulseRadius = heroName(run) === 'Demolitionist' ? 120 : 80;
+    const radius = pulseRadius(run);
     switch (id) {
-      case 'blink': move(player, aim, Math.min(85, range)); protect(350); break;
+      case 'blink': move(player, aim, Math.min(85, range), this.top); protect(350); break;
       case 'shield': protect(3000); break;
       case 'heal':
         if (run.hp >= run.maxHp) return;
         healPlayer(30, run);
         break;
-      case 'pulse': this.splash(player, pulseRadius, 45 + power, player); break;
+      case 'pulse': this.splash(player, radius, pulseDamage(run), player); break;
       case 'frost':
         for (const enemy of this.enemies)
           if (enemy.def.id !== 'boss' && distance(player, enemy) <= 80) enemy.frozen = this.time + 3000;
@@ -400,10 +404,10 @@ export class Combat {
       case 'dash': {
         const from = { x: player.x, y: player.y };
         const to = { ...from };
-        move(to, aim, Math.min(100, range));
+        move(to, aim, Math.min(100, range), this.top);
         player.dash = { from, to, start: this.time };
         this.trails.push({ ...from, id: ++this.id, to,
-          ends: this.time + 3000, next: this.time + 250, player, damage: 6 + power / 4 });
+          ends: this.time + 3000, next: this.time + 250, player, damage: dashTickDamage(run) });
         protect(260);
         break;
       }
@@ -415,9 +419,9 @@ export class Combat {
       case 'sprint': player.sprint = this.time + 4000; break;
       case 'renew': player.healTicks = 5; player.renew = this.time + 1000; break;
     }
-    player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (gunStats(run).rechargePercent / 100);
-    const radius = id === 'pulse' ? pulseRadius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
-    this.effect(player, { kind: 'aura', radius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
+    player.cooldown[slot] = this.time + abilitySeconds(id, run) * 1000;
+    const effectRadius = id === 'pulse' ? radius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
+    this.effect(player, { kind: 'aura', radius: effectRadius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
     this.sounds.add('nova');
   }
 
@@ -456,9 +460,9 @@ export class Combat {
     if (!target) return;
     const seconds = ms / 1000;
     if (enemy.pull && enemy.pull.until > this.time) {
-      move(enemy, angleTo(enemy, enemy.pull), distance(enemy, enemy.pull) * 9 * seconds);
+      move(enemy, angleTo(enemy, enemy.pull), distance(enemy, enemy.pull) * 9 * seconds, this.top);
     } else if (enemy.knockback && enemy.knockback.until > this.time) {
-      move(enemy, enemy.knockback.angle, 80 * seconds);
+      move(enemy, enemy.knockback.angle, 80 * seconds, this.top);
     } else if (enemy.frozen <= this.time) {
       if (enemy.def.id === 'boss') this.stepBoss(enemy, target, seconds);
       else {
@@ -484,11 +488,11 @@ export class Combat {
               break;
             case 'blinker':
               enemy.next = this.time + 2200;
-              teleport(enemy, target.x + Math.random() * 80 - 40, target.y + Math.random() * 80 - 40);
+              teleport(enemy, target.x + Math.random() * 80 - 40, target.y + Math.random() * 80 - 40, this.top);
               break;
           }
         }
-        move(enemy, angleTo(enemy, target), speed * seconds);
+        move(enemy, angleTo(enemy, target), speed * seconds, this.top);
       }
     }
     for (const player of alive)
@@ -512,14 +516,17 @@ export class Combat {
     }
     if (this.charge) {
       const elapsed = this.time - this.charge.start;
-      if (elapsed >= 0 && elapsed < 520) move(boss, this.charge.angle, 235 * seconds);
+      if (elapsed >= 0 && elapsed < 520) move(boss, this.charge.angle, 235 * seconds, this.top);
       if (elapsed >= 520) {
+        if (this.mini?.key === 'butcher' && boss.hp <= boss.def.hp / 2) {
+          for (let i = 0; i < 6; i++) this.enemyShot(boss, this.charge.angle + i * Math.PI / 3, 85);
+        }
         this.charge = undefined;
         for (const p of this.players()) if (distance(p, boss) <= 36) this.hurt(p, 15);
       }
       return;
     }
-    move(boss, angle, boss.def.speed * seconds);
+    move(boss, angle, boss.def.speed * seconds, this.top);
     if (this.time < boss.next) return;
     const attack = this.mini ?? powers[this.attackIndex++ % powers.length];
     boss.next = this.time + (this.mini ? attack.cooldown : 1400 + 600 * boss.hp / boss.def.hp);
@@ -545,7 +552,7 @@ export class Combat {
         const { x, y } = target;
         this.zones.push({ id: ++this.id, x, y, gravity, begins: this.time + 700,
           ends: this.time + 700 + (gravity ? 1500 : 4200) });
-        if (gravity) this.later(700, () => { if (boss.hp > 0) teleport(boss, x < 240 ? 380 : 100, y < 135 ? 200 : 65); });
+        if (gravity) this.later(700, () => { if (boss.hp > 0) teleport(boss, x < 240 ? 380 : 100, y < 135 ? 200 : 65, this.top); });
         break;
       }
     }
@@ -573,7 +580,7 @@ export class Combat {
       if (mods.includes('orbit') && age < 360) {
         const a = shot.angle + age * Math.PI / 180;
         shot.x = Math.min(478, Math.max(2, player.x + 26 * Math.cos(a)));
-        shot.y = Math.min(BOTTOM - 2, Math.max(TOP + 2, player.y + 26 * Math.sin(a)));
+        shot.y = Math.min(BOTTOM - 2, Math.max(this.top + 2, player.y + 26 * Math.sin(a)));
         return;
       }
       const flight = age - (mods.includes('orbit') ? 360 : 0);
@@ -604,7 +611,7 @@ export class Combat {
     const from = { x: shot.x, y: shot.y };
     const dx = Math.cos(shot.angle), dy = Math.sin(shot.angle);
     const travel = rail ? Math.min((dx > 0 ? 480 - shot.x : shot.x) / Math.abs(dx || 1e-9),
-      (dy > 0 ? BOTTOM - shot.y : shot.y - TOP) / Math.abs(dy || 1e-9)) : shot.speed * ms / 1000;
+      (dy > 0 ? BOTTOM - shot.y : shot.y - this.top) / Math.abs(dy || 1e-9)) : shot.speed * ms / 1000;
     // Keep aim independent from the wave. Integrating sideways velocity into
     // the heading would also rotate later splits, returns and wall reflections.
     let lateral = 0;
@@ -621,10 +628,10 @@ export class Combat {
         shot.mirrored = !shot.mirrored;
         shot.x = shot.x < 2 ? 4 - shot.x : 956 - shot.x;
       }
-      if (shot.y < TOP + 2 || shot.y > BOTTOM - 2) {
+      if (shot.y < this.top + 2 || shot.y > BOTTOM - 2) {
         shot.angle = -shot.angle;
         shot.mirrored = !shot.mirrored;
-        shot.y = shot.y < TOP + 2 ? 2 * (TOP + 2) - shot.y : 2 * (BOTTOM - 2) - shot.y;
+        shot.y = shot.y < this.top + 2 ? 2 * (this.top + 2) - shot.y : 2 * (BOTTOM - 2) - shot.y;
       }
     }
     if (shot.spiralPhase !== undefined) shot.travelAngle = angleTo(from, shot);
@@ -641,7 +648,7 @@ export class Combat {
         shot.nextTrail = this.time + 160;
       }
     }
-    if (shot.x < -8 || shot.x > 488 || shot.y < -8 || shot.y > 278) {
+    if (shot.x < -8 || shot.x > 488 || shot.y < this.top - 8 || shot.y > BOTTOM + 8) {
       shot.expires = 0;
       return;
     }
@@ -731,7 +738,7 @@ export class Combat {
     const damage = round ? Math.round(effective) : effective;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
-    const drain = (heroName(run) === 'Vampire' ? 0.03 : 0) + 0.1 * (1 - 0.8 ** stacks('vampire', run));
+    const drain = lifestealPercent(run) / 100;
     if (run.hp > 0 && drain) healPlayer(dealt * drain, run);
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });

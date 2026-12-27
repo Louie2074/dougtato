@@ -145,3 +145,34 @@ test('ice covers opposite corners and poison grows beyond its initial footprint'
   marsh.time += 2000;
   assert.equal(marsh.entities()[0].radius, 55);
 });
+
+test('windows block walking, blink and fire dash, including during the stairs phase', () => {
+  for (const floor of [1, 5, 11, 25, 34, 42, 55, 6, 10]) {
+    const p = createFighter(createRun());
+    const c = new Combat(floor, () => [p]);
+    const limit = floor === 6 || floor === 10 ? 27 : 79;
+    c.movePlayer(p, { x: 0, y: -1, at: 0, aim: 0, fire: false }, 5000);
+    assert.equal(p.y, limit);
+    p.run.equipped = ['blink', 'dash'];
+    p.y += 35;
+    c.cast(p, 0, -Math.PI / 2);
+    assert.equal(p.y, limit);
+    p.y += 35;
+    c.cast(p, 1, -Math.PI / 2);
+    assert.equal(p.dash!.to.y, limit);
+  }
+});
+
+test('the Butcher adds a six-way volley to low-health landings', () => {
+  for (const enraged of [false, true]) {
+    const p = createFighter(createRun(), 30, 220);
+    const c = new Combat(10, () => [p]);
+    if (enraged) c.boss!.hp /= 2;
+    c.time = 1100;
+    c.step(COMBAT_STEP);
+    assert.ok(c.entities().some(e => e.key === 'charge'));
+    assert.equal(c.boss!.next - c.time, 2150);
+    for (let i = 0; i < 72; i++) c.step(COMBAT_STEP);
+    assert.equal(c.shots.length, enraged ? 6 : 0);
+  }
+});

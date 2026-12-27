@@ -30,7 +30,7 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   revive?: number;
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean;
-  movement?: { ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
+  movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
   loadout?: Pick<RunState, 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
