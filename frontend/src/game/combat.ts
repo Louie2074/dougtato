@@ -260,6 +260,7 @@ export class Combat {
           const a = rounds[i - 1],
             b = rounds[i];
           if (distance(a, b) > 105) continue;
+          this.sounds.add('mod-storm');
           this.effect(a, { kind: 'chain', to: { x: b.x, y: b.y } });
           for (const enemy of this.enemies) {
             if (struck.has(enemy) || !hitAlongPath(a, b, enemy, this.enemyRadius(enemy) + 3)) continue;
@@ -274,6 +275,7 @@ export class Combat {
       if (shot.expires > this.time || !shot.player || shot.fragment || !hasMod('singularity', shot.player.run))
         continue;
       if (this.wells.length >= 24 || this.wells.some((w) => distance(w, shot) < 24)) continue;
+      this.sounds.add('mod-singularity');
       this.wells.push({ id: ++this.id, x: shot.x, y: shot.y, ends: this.time + 800 });
     }
     for (const well of this.wells)
@@ -497,13 +499,15 @@ export class Combat {
     // Preserve sub-frame time during held fire, but never bank shots while idle.
     const late = this.time - player.nextFire;
     player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
-    player.firedAt = this.time;
-    this.sounds.add('rifle');
     const layer = accent(run.modifiers, player.volley ?? 0);
     player.volley = (player.volley ?? 0) + 1;
     if (layer) this.sounds.add(layer);
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
+      player.firedAt = this.time;
+      this.sounds.add('rifle');
+      this.effect({ x: player.x + 16 * Math.cos(angle), y: player.y + 16 * Math.sin(angle) },
+        { kind: 'muzzle', to: { x: player.x, y: player.y } });
       this.shots.push({
         id: ++this.id,
         x: player.x,
@@ -895,7 +899,8 @@ export class Combat {
   }
 
   private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet') {
-    if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
+    if (key === 'stinger' || key === 'spore') this.sounds.add(key);
+    else if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
     this.shots.push({
       id: ++this.id,
       x: enemy.x,
@@ -991,12 +996,14 @@ export class Combat {
     if (!rail && stats?.bounce) {
       if (shot.x < 2 || shot.x > 478) {
         this.sounds.add('mod-bounce');
+        this.effect({ x: shot.x < 2 ? 2 : 478, y: shot.y }, { kind: 'spark' });
         shot.angle = Math.PI - shot.angle;
         shot.mirrored = !shot.mirrored;
         shot.x = shot.x < 2 ? 4 - shot.x : 956 - shot.x;
       }
       if (shot.y < this.top + 2 || shot.y > BOTTOM - 2) {
         this.sounds.add('mod-bounce');
+        this.effect({ x: shot.x, y: shot.y < this.top + 2 ? this.top + 2 : BOTTOM - 2 }, { kind: 'spark' });
         shot.angle = -shot.angle;
         shot.mirrored = !shot.mirrored;
         shot.y = shot.y < this.top + 2 ? 2 * (this.top + 2) - shot.y : 2 * (BOTTOM - 2) - shot.y;
@@ -1005,7 +1012,8 @@ export class Combat {
     if (shot.spiralPhase !== undefined) shot.travelAngle = angleTo(from, shot);
     if (rail) {
       shot.expires = 0;
-      this.effect(from, { kind: 'chain', to: { x: shot.x, y: shot.y }, color: 0x73ffff });
+      this.sounds.add('mod-rail');
+      this.effect(from, { kind: 'rail', to: { x: shot.x, y: shot.y }, color: 0x73ffff });
     }
     if (player && !shot.fragment && mods?.includes('scorch')) {
       shot.trailStart ??= from;
@@ -1241,7 +1249,9 @@ export class Combat {
     if (stats.poison) return 0x95ff54;
     if (stats.freeze) return 0x70ebff;
     if (stats.explode) return 0xff7842;
-    if (stats.chain) return 0x9fafff;
+    if (stats.chain || hasMod('storm', player.run)) return 0x9fafff;
+    if (hasMod('scorch', player.run)) return 0xff7842;
+    if (hasMod('singularity', player.run)) return 0xe48aff;
     return stats.blackhole ? 0xe48aff : 0xffd672;
   }
 

@@ -1,3 +1,4 @@
+import { rounds } from './rounds';
 import { portraits, heroPalette, walkingFrame } from './heroes';
 import { minibosses } from '../data/minibosses';
 import Phaser from 'phaser';
@@ -197,16 +198,30 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '..yy..',
   ]);
 
+  for (const [color, shade, rows] of rounds) {
+    paint(scene, 'round-' + color, rows, { ...PAL, a: '#' + color.toString(16), d: shade, w: '#ffffff' });
+  }
+  paint(scene, 'flash', [
+    '...o.......',
+    '...yy..y...',
+    '.oywwyy....',
+    'ywwwwwwyyyo',
+    '.oywwyy....',
+    '...yy..y...',
+    '...o.......',
+  ]);
+  paint(scene, 'fleck', ['ww', 'ww'], { w: '#ffffff' });
   paint(scene, 'ebullet', [
-    '..kkkk..',
-    '.krrrrk.',
-    'krwwwwrk',
-    'krwwwwrk',
-    'krwwwwrk',
-    'krwwwwrk',
-    '.krrrrk.',
-    '..kkkk..',
-  ], heroPalette);
+    '..kkkkk..',
+    '.krrrrrk.',
+    'krryyyrrk',
+    'krywwwyrk',
+    'krywwwyrk',
+    'krywwwyrk',
+    'krryyyrrk',
+    '.krrrrrk.',
+    '..kkkkk..',
+  ], { k: '#300c2a', r: '#ff1749', y: '#ff9c5c', w: '#ffffff' });
 
   paint(scene, 'stairs', [
     '.......ww.......',

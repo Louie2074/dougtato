@@ -97,6 +97,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       frameRate: 14, repeat: 0,
     });
   }
+  const chips = scene.add.particles(0, 0, 'fleck', {
+    emitting: false, maxAliveParticles: 80, speed: { min: 40, max: 100 },
+    lifespan: 145, scale: { start: 1, end: 0 }, tint: [0xff9942, 0xffec8c, 0xffffff],
+  }).setDepth(15);
   let lastEffect = -1;
 
   function animate(effect: CombatEffect) {
@@ -104,6 +108,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     lastEffect = effect.id;
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (!calm && kind === 'muzzle' && to) {
+      const flash = scene.add.image(x, y, 'flash').setDepth(12).setRotation(Math.atan2(y - to.y, x - to.x));
+      scene.tweens.add({ targets: flash, scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72,
+        onComplete: () => flash.destroy() });
+    }
+    if (!calm && (kind === 'spark' || (kind === 'damage' && color !== 0xff5484))) {
+      chips.explode(kind === 'spark' || color === 0xff667a ? 6 : 3, x, y);
+    }
     if (kind === 'kill') {
       sparks.explode(calm ? 2 : 4, x, y);
       if (!calm && effect.species) {
@@ -165,9 +177,26 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, duration: 350,
         ease: 'Quad.in', onComplete: () => coin.destroy() });
     }
-    if (to && kind === 'chain') {
-      const line = scene.add.graphics().setDepth(14).lineStyle(2, color ?? 0x9fafff, 0.9).lineBetween(x, y, to.x, to.y);
-      scene.time.delayedCall(140, () => line.destroy());
+    if (to && (kind === 'chain' || kind === 'rail')) {
+      const beam = scene.add.graphics().setDepth(14);
+      const rail = kind === 'rail', hue = color ?? 0x998aff;
+      const dx = to.x - x, dy = to.y - y;
+      const steps = rail || calm ? 1 : Math.ceil(Math.hypot(dx, dy) / 9);
+      let px = x, py = y;
+      for (let i = 1; i <= steps; i++) {
+        const bend = i === steps ? 0 : ((i + effect.id) % 2 ? 1 : -1) * (2 + i % 3);
+        const nx = x + dx * i / steps + (Math.abs(dy) > Math.abs(dx) ? bend : 0);
+        const ny = y + dy * i / steps + (Math.abs(dy) <= Math.abs(dx) ? bend : 0);
+        if (!calm) {
+          beam.lineStyle(rail ? 5 : 3, hue, 0.32).lineBetween(px, py, nx, ny);
+          if (bend && i % 3 === 0) beam.lineStyle(1, hue).lineBetween(nx, ny, nx - bend, ny + 2 * bend);
+        }
+        beam.lineStyle(1, calm ? hue : 0xeaffff).lineBetween(px, py, nx, ny);
+        px = nx;
+        py = ny;
+      }
+      if (rail && !calm) chips.explode(5, to.x, to.y);
+      scene.tweens.add({ targets: beam, alpha: 0, duration: rail ? 145 : 110, onComplete: () => beam.destroy() });
     }
     if (radius) {
       const ring = scene.add.circle(x, y, radius, color ?? 0xff7445, 0.16)
@@ -185,16 +214,17 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
   }
 
-  let pulse = 0;
+  let pulse = 0, lowFX = false;
   function renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
     const hostile = entity.key === 'spore' || entity.key === 'ebullet' || entity.key === 'stinger';
+    const round = entity.key === 'bullet' && entity.trailColor !== undefined;
     let view = views.get(id);
     if (!view) {
       view = warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
         : entity.terrain ? scene.add.graphics().setDepth(1)
         : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
         : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
-          : scene.add.image(0, 0, enemyTexture(scene, floor(), entity.key)).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+          : scene.add.image(0, 0, round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key)).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       views.set(id, view);
     }
     view.setPosition(entity.x, entity.y);
@@ -219,6 +249,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       view.setFlipY(entity.key === 'gun' && Math.cos(entity.angle ?? 0) < 0);
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
+      // Keep the pointed nose on small rounds, but grow toward the circular hitbox.
+      if (round && entity.scale > 1) view.setScale(1 + (entity.scale - 1) * 0.4, entity.scale * 0.85);
     } else {
       view.setAlpha(entity.alpha ?? 1);
     }
@@ -255,20 +287,20 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       view.setScale(entity.scale * (1 - 0.03 * pulse), entity.scale * (1 + 0.05 * pulse));
       warning.fillStyle(0xd5ff67, 0.14 + 0.09 * pulse).fillCircle(entity.x, entity.y, 7 + pulse);
     }
-    if (hostile) {
+    if (hostile || round) {
       const { x, y, angle = 0 } = entity;
-      const color = entity.key === 'spore' ? 0xeeff54 : entity.key === 'stinger' ? 0xffbf33 : 0xff305d;
-      warning.fillStyle(color, 0.28).fillCircle(x, y, 7);
-      for (const [width, alpha, length] of [[5, 0.45, 14], [2, 1, 10]]) {
-        warning.lineStyle(width, color, alpha).lineBetween(x, y, x - Math.cos(angle) * length, y - Math.sin(angle) * length);
+      const color = !hostile ? entity.trailColor! :
+        entity.key === 'spore' ? 0xeeff54 : entity.key === 'stinger' ? 0xffbf33 : 0xff305d;
+      const g = hostile ? warning : trail;
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const length = hostile ? 13 : Math.min(30, (entity.speed ?? 0) * 0.066);
+      if (hostile) g.fillStyle(color, 0.25 + pulse * 0.06).fillCircle(x, y, 7);
+      if (!lowFX) {
+        g.lineStyle(hostile ? 5 : 3, color, 0.26).lineBetween(x, y, x - dx * length, y - dy * length);
+        const tail = length + 2 + (Number(id.slice(1)) + 3 * pulse) % 5;
+        g.fillStyle(color, 0.58).fillRect(Math.round(x - dx * tail), Math.round(y - dy * tail), 2, 2);
       }
-    }
-    if (entity.key === 'bullet' && entity.speed) {
-      const angle = entity.angle ?? 0, color = entity.trailColor ?? 0xffd672;
-      for (const [width, alpha, length] of [[2, 0.38, 0.065], [1, 0.95, 0.035]]) {
-        trail.lineStyle(width, color, alpha).lineBetween(entity.x, entity.y,
-          entity.x - Math.cos(angle) * entity.speed * length, entity.y - Math.sin(angle) * entity.speed * length);
-      }
+      g.lineStyle(hostile ? 2 : 1, color, 0.95).lineBetween(x, y, x - dx * length * 0.72, y - dy * length * 0.72);
     }
   }
 
@@ -282,7 +314,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
-      pulse = minimal() ? 0 : Math.sin(scene.time.now / 180);
+      lowFX = minimal();
+      pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       shadows.clear();
       const calm = minimal();
@@ -303,7 +336,6 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           const recoil = !calm && player.firing ? 2 : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
           entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
-          if (recoil) shadows.fillStyle(0xffd066, 0.9).fillCircle(player.x + dx * 16, pose.y + dy * 16, 2);
         }
       }
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);
@@ -323,6 +355,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       trail.clear();
       warning.clear();
       sparks.killAll();
+      chips.killAll();
       lastEffect = -1;
     },
   };

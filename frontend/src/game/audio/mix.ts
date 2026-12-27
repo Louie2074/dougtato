@@ -8,7 +8,7 @@ export function shopCue(action: ShopAction['type'], reward: boolean) {
   return action === 'ready' ? 'confirm' : action;
 }
 
-// Impact-only mods stay silent until they actually connect.
+// These cues follow world events instead of the trigger pull.
 const onImpact = new Set<ModifierId>([
   'bounce',
   'explode',
@@ -19,6 +19,9 @@ const onImpact = new Set<ModifierId>([
   'blackhole',
   'pierce',
   'drill',
+  'storm',
+  'singularity',
+  'rail',
 ]);
 export function accent(mods: readonly ModifierId[], volley: number) {
   const voices = mods.filter((id) => !onImpact.has(id));
@@ -29,6 +32,8 @@ export function accent(mods: readonly ModifierId[], volley: number) {
 // have their own lanes and can't be crowded out by projectiles.
 export function channel(key: string): [string, number, number] {
   if (key === 'rifle') return ['rifle', 52, 0.32];
+  if (key === 'mod-rail') return ['beam', 90, 0.25];
+  if (key === 'stinger' || key === 'spore') return ['salvo', 155, 0.32];
   if (key.startsWith('mod-')) return [onImpact.has(key.slice(4) as ModifierId) ? 'contact' : 'mod', 90, 0.25];
   if (key.startsWith('cast-')) return ['ability', 90, 0.39];
   if (key.startsWith('attack-')) return ['attack', 170, 0.36];

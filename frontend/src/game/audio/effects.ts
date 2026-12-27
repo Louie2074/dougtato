@@ -153,6 +153,8 @@ const patches: Record<string, Patch> = {
   hit: [[34, 860, 175, 0.16], snap],
   crit: [...metal, [76, 1608, 950, 0.11, 'pulse']],
   revive: heal,
+  stinger: [...wing, [94, 1430, 425, 0.2, 'triangle', 0, 64]],
+  spore: [[120, 190, 655, 0.25, 'sine'], [98, 930, 170, 0.2, 'dust', 44]],
   enemyShot: [[82, 375, 97, 0.24, 'triangle', 0, 40]],
   block: metal,
   laser: [
