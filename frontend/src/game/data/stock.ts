@@ -4,8 +4,15 @@ import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
 import type { RunState } from '../run';
 
 // Redistribute the odds across remaining tiers when a tier sells out.
-function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false) {
+function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false, dice = 0) {
   const weights = reward ? { 1: 0, 2: 50, 3: 35, 4: 15 } : shopWeights(floor);
+  if (!reward && dice) {
+    const shift = Math.min(30, dice * 5) * (weights[1] + weights[2] + weights[3] + weights[4]) / 100;
+    weights[1] -= shift;
+    weights[2] += shift * 0.7;
+    weights[3] += shift * 0.25;
+    weights[4] += shift * 0.05;
+  }
   const pools = ([1, 2, 3, 4] as const).map((t) => ({
     weight: weights[t],
     ids: ids.filter((id) => tier(id) === t),
@@ -51,12 +58,12 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     : Math.max(0, Math.min(target - count('mod'), slots - powerCount - Number(!count('item'))));
   const itemCount = locks.length - held.length - modCount - powerCount;
   const fresh: Offer[] = [];
-  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward)) fresh.push({ ...m, kind: 'mod' });
-  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward)) {
+  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, run.items.dice)) fresh.push({ ...m, kind: 'mod' });
+  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, run.items.dice)) {
     const [name, desc, cost, tier] = items[id];
     fresh.push({ kind: 'item', id, name, desc, cost, tier });
   }
-  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward)) {
+  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, run.items.dice)) {
     const [name, desc, seconds, cost, tier] = abilities[id];
     fresh.push({ kind: 'ability', id, name, desc, cost, tier, seconds });
   }

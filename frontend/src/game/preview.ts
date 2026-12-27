@@ -4,34 +4,22 @@ export function preview(id: Item, run = getRun()) {
   const s = gunStats(run), n = stacks(id, run);
   const delta = (label: string, before: number, after: number) =>
     label + ' ' + Number(before.toFixed(1)) + ' > ' + Number(after.toFixed(1));
+  const next = { ...run, items: { ...run.items, [id]: n + 1 } };
   switch (id) {
-    case 'glass':
-    case 'reserve':
-    case 'vitality':
-      return delta(
-        'HP',
-        run.maxHp,
-        maxHealth(id === 'reserve' ? 65 : id === 'vitality' ? 20 : 0, Number(id === 'glass'), run),
-      );
-    case 'boots':
-    case 'newboots':
-    case 'ultraboots':
-      return delta('Speed', s.moveSpeed, s.moveSpeed + { boots: 18, newboots: 22, ultraboots: 26 }[id]);
-    case 'rounds':
-    case 'core':
-    case 'gloves':
-      return delta('Base dmg', s.damage, s.damage + { gloves: 2, rounds: 5, core: 10 }[id]);
-    case 'spring':
-    case 'trigger':
-      return delta(
-        'Shots/s',
-        1000 / s.fireDelay,
-        1000 /
-          Math.max(
-            75,
-            280 / (1 + stacks('spring', run) * 0.08 + stacks('trigger', run) * 0.18 + (id === 'spring' ? 0.08 : 0.18)),
-          ),
-      );
+    case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
+      return delta('HP', run.maxHp, maxHealth(0, 0, next));
+    case 'drink': case 'boots': case 'newboots': case 'ultraboots':
+      return delta('Speed', s.moveSpeed, gunStats(next).moveSpeed);
+    case 'titan': case 'rounds': case 'core': case 'gloves':
+      return delta('Base dmg', s.damage, gunStats(next).damage);
+    case 'spring': case 'trigger': case 'overclock':
+      return delta('Shots/s', 1000 / s.fireDelay, 1000 / gunStats(next).fireDelay);
+    case 'rabbit':
+      return delta('Dodge %', 100 * (1 - 0.96 ** n), 100 * (1 - 0.96 ** (n + 1)));
+    case 'vampire':
+      return delta('Drain %', 10 * (1 - 0.8 ** n), 10 * (1 - 0.8 ** (n + 1)));
+    case 'dice':
+      return delta('Luck pts', Math.min(30, n * 5), Math.min(30, n * 5 + 5));
     case 'clover':
       return delta('Crit %', Math.min(100, 10 + n * 3), Math.min(100, 13 + n * 3));
     case 'tiny':
@@ -39,17 +27,21 @@ export function preview(id: Item, run = getRun()) {
     default: {
       const [label, base, step] = (
         {
+          boxing: ['Close +', 0, 4], lens: ['Far +', 0, 4], penny: ['Gold %', 100 + 20 * stacks('idol', run), 5],
+          goggles: ['Resist', 0, 1], aid: ['Healing %', 100, 15], stone: ['Elite +', 0, 8],
+          adrenaline: ['Rush %', 0, 15], bounty: ['Boss gold', 0, 10], axe: ['Finish %', 0, 25],
+          reactor: ['Power', 8 * stacks('battery', run), 12], crown: ['Cap %', 0, 50],
           feather: ['Lives', 0, 1],
-          idol: ['Gold x', 1, 0.2],
+          idol: ['Gold x', 1 + stacks('penny', run) * 0.05, 0.2],
           blood: ['Bonus %', 0, 100],
-          plating: ['Armor', 0, 2],
+          plating: ['Armor', stacks('vest', run), 2],
           powder: ['Velocity', 180, 20],
           fang: ['Crit bonus', 0, 5],
           medal: ['Boss dmg +', 0, 6],
-          bandage: ['HP/4s', 0, 1],
+          bandage: ['HP/4s', 2 * stacks('heart', run), 1],
           charm: ['Guard ms', 500, 50],
-          clock: ['Charge %', 100, 10],
-          battery: ['Power', 0, 8],
+          clock: ['Charge %', 100 + stacks('reactor', run) * 15, 10],
+          battery: ['Power', 12 * stacks('reactor', run), 8],
           range: ['Life s', 1.8, 0.6],
         } as const
       )[id];

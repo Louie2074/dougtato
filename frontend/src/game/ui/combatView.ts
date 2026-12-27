@@ -38,7 +38,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
         ease: 'Quad.in', onComplete: () => coin.destroy() });
     }
     if (to && kind === 'chain') {
-      const line = scene.add.graphics().setDepth(14).lineStyle(2, 0x9fafff, 0.9).lineBetween(x, y, to.x, to.y);
+      const line = scene.add.graphics().setDepth(14).lineStyle(2, color ?? 0x9fafff, 0.9).lineBetween(x, y, to.x, to.y);
       scene.time.delayedCall(140, () => line.destroy());
     }
     if (radius) {
@@ -83,6 +83,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       view.clear().lineStyle(flame ? 12 : 4, flame ? 0xff7842 : 0xff5349, 0.65)
         .lineBetween(0, 0, Math.cos(angle) * length, Math.sin(angle) * length);
     } else if (view instanceof Phaser.GameObjects.Image) {
+      view.setFlipY(entity.key === 'gun' && Math.cos(entity.angle ?? 0) < 0);
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
     } else {

@@ -26,6 +26,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
     jump(direct);
   };
 
+  let page = 0;
   function show(tab: string) {
     root.removeAll(true);
     root.add(scene.add.rectangle(240, 135, 480, 270, 0x151226).setInteractive());
@@ -34,7 +35,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
     });
     root.add(button(scene, 65, 248, 90, 'BACK', back));
     const summary =
-      'Pistol ' +
+      'Rifle ' +
       mods.length +
       '/6   Items x' +
       itemCount(draft.items) +
@@ -72,7 +73,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
       });
     } else {
       root.add([
-        label(scene, 82, 54, 'PISTOL MODS', 10, gearColors[0]),
+        label(scene, 82, 54, 'RIFLE MODS', 10, gearColors[0]),
         button(
           scene,
           240,
@@ -113,9 +114,13 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
           true,
           gearColors[2],
         ),
-        label(scene, 240, 81, 'Select up to six pistol modifiers', 9),
+        label(scene, 240, 81, 'Select up to six rifle modifiers', 9),
       ]);
-      MODIFIERS.forEach(({ id, name }, i) => {
+      root.add(button(scene, 100, 208, 176, page ? '< Mods   2 / 2' : 'Mods   1 / 2 >', () => {
+        page = 1 - page;
+        show(tab);
+      }));
+      MODIFIERS.slice(page * 16, page * 16 + 16).forEach(({ id, name }, i) => {
         const owned = mods.includes(id);
         root.add(
           button(
