@@ -61,6 +61,7 @@ const gun: Record<ModifierId, Patch> = {
   redirect: [[46, 413, 1120, 0.16, 'pulse']],
   drill: [[126, 235, 115, 0.18, 'pulse', 0, 120]],
   orbit: [[166, 540, 273, 0.22, 'sine', 0, 98]],
+  flamethrower: [[205, 1320, 215, 0.46, 'dust'], [145, 122, 66, 0.17, 'triangle', 0, 16], [92, 2700, 720, 0.21, 'dust', 63]],
   scorch: [
     [122, 850, 110, 0.29, 'dust'],
     [76, 300, 80, 0.16],

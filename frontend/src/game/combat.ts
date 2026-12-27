@@ -1,3 +1,4 @@
+import { FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
 import { blastRadius, dodge, hitbox, lifetime } from './stats';
@@ -53,6 +54,7 @@ export type Fighter = Position & {
   reviveMs?: number;
   drift?: Position;
   ground?: Terrain;
+  flameAt?: number;
   hurtUntil?: number; firedAt?: number;
   dash?: { from: Position; to: Position; start: number };
 };
@@ -65,6 +67,7 @@ export function fighterView(player: Fighter, name: string, time: number): Player
   const { x, y, aim, run } = player;
   return { x, y, aim, name, revive: player.connected && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
     hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
+    flaming: player.flameAt !== undefined && time >= player.flameAt && time - player.flameAt < 100,
     firing: player.firedAt !== undefined && time >= player.firedAt && time - player.firedAt < 65,
     hurt: (player.hurtUntil ?? 0) > time,
     loadout: { tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
@@ -495,7 +498,32 @@ export class Combat {
     const input = player.input;
     if (!input || this.time - input.at > 250 || !player.connected) return;
     if (!dash) this.movePlayer(player, input, ms);
-    if (!input.fire || this.time < player.nextFire) return;
+    if (!input.fire) return;
+    // One stream per trigger, independent of projectile count and delayed bursts.
+    if (hasMod('flamethrower', run) && (player.firedAt !== undefined || this.time >= player.nextFire)
+        && this.time - (player.flameAt ?? -Infinity) >= 100 - 1e-6) {
+      player.flameAt = this.time;
+      this.sounds.add('mod-flamethrower');
+      const dx = Math.cos(input.aim), dy = Math.sin(input.aim);
+      // Each 100 ms pulse deals 55% of the rifle's sustained damage over that interval.
+      const heat = stats.damage * 55 / stats.fireDelay * (run.items.magazine ? 0.5 : 1)
+        * 0.85 ** stacks('overclock', run);
+      for (const enemy of [...this.enemies]) {
+        const x = enemy.x - player.x, y = enemy.y - player.y;
+        const forward = x * dx + y * dy;
+        const radius = this.enemyRadius(enemy);
+        if (forward <= 0 || forward > FLAME_RANGE + radius ||
+            Math.abs(x * dy - y * dx) > forward * FLAME_SPREAD + radius) continue;
+        if (enemy.hp <= 0 || enemy.tell === 'buried') continue;
+        if (enemy.tell === 'guard' && Math.cos(input.aim - enemy.facing!) < -0.45) {
+          this.sounds.add('block');
+          continue;
+        }
+        enemy.awake = true;
+        this.damage(enemy, heat, player, false);
+      }
+    }
+    if (this.time < player.nextFire) return;
     // Preserve sub-frame time during held fire, but never bank shots while idle.
     const late = this.time - player.nextFire;
     player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;

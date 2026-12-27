@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
+import { Combat, COMBAT_STEP, createFighter, fighterView } from '../../frontend/src/game/combat';
 import { itemIds, items } from '../../frontend/src/game/data/gear';
 import { MODIFIERS, type ModifierId } from '../../frontend/src/game/data/modifiers';
 import { preview } from '../../frontend/src/game/preview';
@@ -24,8 +24,8 @@ function volley(...mods: ModifierId[]) {
 
 test('all upgrades have unique IDs, stackable previews and valid prices', () => {
   assert.equal(itemIds.length, 50);
-  assert.equal(MODIFIERS.length, 27);
-  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 77);
+  assert.equal(MODIFIERS.length, 28);
+  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 78);
   const run = createRun();
   for (const id of itemIds) {
     run.items[id] = 2;
@@ -220,4 +220,42 @@ test('rail beams and storm arcs only make sound when rendered', () => {
   assert.ok(fight.drainEffects().some(e => e.kind === 'rail'));
   assert.ok(fight.sounds.has('mod-rail'));
   assert.ok(!fight.sounds.has('mod-storm'));
+});
+
+test('flame cone hits nearby enemies once regardless of split and burst, then stops', () => {
+  const { fight, player, advance } = volley();
+  fight.shots.length = 0;
+  player.run.modifiers = ['flamethrower', 'split', 'burst'];
+  const targets = [[295,135], [295,150], [395,135], [190,135], [265,210]].map(([x,y],i) =>
+    ({ ...fight.boss!, id: 500+i, x, y, hp: 500 }));
+  fight.enemies.push(...targets);
+  player.nextFire = 0;
+  player.input!.fire = true;
+  advance(1);
+  const heat = gunStats(player.run).damage * 55 / gunStats(player.run).fireDelay;
+  assert.deepEqual(targets.map(t => t.hp), [500-heat, 500-heat, 500, 500, 500]);
+  assert.equal(fight.shots.length, 2);
+  assert.ok(fight.sounds.has('mod-flamethrower'));
+  player.input!.fire = false;
+  fight.sounds.clear();
+  advance(10);
+  assert.equal(targets[0].hp, 500-heat);
+  assert.ok(!fight.sounds.has('mod-flamethrower'));
+  assert.equal(fighterView(player, 'solo', fight.time).flaming, false);
+});
+
+test('co-op flame snapshots and damage follow each shooter independently', () => {
+  const party = [createFighter(createRun()), createFighter(createRun())];
+  const fight = new Combat(10, () => party);
+  const boss = fight.boss!;
+  Object.assign(boss, { x: 305, y: 135, frozen: Infinity });
+  for (const [i,p] of party.entries()) {
+    p.run.modifiers = ['flamethrower'];
+    p.input = { x:0, y:0, aim:i*Math.PI, fire:true, at:0 };
+    p.nextFire = 0;
+  }
+  for(let i=0;i<7;i++) fight.step(COMBAT_STEP);
+  assert.ok(party.every(p => fighterView(p, 'coop', fight.time).flaming));
+  assert.ok(Math.abs(party[0].run.damage - 2 * 550/280) < 0.001);
+  assert.equal(party[1].run.damage, 0);
 });

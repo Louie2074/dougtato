@@ -1,3 +1,4 @@
+import { FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
@@ -13,6 +14,28 @@ import { heroTexture } from '../run';
 
 const bossSeals = Object.values(minibosses);
 const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal']);
+
+
+// Advect staggered pixel clusters along the aim vector, behind enemy silhouettes.
+function flameJet(g: Phaser.GameObjects.Graphics, p: PlayerView, time: number, calm: boolean) {
+  const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
+  const phase = calm ? 0 : Math.floor(time / 40) / 8;
+  const count = calm ? 12 : 26;
+  for (let i = 0; i < count; i++) {
+    const t = (i / count + phase) % 1;
+    const along = 13 + t * (FLAME_RANGE - 13);
+    const cross = Math.sin(i * 7.7 + t * 3) * t * along * FLAME_SPREAD * 0.82;
+    const x = Math.round(p.x + dx * along - dy * cross);
+    const y = Math.round(p.y + dy * along + dx * cross);
+    const r = Math.round(3 + 4 * Math.sin(t * Math.PI));
+    const a = (calm ? 0.55 : 0.85) * (1 - 0.55 * t);
+    g.fillStyle(0xe43613, a).fillRect(x - r, y - r + 2, r * 2, r * 2 - 4)
+      .fillRect(x - r + 2, y - r, r * 2 - 4, r * 2);
+    g.fillStyle(t < 0.3 ? 0xffee79 : 0xff9519, a).fillRect(x - r + 2, y - r + 2, r * 2 - 4, r * 2 - 4);
+    if (t < 0.65) g.fillStyle(0xfff8b3, a).fillRect(x - 2, y - 2, 4, 4);
+    if (!calm && t > 0.65) g.fillStyle(0xffc438, a).fillRect(x + dx * 9, y + dy * 9 - 3, 2, 2);
+  }
+}
 
 function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, 'id'>, pulse: number) {
   g.clear();
@@ -318,6 +341,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       shadows.clear();
+      trail.clear();
       const calm = minimal();
       if (cleared && !wasClear) playSfx(scene, 'clear');
       wasClear = cleared;
@@ -333,6 +357,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : 0xffffff,
           alpha: player.down ? 0.55 : 1 }]);
         if (!player.down) {
+          if (player.flaming) flameJet(trail, player, scene.time.now, calm);
           const recoil = !calm && player.firing ? 2 : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
           entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
@@ -341,7 +366,6 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);
       const present = new Set(entries.map(([id]) => id));
       for (const [id, view] of views) if (!present.has(id)) { view.destroy(); views.delete(id); }
-      trail.clear();
       warning.clear();
       for (const [id, entry] of entries) renderEntity(id, entry);
       play(sounds, effects);

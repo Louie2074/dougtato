@@ -30,6 +30,7 @@ export type CombatEffect = Position & {
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
   revive?: number;
+  flaming?: boolean;
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
