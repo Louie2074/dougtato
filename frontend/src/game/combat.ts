@@ -616,7 +616,7 @@ export class Combat {
       ...this.enemies.filter(e => e.hp > 0).map(e => ({ id: e.id, x: e.x, y: e.y, key: e.key,
         scale: e.def.id === 'boss' ? e.def.scale : e.def.scale * 1.45,
         tint: e.frozen > this.time ? 0x88ccee : e.elite === 'rush' ? 0xffb12d : e.elite === 'volley' ? 0xff62ee : undefined })),
-      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.wide ? 2 : 1, angle: s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player.run) })),
+      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.wide ? 2 : s.player ? 1 : 1.15, angle: s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player.run) })),
       ...this.zones.map(z => ({ id: z.id, x: z.x, y: z.y, key: 'hazard', scale: 1, radius: z.gravity ? 65 : 28,
         tint: z.gravity ? 0xce76ff : 0x91ec50, alpha: z.begins > this.time ? 0.12 : 0.35 })),
       ...this.trails.map(t => ({ id: t.id, x: t.x, y: t.y, key: 'trail', scale: distance(t, t.to), angle: angleTo(t, t.to) })),

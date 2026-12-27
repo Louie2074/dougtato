@@ -204,10 +204,10 @@ export function createPixelTextures(scene: Phaser.Scene): void {
   ]);
 
   paint(scene, 'ebullet', [
-    '..rr..',
-    '.rRRr.',
-    '.rRRr.',
-    '..rr..',
+    '.kk.',
+    'kRwk',
+    'kwRk',
+    '.kk.',
   ]);
 
   paint(scene, 'stairs', [
@@ -267,7 +267,7 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     'uuuuuuuuuuuuuuuu',
   ]);
 
-  paint(scene, 'stinger', ['.ok.....', 'kyyyyyyk', '.ok.....']);
+  paint(scene, 'stinger', ['.kkkkkk.', 'koywwyok', 'koywwyok', '.kkkkkk.']);
   // Warden armor, royal crest, horned mask, honeycomb wings and a void core.
   const crown = [
     '...........g...g',
