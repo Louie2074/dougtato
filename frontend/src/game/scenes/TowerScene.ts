@@ -112,7 +112,7 @@ export class TowerScene extends GameScene {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
       if (!reward && !stock) healPlayer(25);
       this.stock = stock ?? rollStock(run, 0, !!reward);
-      saveProgress(run, 1, undefined, this.stock.offers);
+      saveProgress(run, 1, undefined, run.choices ? [] : this.stock.offers);
       this.renderShop();
       return;
     }
@@ -161,7 +161,7 @@ export class TowerScene extends GameScene {
       (stock) => {
         this.stock = stock;
         if (stock.canUndo) see(stock.offers, run);
-        else saveProgress(run, 1, undefined, stock.offers);
+        else saveProgress(run, 1, undefined, run.choices ? [] : stock.offers);
         this.renderShop();
       },
       () => this.renderShop(),

@@ -262,7 +262,7 @@ export class CoopArenaScene extends GameScene {
   }
 
   private renderShop(view: ShopView) {
-    see(view.stock.offers, view.run);
+    if (!view.run.choices) see(view.stock.offers, view.run);
     if (this.leaving || this.state.phase !== 'shop') return;
     if (this.shopView?.revision === view.revision && !view.ready) return;
     this.shopView = view;

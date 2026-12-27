@@ -89,7 +89,7 @@ Use the arrows on the main menu to choose a character. New Run keeps the same ch
 | Merchant | 20% off cards, rerolls and healing | 75 starting HP |
 | Gunslinger | +35% fire rate | 20% less damage |
 | Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
-| Gambler | +10 percentage points toward rare or better regular rolls | Roll 75–125 HP, 63–93 speed and 7–13 damage once per run |
+| Gambler | +10 Luck | Roll 75–125 HP, 63–93 speed and 7–13 damage once per run |
 
 The end screen shows floor, kills, damage dealt and survival time. The timer counts active tower play, excluding shops, rewards and pauses. Damage excludes overkill. The browser saves each personal best locally at the end of a run or on Leave Game. Playtest runs do not update records.
 
@@ -98,7 +98,7 @@ The end screen shows floor, kills, damage dealt and survival time. The timer cou
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 - **Weapon mods** include 40 bullet mods (gold) and 15 attachments (orange). Up to three attachments can occupy weapon slots, including on Engineer. At the cap, swap an existing attachment to equip another. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
-- **Items** (green) add passive stats. The 45 standard items stack without a copy limit or slot cost, including health, armor and boots.
+- **Items** (green) add passive stats. The 75 standard items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 ### Cursed items
@@ -111,6 +111,14 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 - **Blood Money** replaces gold costs on upgrade cards with 1 HP per 4 gold, rounded up. Purchases must leave you alive. Services still cost gold.
 - **Broken Crown** gives two distinct random non-cursed legendary items and removes one mod slot. If full, select a mod to sacrifice.
 
+## Progression and healing
+
+Each run starts at level 1. Survival pays 60% of each regular floor's XP budget. Scheduled enemies share the other 40%, with double XP for elites. Mini-bosses pay a larger bonus. Summons and optional ambushes grant no XP. Co-op splits no rewards between players. Everyone receives the same XP, boosted by the average of the team's XP bonuses.
+
+The blue strip fills as you earn XP and turns gold when a level is available. Spend banked levels before shopping or choosing a boss reward. The first costs 340 XP and each subsequent one costs 40 more. Pick one of four different stats and confirm, or spend 15 gold to redraw. Each Ancient Tome adds a choice up to six. Progress in the Stats menu shows your current bonuses and rarity odds.
+
+Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Each HP regen point restores 1 HP over 5 seconds, in addition to Bandage and Dragon Heart. Lifesteal restores at most 5 HP per second before healing bonuses.
+
 ## Shop rolls
 
 Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat. Clearing a boss floor restores everyone to full HP, including downed teammates. The five mini-bosses each grant a free reward afterward. Select a card, then confirm your choice. You can change your selection before confirming.
@@ -122,16 +130,30 @@ Shop cards cost 10% more in district two, 20% more in district three, then 38%, 
 - Select an equipped mod on the wheel and press Sell to sell it for half its base price, rounded down.
 - Playtest keeps the full catalog.
 
-The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 at floor 60. Item and rifle mod rolls also include a legendary weight that grows from 1 to 6. Each draw uses the relative weights of tiers with eligible stock.
+The first bazaar and floor 5 draws include a recovery item when an item slot is available. Luck shifts common rolls toward higher tiers with diminishing returns up to 100 Luck. Regular rolls use these base percentages and redistribute unavailable tiers. Boss rewards have separate odds.
+
+| Floors | Common | Rare | Epic | Legendary |
+| --- | ---: | ---: | ---: | ---: |
+| 1–10 | 85 | 15 | 0 | 0 |
+| 11–20 | 74 | 22 | 4 | 0 |
+| 21–30 | 65 | 26 | 8 | 1 |
+| 31–40 | 55 | 30 | 13 | 2 |
+| 41–50 | 47 | 32 | 17 | 4 |
+| 51–60 | 38 | 35 | 21 | 6 |
 
 | Legendary item | Effect per copy | Base gold |
 | --- | --- | --- |
+| Crown of Fortune | +25 Luck | 150 |
+| Ancient Tome | One additional upgrade choice, up to six | 165 |
+| Tree of Life | +8 regen and +40 max HP | 175 |
+| Jackpot | One free reroll per shop | 145 |
+| Evolution Core | +1% damage per level | 180 |
 | Phoenix Feather | Consumed to revive at half health with two seconds of protection | 145 |
 | Glass Cannon | +100% damage and 40% less maximum HP | 125 |
 | Blood Pact | +1% damage per 1% missing HP | 135 |
 | Golden Idol | +20% enemy gold | 150 |
 | Tiny Titan | 30% smaller hitbox radius, minimum one pixel | 120 |
-| Loaded Dice | Move 5 percentage points from basic to higher tiers on regular rolls, up to 30 points | 92 |
+| Loaded Dice | +5 Luck, up to 30 from dice | 92 |
 | Crown of Greed | +1% damage per 10 gold held, up to +50% | 130 |
 | Dragon Heart | +100 max HP and 2 HP every four seconds | 156 |
 | Overclock | +50% firing rate and 15% less shot damage | 135 |
@@ -151,7 +173,7 @@ Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% den
 
 A regular floor pays up to 22–48 base gold per player. Around 30% is reserved for surviving. Defeating scheduled enemies earns the rest. Summons and enemies left alive pay no kill gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 
-Clear a mini-boss and its summons to choose one free upgrade before automatically advancing. The three cards include two items and a mod or ability. Rare, epic and legendary weights are 50, 35 and 15. Locked shop cards carry over. Floor 60 ends the run.
+Clear a mini-boss and its summons to choose one free upgrade before automatically advancing. The three cards include two items and a mod or ability. Rare, epic and legendary base weights are 50, 35 and 15. Locked shop cards carry over. Floor 60 ends the run.
 
 ## Mini-boss floors
 

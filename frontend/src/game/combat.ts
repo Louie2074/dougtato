@@ -296,7 +296,7 @@ export class Combat {
       if (r.hp <= 0 || r.hp >= r.maxHp || !p.connected || distance(drop,p) > 22*reach(r)/100) return true;
       const base = [5,10,20,r.maxHp*0.15][drop.food];
       healPlayer((base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), r);
-      this.sounds.add('revive');
+      this.sounds.add('pickup');
       this.effect(p, {kind:'aura', text:'+HP',color:0x78e4b4});
       return false;
     });
