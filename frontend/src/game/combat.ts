@@ -1,4 +1,4 @@
-import { terrainFor, patchState, type Terrain, type Patch } from './terrain';
+import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { abilities } from './data/gear';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
@@ -110,12 +110,17 @@ export class Combat {
   private stingerAt = 900;
   private attackIndex = 0;
   private won = false;
-  readonly patches: Patch[];
+  patches: Patch[] = [];
+  private nextTerrain = 2200;
+  private terrainWave = 0;
   readonly mini;
   boss?: Enemy;
 
   constructor(readonly floor: number, readonly players: () => Fighter[]) {
-    this.patches = terrainFor(floor);
+    if (floor > 20 && floor <= 30) {
+      this.patches = terrainFor(floor, 0, 0, []);
+      this.nextTerrain = Infinity;
+    }
     this.mini = minibossAt(floor);
     const party = Math.max(1, players().filter(p => p.connected).length);
     this.plan = wavePlan(floor, party);
@@ -140,6 +145,11 @@ export class Combat {
 
   step(ms: number): 'playing' | 'cleared' | 'won' | 'defeated' {
     this.time += ms;
+    if (this.time >= this.nextTerrain && (this.pending || this.enemies.length)) {
+      const targets = this.players().filter(p => p.connected && p.run.hp > 0);
+      this.patches = terrainFor(this.floor, this.terrainWave++, this.time, targets);
+      this.nextTerrain = Math.max(...this.patches.map(p => p.ends)) + FADE + Math.random() * 650;
+    }
     if (this.pending && this.time >= this.spawnAt && this.enemies.length < this.plan.limit) {
       this.spawn(pickEnemy(this.floor).id, undefined, true);
       this.pending--;
@@ -235,7 +245,7 @@ export class Combat {
     player.ground = undefined;
     for (const patch of this.patches) {
       const d = distance(player, patch);
-      if (d > patch.radius || patchState(patch, this.time) !== 'active') continue;
+      if (this.time < patch.begins || this.time >= patch.ends || d > patchRadius(patch, this.time)) continue;
       switch (patch.kind) {
         case 'ice': case 'honey': player.ground = patch.kind; break;
         case 'lava': this.hurt(player, 8); break;
@@ -593,10 +603,16 @@ export class Combat {
 
   entities(): EntityView[] {
     return [
-      ...this.patches.map((patch, i) => ({
-        id: -1 - i, key: 'terrain', x: patch.x, y: patch.y, scale: 1, radius: patch.radius,
-        terrain: patch.kind, state: patchState(patch, this.time),
-      })),
+      ...this.patches.flatMap((patch, i): EntityView[] => {
+        const age = this.time - patch.begins;
+        const left = patch.ends - this.time;
+        if (age < -WARNING || left <= -FADE) return [];
+        return [{
+          id: -1 - i, key: 'terrain', x: patch.x, y: patch.y, scale: 1, radius: patchRadius(patch, this.time),
+          terrain: patch.kind, state: age < 0 ? 'warning' : left > 0 ? 'active' : 'idle',
+          alpha: Math.min(1, 1 + left / FADE), phase: age / WARNING,
+        }];
+      }),
       ...this.enemies.filter(e => e.hp > 0).map(e => ({ id: e.id, x: e.x, y: e.y, key: e.key,
         scale: e.def.id === 'boss' ? e.def.scale : e.def.scale * 1.45,
         tint: e.frozen > this.time ? 0x88ccee : e.elite === 'rush' ? 0xffb12d : e.elite === 'volley' ? 0xff62ee : undefined })),

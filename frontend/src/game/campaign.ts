@@ -14,6 +14,7 @@ export type EntityView = Position & {
   flip?: boolean;
   speed?: number;
   terrain?: Terrain;
+  phase?: number;
   state?: 'idle' | 'warning' | 'active';
   trailColor?: number;
 };

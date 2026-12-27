@@ -26,6 +26,8 @@ test('fast clears still face a full wave and every player earns the same base pa
   for (const size of [1, 2, 3, 4]) {
     const players = Array.from({ length: size }, () => createFighter(createRun()));
     const fight = new Combat(1, () => players);
+    // Isolate wave timing and payouts from fire targeting the stationary test party.
+    for (const player of players) player.invuln = Infinity;
     const plan = wavePlan(1, size);
     const shooter = players[0];
     shooter.run.items.idol = 1;

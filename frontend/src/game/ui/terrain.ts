@@ -7,23 +7,48 @@ export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView
   const kind = patch.terrain!;
   const color = colors[kind];
   const r = patch.radius!;
-  const active = patch.state === 'active';
+  const t = patch.phase!;
   const warning = patch.state === 'warning';
-  g.clear().fillStyle(0x100c24, 0.55).fillCircle(0, 0, r + 1);
-  g.fillStyle(color, active ? 0.36 : 0.1).fillCircle(0, 0, r);
-  g.lineStyle(warning ? 2 : 1, warning ? 0xffef95 : color, active || warning ? 1 : 0.45).strokeCircle(0, 0, r);
+  g.clear();
+  if (kind === 'ice') {
+    g.fillStyle(color, 0.16).fillRect(-240, -135, 480, 270);
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 133 % 448) - 224, y = (i * 79 % 220) - 110;
+      g.lineStyle(1, 0xdbfbff, 0.4).lineBetween(x - 10, y + 12, x + 10, y - 12)
+        .lineBetween(x, y + 7, x + 9, y - 4);
+    }
+    return;
+  }
+  g.fillStyle(0x100c24, 0.5).fillCircle(0, 0, r);
+  g.fillStyle(color, warning ? 0.12 : 0.38).fillCircle(0, 0, r);
+  g.lineStyle(warning ? 2 : 1, warning ? 0xffef95 : color).strokeCircle(0, 0, r);
+  if (kind === 'gravity') {
+    const size = Math.min(1, 1 + t);
+    for (let arm = 0; arm < 3; arm++) {
+      for (let i = 0; i < 28; i++) {
+        const a = arm * 2.094 + t * 4 + i * 0.15;
+        const d = (r - 4 - i * 2) * size;
+        g.fillStyle(i > 20 ? 0xffcfff : color, 0.25 + i / 40)
+          .fillRect(Math.cos(a) * d - 1, Math.sin(a) * d - 1, 3, 3);
+      }
+    }
+    g.fillStyle(0x090418).fillCircle(0, 0, 9 * size).lineStyle(1, color).strokeCircle(0, 0, 9 * size);
+  }
   if (warning) {
+    g.lineStyle(1, 0xffef95, 0.8).strokeCircle(0, 0, r * (1 + t));
     g.fillStyle(0xffef95).fillRect(-2, -8, 4, 10).fillRect(-2, 5, 4, 4);
     return;
   }
   switch (kind) {
     case 'lava':
-      for (const x of [-10, 0, 10]) {
-        g.fillStyle(0x381323).fillRect(x - 3, -5, 6, 11);
-        if (active) {
-          g.fillStyle(color).fillTriangle(x - 5, 9, x, x ? -12 : -19, x + 5, 9);
-          g.fillStyle(0xffed79).fillTriangle(x - 3, 9, x, -4, x + 3, 9);
-        }
+      for (let i = 0; i < 15; i++) {
+        const a = i * 2.4, d = Math.sqrt(i / 15) * (r - 11);
+        const x = Math.round(Math.cos(a) * d), y = Math.round(Math.sin(a) * d);
+        const h = 8 + Math.round(4 * Math.sin(t * 13 + i));
+        g.fillStyle(0xe73820).fillRect(x - 5, y - 2, 10, 8);
+        g.fillStyle(0xff8629).fillRect(x - 3, y - h + 3, 6, h + 2)
+          .fillRect(x + (i % 2 ? -3 : 1), y - h, 2, 4).fillRect(x - 5, y - 6, 2, 6);
+        g.fillStyle(0xffed79).fillRect(x - 2, y, 4, 5).fillRect(x, y - 3, 2, 4);
       }
       break;
     case 'honey':
@@ -32,18 +57,11 @@ export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView
           .lineTo(x, y + 9).lineTo(x - 8, y + 5).lineTo(x - 8, y - 5).closePath().strokePath();
       }
       break;
-    case 'ice':
-      for (const x of [-9, -3, 9]) g.lineStyle(2, 0xdbfbff, 0.85).lineBetween(x - 10, 12, x + 10, -12);
-      break;
     case 'poison':
-      for (const [x, y, size] of [[-11, 5, 10], [1, -3, 13], [13, 6, 8], [-13, -14, 3]]) {
-        g.fillStyle(color, active ? 0.65 : 0.13).fillCircle(x, y, size);
-      }
-      break;
-    case 'gravity':
-      g.strokeCircle(0, 0, 9).fillStyle(0x100820).fillCircle(0, 0, 8);
-      for (let i = 0; i < 4; i++) {
-        g.save().rotateCanvas(i * Math.PI / 2).fillStyle(color).fillTriangle(-4, -29, 4, -29, 0, -21).restore();
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4;
+        const d = r * i / 12;
+        g.fillStyle(color, 0.55).fillCircle(Math.cos(a) * d, Math.sin(a) * d, r * (0.14 + 0.06 * Math.sin(t * 6 + i)));
       }
   }
 }
