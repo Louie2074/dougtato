@@ -32,7 +32,6 @@ export class CoopArenaScene extends GameScene {
   private loadout!: ReturnType<typeof createLoadoutHud>;
   private bossHud?: ReturnType<typeof createBossHud>;
   private stairs!: Phaser.GameObjects.Text;
-  private mapTitle?: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
   private motion = new CoopMotion();
   private previous?: CoopState;
@@ -49,7 +48,6 @@ export class CoopArenaScene extends GameScene {
     this.room = room;
     this.state = snapshot;
     this.bossHud = undefined;
-    this.mapTitle = undefined;
     this.shop = undefined;
     this.shopView = undefined;
     this.leavePanel = undefined;
@@ -67,7 +65,7 @@ export class CoopArenaScene extends GameScene {
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
       return { hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
-        gold: player?.loadout?.gold ?? -1, modifiers: player?.loadout?.modifiers ?? [] };
+        gold: player?.loadout?.gold ?? -1 };
     });
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
@@ -146,7 +144,7 @@ export class CoopArenaScene extends GameScene {
     this.markers.clear();
     for (const [session, player] of Object.entries(players)) {
       const x = Math.round(player.x);
-      const y = Math.max(0, Math.round(player.y) - 24);
+      const y = Math.round(player.y) + (player.y < 39 ? 14 : -24);
       if (session !== id && !player.down) {
         const fill = player.hp / player.maxHp;
         this.markers.fillStyle(0x110e20).fillRect(x - 8, y + 7, 16, 4);
@@ -199,8 +197,6 @@ export class CoopArenaScene extends GameScene {
     this.shop?.destroy();
     this.shopView = this.shop = undefined;
     this.board.removeAll(true);
-    this.mapTitle?.destroy();
-    this.mapTitle = undefined;
     this.markers.clear();
     this.status.setText('');
     this.combatView.clear();
@@ -216,7 +212,8 @@ export class CoopArenaScene extends GameScene {
       return;
     }
     if (!floor) return;
-    this.mapTitle = drawArena(this, floor, !!boss, this.board);
+    const hero = phase === 'playing' ? this.state.players[this.room.sessionId]?.hero : undefined;
+    drawArena(this, floor, hero, this.board, this.room.roomId);
     playMusic(this, stageMusic(floor, !!boss));
   }
 

@@ -1,3 +1,4 @@
+import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { abilities } from './data/gear';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
@@ -9,12 +10,13 @@ export const RESCUE_RADIUS = 26;
 const RESCUE_MS = 1500;
 export const COMBAT_STEP = 1000 / 60;
 
+const TOP = 14, BOTTOM = 270 - TOP;
 const powers = Object.values(minibosses);
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleTo = (a: Position, b: Position) => Math.atan2(b.y - a.y, b.x - a.x);
 const teleport = (p: Position, x: number, y: number) => {
   p.x = Math.max(12, Math.min(468, x));
-  p.y = Math.max(12, Math.min(258, y));
+  p.y = Math.max(TOP + 13, Math.min(BOTTOM - 13, y));
 };
 const move = (p: Position, angle: number, length: number) =>
   teleport(p, p.x + Math.cos(angle) * length, p.y + Math.sin(angle) * length);
@@ -128,7 +130,8 @@ export class Combat {
   boss?: Enemy;
 
   constructor(readonly floor: number, readonly players: () => Fighter[]) {
-    if (floor > 20 && floor <= 30) {
+    if (outdoors(floor)) this.nextTerrain = Infinity;
+    else if (floor > 20 && floor <= 30) {
       this.patches = terrainFor(floor, 0, 0, []);
       this.nextTerrain = Infinity;
     }
@@ -235,6 +238,7 @@ export class Combat {
     if (this.won || (!this.pending && !this.enemies.length)) {
       this.patches.length = 0;
       for (const player of this.players()) {
+        if (this.boss) healPlayer(player.run.maxHp, player.run);
         player.ground = undefined;
         player.reviveMs = 0;
       }
@@ -259,8 +263,8 @@ export class Combat {
   private spawn(id: EnemyId, position?: Position, wave = false) {
     if (!position) {
       const x = 12 + Math.random() * 456;
-      const y = 24 + Math.random() * 234;
-      position = [{ x, y: 18 }, { x, y: 258 }, { x: 12, y }, { x: 468, y }][Math.floor(Math.random() * 4)];
+      const y = TOP + 13 + Math.random() * (BOTTOM - TOP - 26);
+      position = [{ x, y: TOP + 13 }, { x, y: BOTTOM - 13 }, { x: 12, y }, { x: 468, y }][Math.floor(Math.random() * 4)];
     }
     const def = ENEMIES[id];
     const elite = wave && this.floor >= 3 && Math.random() < 0.035 + this.floor * 0.0015
@@ -569,7 +573,7 @@ export class Combat {
       if (mods.includes('orbit') && age < 360) {
         const a = shot.angle + age * Math.PI / 180;
         shot.x = Math.min(478, Math.max(2, player.x + 26 * Math.cos(a)));
-        shot.y = Math.min(268, Math.max(2, player.y + 26 * Math.sin(a)));
+        shot.y = Math.min(BOTTOM - 2, Math.max(TOP + 2, player.y + 26 * Math.sin(a)));
         return;
       }
       const flight = age - (mods.includes('orbit') ? 360 : 0);
@@ -600,7 +604,7 @@ export class Combat {
     const from = { x: shot.x, y: shot.y };
     const dx = Math.cos(shot.angle), dy = Math.sin(shot.angle);
     const travel = rail ? Math.min((dx > 0 ? 480 - shot.x : shot.x) / Math.abs(dx || 1e-9),
-      (dy > 0 ? 270 - shot.y : shot.y) / Math.abs(dy || 1e-9)) : shot.speed * ms / 1000;
+      (dy > 0 ? BOTTOM - shot.y : shot.y - TOP) / Math.abs(dy || 1e-9)) : shot.speed * ms / 1000;
     // Keep aim independent from the wave. Integrating sideways velocity into
     // the heading would also rotate later splits, returns and wall reflections.
     let lateral = 0;
@@ -617,10 +621,10 @@ export class Combat {
         shot.mirrored = !shot.mirrored;
         shot.x = shot.x < 2 ? 4 - shot.x : 956 - shot.x;
       }
-      if (shot.y < 2 || shot.y > 268) {
+      if (shot.y < TOP + 2 || shot.y > BOTTOM - 2) {
         shot.angle = -shot.angle;
         shot.mirrored = !shot.mirrored;
-        shot.y = shot.y < 2 ? 4 - shot.y : 536 - shot.y;
+        shot.y = shot.y < TOP + 2 ? 2 * (TOP + 2) - shot.y : 2 * (BOTTOM - 2) - shot.y;
       }
     }
     if (shot.spiralPhase !== undefined) shot.travelAngle = angleTo(from, shot);

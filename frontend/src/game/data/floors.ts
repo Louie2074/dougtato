@@ -14,9 +14,6 @@ export function shopBefore(floor: number) {
   return floor > 0 && floor <= MAX_FLOOR && floor % 5 === 0;
 }
 
-export function floorsUntilShop(floor: number) {
-  for (let next = floor + 1; next <= MAX_FLOOR; next++) {
-    if (shopBefore(next)) return next - floor;
-  }
-  return null;
+export function outdoors(floor: number) {
+  return floor > 0 && (floor - 1) % 10 < 5;
 }

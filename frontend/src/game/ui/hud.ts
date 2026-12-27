@@ -1,110 +1,52 @@
 import { textStyle } from '../display';
 import Phaser from 'phaser';
-import { floorsUntilShop, MAX_FLOOR } from '../data/floors';
-import { MODIFIER_BY_ID, TIER_COLOR } from '../data/modifiers';
+import { MAX_FLOOR } from '../data/floors';
+import { mapForFloor } from '../data/maps';
 import { getRun, type RunState } from '../run';
-import { abilities, itemCount } from '../data/gear';
+import { abilities } from '../data/gear';
 import { finalBoss, minibossAt, minibosses } from '../data/minibosses';
+import { label } from './style';
 
-const PANEL_X = 4;
-const PANEL_Y = 4;
-const BAR_W = 64;
-const BAR_H = 6;
-const ROW_H = 12;
-const PAD = 4;
+const BAR_W = 66;
+const BAR_H = 5;
 
 export type HudPanel = {
   refresh: (remaining?: number) => void;
   setVisible: (visible: boolean) => void;
 };
 
-export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'modifiers' | 'gold'>;
+export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold'>;
 
 export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
-  const root = scene.add.container(PANEL_X, PANEL_Y).setDepth(40).setScrollFactor(0);
-  const bg = scene.add
-    .rectangle(0, 0, 240, ROW_H + PAD * 2, 0x1a1210, 0.92)
-    .setOrigin(0)
-    .setStrokeStyle(1, 0xc4a574);
-  const heart = scene.add.image(PAD + 4, 10, 'hud-heart');
-  const barBack = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0x3b2a22).setOrigin(0);
-  const loss = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0xffe5af).setOrigin(0);
+  const root = scene.add.container(0, 0).setDepth(40);
+  const bg = scene.add.rectangle(240, 7, 480, 14, 0x141124);
+  const border = scene.add.rectangle(240, 13, 480, 1, 0x655476);
+  const heart = scene.add.image(10, 7, 'hud-heart');
+  const barBack = scene.add.rectangle(19, 4, BAR_W, BAR_H, 0x422137).setOrigin(0);
+  const loss = scene.add.rectangle(19, 4, BAR_W, BAR_H, 0xffe5af).setOrigin(0);
+  const barFill = scene.add.rectangle(19, 4, BAR_W, BAR_H, 0xd4543c).setOrigin(0);
+  const hpText = label(scene, 90, 7, '', 9).setOrigin(0, 0.5);
+  const goldText = label(scene, 158, 7, '', 9, '#ffd56b').setOrigin(0, 0.5);
+  const floorText = label(scene, 215, 7, '', 9, '#91caff').setOrigin(0, 0.5);
+  const wave = label(scene, 471, 7, '', 9, '#ffcf62').setOrigin(1, 0.5);
+  const alert = label(scene, 290, 7, '', 9).setFontStyle('bold');
+  const location = label(scene, 8, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5);
+  root.add([
+    bg, border, heart, barBack, loss, barFill, hpText,
+    scene.add.image(148, 7, 'hud-coin'), goldText,
+    scene.add.image(205, 7, 'hud-floor'), floorText, wave, alert,
+    scene.add.rectangle(240, 263, 480, 14, 0x141124),
+    scene.add.rectangle(240, 256, 480, 1, 0x655476), location,
+  ]);
   const rim = scene.add.graphics().setDepth(38).setScrollFactor(0);
   for (let i = 0; i < 16; i++) {
     rim
       .lineStyle(2, 0xff223d, 0.52 * (1 - i / 16) ** 2)
       .strokeRect(1 + i * 2, 1 + i * 2, 478 - i * 4, 268 - i * 4);
   }
-  const alert = scene.add.text(PAD, 0, '', {
-    ...textStyle,
-    fontSize: '9px',
-    fontStyle: 'bold',
-    backgroundColor: '#341529',
-    padding: { x: 4, y: 2 },
-  });
   let previous = 1;
   let hitAt = -Infinity;
   let lostFrom = 0;
-  const barFill = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0xd4543c).setOrigin(0);
-  const hpText = scene.add.text(84, 5, '', {
-    ...textStyle,
-    fontSize: '8px',
-    color: '#f4f0e6',
-  });
-  const coin = scene.add.image(128, 5, 'hud-coin').setOrigin(0);
-  const goldText = scene.add.text(140, 5, '', {
-    ...textStyle,
-    fontSize: '8px',
-    color: '#f0d060',
-  });
-  const floorIcon = scene.add.image(172, 5, 'hud-floor').setOrigin(0);
-  const floorText = scene.add.text(184, 5, '', {
-    ...textStyle,
-    fontSize: '8px',
-    color: '#6aa0d8',
-  });
-  const modsRoot = scene.add.container(PAD, 18);
-  const rifle = scene.add.text(PAD, 18, 'RIFLE', {
-    ...textStyle,
-    fontSize: '8px',
-    color: '#ffcf62',
-  });
-  root.add([
-    bg,
-    rifle,
-    heart,
-    barBack,
-    loss,
-    barFill,
-    alert,
-    hpText,
-    coin,
-    goldText,
-    floorIcon,
-    floorText,
-    modsRoot,
-  ]);
-
-  let lastMods = '-';
-  let statsW = 220;
-  let modsW = 0;
-  let panelH = ROW_H + PAD * 2;
-
-  const layoutStats = (): void => {
-    const goldW = Math.max(18, goldText.width);
-    floorIcon.setX(140 + goldW + 10);
-    floorText.setX(floorIcon.x + 12);
-    statsW = Math.max(220, floorText.x + floorText.width + PAD);
-  };
-
-  const wave = scene.add.text(252, 2, '', {
-    ...textStyle, fontSize: '9px', color: '#ffcf62', backgroundColor: '#141222', padding: { x: 3, y: 1 },
-  });
-  const shop = scene.add.text(469, 18, '', {
-    ...textStyle, fontSize: '9px',
-    color: '#79efbb', backgroundColor: '#141222', padding: { x: 3, y: 1 },
-  }).setOrigin(1, 0);
-  root.add([wave, shop]);
   let lastFloor = -1;
   const refresh = (remaining?: number): void => {
     wave.setVisible(!!remaining);
@@ -112,9 +54,8 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     const run = read();
     if (lastFloor !== run.floor) {
       lastFloor = run.floor;
-      const distance = floorsUntilShop(run.floor);
-      shop.setY(run.floor % 10 === 0 ? 31 : 17);
-      shop.setText(distance === null ? 'NO MORE SHOPS' : 'SHOP IN ' + distance + (distance === 1 ? ' FLOOR' : ' FLOORS'));
+      const map = mapForFloor(run.floor);
+      location.setText(map.name + '  /  ' + map.stage + ' of 10');
     }
     const hp = Math.max(0, Math.ceil(run.hp));
     const ratio = run.maxHp > 0 ? Phaser.Math.Clamp(run.hp / run.maxHp, 0, 1) : 0;
@@ -135,7 +76,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     const danger = critical ? 0.64 + 0.36 * beat : low ? 0.22 + 0.21 * beat : 0;
     rim.setAlpha(Math.max(danger, 0.75 * (1 - elapsed / 190)));
     const accent = critical ? 0xff465d : low ? 0xff9354 : 0xc4a574;
-    bg.setStrokeStyle(1, accent);
+    border.setFillStyle(low ? accent : 0x655476);
     alert.setVisible(low && ratio > 0);
     if (low) {
       alert.setText(critical ? '!! CRITICAL' : '! LOW HP');
@@ -147,40 +88,6 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     hpText.setText(`${hp}/${run.maxHp}`);
     goldText.setText(run.gold < 0 ? '-' : String(run.gold));
     floorText.setText(`${run.floor}/${MAX_FLOOR}`);
-    layoutStats();
-
-    const key = run.modifiers.join(',');
-    if (key !== lastMods) {
-      lastMods = key;
-      modsRoot.removeAll(true);
-      if (run.modifiers.length > 0) {
-        let x = 38;
-        let y = 0;
-        modsW = 0;
-        run.modifiers.forEach((id) => {
-          const mod = MODIFIER_BY_ID[id];
-          const label = scene.add.text(x, 0, mod.name, {
-            ...textStyle,
-            fontSize: '8px',
-            color: TIER_COLOR[mod.tier],
-          });
-          if (x + label.width > 214) {
-            x = 0;
-            y += ROW_H;
-          }
-          label.setPosition(x, y);
-          modsRoot.add(label);
-          x += label.width + 8;
-          modsW = Math.max(modsW, x);
-        });
-        panelH = 18 + y + ROW_H + PAD;
-      } else {
-        modsW = 0;
-        panelH = 18 + ROW_H + PAD;
-      }
-    }
-    alert.setY(panelH + 2);
-    bg.setSize(Math.max(statsW, modsW), panelH);
   };
 
   refresh();
@@ -189,44 +96,43 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
 
 
 export function createLoadoutHud(scene: Phaser.Scene) {
-  const text = (y: number, color: string) => scene.add.text(5, y, '', {
-    ...textStyle, fontSize: '9px', color,
-    backgroundColor: '#19152b', padding: { x: 4, y: 2 },
-  }).setDepth(41);
-  const itemsText = text(237, '#78e4b4');
-  const abilitiesText = text(252, '#e3c4ff');
+  const slots = ['Q', 'E'].map((key, i) => {
+    const x = 266 + 109 * i;
+    const name = label(scene, x + 12, 263, '', 9).setOrigin(0, 0.5);
+    const timer = label(scene, x + 96, 263, '', 8, '#85ebc5').setOrigin(1, 0.5);
+    const group = scene.add.container(0, 0, [
+      scene.add.rectangle(x, 263, 13, 10, 0x473660),
+      label(scene, x, 263, key, 9, '#f2cfff').setFontStyle('bold'), name, timer,
+    ]).setDepth(41);
+    return { group, name, timer };
+  });
   return {
-    refresh({ items, equipped }: Pick<RunState, 'items' | 'equipped'>, cooldowns: readonly number[]) {
-      itemsText.setText('ITEMS  x' + itemCount(items));
-      const slots = equipped.map((id, i) => {
-        const key = i === 0 ? 'Q' : 'E';
-        if (!id) return key + '  -';
-        const cooldown = cooldowns[i] ?? 0;
-        return key + ' ' + abilities[id][0] + ' ' + (cooldown > 0 ? Math.ceil(cooldown / 1000) + 's' : 'OK');
+    refresh({ equipped }: Pick<RunState, 'equipped'>, cooldowns: readonly number[]) {
+      slots.forEach(({ name, timer }, i) => {
+        const id = equipped[i];
+        const ms = cooldowns[i] ?? 0;
+        name.setText(id ? abilities[id][0] : '—');
+        timer.setText(!id ? '' : ms > 0 ? Math.ceil(ms / 1000) + 's' : 'OK')
+          .setColor(ms > 0 ? '#ffcf62' : '#85ebc5');
       });
-      abilitiesText.setText('ABILITIES   ' + slots.join('   /   '));
     },
-    setVisible(visible: boolean) {
-      itemsText.setVisible(visible);
-      abilitiesText.setVisible(visible);
-    },
+    setVisible(visible: boolean) { slots.forEach(slot => slot.group.setVisible(visible)); },
   };
 }
 
 export function createBossHud(scene: Phaser.Scene, floor: number) {
   const mini = minibossAt(floor);
-  const { name, hp: max, color } = mini ?? finalBoss;
-  const root = scene.add.container(0, 0).setDepth(39);
-  const title = scene.add.text(364, 12, '', { ...textStyle, fontSize: '9px', color }).setOrigin(0.5);
+  const { name, hp: max } = mini ?? finalBoss;
+  const root = scene.add.container(0, 0).setDepth(42);
+  const title = scene.add.text(398, 5, '', { ...textStyle, fontSize: '8px', color: '#ffe5cb' }).setOrigin(0.5);
   root.add([
-    scene.add.rectangle(364, 18, 224, 28, 0x171328, 0.96),
-    scene.add.rectangle(364, 24, 210, 6, 0x43354c),
+    scene.add.rectangle(398, 11, 150, 3, 0x43354c),
     title,
   ]);
-  let left = 259;
+  let left = 323;
   const bars = (mini ? [mini] : Object.values(minibosses).reverse()).map(part => {
-    const width = 210 * part.hp / max;
-    const bar = scene.add.rectangle(left, 24, width, 6, parseInt(part.color.slice(1), 16)).setOrigin(0, 0.5);
+    const width = 150 * part.hp / max;
+    const bar = scene.add.rectangle(left, 11, width, 3, parseInt(part.color.slice(1), 16)).setOrigin(0, 0.5);
     root.add(bar);
     left += width;
     return bar;
@@ -235,7 +141,7 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
     refresh(health: number, total = max) {
       const hp = Math.max(0, Math.ceil(health));
       title.setText(`${name}   ${hp}/${total}`);
-      let remaining = 210 * hp / total;
+      let remaining = 150 * hp / total;
       for (const bar of bars) {
         bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);
         remaining -= bar.width;

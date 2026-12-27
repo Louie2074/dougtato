@@ -51,8 +51,8 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
   const move = stick(58, 'MOVE');
   const shoot = stick(420, 'FIRE');
   const buttons = [
-    { x: 346, y: 242, text: 'Q', press: () => pending[0] = true },
-    { x: 392, y: 242, text: 'E', press: () => pending[1] = true },
+    { x: 346, y: 232, text: 'Q', press: () => pending[0] = true },
+    { x: 392, y: 232, text: 'E', press: () => pending[1] = true },
     { x: 24, y: 54, text: 'II', press: menu },
   ];
   for (const { x, y, text } of buttons) {

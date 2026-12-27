@@ -219,6 +219,61 @@ export function paintArena(
       );
     }
   }
+  // The boss chamber has a recessed dais, lit seals and paired shrines.
+  if (stage === 10) {
+    const stone = '#171325';
+    for (const radius of [86, 82, 57]) {
+      ctx.globalAlpha = radius === 82 ? 0.34 : 0.16;
+      for (let i = 0; i < 720; i++) {
+        const a = i * Math.PI / 360;
+        rect(120 + radius * Math.cos(a), 68 + radius * 0.66 * Math.sin(a), 1, 1, color);
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5, x = 120 + 84 * Math.cos(a), y = 68 + 55 * Math.sin(a);
+      gem(x, y, 4, stone);
+      gem(x, y, 2, key === 'boss' ? spectrum[i % 5] : edge);
+    }
+    for (const x of [25, 215]) for (const y of [29, 105]) {
+      rect(x - 9, y - 8, 19, 20, stone);
+      rect(x - 8, y - 8, 17, 16, edge);
+      rect(x - 7, y - 8, 15, 15, base);
+      for (let j = 0; j < 3; j++) {
+        rect(x - 9 - j, y + 8 + j * 2, 19 + j * 2, 2, stone);
+        rect(x - 8 - j, y + 8 + j * 2, 17 + j * 2, 1, edge);
+      }
+      if (key === 'butcher') {
+        for (let j = -6; j <= 6; j++) {
+          const h = rand(6) + 5;
+          rect(x + j, y + 6 - h, 1, h, '#d8462b');
+          rect(x + j, y + 3, 1, 3, '#ffb241');
+        }
+        for (let j = -6; j <= 6; j += 3) rect(x + j, y - 9, 1, 16, stone);
+      } else if (key === 'hive') {
+        for (const dx of [-4, 0, 4]) for (const dy of [-8, -2, 4]) {
+          gem(x + dx, y + dy + (dx ? 0 : 3), 3, stone);
+          gem(x + dx, y + dy + (dx ? 0 : 3), 2, dx ? '#db8123' : '#ffcf58');
+        }
+      } else if (key === 'plague') {
+        for (let j = -6; j <= 6; j += 3) rect(x + j, y - 12, 2, rand(11) + 5, '#508342');
+        rect(x - 7, y + 4, 15, 3, '#8bc843');
+        gem(x, y - 3, 3, '#c7ec57');
+      } else if (key === 'void') {
+        for (let j = 0; j < 120; j++) {
+          rect(x + Math.cos(j / 8) * j / 13, y + Math.sin(j / 8) * j / 13, 2, 2, color);
+        }
+        gem(x, y, 4, stone);
+      } else {
+        for (let j = -2; j <= 2; j++) {
+          const h = 14 - 3 * Math.abs(j);
+          rect(x + j * 3 - 1, y - h, 3, h + 6, key === 'boss' ? spectrum[j + 2] : color);
+          rect(x + j * 3 - 1, y - h, 1, h, '#ecffff');
+          rect(x + j * 3 + 1, y - h, 1, h + 6, edge);
+        }
+      }
+    }
+  }
   // A faint boss crest grows stronger toward the end of the district.
   if ('art' in boss) crest(boss.art, 120, 67, 3, color, 0.05 + 0.011 * stage);
 }

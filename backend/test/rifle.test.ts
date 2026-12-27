@@ -168,3 +168,18 @@ test('spiral ricochets turn toward the next target without inheriting the wave a
   assert.ok(first.hp < boss.hp);
   assert.ok(next.hp < boss.hp);
 });
+
+test('the HUD bands stay outside the player and ricochet bounds', () => {
+  for (const direction of [-1, 1]) {
+    const { player, fight, advance } = volley('bounce');
+    fight.movePlayer(player, { x: 0, y: direction, fire: false, aim: 0, at: fight.time }, 5000);
+    assert.equal(player.y, direction < 0 ? 27 : 243);
+    const shot = fight.shots[0];
+    shot.x = 120;
+    shot.y = direction < 0 ? 17 : 253;
+    shot.angle = direction * Math.PI / 2;
+    advance(1);
+    assert.ok(shot.y > 14 && shot.y < 256);
+    assert.ok(Math.sin(shot.angle) * direction < 0);
+  }
+});

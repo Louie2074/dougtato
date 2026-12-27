@@ -9,11 +9,24 @@ const districts = [
   { name: 'Prism Sanctum', boss: finalBoss, base: '#121529', tile: '#242640', edge: '#444162' },
 ];
 
+const terraces = [
+  ['Moss Garden', 'Oldwood', 'Flooded Ruins', 'Copper Town', 'Ember Gates'],
+  ['Daisy Downs', 'Rose Arbor', 'Nectar Falls', 'Sun Orchard', 'Amber Gates'],
+  ['Snow Pines', 'Glacier Lake', 'Frost Falls', 'Silent Peaks', 'Crystal Gates'],
+  ['Fern Basin', 'Lily Pools', 'Lost Aqueduct', 'Spore Grove', 'Mire Gates'],
+  ['Duskwood', 'Sky Isles', 'Star Falls', 'Moon Shards', 'Astral Gates'],
+  ['Ash Garden', 'Broken Hive', 'Inverted Ice', 'Split Sky', 'Prism Gates'],
+];
+
+const chambers = ['The Crucible', 'Royal Comb', 'Ice Throne', 'Plague Altar', 'Event Horizon', 'Crown of Light'];
+
 const stageTracks = ['foundry', 'hive', 'citadel', 'marsh', 'rift', 'sanctum'] as const;
 
 export function mapForFloor(floor: number) {
   const index = Math.floor((Math.max(1, floor) - 1) / 10);
-  return { ...districts[index], stage: Math.max(1, floor) - index * 10 };
+  const stage = Math.max(1, floor) - index * 10;
+  const name = stage === 10 ? chambers[index] : terraces[index][stage - 1] ?? districts[index].name;
+  return { ...districts[index], index, name, stage };
 }
 
 export function stageMusic(floor: number, boss = false) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
 import { wavePlan } from '../../frontend/src/game/data/enemies';
-import { floorKind, floorsUntilShop } from '../../frontend/src/game/data/floors';
+import { floorKind, shopBefore } from '../../frontend/src/game/data/floors';
 import { finalBoss } from '../../frontend/src/game/data/minibosses';
 import { MODIFIER_BY_ID } from '../../frontend/src/game/data/modifiers';
 import { applyShopAction } from '../../frontend/src/game/data/shopActions';
@@ -71,9 +71,9 @@ test('locked prices survive district changes and mod charges match the card', t 
   assert.equal(rollStock(early).offers[0].cost, held.offers[0].cost);
 });
 
-test('shop countdown counts down to the next stop including the final boss', () => {
-  assert.deepEqual([1, 5, 10, 29, 30, 53, 54, 55, 59, 60].map(floorsUntilShop),
-    [4, 5, 5, 1, 5, 2, 1, 5, 1, null]);
+test('the midpoint and boss shops stay on the same floors', () => {
+  const floors = Array.from({ length: 60 }, (_, i) => i + 1);
+  assert.deepEqual(floors.filter(shopBefore), [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
 });
 
 test('denser waves keep their original spawn windows', () => {
@@ -105,4 +105,20 @@ test('regular shops offer at most one mod, with lower odds on a full rifle', t =
   run.locks[0] = held;
   assert.deepEqual(mods(), [held]);
   assert.equal(rollStock(run).offers.length, 4);
+});
+
+test('boss clears fully heal solo players and downed teammates before rewards or victory', () => {
+  for (const floor of [10, 20, 30, 40, 50, 60]) {
+    const hero = createFighter(createRun(4), 240, 120);
+    const ally = createFighter(createRun(2));
+    const party = floor === 10 ? [hero] : [hero, ally];
+    hero.run.hp = 12;
+    ally.run.hp = 0;
+    const combat = new Combat(floor, () => party);
+    combat.boss!.hp = 1;
+    hero.run.equipped[0] = 'pulse';
+    combat.cast(hero, 0, 0);
+    assert.equal(combat.step(COMBAT_STEP), floor === 60 ? 'won' : 'cleared');
+    for (const player of party) assert.equal(player.run.hp, player.run.maxHp);
+  }
 });

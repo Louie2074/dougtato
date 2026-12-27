@@ -93,7 +93,7 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 
 ## Shop rolls
 
-Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat, and the five mini-bosses still grant a free reward afterward.
+Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat. Clearing a boss floor restores everyone to full HP, including downed teammates. The five mini-bosses each grant a free reward afterward. Select a card, then confirm your choice. You can change your selection before confirming.
 
 Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 
@@ -133,9 +133,11 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 ## Mini-boss floors
 
-The arena changes every ten floors in solo and co-op. Iron Foundry (1–10), Amber Hive (11–20), Frost Citadel (21–30), Blight Marsh (31–40) and Void Rift (41–50) each reveal a stronger boss crest as you climb. Prism Sanctum (51–60) lights up the five crests in turn. All floor art is walkable.
+Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. Decorations are walkable. The room code seeds shared co-op scenery.
 
-Foundry fires erupt in clusters. Hive honey falls in sticky trails. The whole Frost Citadel floor is slippery. Marsh poison spreads outward, and Rift wells spiral inward before fading. The Sanctum rotates pairs of these hazards. A gold ring gives one second of warning before a local hazard activates. Leave the marked area before the inner ring reaches the edge. Hazards vanish when combat ends.
+The upper strip shows health, gold, floor and remaining enemies or boss health. The lower strip shows the area, local floor and ability cooldowns. Settings offers fullscreen on supported browsers.
+
+On floors 6–10 of each region, stage hazards are active through the boss fight. Foundry fires erupt in clusters. Hive honey falls in sticky trails. The whole Frost Citadel floor is slippery. Marsh poison spreads outward, and Rift wells spiral inward before fading. The Sanctum rotates pairs of these hazards. A gold ring gives one second of warning before a local hazard activates. Leave the marked area before the inner ring reaches the edge. Hazards vanish when combat ends.
 
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |

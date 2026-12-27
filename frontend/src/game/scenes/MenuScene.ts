@@ -77,7 +77,7 @@ export class MenuScene extends GameScene {
           <p>Equip six rifle mods (Engineer gets seven). Curses trade a perk for a drawback.</p>
           <p>Clear each floor, take the stairs and defeat the boss on floor 60.</p>
         </section>
-        <div class="menu-footer"><button id="playtest">Playtest</button><button id="close" class="primary">Back</button></div>
+        <div class="menu-footer"><button id="playtest">Playtest</button><button id="fullscreen">Fullscreen</button><button id="close" class="primary">Back</button></div>
       </dialog>`;
     document.body.append(menu);
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
@@ -122,7 +122,22 @@ export class MenuScene extends GameScene {
     for (const mode of modes) get(mode).onclick = () => { setControlMode(mode); refresh(); };
     get('music').onclick = () => { setMusicOn(this, !isMusicOn()); refresh(); };
     get('effects').onclick = () => { setSfxOn(!isSfxOn()); refresh(); };
+    const fullscreen = get('fullscreen');
+    const updateScreen = () => {
+      fullscreen.textContent = document.fullscreenElement ? 'Windowed' : 'Fullscreen';
+    };
+    document.addEventListener('fullscreenchange', updateScreen);
+    fullscreen.onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        get('detected').textContent = 'Fullscreen unavailable in this browser';
+      }
+    };
     const open = (settings: boolean) => {
+      updateScreen();
+      fullscreen.hidden = !settings || !document.fullscreenEnabled;
       get('heading').textContent = settings ? 'Settings' : 'How to play';
       get('playtest').hidden = !settings;
       get('guide').hidden = settings;
@@ -156,6 +171,7 @@ export class MenuScene extends GameScene {
     window.addEventListener('keydown', keydown);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('keydown', keydown);
+      document.removeEventListener('fullscreenchange', updateScreen);
       menu.remove();
     });
   }

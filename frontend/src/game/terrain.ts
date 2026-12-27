@@ -1,3 +1,4 @@
+import { outdoors } from './data/floors';
 import type { Position } from './campaign';
 
 const kinds = ['lava', 'honey', 'ice', 'poison', 'gravity'] as const;
@@ -12,6 +13,7 @@ const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 // Roll once on the combat host. Warnings lock positions, even if the target moves.
 export function terrainFor(floor: number, wave: number, time: number, targets: Position[]): Patch[] {
+  if (outdoors(floor)) return [];
   const district = Math.floor((floor - 1) / 10);
   const mixed = district === 5;
   const index = (floor + wave) % kinds.length;
