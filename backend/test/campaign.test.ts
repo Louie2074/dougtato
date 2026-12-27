@@ -67,6 +67,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     await waitFor(() => shops.get(host.sessionId)?.sold.includes(index) === true);
     assert.equal(shops.get(host.sessionId)!.run.gold, bazaar.run.gold - bazaar.stock.offers[index].cost);
     assert.equal(shops.get(guest.sessionId)!.run.gold, 100);
+    assert.equal(shops.get(host.sessionId)!.stock.canUndo, true);
+    send(host, { type: 'undo' });
+    await waitFor(() => shops.get(host.sessionId)?.sold.length === 0);
+    assert.deepEqual(shops.get(host.sessionId)!.run, bazaar.run);
+    assert.equal(shops.get(host.sessionId)!.stock.canUndo, false);
+    send(host, { type: 'buy', index, slot: 0 });
+    await waitFor(() => shops.get(host.sessionId)?.sold.includes(index) === true);
     host.send('shop', { phase: view(host).revision, revision: bazaar.revision, action: { type: 'reroll' } });
     send(host, { type: 'ready' });
     await waitFor(() => shops.get(host.sessionId)?.ready === true);

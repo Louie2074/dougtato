@@ -1,7 +1,9 @@
 import { touchControls } from '../preferences';
 import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
-import { abilityPreview, preview } from '../preview';
+import { showStats } from './stats';
+import { mapForFloor } from '../data/maps';
+import { abilityPreview, modPreview, preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
 import Phaser from 'phaser';
 import { floorKind } from '../data/floors';
@@ -34,21 +36,25 @@ export function drawShop(
     scene.add.rectangle(240, 135, 480, 270, 0x151226),
     scene.add.rectangle(240, 18, 480, 36, 0x272039),
     touchControls() ? button(scene, 23, 17, 34, 'II', menu) : scene.add.image(24, 24, 'stall').setScale(2),
-    label(
-      scene,
-      46,
-      18,
-      stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar',
-      14,
-      gold,
-    )
-      .setOrigin(0, 0.5)
-      .setFontStyle('bold'),
-    label(scene, 310, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
-    label(scene, 417, 18, run.gold + ' GOLD', 11, gold).setFontStyle('bold'),
+    label(scene, 281, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
+    label(scene, 355, 18, run.gold + ' GOLD', 10, gold).setFontStyle('bold'),
+    button(scene, 431, 17, 64, 'Stats', () => showStats(scene, run)),
   ]);
-  if (heroName(run) === 'Gambler' && !floor) {
-    root.add(label(scene, 181, 18, run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg', 9, gold));
+  const map = mapForFloor(floor || 1);
+  if (!stock.reward && map.stage === 10) {
+    const hints = ['Dodge charges and lava', 'Slip between stingers and honey', 'Brake early on the ice',
+      'Destroy pods and dodge poison', 'Keep clear of gravity wells', 'Watch the seals and shifting hazards'];
+    const portrait = scene.add.image(59, 18, map.boss.key);
+    portrait.setScale(27 / Math.max(portrait.width, portrait.height));
+    root.add([portrait,
+      label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 79, 25, hints[map.index], 8, muted).setOrigin(0, 0.5)]);
+  } else {
+    const title = stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar';
+    const subtitle = heroName(run) === 'Gambler' && !floor
+      ? run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg' : map.name;
+    root.add([label(scene, 46, 11, title, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 46, 25, subtitle, 9, muted).setOrigin(0, 0.5)]);
   }
   let submitted = false;
   function act(action: ShopAction) {
@@ -190,7 +196,7 @@ export function drawShop(
     const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
     const affordable = canBuy(run, offer.cost);
     const ability = offer.kind === 'ability' ? abilityPreview(offer.id, run) : undefined;
-    const detail = ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run) : '');
+    const detail = ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run, offer.cost) : offer.kind === 'mod' ? modPreview(offer.id, run) : '');
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
@@ -206,7 +212,7 @@ export function drawShop(
       label(scene, x + 10, 69, ['', 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
       label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
       label(scene, x, 107, ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
-      label(scene, x, 130, detail, detail.length > 20 ? 7 : 8, muted),
+      label(scene, x, 130, detail, detail.length > 20 ? 7 : 8, /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7'),
       label(
         scene,
         x - (sold || stock.reward ? 0 : 23),
@@ -268,7 +274,7 @@ export function drawShop(
       209,
       170,
       'Equip abilities  ' + run.abilities.length,
-      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp, online?.send),
+      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp, act),
       false,
       run.abilities.length > 0,
       gearColors[2],
@@ -285,9 +291,9 @@ export function drawShop(
   root.add([
     button(
       scene,
-      78,
+      65,
       243,
-      124,
+      98,
       'Reroll ' + stock.refreshCost + 'g',
       () => {
         act({ type: 'reroll' });
@@ -297,21 +303,22 @@ export function drawShop(
     ),
     button(
       scene,
-      218,
+      179,
       243,
-      136,
-      vampire ? 'No paid heals' : run.hp >= run.maxHp ? 'Full health' : 'Heal +20  ' + healCost + 'g',
+      114,
+      vampire ? 'No paid heals' : run.hp >= run.maxHp ? 'Full health' : 'Heal +' + Math.min(run.maxHp - run.hp, Math.floor(run.healCredit + 20 * (1 + (run.items.aid ?? 0) * 0.15))) + '  ' + healCost + 'g',
       () => {
         act({ type: 'heal' });
       },
       false,
       !vampire && run.hp < run.maxHp && run.gold >= healCost,
     ),
+    button(scene, 276, 243, 64, 'Undo', () => act({ type: 'undo' }), false, stock.canUndo, '#81edc1'),
     button(
       scene,
-      380,
+      390,
       243,
-      168,
+      148,
       !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + floor + '  >' : 'Fight boss  >',
       leave,
       true,

@@ -1,0 +1,156 @@
+import Phaser from 'phaser';
+import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
+import { MODIFIER_BY_ID } from '../data/modifiers';
+import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
+import { blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
+import { button, label, muted, cream, gold } from './style';
+import { icon } from '../art/icons';
+import { touchControls } from '../preferences';
+
+const panels = new WeakMap<Phaser.Scene, Phaser.GameObjects.Container>();
+export const statsOpen = (scene: Phaser.Scene) => panels.has(scene);
+export function closeStats(scene: Phaser.Scene) {
+  const panel = panels.get(scene);
+  panel?.destroy();
+  return !!panel;
+}
+
+const mint = '#81edc1', pink = '#ff93a3', violet = '#d1aaff';
+const fmt = (n: number) => String(Number(n.toFixed(2)));
+type Row = [string, string | number, string?];
+
+function sections(run: RunState, details: boolean): [string, string, Row[]][] {
+  const s = rifle(run);
+  const hp = run.hp, max = run.maxHp;
+  const n = (id: keyof RunState['items']) => stacks(id, run);
+  const has = (id: string) => heroName(run) === id;
+  const rail = run.modifiers.includes('rail');
+  const cap = (capped: boolean) => capped ? gold : cream;
+  if (!details) return [
+    ['RIFLE', gold, [
+      ['Hit damage', s.hit], ['Shots / sec', fmt(s.rate), cap(s.fireDelay === 75)],
+      ['Crit chance', s.critPercent + '%', cap(s.critPercent === 100)], ['Critical hit', s.critical],
+      ['Rounds / volley', bullets(run)], ['Targets / round', rail ? 'All' : targets(run)],
+      ['Bullet speed', rail ? 'Instant' : s.bulletSpeed], ['Lifetime', rail ? 'Beam' : fmt(lifetime(run) / 1000) + 's'],
+      ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
+    ]],
+    ['DEFENSE', mint, [
+      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor], ['Dodge', fmt(dodge(run)) + '%'],
+      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 4s', fmt((n('bandage') + 2 * n('heart')) * (1 + n('aid') * 0.15))],
+      ['Healing', 100 + 15 * n('aid') + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
+      ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
+    ]],
+    ['UTILITY', violet, [
+      ['Move speed', fmt(s.moveSpeed)], ['Enemy gold', goldPercent(run) + '%'], ['Boss bonus', '+' + 10 * n('bounty') + 'g'],
+      ['Shop discount', has('Merchant') ? '20%' : '0%'], ['Luck', '+' + luck(run) + ' pts', cap(luck(run) === 30)],
+      ['Ability power', abilityPower(run)], ['Recharge', s.rechargePercent + '%'],
+      ...run.equipped.map((id, i): Row => [(i ? 'E   ' : 'Q   ') + (id ? abilities[id][0] : 'Empty'),
+        id ? fmt(abilitySeconds(id, run)) + 's' : '—']),
+      ['Wallet', run.gold + 'g', gold],
+    ]],
+  ];
+  return [
+    ['ON HIT', gold, [
+      ['Base damage', s.damage], ['≤ 60px', '+' + n('boxing') * 4], ['≥ 140px', '+' + n('lens') * 4],
+      ['Against elites', '+' + n('stone') * 8], ['Against bosses', '+' + n('medal') * 6],
+      ['Extra on crit', '+' + n('fang') * 5], ['Foe <25% HP', '+' + n('axe') * 25 + '%'],
+      ['Overclock', fmt(100 * 0.85 ** n('overclock')) + '%', n('overclock') ? pink : muted],
+    ]],
+    ['CONDITIONS', mint, [
+      ['Gold bonus', '+' + n('crown') * Math.min(50, Math.floor(run.gold / 10)) + '%'],
+      ['Missing HP', '+' + fmt(100 * n('blood') * (1 - hp / max)) + '%'],
+      ['Max HP bonus', '+' + n('titan') * Math.floor(max / 20)],
+      ['Glass Cannon', '+' + n('glass') * 100 + '%'], ['Skull bonus', '+' + n('skull') * 30 + '%'],
+      ['Rate <50% HP', '+' + n('adrenaline') * 15 + '%', n('adrenaline') && hp < max / 2 ? mint : muted],
+      ['Hero damage', has('Gunslinger') || has('Engineer') ? '80%' : '100%'],
+    ]],
+    ['CURSES', pink, [
+      ['Contract', n('devil') ? '2x dmg' : '—'], ['Life drain', n('devil') ? '1 / 5s' : '—'],
+      ['Shackles', n('shackles') ? '2x gold' : '—'], ['Speed penalty', n('shackles') ? '25%' : '—'],
+      ['Magazine', n('magazine') ? '2x rate' : '—'], ['Shot power', n('magazine') ? '50%' : '100%'],
+      ['Card payment', n('bloodMoney') ? 'HP' : 'Gold'], ['Slots lost', n('broken')],
+    ]],
+  ];
+}
+
+export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunState | undefined) {
+  closeStats(scene);
+  const root = scene.add.container(0, 0).setDepth(130);
+  panels.set(scene, root);
+  let tab = 0, page = 0;
+  const draw = () => {
+    root.removeAll(true);
+    const hero = heroes[run.hero];
+    root.add([
+      scene.add.rectangle(240, 135, 480, 270, 0x100e20, 0.98).setInteractive(),
+      scene.add.image(25, 19, hero.name).setDisplaySize(25, 25),
+      label(scene, 46, 13, hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 46, 28, hero.desc, 9, muted).setOrigin(0, 0.5),
+      label(scene, 345, 19, live ? 'CO-OP LIVE' : 'FLOOR ' + (run.floor || 1), 9, live ? pink : muted),
+      button(scene, 434, 19, 70, 'Close', () => root.destroy()),
+    ]);
+    ['Stats', 'Bonuses', 'Loadout'].forEach((name, i) =>
+      root.add(button(scene, 86 + i * 154, 53, 147, name, () => { tab = i; draw(); }, tab === i)));
+    if (tab === 2) {
+      const entries = [
+        ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name, color: gearColors[0] })),
+        ...run.abilities.map(id => ({ id, title: abilities[id][0] + (run.equipped.includes(id) ? '  ' + (run.equipped[0] === id ? 'Q' : 'E') : ''), color: gearColors[2] })),
+        ...itemIds.filter(id => run.items[id]).map(id => ({ id, title: items[id][0] + ' ×' + run.items[id], color: isCurse(id) ? pink : gearColors[1] })),
+      ];
+      const pages = Math.max(1, Math.ceil(entries.length / 18));
+      page = Math.min(page, pages - 1);
+      entries.slice(page * 18, (page + 1) * 18).forEach(({ id, title, color }, i) => {
+        const x = 86 + (i % 3) * 154, y = 85 + 26 * Math.floor(i / 3);
+        const name = label(scene, x - 49, y, title, 9, color).setOrigin(0, 0.5);
+        name.setScale(Math.min(1, 115 / name.width));
+        root.add([scene.add.rectangle(x, y, 147, 23, 0x29233e), icon(scene, id, x - 61, y, color), name]);
+      });
+      if (!entries.length) root.add(label(scene, 240, 152, 'Base rifle   /   No upgrades yet', 12, muted));
+      root.add(label(scene, 165, 249, run.modifiers.length + '/' + modLimit(run) + ' rifle mods   ·   ' + run.abilities.length + ' abilities   ·   ' +
+        Object.values(run.items).reduce((sum, count) => sum + count, 0) + ' items', 9));
+      if (pages > 1) root.add(button(scene, 399, 249, 130, 'Page ' + (page + 1) + ' / ' + pages + '  >', () => { page = (page + 1) % pages; draw(); }));
+      return;
+    }
+    sections(run, tab === 1).forEach(([title, accent, rows], i) => {
+      const x = 86 + 154 * i;
+      root.add([scene.add.rectangle(x, 154, 147, 166, 0x241e38),
+        label(scene, x, 82, title, 10, accent).setFontStyle('bold')]);
+      rows.forEach(([key, value, color], j) => {
+        const y = 99 + 14 * j;
+        const val = label(scene, x + 66, y, String(value), 9, color).setOrigin(1, 0.5);
+        const name = label(scene, x - 66, y, key, 9, muted).setOrigin(0, 0.5);
+        name.setScale(Math.min(1, (128 - val.width) / name.width));
+        if (j % 2 === 0) root.add(scene.add.rectangle(x, y, 143, 14, 0x302944));
+        root.add([name, val]);
+      });
+    });
+    root.add(label(scene, 240, 251, tab ? 'Bonuses use current HP and gold. Range and enemy bonuses apply before crits.'
+      : '* Forward shots with crits and echoes. Excludes secondary effects and target bonuses.', 9, muted));
+  };
+  draw();
+  const timer = live && scene.time.addEvent({ delay: 300, loop: true, callback: () => {
+    const next = live();
+    if (!next) return root.destroy();
+    if (next.hp !== run.hp || next.gold !== run.gold || next.items.feather !== run.items.feather) { run = next; draw(); }
+  } });
+  root.once(Phaser.GameObjects.Events.DESTROY, () => {
+    timer?.remove();
+    panels.delete(scene);
+  });
+  return root;
+}
+
+export function bindStats(scene: Phaser.Scene, read: () => RunState | undefined, online = false) {
+  const toggle = (event?: KeyboardEvent) => {
+    if (event?.repeat) return;
+    event?.preventDefault();
+    if (closeStats(scene)) return;
+    const run = read();
+    if (run) showStats(scene, run, online ? read : undefined);
+  };
+  scene.input.keyboard?.on('keydown-TAB', toggle);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.input.keyboard?.off('keydown-TAB', toggle));
+  const hit = scene.add.rectangle(226, 263, 49, 13, 0x443458).setInteractive({ useHandCursor: true })
+    .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => toggle());
+  return scene.add.container(0, 0, [hit, label(scene, 226, 263, touchControls() ? 'Stats' : 'Stats · Tab', 8, gold)]).setDepth(43);
+}
