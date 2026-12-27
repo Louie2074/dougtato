@@ -146,10 +146,10 @@ test('spiral returns through the muzzle and reflects away from walls', () => {
   const returning = back.fight.shots[0];
   assert.ok(Math.hypot(returning.x - 240, returning.y - 135) < 10);
   const wall = volley('spiral', 'bounce');
-  wall.fight.shots[0].x = 477;
+  wall.fight.shots[0].x = 597;
   wall.advance(21);
   const reflected = wall.fight.shots[0];
-  assert.ok(reflected.x < 425);
+  assert.ok(reflected.x < 545);
   assert.ok(Math.abs(reflected.y - 135) < 7);
 });
 
@@ -176,13 +176,13 @@ test('the HUD bands stay outside the player and ricochet bounds', () => {
   for (const direction of [-1, 1]) {
     const { player, fight, advance } = volley('bounce');
     fight.movePlayer(player, { x: 0, y: direction, fire: false, aim: 0, at: fight.time }, 5000);
-    assert.equal(player.y, direction < 0 ? 27 : 243);
+    assert.equal(player.y, direction < 0 ? -34 : 304);
     const shot = fight.shots[0];
     shot.x = 120;
-    shot.y = direction < 0 ? 17 : 253;
+    shot.y = direction < 0 ? -44 : 314;
     shot.angle = direction * Math.PI / 2;
     advance(1);
-    assert.ok(shot.y > 14 && shot.y < 256);
+    assert.ok(shot.y > -47 && shot.y < 317);
     assert.ok(Math.sin(shot.angle) * direction < 0);
   }
 });
@@ -315,8 +315,8 @@ test('co-op attachments use individual aim, blast size and travel limits', () =>
   }
   fight.step(COMBAT_STEP);
   const fired = fight.drainEffects();
-  assert.deepEqual(fired.filter(e => e.kind === 'rail').map(e => e.to?.x), [480, 0]);
-  assert.deepEqual(fired.filter(e => e.kind === 'grenade').map(e => e.to?.x), [480, 50]);
+  assert.deepEqual(fired.filter(e => e.kind === 'rail').map(e => e.to?.x), [600, -120]);
+  assert.deepEqual(fired.filter(e => e.kind === 'grenade').map(e => e.to?.x), [600, 50]);
   for (let i = 0; i < 20; i++) fight.step(COMBAT_STEP);
   assert.deepEqual(fight.drainEffects().filter(e => e.kind === 'blast').map(e => e.radius), [33, 49.5]);
 });

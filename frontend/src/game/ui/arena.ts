@@ -1,3 +1,4 @@
+import { LEFT, TOP, WIDTH, HEIGHT, ART_HEIGHT } from '../field';
 import Phaser from 'phaser';
 import { heroTexture } from '../run';
 import { mapForFloor } from '../data/maps';
@@ -24,7 +25,7 @@ function ascend(scene: Phaser.Scene, floor: number, theme: Theme, hero: number) 
     tower, marker,
     label(scene, 16, -7, 'FLOOR ' + floor + ' / 60', 9, gold),
     label(scene, 16, 6, theme.name, 11).setFontStyle('bold'),
-  ]).setDepth(35);
+  ]).setDepth(35).setScrollFactor(0);
   const entry = scene.add.image(240, 146, 'stairs').setAlpha(0.62).setDepth(0.5);
   scene.tweens.add({ targets: marker, y: 0, duration: 420, ease: 'Sine.easeInOut' });
   scene.tweens.add({ targets: [panel, entry], y: '-=8', alpha: 0, delay: 680, duration: 340,
@@ -39,8 +40,8 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   const water = air && ((index === 3 && stage === 4) || stage === 3 || (stage === 2 && (snow || index === 3)));
   const color = air ? [0xe5c75c, 0xffdd83, 0xe9fcff, 0xb9f579, 0xf9adff, 0xa4eaff][index]
     : parseInt(theme.boss.color.slice(1), 16);
-  const motes = Array.from({ length: 20 }, () => ({
-    x: rng.between(0, 479), y: rng.between(0, 269), speed: rng.between(6, 19),
+  const motes = Array.from({ length: 44 }, () => ({
+    x: rng.between(0, WIDTH - 1), y: rng.between(0, HEIGHT - 1), speed: rng.between(6, 19),
   }));
   function tick(time: number) {
     const t = time / 1000;
@@ -49,16 +50,16 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
       const wave = Math.sin(t * 2 + i);
       const x = Math.round(m.x + 5 * wave);
       const fall = snow || (air && index === 0);
-      const y = Math.floor((m.y + (fall ? 1 : -1) * m.speed * t % 270 + 270) % 270);
+      const y = Math.floor((m.y + (fall ? 1 : -1) * m.speed * t % HEIGHT + HEIGHT) % HEIGHT);
       g.fillStyle(color, 0.36 + 0.22 * wave);
-      if (air && index >= 2 && i >= 16) {
-        const side = i % 2 ? 462 : 16;
+      if (air && index >= 2 && i >= 40) {
+        const side = i % 2 ? WIDTH - 18 : 16;
         g.fillStyle(color, 0.45 + wave * 0.4).fillRect(side - 2, 71 + (i % 3) * 62, 6, 2);
       } else if (air && index === 1 && i < 5) {
         const h = 2 + Math.round(1.5 * Math.sin(t * 14 + i));
         g.fillRect(x - 3, y, 2, h).fillRect(x, y, 2, h);
       } else if (water && i < 8) {
-        g.fillRect((i % 2 ? 142 : 338) + i - 4, 28 + Math.floor((t * 50 + i * 7) % 33), 2, 4);
+        g.fillRect((i % 2 ? 262 : 458) + i - 4, 28 + Math.floor((t * 50 + i * 7) % 33), 2, 4);
       } else if (index >= 4 && i < 6) {
         g.fillRect(x - 2, y, 5, 1).fillRect(x, y - 2, 1, 5);
       } else g.fillRect(x, y, fall && !snow ? 4 : 2, 2);
@@ -82,16 +83,16 @@ export function drawArena(
   const key = 'arena-ground';
   const texture = scene.textures.exists(key)
     ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
-    : scene.textures.createCanvas(key, 240, 135)!;
+    : scene.textures.createCanvas(key, WIDTH / 2, ART_HEIGHT)!;
   const paint = theme.stage <= 5 ? paintTerrace : paintArena;
   paint(texture.context, theme, rng);
   texture.refresh();
-  const image = scene.add.image(0, 14, key).setOrigin(0).setDisplaySize(480, 242).setDepth(-2);
+  const image = scene.add.image(LEFT, TOP, key).setOrigin(0).setDisplaySize(WIDTH, HEIGHT).setDepth(-2);
   // Carry the scenery through the gutters of ultrawide and phone displays.
   const frame = scene.game.canvas.parentElement!;
   frame.style.setProperty('--vista', 'url(' + texture.canvas.toDataURL() + ')');
   image.once('destroy', () => frame.style.removeProperty('--vista'));
-  const air = ambience(scene, theme, rng).setDepth(-1).setPosition(0, 14).setScale(1, 242 / 270);
+  const air = ambience(scene, theme, rng).setDepth(-1).setPosition(LEFT, TOP);
   ground?.add([image, air]);
   if (hero !== undefined) ascend(scene, floor, theme, hero);
 }

@@ -1,3 +1,4 @@
+import { edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
 import { finale, portal, shrine, intro } from '../ui/secrets';
 import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
@@ -80,7 +81,7 @@ export class CoopArenaScene extends GameScene {
     });
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
-    this.status = label(this, 240, 220, '', 11, gold).setDepth(60);
+    this.status = label(this, 240, 220, '', 11, gold).setDepth(60).setScrollFactor(0);
     this.controls = combatControls(this, () => this.toggleLeave());
     const template = createRun();
     this.statButton = bindStats(this, () => {
@@ -173,17 +174,17 @@ export class CoopArenaScene extends GameScene {
       return [session, { ...view, aim: from.aim + Math.atan2(Math.sin(turn), Math.cos(turn)) * blend }];
     }));
     const entities = this.state.entities.map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
+    if (players[id]) trackPlayer(this, players[id]);
     this.combatView.render(players, entities, this.state.phase === 'cleared');
     this.markers.clear();
+    const arrows: { x: number; y: number }[] = [];
     for (const [session, player] of Object.entries(players)) {
+      const camera = this.cameras.main;
+      const color = markerColors[player.name];
+      if (session !== id && edgeArrow(this.markers, camera, player, color, arrows)) continue;
       const x = Math.round(player.x);
-      const y = Math.round(player.y) + (player.y < 39 ? 14 : -24);
-      if (session !== id && !player.down) {
-        const fill = player.hp / player.maxHp;
-        this.markers.fillStyle(0x110e20).fillRect(x - 8, y + 7, 16, 4);
-        this.markers.fillStyle(markerColors[player.name])
-          .fillRect(x - 7, y + 8, Math.ceil(14 * fill), 2);
-      }
+      const y = Math.round(player.y) + (player.y - camera.scrollY < 41 ? 13 : -26);
+      if (!player.down) health(this.markers, player, color, camera.scrollY);
       if (player.down && player.revive !== undefined && this.state.phase === 'playing') {
         this.markers.fillStyle(0x110e20).fillRect(x - 14, y + 7, 28, 5);
         this.markers.fillStyle(0x78e4b4).fillRect(x - 13, y + 8, Math.floor(26 * player.revive), 3);
@@ -210,14 +211,14 @@ export class CoopArenaScene extends GameScene {
       return;
     }
     this.leavePanel = this.add.container(0, 0, [
-      this.add.rectangle(240, 135, 480, 270, 0x090718, 0.85).setInteractive(),
+      this.add.rectangle(240, 135, 480, 270, 0x090718, 0.85).setScrollFactor(0).setInteractive(),
       label(this, 240, 60, this.state.host === this.room.sessionId ? 'LEAVING ENDS THE TEAM RUN' : 'LEAVE THE RUN?', 11, gold),
       button(this, 240, 169, 150, 'KEEP PLAYING', () => this.toggleLeave(), true),
       button(this, 240, 202, 150, 'LEAVE RUN', () => {
         if (this.latest) track(this.latest, Object.keys(this.state.players).length, 'abandoned');
         this.scene.start('MenuScene');
       }),
-    ]).setDepth(100);
+    ]).setDepth(100).setScrollFactor(0);
     const music = button(this, 240, 94, 150, isMusicOn() ? 'MUSIC ON' : 'MUSIC OFF', () => {
       setMusicOn(this, !isMusicOn());
       (music.list[2] as Phaser.GameObjects.Text).setText(isMusicOn() ? 'MUSIC ON' : 'MUSIC OFF');
@@ -236,6 +237,7 @@ export class CoopArenaScene extends GameScene {
     this.statButton.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.shop?.destroy();
     this.shopView = this.shop = undefined;
+    this.cameras.main.setScroll(0, 0);
     this.board.removeAll(true);
     this.markers.clear();
     this.status.setText('');
@@ -366,7 +368,7 @@ export class CoopResultScene extends GameScene {
     title: string; floor: number; players: CoopState['players']; local: string;
   }) {
     playMusic(this, 'music-menu');
-    this.cameras.main.setBackgroundColor(0x110f25);
+    this.cameras.main.setScroll(0, 0).setBackgroundColor(0x110f25);
     label(this, 240, 29, title, 16, gold);
     if (floor) label(this, 240, 51, 'FLOOR ' + floor, 10);
     const rows = Object.entries(players).filter(([, p]) => p.score);

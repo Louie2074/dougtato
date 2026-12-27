@@ -18,7 +18,7 @@ export type HudPanel = {
 export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold'>;
 
 export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
-  const root = scene.add.container(0, 0).setDepth(40);
+  const root = scene.add.container(0, 0).setDepth(40).setScrollFactor(0);
   const bg = scene.add.rectangle(240, 7, 480, 14, 0x141124);
   const border = scene.add.rectangle(240, 13, 480, 1, 0x655476);
   const heart = scene.add.image(10, 7, 'hud-heart');
@@ -107,7 +107,7 @@ export function createLoadoutHud(scene: Phaser.Scene) {
     const group = scene.add.container(0, 0, [
       scene.add.rectangle(x, 263, 13, 10, 0x473660),
       label(scene, x, 263, key, 9, '#f2cfff').setFontStyle('bold'), name, timer,
-    ]).setDepth(41);
+    ]).setDepth(41).setScrollFactor(0);
     return { group, name, timer };
   });
   return {
@@ -127,7 +127,7 @@ export function createLoadoutHud(scene: Phaser.Scene) {
 export function createBossHud(scene: Phaser.Scene, floor: number) {
   const mini = minibossAt(floor);
   const { name, hp: max } = mini ?? finalBoss;
-  const root = scene.add.container(0, 0).setDepth(42);
+  const root = scene.add.container(0, 0).setDepth(42).setScrollFactor(0);
   const title = scene.add.text(398, 5, '', { ...textStyle, fontSize: '8px', color: '#ffe5cb' }).setOrigin(0.5);
   root.add([
     scene.add.rectangle(398, 11, 150, 3, 0x43354c),

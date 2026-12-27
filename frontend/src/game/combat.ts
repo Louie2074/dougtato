@@ -1,3 +1,4 @@
+import { LEFT, RIGHT, TOP, BOTTOM, WIDTH, WINDOW_HEIGHT } from './field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
@@ -13,14 +14,14 @@ export const RESCUE_RADIUS = 26;
 const RESCUE_MS = 1500;
 export const COMBAT_STEP = 1000 / 60;
 
-const TOP = 14, BOTTOM = 270 - TOP;
+
 const powers = Object.values(minibosses);
 const exposedCore = { text: 'CORE EXPOSED', multiplier: 4, shotBonus: 7 };
 const meltdown = { text: 'MELTDOWN', multiplier: 24, shotBonus: 28 };
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleTo = (a: Position, b: Position) => Math.atan2(b.y - a.y, b.x - a.x);
 const teleport = (p: Position, x: number, y: number, top: number) => {
-  p.x = Math.max(12, Math.min(468, x));
+  p.x = Math.max(LEFT + 12, Math.min(RIGHT - 12, x));
   p.y = Math.max(top + 13, Math.min(BOTTOM - 13, y));
 };
 const move = (p: Position, angle: number, length: number, top: number) =>
@@ -186,8 +187,8 @@ export class Combat {
     readonly players: () => Fighter[],
     ambush = false,
   ) {
-    // The terrace parapet ends at row 29 of the 135px background.
-    this.top = outdoors(floor) ? TOP + Math.ceil((29 * (BOTTOM - TOP)) / 135) : TOP;
+    // The terrace parapet ends at row 29 of the 203px background.
+    this.top = outdoors(floor) ? TOP + WINDOW_HEIGHT : TOP;
     if (outdoors(floor)) this.nextTerrain = Infinity;
     else if (floor > 20 && floor <= 30) {
       this.patches = terrainFor(floor, 0, 0, []);
@@ -411,20 +412,20 @@ export class Combat {
     const start = this.plan.flank && this.lastEdge !== undefined ? this.lastEdge ^ 1 : Math.floor(Math.random() * 4);
     // Rotate around the perimeter in case multiple players camp the same edge.
     for (let i = 0; i < 4; i++) {
-      const x = 12 + Math.random() * 456;
+      const x = LEFT + 12 + Math.random() * (WIDTH - 24);
       const y = this.top + 13 + Math.random() * (BOTTOM - this.top - 26);
       const pos = [
         { x, y: this.top + 13 },
         { x, y: BOTTOM - 13 },
-        { x: 12, y },
-        { x: 468, y },
+        { x: LEFT + 12, y },
+        { x: RIGHT - 12, y },
       ][(start + i) % 4];
       if (players.every((p) => distance(p, pos) >= 72)) {
         this.lastEdge = this.lastEdge === undefined ? (start + i) % 4 : undefined;
         return pos;
       }
     }
-    const gaps = Array.from({ length: 5 }, (_, i) => ({ x: 40 + 100 * i, y: this.top + 13 }));
+    const gaps = Array.from({ length: 5 }, (_, i) => ({ x: LEFT + 40 + (WIDTH - 80) * i / 4, y: this.top + 13 }));
     return gaps.find((pos) => players.every((p) => distance(p, pos) >= 45)) ?? gaps[0];
   }
 
@@ -446,8 +447,8 @@ export class Combat {
     if (!pod) this.encounter(id);
     this.enemies.push({
       ...position,
-      x: Math.max(12, Math.min(468, position.x)),
-      y: Math.max(position.y, this.top + 13),
+      x: Math.max(LEFT + 12, Math.min(RIGHT - 12, position.x)),
+      y: Math.min(BOTTOM - 13, Math.max(position.y, this.top + 13)),
       id: ++this.id,
       key: id,
       def,
@@ -740,7 +741,7 @@ export class Combat {
     const missile = shot.payload === 'missile';
     shot.x += Math.cos(shot.angle) * shot.speed * ms / 1000;
     shot.y += Math.sin(shot.angle) * shot.speed * ms / 1000;
-    let spent = shot.x < 0 || shot.x > 480 || shot.y < this.top || shot.y > BOTTOM;
+    let spent = shot.x < LEFT || shot.x > RIGHT || shot.y < this.top || shot.y > BOTTOM;
     for(const e of [...this.enemies]) {
       if (e.hp <= 0 || e.tell === 'buried' || shot.struck?.has(e.id) ||
           !hitAlongPath(from,shot,e,this.enemyRadius(e)+(plasma?8:3))) continue;
@@ -762,7 +763,7 @@ export class Combat {
   private attachments(player: Fighter, aim: number, damage: number, beam: boolean, bomb: boolean) {
     const dx = Math.cos(aim), dy = Math.sin(aim);
     const wall = Math.min(
-      (dx > 0 ? 480 - player.x : player.x) / Math.abs(dx || 1e-9),
+      (dx > 0 ? RIGHT - player.x : player.x - LEFT) / Math.abs(dx || 1e-9),
       (dy > 0 ? BOTTOM - player.y : player.y - this.top) / Math.abs(dy || 1e-9),
     );
     const point = (length: number) => ({ x: player.x + dx * length, y: player.y + dy * length });
@@ -1208,7 +1209,7 @@ export class Combat {
       const age = (shot.age = (shot.age ?? 0) + ms);
       if (mods.includes('orbit') && age < 360) {
         const a = shot.angle + (age * Math.PI) / 180;
-        shot.x = Math.min(478, Math.max(2, player.x + 26 * Math.cos(a)));
+        shot.x = Math.min(RIGHT - 2, Math.max(LEFT + 2, player.x + 26 * Math.cos(a)));
         shot.y = Math.min(BOTTOM - 2, Math.max(this.top + 2, player.y + 26 * Math.sin(a)));
         return;
       }
@@ -1262,12 +1263,12 @@ export class Combat {
     shot.x += dx * travel - dy * lateral;
     shot.y += dy * travel + dx * lateral;
     if (stats?.bounce) {
-      if (shot.x < 2 || shot.x > 478) {
+      if (shot.x < LEFT + 2 || shot.x > RIGHT - 2) {
         this.sounds.add('mod-bounce');
-        this.effect({ x: shot.x < 2 ? 2 : 478, y: shot.y }, { kind: 'spark' });
+        this.effect({ x: shot.x < LEFT + 2 ? LEFT + 2 : RIGHT - 2, y: shot.y }, { kind: 'spark' });
         shot.angle = Math.PI - shot.angle;
         shot.mirrored = !shot.mirrored;
-        shot.x = shot.x < 2 ? 4 - shot.x : 956 - shot.x;
+        shot.x = shot.x < LEFT + 2 ? 2 * (LEFT + 2) - shot.x : 2 * (RIGHT - 2) - shot.x;
       }
       if (shot.y < this.top + 2 || shot.y > BOTTOM - 2) {
         this.sounds.add('mod-bounce');
@@ -1295,7 +1296,7 @@ export class Combat {
         shot.nextTrail = this.time + 160;
       }
     }
-    if (shot.x < -8 || shot.x > 488 || shot.y < this.top - 8 || shot.y > BOTTOM + 8) {
+    if (shot.x < LEFT - 8 || shot.x > RIGHT + 8 || shot.y < this.top - 8 || shot.y > BOTTOM + 8) {
       shot.expires = 0;
       return;
     }

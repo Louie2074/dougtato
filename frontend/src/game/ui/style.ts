@@ -40,7 +40,7 @@ export function button(
   if (!enabled) return root.setAlpha(0.48);
   const events = Phaser.Input.Events;
   box
-    .setInteractive({ useHandCursor: true })
+    .setScrollFactor(0).setInteractive({ useHandCursor: true })
     .on(events.GAMEOBJECT_POINTER_OVER, (pointer: Phaser.Input.Pointer) => {
       if (!pointer.wasTouch) playSfx(scene, 'hover', 0.22);
       box.setFillStyle(primary ? 0xffeb9d : 0x59446d);

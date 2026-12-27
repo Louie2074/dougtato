@@ -39,9 +39,9 @@ export function shrine(
   note = '',
   voting = false,
 ) {
-  const root = s.add.container(0, 0).setDepth(90);
+  const root = s.add.container(0, 0).setDepth(90).setScrollFactor(0);
   const tint = colors[k];
-  root.add(s.add.rectangle(240, 135, 480, 270, 0x100d20).setInteractive());
+  root.add(s.add.rectangle(240, 135, 480, 270, 0x100d20).setScrollFactor(0).setInteractive());
   const g = s.add.graphics();
   root.add(g);
   for (let y = 0; y < 16; y++)
@@ -135,7 +135,7 @@ export function intro(s: Phaser.Scene, floor: number) {
     b = [...guardians, finalBoss][i],
     c = parseInt(b.color.slice(1), 16);
   playSfx(s,'boss-'+b.key,0.46);
-  const banner = s.add.container(240, 76).setDepth(65);
+  const banner = s.add.container(240, 76).setDepth(65).setScrollFactor(0);
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
     label(s, 0, -10, 'FLOOR ' + floor, 8, gold),
@@ -183,11 +183,11 @@ export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
   document.body.classList.add('tower-finale');
   const restore = () => document.body.classList.remove('tower-finale');
   s.events.once('shutdown', restore);
-  const root = s.add.container(0, 0).setDepth(120);
-  root.add(s.add.rectangle(240, 135, 480, 270, 0x110d21, 0.96).setInteractive());
+  const root = s.add.container(0, 0).setDepth(120).setScrollFactor(0);
+  root.add(s.add.rectangle(240, 135, 480, 270, 0x110d21, 0.96).setScrollFactor(0).setInteractive());
   const core = s.add.image(240, 135, 'boss').setScale(3);
   root.add(core);
-  const skip = button(s, 432, 249, 78, 'Skip', finish).setDepth(130);
+  const skip = button(s, 432, 249, 78, 'Skip', finish).setDepth(130).setScrollFactor(0);
   let ended = false;
   const timers: Phaser.Time.TimerEvent[] = [];
   function after(ms: number, cb: () => void) {
