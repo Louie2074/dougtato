@@ -10,7 +10,7 @@ test('a fast shot hits across a tick and emits damage, kill and blast effects on
   const fighter = createFighter(run, 100, 100);
   const fight = new Combat(1, () => [fighter]);
   const boss = new Combat(10, () => [fighter]).boss!;
-  fight.enemies.push({ ...boss, x: 150, y: 100, hp: 20, next: Infinity, def: { ...boss.def, speed: 0 } });
+  fight.enemies.push({ ...boss, x: 150, y: 100, hp: 20, next: Infinity, def: { ...boss.def, scale: 1.8, speed: 0 } });
   fight.shots.push({ id: 99, x: 100, y: 100, angle: 0, key: 'bullet', speed: 6000,
     damage: 22, pierce: 1, expires: 1000, player: fighter });
   assert.equal(fight.step(COMBAT_STEP), 'playing');
@@ -164,7 +164,7 @@ test('windows block walking, blink and fire dash, including during the stairs ph
   }
 });
 
-test('the Butcher adds a six-way volley to low-health landings', () => {
+test('the Butcher locks a long charge and doubles landing volleys at low health', () => {
   for (const enraged of [false, true]) {
     const p = createFighter(createRun(), 30, 220);
     const c = new Combat(10, () => [p]);
@@ -173,8 +173,12 @@ test('the Butcher adds a six-way volley to low-health landings', () => {
     c.step(COMBAT_STEP);
     assert.ok(c.entities().some(e => e.key === 'charge'));
     assert.equal(c.boss!.next - c.time, 2150);
-    for (let i = 0; i < 72; i++) c.step(COMBAT_STEP);
-    assert.equal(c.shots.length, enraged ? 6 : 0);
+    const lane = c.entities().find(e => e.key === 'charge')!;
+    assert.ok(lane.scale > 240);
+    p.y = 20;
+    for (let i = 0; i < 89; i++) c.step(COMBAT_STEP);
+    assert.ok(Math.abs(c.boss!.x - lane.x - lane.scale * Math.cos(lane.angle!)) < 0.01);
+    assert.equal(c.shots.length, enraged ? 8 : 4);
   }
 });
 
@@ -264,4 +268,40 @@ test('players and projectiles cross the old side walls in both directions', () =
     c.movePlayer(p, p.input, 4000);
     assert.equal(p.x, direction > 0 ? RIGHT - 12 : LEFT + 12);
   }
+});
+
+test('all six bosses render at triple size without touching the starting player', () => {
+  for (const floor of [10, 20, 30, 40, 50, 60]) {
+    const p = createFighter(createRun());
+    const fight = new Combat(floor, () => [p]);
+    fight.step(COMBAT_STEP);
+    assert.equal(fight.entities().find(e => e.key === fight.boss!.key)?.scale, floor === 60 ? 4.8 : 5.4);
+    assert.equal(p.run.hp, p.run.maxHp);
+  }
+});
+
+test('hive warns before queen and wall spawns, skips occupied spots and cancels on death', () => {
+  const p = createFighter(createRun(), 450, 240);
+  p.invuln = Infinity;
+  const fight = new Combat(20, () => [p]);
+  const warnings = () => fight.entities().filter(e => e.key === 'arrival');
+  const advance = () => { for (let i = 0; i < 30; i++) fight.step(COMBAT_STEP); };
+  fight.time = 1100;
+  fight.step(COMBAT_STEP);
+  assert.equal(warnings().length, 5);
+  advance();
+  assert.equal(fight.enemies.length, 6);
+  fight.time = 2400;
+  fight.step(COMBAT_STEP);
+  const walls = warnings();
+  assert.equal(walls.length, 3);
+  assert.ok(walls.every(e => e.x === LEFT + 18 || e.x === RIGHT - 18));
+  p.x = walls[0].x;
+  p.y = walls[0].y;
+  advance();
+  assert.equal(fight.enemies.length, 8);
+  fight['swarm'](fight.boss!, true);
+  assert.ok(warnings().length);
+  fight['damage'](fight.boss!, 1e6, p);
+  assert.equal(warnings().length, 0);
 });

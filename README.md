@@ -155,8 +155,8 @@ On floors 6–10 of each region, stage hazards are active through the boss fight
 
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |
-| 10 | The Butcher | Dodge the marked charge. At half health or below, each landing also fires six shots. |
-| 20 | Hive Mother | Dodge seven-stinger fans and clear the summoned swarms to claim the reward. |
+| 10 | The Butcher | Sidestep the marked rush and landing blast. Four shots fan out on impact, doubling below half health. |
+| 20 | Hive Mother | Dodge seven-stinger fans and swarms from both the queen and hive walls. Wall waves accelerate below half health. |
 | 30 | The Warden | Shop first, then weave between rotating volleys. Choose a reward to enter floor 31. |
 | 40 | The Plagueheart | Slip through spore gaps, sidestep roots, dodge the breath sweep, destroy pods and lead contagion trails away from teammates. Overgrowth begins at 30% HP. |
 | 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
