@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
-import { heroes, resetRun } from '../run';
+import { heroes, heroTexture, resetRun } from '../run';
 import { controlMode, setControlMode, touchControls, type ControlMode } from '../preferences';
 
 const letters: Record<string, string[]> = {
@@ -40,8 +40,8 @@ export class MenuScene extends GameScene {
       }
     }
     let hero = 0;
-    const portrait = this.add.image(287, 213, 'player').setScale(4);
-    this.add.image(303, 214, 'gun').setScale(3);
+    const portrait = this.add.image(296, 206, 'player').setScale(4);
+    this.add.image(311, 221, 'gun').setScale(3);
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
     const menu = document.createElement('main');
@@ -50,7 +50,7 @@ export class MenuScene extends GameScene {
       <section class="selection">
         <div class="heroes">
           <button id="prev" aria-label="Previous character">‹</button>
-          <div aria-live="polite"><strong id="hero"></strong><div id="stats"></div></div>
+          <div aria-live="polite"><strong id="hero"></strong><div id="perk"></div><div id="stats"></div></div>
           <button id="next" aria-label="Next character">›</button>
         </div>
         <div class="actions">
@@ -74,7 +74,7 @@ export class MenuScene extends GameScene {
         </section>
         <section id="guide">
           <p id="move"></p>
-          <p>Equip up to six rifle mods and stack unlimited passive items.</p>
+          <p>Equip six rifle mods (Engineer gets seven). Curses trade a perk for a drawback.</p>
           <p>Clear each floor, take the stairs and defeat the boss on floor 60.</p>
         </section>
         <div class="menu-footer"><button id="playtest">Playtest</button><button id="close" class="primary">Back</button></div>
@@ -85,9 +85,12 @@ export class MenuScene extends GameScene {
     const choose = (step: number) => {
       hero = (hero + step + heroes.length) % heroes.length;
       const h = heroes[hero];
-      get('hero').textContent = h.name + ' / ' + h.desc;
-      get('stats').textContent = h.hp + ' HP · ' + h.speed + ' speed · ' + h.damage + ' damage';
-      portrait.setTint(h.tint);
+      get('hero').textContent = h.name;
+      get('perk').textContent = h.desc;
+      const damage = h.name === 'Engineer' || h.name === 'Gunslinger' ? 8 : h.damage;
+      get('stats').textContent = h.name === 'Gambler' ? '75–125 HP · 63–93 speed · 7–13 dmg'
+        : h.hp + ' HP · ' + h.speed + ' speed · ' + damage + ' damage';
+      portrait.setTexture(heroTexture(hero)).setTint(h.tint);
     };
     choose(0);
     get('prev').onclick = () => choose(-1);
@@ -99,7 +102,7 @@ export class MenuScene extends GameScene {
       this.scene.start('BazaarScene');
     };
     get('solo').onclick = start;
-    get('online').onclick = () => this.scene.start('CoopLobbyScene');
+    get('online').onclick = () => this.scene.start('CoopLobbyScene', { hero });
 
     const modes: ControlMode[] = ['auto', 'desktop', 'touch'];
     const refresh = () => {

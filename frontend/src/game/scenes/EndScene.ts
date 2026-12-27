@@ -1,7 +1,7 @@
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { record, clock, bests } from '../records';
-import { getRun, resetRun } from '../run';
+import { heroes, heroTexture, getRun, resetRun } from '../run';
 import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
 import { button, gold, label } from '../ui/style';
@@ -21,7 +21,7 @@ export class EndScene extends GameScene {
     }
     const { x, y } = data;
     const shade = this.add.rectangle(240, 135, 480, 270, 0x100919).setAlpha(0.25);
-    const hero = this.add.image(x, y, 'player').setScale(1.6).setFlipX(data.flip);
+    const hero = this.add.image(x, y, heroTexture(getRun().hero)).setTint(heroes[getRun().hero].tint).setScale(1.6).setFlipX(data.flip);
     const landing = Phaser.Math.Clamp(y + 10, 24, 253);
     this.tweens.add({ targets: shade, alpha: 0.92, duration: 1050 });
     this.tweens.add({

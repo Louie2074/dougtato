@@ -1,4 +1,13 @@
+export const curses = {
+  devil: ["Devil's Contract", '2x damage, lose 1 HP every 5s', 92, 3],
+  shackles: ['Golden Shackles', '2x enemy gold, -25% speed', 76, 3],
+  magazine: ['Forbidden Magazine', '2x fire rate, half shot damage', 48, 3],
+  bloodMoney: ['Blood Money', 'Pay HP for cards, 1 per 4g', 64, 3],
+  broken: ['Broken Crown', '2 legendary items, lose 1 slot', 136, 4],
+} as const;
+export const isCurse = (id: string) => Object.hasOwn(curses, id);
 export const items = {
+  ...curses,
   feather: ['Phoenix Feather', 'Revive once at half health', 145, 4],
   glass: ['Glass Cannon', '+100% damage, -40% max HP', 125, 4],
   blood: ['Blood Pact', 'Up to +100% damage as HP drops', 135, 4],

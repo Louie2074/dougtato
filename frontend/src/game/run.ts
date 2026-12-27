@@ -7,9 +7,27 @@ export const heroes = [
   { name: 'Doug', desc: 'Balanced', hp: START_HP, speed: 78, damage: 10, tint: 0xffffff },
   { name: 'Scout', desc: 'Fast / fragile', hp: 75, speed: 106, damage: 10, tint: 0x79ffdb },
   { name: 'Tank', desc: 'Heavy / slow', hp: 140, speed: 58, damage: 11, tint: 0xff9365 },
-];
+  { name: 'Engineer', desc: '7 slots / -20% damage', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
+  { name: 'Vampire', desc: '3% drain / no shop heal', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
+  { name: 'Merchant', desc: '20% off / -25 HP', hp: 75, speed: 78, damage: 10, tint: 0xffffff },
+  { name: 'Gunslinger', desc: '+35% rate / -20% dmg', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
+  { name: 'Demolitionist', desc: '+50% blast / slow', hp: 100, speed: 63, damage: 10, tint: 0xffffff },
+  { name: 'Gambler', desc: 'Better rolls / random stats', hp: 100, speed: 78, damage: 10, tint: 0xffffff },
+] as const;
+
+export const heroName = (run: RunState) => heroes[run.hero].name;
+export const heroTexture = (hero: number) => hero < 3 ? 'player' : heroes[hero].name;
+export const modLimit = (run: RunState) =>
+  MAX_MODIFIERS + Number(heroName(run) === 'Engineer') - Number(!!run.items.broken);
+export const shopPrice = (run: RunState, cost: number) =>
+  Math.round(cost * (heroName(run) === 'Merchant' ? 0.8 : 1));
+export const cardPrice = (run: RunState, cost: number) => run.items.bloodMoney ? Math.ceil(cost / 4) : cost;
+export const canBuy = (run: RunState, cost: number) =>
+  !cost || (run.items.bloodMoney ? run.hp > cardPrice(run, cost) : run.gold >= cost);
+
 export type RunState = {
   hero: number;
+  base: { hp: number; speed: number; damage: number };
   healing: number;
   revives: number;
   kills: number;
@@ -52,8 +70,13 @@ export type GunStats = {
 let run = createRun();
 
 export function createRun(hero = 0): RunState {
+  const { name, hp, speed, damage } = heroes[hero];
+  const roll = (spread: number) => Math.floor(Math.random() * (2 * spread + 1)) - spread;
+  const base = name === 'Gambler'
+    ? { hp: hp + roll(25), speed: speed + roll(15), damage: damage + roll(3) }
+    : { hp, speed, damage };
   return {
-    hero,
+    hero, base,
     healing: 0, revives: 0,
     kills: 0,
     damage: 0,
@@ -64,8 +87,8 @@ export function createRun(hero = 0): RunState {
     abilities: [],
     equipped: [null, null],
     gold: START_GOLD, idolCredit: 0, healCredit: 0,
-    hp: heroes[hero].hp,
-    maxHp: heroes[hero].hp,
+    hp: base.hp,
+    maxHp: base.hp,
     floor: 0,
     modifiers: [],
   };
@@ -89,16 +112,16 @@ export function stacks(id: Item, state: RunState = run): number {
 }
 
 export function gunStats(state: RunState = run): GunStats {
-  const rate = 1 + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
+  const rate = 1 + (heroName(state) === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
     stacks('drink', state) * 0.04 + stacks('overclock', state) * 0.5 +
     (state.hp < state.maxHp / 2 ? stacks('adrenaline', state) * 0.15 : 0);
   return {
-    damage: heroes[state.hero].damage + stacks('gloves', state) * 2 + stacks('rounds', state) * 5 + stacks('core', state) * 10 +
+    damage: state.base.damage + stacks('gloves', state) * 2 + stacks('rounds', state) * 5 + stacks('core', state) * 10 +
       stacks('titan', state) * Math.floor(state.maxHp / 20),
-    fireDelay: Math.max(75, 280 / rate),
+    fireDelay: Math.max(75, 280 / rate / (state.items.magazine ? 2 : 1)),
     bulletSpeed: 180 + stacks('powder', state) * 20,
     moveSpeed:
-      heroes[state.hero].speed + stacks('drink', state) * 6 + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26,
+      (state.base.speed + stacks('drink', state) * 6 + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26) * (state.items.shackles ? 0.75 : 1),
     rear: hasMod('rear', state),
     wide: hasMod('wide', state),
     burst: hasMod('burst', state),
@@ -119,15 +142,16 @@ export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
   return Math.max(
     1,
     Math.round(
-      (heroes[state.hero].hp + extra + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
+      (state.base.hp + extra + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
         stacks('vest', state) * 25 + stacks('heart', state) * 100 - stacks('skull', state) * 10) *
         0.6 ** (stacks('glass', state) + glass),
     ),
   );
 }
 export function damageFactor(state: RunState = run) {
-  return 1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
-    stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp);
+  const penalty = heroName(state) === 'Engineer' || heroName(state) === 'Gunslinger' ? 0.8 : 1;
+  return penalty * (state.items.devil ? 2 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
+    stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp));
 }
 export function refreshMaxHp(state: RunState = run): void {
   const next = maxHealth(0, 0, state);
@@ -157,14 +181,21 @@ export function healPlayer(amount: number, state: RunState = run): void {
   state.healing += restored;
 }
 
+export function payCard(cost: number, state: RunState) {
+  if (!canBuy(state, cost)) return false;
+  if (state.items.bloodMoney) state.hp -= cardPrice(state, cost);
+  else state.gold -= cost;
+  return true;
+}
+
 export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFIER_BY_ID[id].cost, state: RunState = run): boolean {
-  if (state.gold < cost) {
+  if (!canBuy(state, cost)) {
     return false;
   }
   if (state.modifiers.includes(id)) {
     return false;
   }
-  if (state.modifiers.length >= MAX_MODIFIERS) {
+  if (state.modifiers.length >= modLimit(state)) {
     if (replaceIndex === undefined || replaceIndex < 0 || replaceIndex >= state.modifiers.length) {
       return false;
     }
@@ -172,7 +203,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
   } else {
     state.modifiers.push(id);
   }
-  state.gold -= cost;
+  payCard(cost, state);
   refreshMaxHp(state);
   return true;
 }

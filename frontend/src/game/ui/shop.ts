@@ -5,11 +5,10 @@ import { preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
 import Phaser from 'phaser';
 import { minibossAt } from '../data/minibosses';
-import { MAX_MODIFIERS } from '../data/floors';
 import { MODIFIER_BY_ID } from '../data/modifiers';
 import { gearPanel } from './gear';
-import { abilities, gearColors, itemCount } from '../data/gear';
-import { refreshMaxHp, getRun } from '../run';
+import { isCurse, abilities, gearColors, itemCount } from '../data/gear';
+import { heroName, shopPrice, cardPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
 import { button, gold, label, muted } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
@@ -26,6 +25,10 @@ export function drawShop(
 ) {
   const run = online?.run ?? getRun();
   const offers = stock.offers;
+  const limit = modLimit(run);
+  const vampire = heroName(run) === 'Vampire';
+  const healCost = shopPrice(run, 15);
+  const price = (o: Offer) => o.cost ? cardPrice(run, o.cost) + (run.items.bloodMoney ? ' HP' : 'g') : 'FREE';
   const root = scene.add.container(0, 0).setDepth(50);
   root.add([
     scene.add.rectangle(240, 135, 480, 270, 0x151226),
@@ -44,6 +47,9 @@ export function drawShop(
     label(scene, 310, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
     label(scene, 417, 18, run.gold + ' GOLD', 11, gold).setFontStyle('bold'),
   ]);
+  if (heroName(run) === 'Gambler' && !floor) {
+    root.add(label(scene, 181, 18, run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg', 9, gold));
+  }
   function act(action: ShopAction) {
     if (online) {
       online.send(action);
@@ -57,15 +63,30 @@ export function drawShop(
   }
   function buy(offer: Offer) {
     const index = offers.indexOf(offer);
-    if (stock.sold.has(offer) || run.gold < offer.cost) return;
-    if (offer.kind === 'item') return act({ type: 'buy', index });
+    if (stock.sold.has(offer) || !canBuy(run, offer.cost)) return;
+    if (offer.kind === 'item') {
+      if (offer.id === 'broken' && run.modifiers.length >= limit) return wheel(0, index);
+      if (!isCurse(offer.id)) return act({ type: 'buy', index });
+      const dialog = scene.add.container(0, 0);
+      root.add(dialog);
+      dialog.add([
+        scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.88).setInteractive(),
+        scene.add.rectangle(240, 135, 350, 136, 0x2a1931).setStrokeStyle(1, 0xff627f),
+        label(scene, 240, 89, 'CURSE   /   ' + offer.name, 13, '#ff829c'),
+        label(scene, 240, 116, offer.desc, 11),
+        label(scene, 240, 139, 'Lasts for this run. Cannot be sold.', 9, muted),
+        button(scene, 162, 174, 125, 'Cancel', () => dialog.destroy()),
+        button(scene, 313, 174, 145, 'Accept  ' + price(offer), () => act({ type: 'buy', index }), true),
+      ]);
+      return;
+    }
     if (offer.kind === 'ability') {
       const dialog = scene.add.container(0, 0);
       root.add(dialog);
       dialog.add([
         scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.86).setInteractive(),
         scene.add.rectangle(240, 135, 348, 154, 0x211c36).setStrokeStyle(1, 0x917099),
-        label(scene, 240, 80, offer.name + '   /   ' + offer.cost + 'g', 13, gearColors[2]),
+        label(scene, 240, 80, offer.name + '   /   ' + price(offer), 13, gearColors[2]),
         label(scene, 240, 102, 'Choose a slot. Replaced abilities stay unlocked.', 10, muted),
         button(scene, 240, 187, 110, 'Cancel', () => dialog.destroy()),
       ]);
@@ -86,14 +107,17 @@ export function drawShop(
       });
       return;
     }
-    if (run.modifiers.length < MAX_MODIFIERS) return act({ type: 'buy', index });
+    if (run.modifiers.length < limit) return act({ type: 'buy', index });
     wheel(0, index);
   }
 
   function wheel(selected = 0, purchase?: number) {
     const panel = scene.add.container(0, 0);
     root.add(panel);
-    const points = [[240, 50], [398, 84], [398, 161], [240, 195], [82, 161], [82, 84]];
+    const points = limit === 7
+      ? [[240, 50], [398, 74], [398, 137], [318, 193], [162, 193], [82, 137], [82, 74]]
+      : limit === 5 ? [[240, 50], [398, 95], [345, 184], [135, 184], [82, 95]]
+      : [[240, 50], [398, 84], [398, 161], [240, 195], [82, 161], [82, 84]];
     const incoming = purchase === undefined ? null : offers[purchase];
     const draw = (slot: number) => {
       panel.removeAll(true);
@@ -102,8 +126,8 @@ export function drawShop(
       panel.add([
         scene.add.rectangle(240, 135, 480, 270, 0x121021).setInteractive(),
         scene.add.rectangle(240, 14, 480, 28, 0x28233e),
-        label(scene, 240, 14, incoming ? 'Swap in ' + incoming.name + '  /  ' + incoming.cost + 'g'
-          : 'RIFLE   /   ' + run.modifiers.length + ' OF 6 ATTACHMENTS', 12, gold).setFontStyle('bold'),
+        label(scene, 240, 14, incoming ? (incoming.id === 'broken' ? 'Broken Crown / Lose a slot for 2 legendaries' : 'Swap in ' + incoming.name) + '  /  ' + price(incoming)
+          : 'RIFLE   /   ' + run.modifiers.length + ' OF ' + limit + ' ATTACHMENTS', 12, gold).setFontStyle('bold'),
         lines,
         scene.add.image(233, 120, 'gun').setScale(6),
       ]);
@@ -114,7 +138,7 @@ export function drawShop(
         const mod = MODIFIER_BY_ID[run.modifiers[i]];
         const color = mod ? tiers[mod.tier] : muted;
         const tint = parseInt(color.slice(1), 16);
-        const [ax, ay] = [[230, 102], [276, 113], [296, 125], [242, 139], [209, 133], [184, 117]][i];
+        const [ax, ay] = [[230, 102], [276, 113], [296, 125], [242, 139], [209, 133], [184, 117], [210, 111]][i];
         if (mod) {
           lines.lineStyle(1, tint, i === slot ? 1 : 0.42).lineBetween(x, y, ax, ay);
           panel.add(scene.add.rectangle(ax, ay, 12, 6, tint).setStrokeStyle(1, 0x151226));
@@ -131,7 +155,7 @@ export function drawShop(
         button(scene, 126, 249, 144, incoming ? 'Cancel' : '< Shop', () => panel.destroy()),
       ]);
       if (current) panel.add(button(scene, 340, 249, 192,
-        incoming ? 'Replace ' + current.name : 'Sell for ' + Math.floor(current.cost / 2) + 'g',
+        incoming ? (incoming.id === 'broken' ? 'Sacrifice ' : 'Replace ') + current.name : 'Sell for ' + Math.floor(current.cost / 2) + 'g',
         () => act(purchase === undefined ? { type: 'sell', index: slot } : { type: 'buy', index: purchase, slot }), true));
     };
     draw(selected);
@@ -140,12 +164,13 @@ export function drawShop(
   offers.forEach((offer, i) => {
     if (!offer) return;
     const x = stock.reward ? 100 + i * 140 : 69 + i * 114;
-    const color = tiers[offer.tier];
+    const cursed = isCurse(offer.id);
+    const color = cursed ? '#ff7097' : tiers[offer.tier];
 
     const sold = stock.sold.has(offer);
     const category = offer.kind === 'mod' ? 0 : offer.kind === 'item' ? 1 : 2;
     const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
-    const affordable = run.gold >= offer.cost;
+    const affordable = canBuy(run, offer.cost);
     const detail =
       offer.kind === 'ability'
         ? offer.seconds + 's cooldown'
@@ -155,24 +180,24 @@ export function drawShop(
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
-      icon(scene, offer.id, x - 38, 62, gearColors[category]),
+      icon(scene, offer.id, x - 38, 62, cursed ? color : gearColors[category]),
       label(
         scene,
         x + 10,
         56,
-        ['RIFLE MOD', 'ITEM', 'ABILITY'][category],
+        cursed ? 'CURSED' : ['RIFLE MOD', 'ITEM', 'ABILITY'][category],
         9,
-        gearColors[category],
+        cursed ? color : gearColors[category],
       ).setFontStyle('bold'),
       label(scene, x + 10, 69, ['', 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
-      label(scene, x, 84, offer.name, offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
+      label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
       label(scene, x, 107, offer.desc, 9, muted).setWordWrapWidth(98),
       label(scene, x, 130, detail, detail.length > 20 ? 7 : 8, muted),
       label(
         scene,
         x - (sold || stock.reward ? 0 : 23),
         147,
-        sold ? 'SOLD' : stock.reward ? 'FREE' : offer.cost + 'g',
+        sold ? 'SOLD' : stock.reward ? 'FREE' : price(offer),
         11,
         sold ? muted : affordable ? gold : '#ff958f',
       ).setFontStyle('bold'),
@@ -208,7 +233,7 @@ export function drawShop(
     return root;
   }
   root.add([
-    button(scene, 150, 180, 268, 'Inspect rifle   /   ' + run.modifiers.length + ' of 6 >', () => wheel(), false, true, gold),
+    button(scene, 150, 180, 268, 'Inspect rifle   /   ' + run.modifiers.length + ' of ' + limit + ' >', () => wheel(), false, true, gold),
     scene.add.image(40, 180, 'gun').setScale(1.5),
     button(
       scene,
@@ -233,11 +258,11 @@ export function drawShop(
       gearColors[2],
     ),
   ]);
-  for (let i = 0; i < MAX_MODIFIERS; i++) {
-    const x = 37 + i * 45,
+  for (let i = 0; i < limit; i++) {
+    const x = 16 + (i + 0.5) * 268 / limit,
       y = 208;
     const mod = MODIFIER_BY_ID[run.modifiers[i]];
-    const slot = scene.add.rectangle(x, y, 42, 22, 0x241e36);
+    const slot = scene.add.rectangle(x, y, 268 / limit - 3, 22, 0x241e36);
     slot.setInteractive({ useHandCursor: true }).on('pointerup', () => wheel(i));
     root.add([slot, mod ? icon(scene, mod.id, x, y, tiers[mod.tier]) : label(scene, x, y, '+', 10, muted)]);
   }
@@ -259,12 +284,12 @@ export function drawShop(
       218,
       243,
       136,
-      run.hp >= run.maxHp ? 'Full health' : 'Heal +20  15g',
+      vampire ? 'No shop healing' : run.hp >= run.maxHp ? 'Full health' : 'Heal +20  ' + healCost + 'g',
       () => {
         act({ type: 'heal' });
       },
       false,
-      run.hp < run.maxHp && run.gold >= 15,
+      !vampire && run.hp < run.maxHp && run.gold >= healCost,
     ),
     button(
       scene,

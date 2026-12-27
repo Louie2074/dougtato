@@ -6,6 +6,8 @@ export function preview(id: Item, run = getRun()) {
     label + ' ' + Number(before.toFixed(1)) + ' > ' + Number(after.toFixed(1));
   const next = { ...run, items: { ...run.items, [id]: n + 1 } };
   switch (id) {
+    case 'devil': case 'shackles': case 'magazine': case 'bloodMoney': case 'broken':
+      return 'Once per run';
     case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
       return delta('HP', run.maxHp, maxHealth(0, 0, next));
     case 'drink': case 'boots': case 'newboots': case 'ultraboots':

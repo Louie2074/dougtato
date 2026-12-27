@@ -2,7 +2,7 @@ import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from
 import { abilities } from './data/gear';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
-import { damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
+import { heroName, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -295,7 +295,14 @@ export class Combat {
   private stepPlayer(player: Fighter, ms: number) {
     const { run } = player;
     const stats = gunStats(run);
+    const previous = run.time;
     run.time += ms;
+    if (run.items.devil && Math.floor(run.time / 5000) > Math.floor(previous / 5000)) {
+      run.hp = Math.max(0, run.hp - 1);
+      this.effect(player, { kind: 'damage', color: 0xff5484, text: '-1' });
+      this.reviveFeather(player);
+      if (!run.hp) return;
+    }
     player.ground = undefined;
     const protection = stacks('goggles', run);
     for (const patch of this.patches) {
@@ -345,7 +352,7 @@ export class Combat {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       this.shots.push({
         id: ++this.id, x: player.x, y: player.y, key: 'bullet', angle, speed: stats.bulletSpeed,
-        player, power, age: 0, damage: stats.damage, pierce: stats.pierce + Number(hasMod('spiral', run)),
+        player, power: run.items.magazine ? power / 2 : power, age: 0, damage: stats.damage, pierce: stats.pierce + Number(hasMod('spiral', run)),
         expires: this.time + 1800 + 600 * stacks('range', run), wide: stats.wide,
       });
     };
@@ -373,6 +380,7 @@ export class Combat {
     if (player.dash && (id === 'blink' || id === 'dash')) return;
     if (target) aim = angleTo(player, target);
     const range = target ? distance(player, target) : Infinity;
+    const pulseRadius = heroName(run) === 'Demolitionist' ? 120 : 80;
     switch (id) {
       case 'blink': move(player, aim, Math.min(85, range)); protect(350); break;
       case 'shield': protect(3000); break;
@@ -380,7 +388,7 @@ export class Combat {
         if (run.hp >= run.maxHp) return;
         healPlayer(30, run);
         break;
-      case 'pulse': this.splash(player, 80, 45 + power, player); break;
+      case 'pulse': this.splash(player, pulseRadius, 45 + power, player); break;
       case 'frost':
         for (const enemy of this.enemies)
           if (enemy.def.id !== 'boss' && distance(player, enemy) <= 80) enemy.frozen = this.time + 3000;
@@ -404,7 +412,7 @@ export class Combat {
       case 'renew': player.healTicks = 5; player.renew = this.time + 1000; break;
     }
     player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (1 + stacks('clock', run) * 0.1 + stacks('reactor', run) * 0.15);
-    const radius = id === 'pulse' || id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
+    const radius = id === 'pulse' ? pulseRadius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
     this.effect(player, { kind: 'aura', radius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
     this.sounds.add('nova');
   }
@@ -421,6 +429,11 @@ export class Combat {
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
     this.sounds.add('hurt');
     player.hurtUntil = this.time + 120;
+    this.reviveFeather(player);
+  }
+
+  private reviveFeather(player: Fighter) {
+    const { run } = player;
     if (!run.hp && stacks('feather', run)) {
       run.items.feather = stacks('feather', run) - 1;
       run.hp = Math.ceil(run.maxHp / 2);
@@ -669,8 +682,9 @@ export class Combat {
       }
       if (stats.knockback) enemy.knockback = { angle: angleTo(player, enemy), until: this.time + 100 };
       if (stats.explode) {
-        this.splash(enemy, 22, Math.ceil(damage / 2), player);
-        this.effect(enemy, { kind: 'blast', radius: 22 });
+        const radius = heroName(run) === 'Demolitionist' ? 33 : 22;
+        this.splash(enemy, radius, Math.ceil(damage / 2), player);
+        this.effect(enemy, { kind: 'blast', radius });
         this.sounds.add('explode');
       }
       if (stats.chain) {
@@ -713,7 +727,8 @@ export class Combat {
     const damage = round ? Math.round(effective) : effective;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
-    if (run.hp > 0 && run.items.vampire) healPlayer(dealt * 0.1 * (1 - 0.8 ** run.items.vampire), run);
+    const drain = (heroName(run) === 'Vampire' ? 0.03 : 0) + 0.1 * (1 - 0.8 ** stacks('vampire', run));
+    if (run.hp > 0 && drain) healPlayer(dealt * drain, run);
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) return;
@@ -728,9 +743,10 @@ export class Combat {
     if (reward) {
       for (const player of this.players()) {
         const run = player.run;
-        run.gold += reward;
+        const payout = reward * (run.items.shackles ? 2 : 1);
+        run.gold += payout;
         if (enemy === this.boss) run.gold += 10 * stacks('bounty', run);
-        run.idolCredit += reward * (4 * stacks('idol', run) + stacks('penny', run));
+        run.idolCredit += payout * (4 * stacks('idol', run) + stacks('penny', run));
         run.gold += Math.floor(run.idolCredit / 20);
         run.idolCredit %= 20;
       }

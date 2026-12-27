@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
+import { createRun, heroes, gunStats, damageFactor, modLimit, buyModifier } from '../../frontend/src/game/run';
+import { itemIds, items, isCurse } from '../../frontend/src/game/data/gear';
+import { rollStock } from '../../frontend/src/game/data/stock';
+import { applyShopAction } from '../../frontend/src/game/data/shopActions';
+import { portraits, heroPalette } from '../../frontend/src/game/art/heroes';
+
+const character = (name: string) => createRun(heroes.findIndex(h => h.name === name));
+
+test('each new hero has a complete 16px portrait', () => {
+  for (const hero of heroes.slice(3)) {
+    const rows = portraits[hero.name as keyof typeof portraits];
+    assert.equal(rows.length, 16);
+    for (const row of rows) {
+      assert.equal(row.length, 16, hero.name + ' ' + row);
+      assert.ok([...row].every(pixel => pixel === '.' || Object.hasOwn(heroPalette, pixel)));
+    }
+  }
+});
+
+test('Engineer can sacrifice a seventh mod to Broken Crown exactly once', () => {
+  const r = character('Engineer');
+  assert.equal(damageFactor(r), 0.8);
+  r.modifiers = ['split', 'bounce', 'rear', 'wide', 'freeze', 'storm'];
+  assert.ok(buyModifier('rail', undefined, 0, r));
+  const stock = rollStock(r);
+  stock.offers[0] = { kind: 'item', id: 'broken', name: 'Broken Crown', cost: 50, tier: 4, desc: '' };
+  assert.equal(applyShopAction(r, stock, { type: 'buy', index: 0 }), undefined);
+  assert.equal(r.gold, 100);
+  assert.ok(applyShopAction(r, stock, { type: 'buy', index: 0, slot: 2 }));
+  assert.equal(modLimit(r), 6);
+  assert.equal(r.modifiers.length, 6);
+  assert.ok(!r.modifiers.includes('rear'));
+  assert.equal(itemIds.filter(id => !isCurse(id) && items[id][3] === 4 && r.items[id]).length, 2);
+  assert.equal(r.gold, 50);
+});
+
+test('Vampire drains actual damage and cannot buy healing', () => {
+  const r = character('Vampire');
+  r.hp = 50;
+  const p = createFighter(r);
+  const c = new Combat(10, () => [p]);
+  r.equipped[0] = 'pulse';
+  c.cast(p, 0, 0);
+  assert.equal(r.hp, 51);
+  assert.equal(applyShopAction(r, rollStock(r), { type: 'heal' }), undefined);
+});
+
+test('Merchant discounts cards and services, Blood Money never kills the buyer', () => {
+  const r = character('Merchant');
+  assert.equal(r.hp, 75);
+  const stock = rollStock(r);
+  assert.equal(stock.refreshCost, 12);
+  for (const offer of stock.offers) if (offer.kind === 'item')
+    assert.equal(offer.cost, Math.round(items[offer.id][2] * 0.8));
+  r.items.bloodMoney = 1;
+  r.hp = 10;
+  assert.ok(!buyModifier('wide', undefined, 40, r));
+  assert.ok(buyModifier('wide', undefined, 36, r));
+  assert.equal(r.hp, 1);
+  assert.equal(r.gold, 100);
+});
+
+test('Gunslinger and curses modify firing, movement, damage and timed health drain', () => {
+  const r = character('Gunslinger');
+  assert.equal(damageFactor(r), 0.8);
+  assert.equal(gunStats(r).fireDelay, 280 / 1.35);
+  r.items = { devil: 1, shackles: 1, magazine: 1 };
+  assert.equal(gunStats(r).fireDelay, 140 / 1.35);
+  assert.equal(gunStats(r).moveSpeed, 78 * 0.75);
+  assert.equal(damageFactor(r), 1.6);
+  r.time = 4999;
+  const p = createFighter(r);
+  p.nextFire = 0;
+  p.input = { x: 0, y: 0, aim: 0, fire: true, at: 0 };
+  const c = new Combat(10, () => [p]);
+  c.step(COMBAT_STEP);
+  assert.equal(c.shots[0].power, 0.5);
+  assert.equal(r.hp, 99);
+  c.boss!.hp = 1;
+  r.equipped[0] = 'pulse';
+  c.cast(p, 0, 0);
+  assert.equal(r.gold, 150);
+});
+
+test('Demolitionist shockwave reaches beyond 80 pixels', () => {
+  const r = character('Demolitionist');
+  r.equipped[0] = 'pulse';
+  const p = createFighter(r, 240, 170);
+  const c = new Combat(10, () => [p]);
+  c.cast(p, 0, 0);
+  assert.equal(r.damage, 45);
+  assert.ok(gunStats(r).moveSpeed < 78);
+});
+
+test('Gambler keeps rolled stats, with a higher rare threshold', t => {
+  t.mock.method(Math, 'random', () => 0.75);
+  const r = character('Gambler');
+  assert.equal(r.hp, 113);
+  assert.equal(gunStats(r).damage, 12);
+  assert.equal(gunStats(r).moveSpeed, 86);
+  assert.ok(rollStock(r).offers.every(o => o.tier > 1));
+  assert.ok(rollStock(createRun()).offers.every(o => o.tier === 1));
+});

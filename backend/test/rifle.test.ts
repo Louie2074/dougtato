@@ -23,9 +23,9 @@ function volley(...mods: ModifierId[]) {
 }
 
 test('all upgrades have unique IDs, stackable previews and valid prices', () => {
-  assert.equal(itemIds.length, 45);
+  assert.equal(itemIds.length, 50);
   assert.equal(MODIFIERS.length, 27);
-  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 72);
+  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 77);
   const run = createRun();
   for (const id of itemIds) {
     run.items[id] = 2;
@@ -33,6 +33,10 @@ test('all upgrades have unique IDs, stackable previews and valid prices', () => 
     assert.doesNotMatch(preview(id, run), /NaN|undefined|Infinity/);
     assert.ok(items[id][2] > 0);
   }
+});
+
+test("standard rifle has six slots and allows replacement", () => {
+  const run = createRun();
   run.gold = 5000;
   for (const mod of MODIFIERS.slice(0, 6)) assert.ok(buyModifier(mod.id, undefined, mod.cost, run));
   assert.ok(!buyModifier('rail', undefined, 170, run));

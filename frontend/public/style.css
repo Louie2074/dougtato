@@ -130,3 +130,6 @@ body {
 #main-menu .menu-footer button { width: 23cqw; }
 #main-menu button[hidden] { display: none; }
 #game-container canvas { image-rendering: auto !important; }
+#main-menu #perk { color: #8cedce; margin-bottom: .55cqw; }
+#main-menu #stats { font-size: 1.8cqw; }
+#main-menu .heroes { margin-bottom: 1.45cqw; }

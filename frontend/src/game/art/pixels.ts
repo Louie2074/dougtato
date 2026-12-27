@@ -1,3 +1,4 @@
+import { portraits, heroPalette } from './heroes';
 import { minibosses } from '../data/minibosses';
 import Phaser from 'phaser';
 
@@ -166,6 +167,7 @@ export function createPixelTextures(scene: Phaser.Scene): void {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,
     });
   }
+  for (const [name, rows] of Object.entries(portraits)) paint(scene, name, rows, heroPalette);
   paint(scene, 'player', [
     '................',
     '.......kk.......',
@@ -205,11 +207,15 @@ export function createPixelTextures(scene: Phaser.Scene): void {
   ]);
 
   paint(scene, 'ebullet', [
-    '.kk.',
-    'kRwk',
-    'kwRk',
-    '.kk.',
-  ]);
+    '..kkkk..',
+    '.krrrrk.',
+    'krwwwwrk',
+    'krwwwwrk',
+    'krwwwwrk',
+    'krwwwwrk',
+    '.krrrrk.',
+    '..kkkk..',
+  ], heroPalette);
 
   paint(scene, 'stairs', [
     '................',
@@ -268,7 +274,8 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     'uuuuuuuuuuuuuuuu',
   ]);
 
-  paint(scene, 'stinger', ['.kkkkkk.', 'koywwyok', 'koywwyok', '.kkkkkk.']);
+  paint(scene, 'stinger', ['.kkkkkk....', 'kyyyyyykk..', 'kowwwwwyykk',
+    'kowwwwwyykk', 'kyyyyyykk..', '.kkkkkk....'], heroPalette);
   // Warden armor, royal crest, horned mask, honeycomb wings and a void core.
   const crown = [
     '...........g...g',
