@@ -29,7 +29,7 @@ export type CombatEffect = Position & {
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
   revive?: number;
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
-  hurt?: boolean;
+  hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
   loadout?: Pick<RunState, 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };

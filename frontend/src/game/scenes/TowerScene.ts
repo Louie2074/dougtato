@@ -1,5 +1,5 @@
 import { bindStats, statsOpen } from '../ui/stats';
-import { track as saveProgress } from '../collection';
+import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
@@ -78,7 +78,8 @@ export class TowerScene extends GameScene {
     this.shop?.destroy();
     this.shop = drawShop(this, run.floor, this.stock, stock => {
       this.stock = stock;
-      saveProgress(run, 1, undefined, stock.offers);
+      if (stock.canUndo) see(stock.offers, run);
+      else saveProgress(run, 1, undefined, stock.offers);
       this.renderShop();
     }, () => this.renderShop(), () => {
       if (this.phase === 'ending') return;

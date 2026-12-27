@@ -51,7 +51,7 @@ export type Fighter = Position & {
   reviveMs?: number;
   drift?: Position;
   ground?: Terrain;
-  hurtUntil?: number;
+  hurtUntil?: number; firedAt?: number;
   dash?: { from: Position; to: Position; start: number };
 };
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
@@ -63,6 +63,7 @@ export function fighterView(player: Fighter, name: string, time: number): Player
   const { x, y, aim, run } = player;
   return { x, y, aim, name, revive: player.connected && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
     hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
+    firing: player.firedAt !== undefined && time >= player.firedAt && time - player.firedAt < 65,
     hurt: (player.hurtUntil ?? 0) > time,
     loadout: { base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
@@ -416,6 +417,7 @@ export class Combat {
     // Preserve sub-frame time during held fire, but never bank shots while idle.
     const late = this.time - player.nextFire;
     player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
+    player.firedAt = this.time;
     this.sounds.add(stats.split ? 'split' : 'shot');
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
@@ -497,6 +499,7 @@ export class Combat {
     const healthBefore = run.hp;
     run.hp = Math.max(0, run.hp - Math.max(1, damage - gunStats(run).armor - (player.guard > this.time ? 8 : 0)));
     run.taken += healthBefore - run.hp;
+    if (run.hp > 0) this.effect(player, {kind:'damage', color: 0xff5484, text: '-' + (healthBefore - run.hp)});
     run.cause = cause;
     this.damaged.add(player);
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
@@ -876,6 +879,10 @@ export class Combat {
     const damage = round ? Math.round(effective) : effective;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
+    if (enemy === this.boss && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
+      this.effect(enemy, {kind:'aura', radius: 24, text:'HALF HEALTH', color:0xffbd54});
+      this.sounds.add('phase');
+    }
     run.maxHit = Math.max(run.maxHit, dealt);
     const drain = lifestealPercent(run) / 100;
     if (run.hp > 0 && drain) healPlayer(dealt * drain, run);

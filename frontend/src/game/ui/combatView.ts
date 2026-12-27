@@ -81,6 +81,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   }
 
   const views = new Map<string, Shape>();
+  let localHurt = false, wasClear = false;
+  const shadows = scene.add.graphics().setDepth(4);
   const trail = scene.add.graphics().setDepth(6);
   const warning = scene.add.graphics().setDepth(17);
   const sparks = scene.add.particles(0, 0, 'bullet', {
@@ -100,8 +102,6 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     lastEffect = effect.id;
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
-    if (kind === 'damage' && text?.startsWith('-') && !calm && preference('shake') !== 'off')
-      scene.cameras.main.shake(75, 0.003, false);
     if (kind === 'kill') sparks.explode(calm ? 2 : 9, x, y);
     if (!calm && kind === 'blast') {
       const blast = scene.add.sprite(x, y, 'boom').setDepth(15).setScale(1.5);
@@ -201,12 +201,27 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
       pulse = minimal() ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
+      shadows.clear();
+      const calm = minimal();
+      if (cleared && !wasClear) playSfx(scene, 'clear');
+      wasClear = cleared;
       for (const [id, player] of Object.entries(players)) {
+        if (id === localId) {
+          if (player.hurt && !localHurt && !calm && preference('shake') !== 'off')
+            scene.cameras.main.shake(75, 0.003, false);
+          localHurt = !!player.hurt;
+        }
+        shadows.fillStyle(0x100b1e, 0.42).fillEllipse(player.x, player.y + 10, 21, 6);
         const pose = stride(id, player);
         entries.push(['p' + id, { ...player, ...pose, scale: 1.6, flip: Math.cos(player.aim) < 0,
           tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : 0xffffff,
           alpha: player.down ? 0.55 : 1 }]);
-        if (!player.down) entries.push(['g' + id, { ...player, y: pose.y, key: 'gun', angle: player.aim, scale: 1 }]);
+        if (!player.down) {
+          const recoil = !calm && player.firing ? 2 : 0;
+          const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
+          entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
+          if (recoil) shadows.fillStyle(0xffd066, 0.9).fillCircle(player.x + dx * 16, pose.y + dy * 16, 2);
+        }
       }
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);
       const present = new Set(entries.map(([id]) => id));
@@ -220,6 +235,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       for (const view of views.values()) view.destroy();
       views.clear();
       walks.clear();
+      shadows.clear();
+      localHurt = wasClear = false;
       trail.clear();
       warning.clear();
       sparks.killAll();

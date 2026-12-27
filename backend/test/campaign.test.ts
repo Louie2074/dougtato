@@ -156,9 +156,14 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       shooter.run.hp = shooter.run.maxHp = 10000;
       for (let tick = 0; tick < 3000 && match.phase === 'playing'; tick++) {
         const target = combat.enemies.find(enemy => enemy.hp > 0);
-        if (target) shooter.input = {
-          x: 0, y: 0, aim: Math.atan2(target.y - shooter.y, target.x - shooter.x), fire: true, at: combat.time,
-        };
+        if (target) {
+          // Chase distant targets. Gravity wells can pull a stationary shooter out of rifle range.
+          const dx = target.x - shooter.x, dy = target.y - shooter.y;
+          const aim = Math.atan2(dy, dx);
+          const advance = Math.hypot(dx, dy) > 125;
+          shooter.input = { x: advance ? Math.cos(aim) : 0, y: advance ? Math.sin(aim) : 0,
+            aim, fire: true, at: combat.time };
+        }
         match.step(1000 / 60);
       }
       assert.notEqual(match.phase, 'playing', `floor ${combat.floor} did not resolve`);
