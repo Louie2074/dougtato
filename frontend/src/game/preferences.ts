@@ -1,11 +1,12 @@
+import { readStored, writeStored } from './playerStorage';
 export type ControlMode = 'auto' | 'desktop' | 'touch';
 
 export function preference(key: string) {
-  try { return localStorage.getItem('dougtato.' + key); } catch { return null; }
+  try { return readStored('dougtato.' + key); } catch { return null; }
 }
 
 export function savePreference(key: string, value: string) {
-  try { localStorage.setItem('dougtato.' + key, value); } catch { /* Session only. */ }
+  try { writeStored('dougtato.' + key, value); } catch { /* Session only. */ }
 }
 
 const saved = preference('controls');

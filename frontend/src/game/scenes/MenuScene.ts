@@ -1,3 +1,4 @@
+import { playerSignedIn, signOutPlayer } from '../../playerAuth';
 import { listenForBadges, openCollection } from '../ui/collection';
 import { playtest } from '../ui/playtest';
 import { GameScene } from '../display';
@@ -74,6 +75,7 @@ export class MenuScene extends GameScene {
             <button id="auto">Auto</button><button id="desktop">Desktop</button><button id="touch">Touch</button>
           </div>
           <div id="detected" aria-live="polite"></div>
+          <button id="sign-out" hidden>Sign out</button>
         </section>
         <section id="guide">
           <p id="move"></p>
@@ -132,6 +134,16 @@ export class MenuScene extends GameScene {
     for (const mode of modes) get(mode).onclick = () => { setControlMode(mode); refresh(); };
     get('music').onclick = () => { setMusicOn(this, !isMusicOn()); refresh(); };
     get('effects').onclick = () => { setSfxOn(!isSfxOn()); playSfx(this, 'click'); refresh(); };
+    const signOut = menu.querySelector<HTMLButtonElement>('#sign-out')!;
+    signOut.hidden = !playerSignedIn();
+    signOut.onclick = async () => {
+      signOut.disabled = true;
+      try { await signOutPlayer(); }
+      catch {
+        get('detected').textContent = 'Could not sync or sign out. Please try again.';
+        signOut.disabled = false;
+      }
+    };
     const fullscreen = get('fullscreen');
     const updateScreen = () => {
       fullscreen.textContent = document.fullscreenElement ? 'Windowed' : 'Fullscreen';

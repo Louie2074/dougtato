@@ -115,7 +115,7 @@ export class CoopLobbyScene extends GameScene {
             const [id, player] = entry;
             const tag = id === joined.sessionId ? ' · YOU' : id === snapshot.host ? ' · HOST' : '';
             slot.setX(240 + (i - (players.length - 1) / 2) * 100)
-              .setText(player.name + tag + '\n' + player.lobbyStatus?.toUpperCase())
+              .setText(player.name + '\n' + player.lobbyStatus?.toUpperCase() + tag)
               .setColor(player.lobbyStatus === 'ready' ? '#78e4b4' : player.lobbyStatus === 'offline' ? '#ff8a77' : '#fff3d5');
           });
           toggle.setVisible(true).setX(host ? 165 : 240);
