@@ -235,6 +235,7 @@ export class Combat {
     if (this.won || (!this.pending && !this.enemies.length)) {
       this.patches.length = 0;
       for (const player of this.players()) {
+        if (this.boss) healPlayer(player.run.maxHp, player.run);
         player.ground = undefined;
         player.reviveMs = 0;
       }

@@ -93,7 +93,7 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 
 ## Shop rolls
 
-Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat, and the five mini-bosses each grant a free reward afterward. Select a card, then confirm your choice. You can change your selection before confirming.
+Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat. Clearing a boss floor restores everyone to full HP, including downed teammates. The five mini-bosses each grant a free reward afterward. Select a card, then confirm your choice. You can change your selection before confirming.
 
 Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 

@@ -106,3 +106,19 @@ test('regular shops offer at most one mod, with lower odds on a full rifle', t =
   assert.deepEqual(mods(), [held]);
   assert.equal(rollStock(run).offers.length, 4);
 });
+
+test('boss clears fully heal solo players and downed teammates before rewards or victory', () => {
+  for (const floor of [10, 20, 30, 40, 50, 60]) {
+    const hero = createFighter(createRun(4), 240, 120);
+    const ally = createFighter(createRun(2));
+    const party = floor === 10 ? [hero] : [hero, ally];
+    hero.run.hp = 12;
+    ally.run.hp = 0;
+    const combat = new Combat(floor, () => party);
+    combat.boss!.hp = 1;
+    hero.run.equipped[0] = 'pulse';
+    combat.cast(hero, 0, 0);
+    assert.equal(combat.step(COMBAT_STEP), floor === 60 ? 'won' : 'cleared');
+    for (const player of party) assert.equal(player.run.hp, player.run.maxHp);
+  }
+});
