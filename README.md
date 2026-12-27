@@ -9,7 +9,7 @@ In co-op, stand inside a downed teammate’s green ring for 1.5 seconds to reviv
 Both modes run the same fixed-step combat engine for movement, hits, abilities, enemy attacks, and bosses. Single player runs it locally. Fly runs it for co-op and sends authoritative snapshots and combat effects to every browser over Colyseus 0.17. Each browser immediately displays its own movement and aim, replays unacknowledged movement after server corrections, and interpolates teammates and enemies between snapshots. Fly resolves damage, abilities, purchases, and floor transitions.
 
 Move with WASD and shoot toward the mouse.
-Open **Settings** on the main menu (or press Escape) to change music, sound effects, and control mode. Auto uses keyboard and mouse on touchscreen laptops. Choose Desktop or Touch to override detection. Preferences are saved in this browser.
+Open **Settings** on the main menu (or press Escape) to change music, sound effects, screen shake, damage numbers, reduced effects and control mode. Auto uses keyboard and mouse on touchscreen laptops. Choose Desktop or Touch to override detection. Preferences are saved in this browser.
 
 On phones and tablets, rotate to landscape for a larger view. Drag on the left to move and on the right to aim and fire. Tap Q or E to cast in your last aim direction. Tap II for the menu. Online matches keep running while the menu is open.
 
@@ -55,6 +55,16 @@ To rotate the deploy token, create a new app-scoped token and replace the GitHub
 fly tokens create deploy -a dougtato --expiry 8760h | gh secret set FLY_DOUGTATO_DEPLOY_TOKEN --repo Louie2074/dougtato
 ```
 
+## Collection and run controls
+
+Open **Collection** from the main menu to browse achievements, the bestiary, the equipment encyclopedia, your last ten completed runs and lifetime totals. Encounter enemies to reveal basic information and defeat them to unlock tactics. Seeing a shop card reveals its price and description. Acquire it to learn more. Playtesting leaves the collection unchanged.
+
+Progress stays in this browser. Use **Lifetime → Export** to take a copy with you. Import asks before replacing your collection and keeps the previous version under **Restore backup**.
+
+Press **Tab** or tap **Stats** to inspect your rifle, bonuses and loadout. This pauses solo combat. Online, your character stops moving while teammates and enemies keep playing. Switching away from a solo fight pauses it until you resume.
+
+In a regular shop, **Undo** reverses up to 16 recent actions, including purchases, locks and equipment changes. Rerolling or leaving ends the undo history. Boss rewards require confirmation and cannot be undone.
+
 ## Characters and records
 
 Use the arrows on the main menu to choose a character. New Run keeps the same character. All nine characters start with the same rifle. Your selection carries into the co-op lobby, where you can change it before the host starts.
@@ -65,7 +75,7 @@ Use the arrows on the main menu to choose a character. New Run keeps the same ch
 | Scout | 106 speed and 18% critical chance | 75 starting HP |
 | Tank | 130 HP and 2 armor | 58 speed |
 | Engineer | Seven mod slots | 20% less damage |
-| Vampire | Steal 3% of actual damage as HP | Cannot buy healing, still receives free shop-entry healing |
+| Vampire | Steal 1.5% of actual damage as HP | Cannot buy healing, still receives free shop-entry healing |
 | Merchant | 20% off cards, rerolls and healing | 75 starting HP |
 | Gunslinger | +35% fire rate | 20% less damage |
 | Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
@@ -144,10 +154,10 @@ On floors 6–10 of each region, stage hazards are active through the boss fight
 | 10 | The Butcher | Dodge the marked charge. At half health or below, each landing also fires six shots. |
 | 20 | Hive Mother | Dodge seven-stinger fans and clear the summoned swarms to claim the reward. |
 | 30 | The Warden | Shop first, then weave between rotating volleys. Choose a reward to enter floor 31. |
-| 40 | Plague King | Move out of the green circles before the poison pools form. |
+| 40 | The Plagueheart | Slip through spore gaps, sidestep roots, dodge the breath sweep, destroy pods and lead contagion trails away from teammates. Overgrowth begins at 30% HP. |
 | 50 | Void Walker | Escape the gravity wells and track the teleporting boss. |
 
-Floor 60 pits you against **The Convergence**. Its 4,000 HP combines the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, rotating volleys, poison pools and teleporting gravity wells. Its attacks speed up as its health falls.
+Floor 60 pits you against **The Convergence**. Its 20,850 solo HP combines the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, rotating volleys, spores, root eruptions and teleporting gravity wells. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls.
 
 ## Playtest
 
