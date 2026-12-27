@@ -205,3 +205,19 @@ test('held fire preserves fractional ticks across fire rate upgrades without ban
     assert.equal(player.nextFire, fight.time + delay);
   }
 });
+
+test('delayed burst emits a second muzzle flash and rifle report together', () => {
+  const { fight, advance } = volley('burst');
+  assert.equal(fight.drainEffects().filter(e => e.kind === 'muzzle').length, 1);
+  fight.sounds.clear();
+  advance(8);
+  assert.ok(fight.sounds.has('rifle'));
+  assert.equal(fight.drainEffects().filter(e => e.kind === 'muzzle').length, 1);
+});
+
+test('rail beams and storm arcs only make sound when rendered', () => {
+  const { fight } = volley('rail', 'storm');
+  assert.ok(fight.drainEffects().some(e => e.kind === 'rail'));
+  assert.ok(fight.sounds.has('mod-rail'));
+  assert.ok(!fight.sounds.has('mod-storm'));
+});
