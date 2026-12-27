@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { createHistogram, monitorEventLoopDelay } from 'node:perf_hooks';
 import { ErrorCode } from 'colyseus';
 import express, { type Application } from 'express';
 
 type Level = 'info' | 'warn' | 'error';
-const release = process.env.APP_RELEASE ?? process.env.FLY_IMAGE_REF ?? 'local';
+const releaseFile = new URL('../.build-release', import.meta.url);
+const release = existsSync(releaseFile) ? readFileSync(releaseFile, 'utf8').trim() : process.env.FLY_IMAGE_REF ?? 'local';
 const region = process.env.FLY_REGION ?? 'local';
 const rooms = new Map<string, { id: string; running: () => boolean }>();
 const requests = new Map<string, { roomId?: string }>();
@@ -199,7 +201,7 @@ export function installBrowserReports(app: Application) {
         }
         const closeCode = Number.isInteger(body.closeCode) && body.closeCode >= 1000 && body.closeCode <= 4999
           ? body.closeCode : undefined;
-        const clientRelease = typeof body.clientRelease === 'string' && /^[a-f0-9]{40}$/.test(body.clientRelease)
+        const clientRelease = typeof body.clientRelease === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(body.clientRelease)
           ? body.clientRelease : undefined;
         log('client_failure', { reportId: id, clientRelease, requestId: diagnosticId(body.requestId), roomId: diagnosticId(body.roomId),
           stage: body.stage, reason: body.reason, closeCode }, 'warn');
