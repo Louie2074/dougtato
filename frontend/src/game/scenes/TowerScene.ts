@@ -50,7 +50,7 @@ export class TowerScene extends GameScene {
     this.combat!.clearWave();
     if (this.ambush) {
       r.flags.push('room' + r.floor);
-      label(this, 240, 106, 'Treasure · ' + grant(r), 11, '#ffda71').setDepth(41);
+      label(this, 240, 106, 'Treasure · ' + grant(r), 11, '#ffda71').setScrollFactor(0).setDepth(41);
       saveProgress(r);
     }
     checkpoint(r, { cleared: true, shopped: true });
@@ -122,7 +122,7 @@ export class TowerScene extends GameScene {
     this.player = createFighter(run);
     this.combat = new Combat(run.floor, () => [this.player], ambush);
     this.overhead = this.add.graphics().setDepth(20);
-    this.view = createCombatView(this, () => run.floor);
+    this.view = createCombatView(this, () => run.floor, 'solo', () => this.ambush);
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     const blur = () => {

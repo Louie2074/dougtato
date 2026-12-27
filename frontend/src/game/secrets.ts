@@ -16,7 +16,7 @@ export const rooms = [
 export const descriptions = [
   'Lose 15% of max HP for the run. Gain one random legendary item.',
   'Spend 35 gold for one random common or rare item.',
-  'Survive 12 seconds of enemies to earn a legendary item each.',
+  'Survive 20s of cursed foes and elites. One legendary each.',
   'Pick an equipped mod. Pay 45 gold for +10% damage while it stays equipped.',
   'Bet 25 gold. Equal odds of gaining 25 gold or losing 25 gold.',
   'Learn one free ability. Full slots? Equip it later in a shop.',

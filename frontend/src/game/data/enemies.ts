@@ -80,16 +80,16 @@ export function wavePlan(floor: number, party: number, ambush = false) {
   const district = Math.floor((floor - 1) / 10);
   const dungeon = floor % 10 >= 6 ? 2 : 0;
   const baseDuration = (30 + 2 * district + dungeon) * 1000;
-  const duration = ambush ? 12000 : ([30, 31, 31, 32, 33, 34][district] + dungeon) * 1000;
+  const duration = ambush ? 20000 : ([30, 31, 31, 32, 33, 34][district] + dungeon) * 1000;
   const pressure = ambush ? 0 : Math.max(0, floor - 10) / 50;
   // Keep early density and scale the spawn budget with time, never the timer with party size.
   const budget = Math.round(baseSize * (floor <= 20 ? 1.15 : 1) * baseDuration / (29000 + 200 * floor));
   const density = floor >= 41 ? 1.15 : floor >= 21 ? 1.1 : floor >= 6 && floor <= 9 ? 0.92 : 1;
-  const size = ambush ? 8 + 3 * party : Math.round(budget * density);
+  const size = ambush ? 18 + 4 * extra : Math.round(budget * density);
   const gold = ambush ? 0 : 22 + Math.floor(floor * 0.45);
   return {
-    duration, size, pressure, flank: party > 1 && pressure > 0,
-    interval: (duration - 1800) / (size - 1), hp: 1 + extra * 0.2,
+    ambush, duration, size, pressure, flank: party > 1 && pressure > 0,
+    interval: (duration - 1800) / (size - 1), hp: (1 + extra * 0.2) * (ambush ? 1.2 : 1),
     gold, survivalGold: Math.round(gold * 0.3), limit: 22 + extra * 6,
   };
 }

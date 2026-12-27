@@ -71,7 +71,7 @@ export class CoopArenaScene extends GameScene {
 
   create() {
     this.markers = this.add.graphics().setDepth(20);
-    this.combatView = createCombatView(this, () => this.state.floor, this.room.sessionId);
+    this.combatView = createCombatView(this, () => this.state.floor, this.room.sessionId, () => !!this.state.ambush);
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
