@@ -1,3 +1,4 @@
+import { finale } from '../ui/secrets';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { record, clock, bests } from '../records';
@@ -19,7 +20,7 @@ export class EndScene extends GameScene {
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
     if (data.won) {
-      this.results(true);
+      finale(this,[getRun().hero],()=>this.results(true));
       return;
     }
     const { x, y } = data;

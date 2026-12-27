@@ -1,4 +1,3 @@
-import { track } from '../collection';
 import { showStats, closeStats } from '../ui/stats';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
@@ -59,7 +58,7 @@ export class PauseScene extends GameScene {
 
   private leaveGame(): void {
     stopMusic(this);
-    track(getRun(), 1, 'abandoned');
+    // Keep the last checkpoint active until the campaign ends.
     record(getRun());
     resetRun();
     this.scene.stop(this.from);

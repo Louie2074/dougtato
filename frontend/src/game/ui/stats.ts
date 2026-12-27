@@ -93,7 +93,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       root.add(button(scene, 86 + i * 154, 53, 147, name, () => { tab = i; draw(); }, tab === i)));
     if (tab === 2) {
       const entries = [
-        ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name, color: gearColors[0] })),
+        ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name+(run.tempered?.includes(id)? " +":" "), color: gearColors[0] })),
         ...run.abilities.map(id => ({ id, title: abilities[id][0] + (run.equipped.includes(id) ? '  ' + (run.equipped[0] === id ? 'Q' : 'E') : ''), color: gearColors[2] })),
         ...itemIds.filter(id => run.items[id]).map(id => ({ id, title: items[id][0] + ' ×' + run.items[id], color: isCurse(id) ? pink : gearColors[1] })),
       ];

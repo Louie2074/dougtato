@@ -1,4 +1,11 @@
 export type EnemyId =
+  | 'lich'
+  | 'shade'
+  | 'caller'
+  | 'mimic'
+  | 'sniper'
+  | 'digger'
+  | 'shield'
   | 'shambler'
   | 'runner'
   | 'brute'
@@ -26,6 +33,13 @@ export type EnemyDef = {
 };
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
+  shield: { id: 'shield', name: 'Shieldbearer', hp: 32, speed: 21, damage: 9, unlock: 4, scale: 1 },
+  digger: { id: 'digger', name: 'Burrower', hp: 24, speed: 32, damage: 9, unlock: 8, scale: 1 },
+  sniper: { id: 'sniper', name: 'Sniper', hp: 22, speed: 16, damage: 8, unlock: 13, scale: 1 },
+  mimic: { id: 'mimic', name: 'Mimic', hp: 35, speed: 57, damage: 12, unlock: 17, scale: 1 },
+  caller: { id: 'caller', name: 'Summoner', hp: 42, speed: 19, damage: 8, unlock: 23, scale: 1 },
+  shade: { id: 'shade', name: 'Assassin', hp: 29, speed: 36, damage: 12, unlock: 32, scale: 1 },
+  lich: { id: 'lich', name: 'Necromancer', hp: 50, speed: 17, damage: 9, unlock: 43, scale: 1 },
   shambler: { id: 'shambler', name: 'Shambler', hp: 18, speed: 28, damage: 8, unlock: 1, scale: 1 },
   runner: { id: 'runner', name: 'Runner', hp: 12, speed: 52, damage: 6, unlock: 1, scale: 1 },
   swarmling: { id: 'swarmling', name: 'Swarmling', hp: 8, speed: 46, damage: 5, unlock: 3, scale: 0.8 },

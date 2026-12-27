@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
+import { resume,discard } from '../checkpoint';
 import { heroes, heroTexture, resetRun } from '../run';
 import { preference, savePreference, controlMode, setControlMode, touchControls, type ControlMode } from '../preferences';
 
@@ -105,7 +106,22 @@ export class MenuScene extends GameScene {
     get('next').onclick = () => choose(1);
     const best = bests();
     get('best').textContent = 'BEST   F' + best.floor + '   ' + best.kills + ' kills   ' + best.damage + ' dmg   ' + clock(best.time);
+    const saved = resume();
+    if (saved) {
+      const cont = document.createElement('button');
+      cont.id = 'continue';
+      cont.textContent = 'Continue · F' + saved.run.floor + ' · ' + heroes[saved.run.hero].name;
+      cont.title = saved.run.hp + ' HP · ' + saved.run.gold + 'g · ' + clock(saved.run.time);
+      cont.onclick = () => {
+        Object.assign(resetRun(saved.run.hero), saved.run);
+        this.scene.start('TowerScene', saved.stage);
+      };
+      get('solo').before(cont);
+      get('best').textContent = cont.title;
+    }
     const start = () => {
+      if(saved&&!window.confirm('Replace your saved run with a new game?'))return;
+      discard();
       resetRun(hero);
       this.scene.start('BazaarScene');
     };

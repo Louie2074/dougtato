@@ -113,6 +113,13 @@ const bodies: Record<District, string[]> = {
 
 // A space preserves the body underneath. A dot cuts the silhouette.
 const gear: Record<EnemyId, [number, ...string[]]> = {
+  shield: [7, "  klllll", "  klccca", "  klcaaa", "  kscaaa", "   kscsa", "    kssc", "      ks"],
+  digger: [7, "  o  rrr", "  wo kkk", "   wo ll", "    wols", "   ooowl", "  w  oow"],
+  sniper: [5, "   kkkkk", "  kssrrr", "  klkrwr", "   kksrr", "     kkk", "  klls  ", " kwwcs  "],
+  mimic: [4, "   ooooo", "  owlllo", "  osccco", "  oooook", "  kwwkrw", "  skkkrr", "  owkwkw", "  osscco", "   ooooo"],
+  caller: [1, " o    aa", "wlw  lcc", " o   ssr", " o      ", " o    ll", " o   kkk", " o   arr", " o   akk", " ol   ss", " o   cac", " o  cacc"],
+  shade: [4, "     akk", "    akss", "   akskk", "   akrrr", " w  kkkk", " lw  ass", "  lw  aa", "   lw ss", "    lw s"],
+  lich: [1, "   w    ", "  ww   a", "   ww aa", "    wwwl", "    swww", "   wkkaa", "   wkrra", "   swwww", "    wkwk", " a   ass", "  a aacc", "  aaacss"],
   shambler: [10, '   c   k', '   sc  s', '   s    '],
   runner: [
     2,
