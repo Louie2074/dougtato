@@ -1,3 +1,5 @@
+import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
+import { xpBonus, regen, reach } from '../stats';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
@@ -35,13 +37,13 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
     ]],
     ['DEFENSE', mint, [
       ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor], ['Dodge', fmt(dodge(run)) + '%'],
-      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 4s', fmt((n('bandage') + 2 * n('heart')) * (1 + n('aid') * 0.15))],
+      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 4s', fmt((n('bandage') + 2 * n('heart') + 0.8*regen(run)) * (1 + n('aid') * 0.15))],
       ['Healing', 100 + 15 * n('aid') + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
       ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
     ]],
     ['UTILITY', violet, [
       ['Move speed', fmt(s.moveSpeed)], ['Enemy gold', goldPercent(run) + '%'], ['Boss bonus', '+' + 10 * n('bounty') + 'g'],
-      ['Shop discount', has('Merchant') ? '20%' : '0%'], ['Luck', '+' + luck(run) + ' pts', cap(luck(run) === 30)],
+      ['Shop discount', has('Merchant') ? '20%' : '0%'], ['Luck', '+' + luck(run) + ' pts', cap(luck(run) === 100)],
       ['Ability power', abilityPower(run)], ['Recharge', s.rechargePercent + '%'],
       ...run.equipped.map((id, i): Row => [(i ? 'E   ' : 'Q   ') + (id ? abilities[id][0] : 'Empty'),
         id ? fmt(abilitySeconds(id, run)) + 's' : '—']),
@@ -88,8 +90,28 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       label(scene, 345, 19, live ? 'CO-OP LIVE' : 'FLOOR ' + (run.floor || 1), 9, live ? pink : muted),
       button(scene, 434, 19, 70, 'Close', () => root.destroy()),
     ]);
-    ['Stats', 'Bonuses', 'Loadout'].forEach((name, i) =>
-      root.add(button(scene, 86 + i * 154, 53, 147, name, () => { tab = i; draw(); }, tab === i)));
+    ['Stats', 'Bonuses', 'Loadout', 'Progress'].forEach((name, i) =>
+      root.add(button(scene, 66 + i * 116, 53, 110, name, () => { tab = i; draw(); }, tab === i)));
+    if (tab === 3) {
+      const odds = oddsFor(run.floor,luck(run));
+      const text = (x:number,y:number,s:string,c=muted) => root.add(label(scene,x,y,s,10,c).setOrigin(0,0.5));
+      root.add(scene.add.rectangle(118,156,214,165,0x29233e));
+      text(22,89,'LEVEL '+(run.level ?? 1)+'    '+Math.floor(run.xp ?? 0)+' / '+levelCost(run)+' XP',gold);
+      text(22,110,'Team XP contribution    +'+xpBonus(run)+'%');
+      text(22,127,'Pickup radius    '+reach(run)+'%');
+      text(22,144,'Regen    '+regen(run)+' pts  +  '+(n('bandage')+2*n('heart'))+' HP / 4s');
+      text(22,166,'LUCK   '+luck(run)+' / 100',gold);
+      text(22,183,'Common   '+fmt(odds[1])+'%     Rare   '+fmt(odds[2])+'%');
+      text(22,200,'Epic   '+fmt(odds[3])+'%     Legendary   '+fmt(odds[4])+'%');
+      text(22,221,'Base odds before stock limits');
+      text(244,89,'UPGRADES FROM LEVELS',gold);
+      Object.entries(upgradesByStat).forEach(([key,[name]],i)=>{
+        const value = run.bonuses?.[key as keyof typeof upgradesByStat] ?? 0;
+        text(244+110*(i%2),112+21*Math.floor(i/2),name+' +'+value,value ? '#85ebc5' : muted);
+      });
+      root.add(label(scene,240,253,'Spend earned levels at shops and boss rewards. Luck boosts rarity and food drops.',9,muted));
+      return;
+    }
     if (tab === 2) {
       const entries = [
         ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name+(run.tempered?.includes(id)? " +":" "), color: isAttachment(id) ? '#ff9554' : gearColors[0] })),
@@ -130,7 +152,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   const timer = live && scene.time.addEvent({ delay: 300, loop: true, callback: () => {
     const next = live();
     if (!next) return root.destroy();
-    if (next.hp !== run.hp || next.gold !== run.gold || next.items.feather !== run.items.feather) { run = next; draw(); }
+    if (Math.floor(next.xp ?? 0) !== Math.floor(run.xp ?? 0) || next.hp !== run.hp || next.gold !== run.gold || next.items.feather !== run.items.feather) { run = next; draw(); }
   } });
   root.once(Phaser.GameObjects.Events.DESTROY, () => {
     timer?.remove();

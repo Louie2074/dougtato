@@ -13,8 +13,8 @@ export function oddsFor(floor: number, points: number, reward = false) {
 }
 
 // Redistribute the odds across remaining tiers when a tier sells out.
-function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false, dice = 0) {
-  const weights = oddsFor(floor, dice * 5, reward);
+function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false, points = 0) {
+  const weights = oddsFor(floor, points, reward);
   const pools = ([1, 2, 3, 4] as const).map((t) => ({
     weight: weights[t],
     ids: ids.filter((id) => tier(id) === t),
@@ -63,7 +63,7 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     ? 1 - powerCount
     : Number(room > powerCount && !count('mod') && Math.random() < modChance);
 
-  const dice = luck(run) / 5;
+  const dice = luck(run);
   const fresh: Offer[] = [];
   for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
   const itemCount = slots - fresh.length - powerCount;
@@ -75,14 +75,14 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     const [name, desc, , cost, tier] = abilities[id];
     fresh.push({ kind: 'ability', id, name, desc, cost, tier });
   }
-  // Locked offers keep the price shown when locked.
-  const district = districtIndex(run);
-  for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
+  // When every unlocked ability is gated, fill the slot with a passive.
   while (fresh.length < slots) {
     const id = passives.find(id => items[id][3] === (reward ? 2 : 1) && !fresh.some(o => o.id === id))!;
     const [name,desc,cost,tier] = items[id];
     fresh.push({kind:'item',id,name,desc,cost,tier});
   }
+  const district = districtIndex(run);
+  for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
   const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
   return { offers, reward, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: rerollCost(run, refreshes) };
 }
