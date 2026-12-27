@@ -1,8 +1,9 @@
+import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
 import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
-import { blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
+import { xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, label, muted, cream, gold } from './style';
 import { icon } from '../art/icons';
 import { touchControls } from '../preferences';
@@ -35,13 +36,13 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
     ]],
     ['DEFENSE', mint, [
       ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor], ['Dodge', fmt(dodge(run)) + '%'],
-      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 4s', fmt((n('bandage') + 2 * n('heart')) * (1 + n('aid') * 0.15))],
+      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 4s', fmt((n('bandage') + 2 * n('heart') + 0.8*regen(run)) * (1 + n('aid') * 0.15))],
       ['Healing', 100 + 15 * n('aid') + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
       ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
     ]],
     ['UTILITY', violet, [
       ['Move speed', fmt(s.moveSpeed)], ['Enemy gold', goldPercent(run) + '%'], ['Boss bonus', '+' + 10 * n('bounty') + 'g'],
-      ['Shop discount', has('Merchant') ? '20%' : '0%'], ['Luck', '+' + luck(run) + ' pts', cap(luck(run) === 30)],
+      ['Shop discount', has('Merchant') ? '20%' : '0%'], ['Luck', '+' + luck(run) + ' pts', cap(luck(run) === 100)],
       ['Ability power', abilityPower(run)], ['Recharge', s.rechargePercent + '%'],
       ...run.equipped.map((id, i): Row => [(i ? 'E   ' : 'Q   ') + (id ? abilities[id][0] : 'Empty'),
         id ? fmt(abilitySeconds(id, run)) + 's' : '—']),
@@ -77,6 +78,49 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   const root = scene.add.container(0, 0).setDepth(130).setScrollFactor(0);
   panels.set(scene, root);
   let tab = 0, page = 0;
+  const sources: Record<string, (keyof RunState['items'])[]> = {
+    'Hit damage':['whet','gloves','rounds','core','evolution','glass','skull','titan','blood','crown'],
+    'Shots / sec':['spring','trigger','drink','overclock','adrenaline','magazine'],
+    'Crit chance':['clover'],'Critical hit':['fang'],'Bullet speed':['powder'],Lifetime:['range'],
+    Health:['vitality','reserve','vest','heart','skull','glass','carrot','secondHeart','tree','forbidden','serum'],
+    Armor:['vest','plating'],Dodge:['rabbit'],Lifesteal:['vampire','parasite','vial','batFang'],
+    'Regen / 4s':['bandage','heart','herbs','kit','tree','secondHeart','batFang','aid'],
+    Healing:['aid'], 'Hit radius':['tiny'],'Revives left':['feather'],'Hazard resist':['goggles'],
+    'After-hit guard':['charm'],'Move speed':['boots','newboots','ultraboots','drink','socks','shackles'],
+    'Enemy gold':['penny','idol','charmLuck','purse','shackles'],'Boss bonus':['bounty'],
+    Luck:['coin','dice','carrot','foot','charmLuck','orbLuck','fortune','royal'],
+    'Ability power':['battery','reactor'],Recharge:['clock','reactor'],
+  };
+  const hints: Record<string,string> = {
+    'Hit damage':'Base rifle hit after damage bonuses, before critical hits and range effects.',
+    'Shots / sec':'Fire rate stops increasing at a 75 ms interval.',
+    'Crit chance':'Chance for a rifle hit to deal critical damage.',
+    'Critical hit':'Damage of one critical hit before range and enemy bonuses.',
+    'Rounds / volley':'Number of forward rounds fired together.',
+    'Targets / round':'Enemies a round can hit before it disappears.',
+    'Bullet speed':'Travel speed of a standard rifle round in pixels per second.',
+    Lifetime:'Time until a rifle round expires.',
+    'Blast radius':'Distance from the impact where explosions deal damage.',
+    'Est. DPS*':'Forward shots with crits and echoes. Excludes secondary effects.',
+    Health:'Max HP includes level choices, gear, shrines and curses.',
+    Armor:'Subtracts flat damage per hit. Incoming hits always deal at least 1.',
+    Dodge:'Chance to avoid a hit and gain brief immunity.',
+    Lifesteal:'Heal from damage dealt. Up to 5 HP per second before healing bonuses.',
+    'Regen / 4s':'Average over four seconds, including healing bonuses and gear.',
+    Healing:'Multiplies recovered HP. Fractions carry over to the next heal.',
+    'Hit radius':'Smaller hitboxes make hostile projectiles easier to dodge.',
+    'Revives left':'Phoenix Feathers revive you at half health.',
+    'Hazard resist':'Reduces fire and poison damage from the floor.',
+    'After-hit guard':'Time you cannot be hit again after taking damage.',
+    'Move speed':'Movement speed before ice, honey and active abilities.',
+    'Enemy gold':'Multiplier on enemy gold and wave survival payouts.',
+    'Boss bonus':'Extra gold after a boss defeat.',
+    'Shop discount':'Discount on normal cards, shop rerolls and paid heals.',
+    Luck:'Affects rarity and healing drops. See Progress for current odds.',
+    'Ability power':'Extra damage for Shockwave and Fire Dash.',
+    Recharge:'Higher recharge reduces the time between casts.',
+    Wallet:'Spend gold in shops or redraw level options for 15 gold.',
+  };
   const draw = () => {
     root.removeAll(true);
     const hero = heroes[run.hero];
@@ -88,8 +132,28 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       label(scene, 345, 19, live ? 'CO-OP LIVE' : 'FLOOR ' + (run.floor || 1), 9, live ? pink : muted),
       button(scene, 434, 19, 70, 'Close', () => root.destroy()),
     ]);
-    ['Stats', 'Bonuses', 'Loadout'].forEach((name, i) =>
-      root.add(button(scene, 86 + i * 154, 53, 147, name, () => { tab = i; draw(); }, tab === i)));
+    ['Stats', 'Bonuses', 'Loadout', 'Progress'].forEach((name, i) =>
+      root.add(button(scene, 66 + i * 116, 53, 110, name, () => { tab = i; draw(); }, tab === i)));
+    if (tab === 3) {
+      const odds = oddsFor(run.floor,luck(run));
+      const text = (x:number,y:number,s:string,c=muted) => root.add(label(scene,x,y,s,10,c).setOrigin(0,0.5));
+      root.add(scene.add.rectangle(118,156,214,165,0x29233e));
+      text(22,89,'LEVEL '+(run.level ?? 1)+'    '+Math.floor(run.xp ?? 0)+' / '+levelCost(run)+' XP',gold);
+      text(22,110,'Team XP contribution    +'+xpBonus(run)+'%');
+      text(22,127,'Pickup radius    '+reach(run)+'%');
+      text(22,144,'Regen    '+regen(run)+' pts  +  ' + (stacks('bandage',run)+2*stacks('heart',run))+' HP / 4s');
+      text(22,166,'LUCK   '+luck(run)+' / 100',gold);
+      text(22,183,'Common   '+fmt(odds[1])+'%     Rare   '+fmt(odds[2])+'%');
+      text(22,200,'Epic   '+fmt(odds[3])+'%     Legendary   '+fmt(odds[4])+'%');
+      text(22,221,'Roll odds before stock limits');
+      text(244,89,'UPGRADES FROM LEVELS',gold);
+      Object.entries(upgradesByStat).forEach(([key,[name]],i)=>{
+        const value = run.bonuses?.[key as keyof typeof upgradesByStat] ?? 0;
+        text(244+110*(i%2),112+21*Math.floor(i/2),name+' +'+value,value ? '#85ebc5' : muted);
+      });
+      root.add(label(scene,240,253,'Spend earned levels at shops and boss rewards. Luck boosts rarity and food drops.',9,muted));
+      return;
+    }
     if (tab === 2) {
       const entries = [
         ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name+(run.tempered?.includes(id)? " +":" "), color: isAttachment(id) ? '#ff9554' : gearColors[0] })),
@@ -110,6 +174,8 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       if (pages > 1) root.add(button(scene, 399, 249, 130, 'Page ' + (page + 1) + ' / ' + pages + '  >', () => { page = (page + 1) % pages; draw(); }));
       return;
     }
+    const tip = label(scene,240,246,'Hover or tap a stat for details',9,muted);
+    const from = label(scene,240,260,'',9,gold);
     sections(run, tab === 1).forEach(([title, accent, rows], i) => {
       const x = 86 + 154 * i;
       root.add([scene.add.rectangle(x, 154, 147, 166, 0x241e38),
@@ -121,16 +187,25 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
         name.setScale(Math.min(1, (128 - val.width) / name.width));
         if (j % 2 === 0) root.add(scene.add.rectangle(x, y, 143, 14, 0x302944));
         root.add([name, val]);
+        const explain = () => {
+          from.setText((sources[key] ?? []).filter(id=>run.items[id])
+            .map(id=>items[id][0]+' ×'+run.items[id]).join('  ·  '));
+          from.setScale(Math.min(1,450/Math.max(1,from.width)));
+          const source = itemIds.find(id => items[id][0] === key && run.items[id]);
+          tip.setText(hints[key] ?? (source ? items[source][1] : key+'  '+value));
+          tip.setScale(Math.min(1,450/tip.width));
+        };
+        root.add(scene.add.rectangle(x,y,143,14,0,0).setInteractive()
+          .on('pointerover',explain).on('pointerdown',explain));
       });
     });
-    root.add(label(scene, 240, 251, tab ? 'Bonuses use current HP and gold. Range and enemy bonuses apply before crits.'
-      : '* Forward shots with crits and echoes. Excludes secondary effects and target bonuses.', 9, muted));
+    root.add([tip,from]);
   };
   draw();
   const timer = live && scene.time.addEvent({ delay: 300, loop: true, callback: () => {
     const next = live();
     if (!next) return root.destroy();
-    if (next.hp !== run.hp || next.gold !== run.gold || next.items.feather !== run.items.feather) { run = next; draw(); }
+    if (Math.floor(next.xp ?? 0) !== Math.floor(run.xp ?? 0) || next.hp !== run.hp || next.gold !== run.gold || next.items.feather !== run.items.feather) { run = next; draw(); }
   } });
   root.once(Phaser.GameObjects.Events.DESTROY, () => {
     timer?.remove();

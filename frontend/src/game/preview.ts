@@ -1,7 +1,7 @@
 import { abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, gunStats, modLimit, payCard, refreshMaxHp, stacks } from './run';
 import { blastRadius, bullets, dodge, goldPercent, hitbox, luck, rifle, targets } from './stats';
 import { attachmentFull, type ModifierId } from './data/modifiers';
-import { abilities, type Ability, type Item } from './data/gear';
+import { items, abilities, type Ability, type Item } from './data/gear';
 export function preview(id: Item, run = getRun(), price = 0) {
   const s = gunStats(run), n = stacks(id, run);
   const delta = (label: string, before: number, after: number) =>
@@ -37,7 +37,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
     case 'vampire':
       return delta('Lifesteal %', lifestealPercent(run), lifestealPercent(next));
     case 'dice':
-      return luck(run) >= 30 ? 'Luck capped' : delta('Luck pts', luck(run), luck(next));
+      return luck(run) >= 100 || n >= 6 ? 'Luck capped' : delta('Luck pts', luck(run), luck(next));
     case 'clover':
       return s.critPercent === 100 ? 'Crit capped' : delta('Crit %', s.critPercent, gunStats(next).critPercent);
     case 'clock':
@@ -51,7 +51,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
     case 'crown': case 'blood':
       return delta('Hit now', before.hit, after.hit);
     default: {
-      const [label, base, step] = (
+      const details = (
         {
           boxing: ['Close +', 0, 4], lens: ['Far +', 0, 4],
           goggles: ['Resist', 0, 1], aid: ['Healing %', 100, 15], stone: ['Elite +', 0, 8],
@@ -64,7 +64,9 @@ export function preview(id: Item, run = getRun(), price = 0) {
           charm: ['Guard ms', 500, 50],
           range: ['Life s', 1.8, 0.6],
         } as const
-      )[id];
+      );
+      if (!Object.hasOwn(details, id)) return items[id][1];
+      const [label, base, step] = details[id as keyof typeof details];
       return delta(label, base + n * step, base + (n + 1) * step);
     }
   }

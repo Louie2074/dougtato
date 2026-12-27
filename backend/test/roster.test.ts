@@ -110,12 +110,15 @@ test('Demolitionist shockwave reaches beyond 80 pixels', () => {
 });
 
 test('Gambler keeps rolled stats, with a higher rare threshold', t => {
-  t.mock.method(Math, 'random', () => 0.75);
+  let roll = 0.75;
+  t.mock.method(Math, 'random', () => roll);
   const r = character('Gambler');
   assert.equal(r.hp, 113);
   assert.equal(gunStats(r).damage, 12);
   assert.equal(gunStats(r).moveSpeed, 86);
-  assert.ok(rollStock(r).offers.every(o => o.tier > 1));
+  // The opening common cutoff is 77 for Gambler and 85 for Knight.
+  roll = 0.80;
+  assert.ok(rollStock(r).offers.every(o => o.tier === 2));
   assert.ok(rollStock(createRun()).offers.every(o => o.tier === 1));
 });
 

@@ -236,6 +236,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       blast.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => blast.destroy()).play('boom');
     }
     if (!calm && to && kind === 'kill') {
+      if (effect.xp && !lowFX) {
+        const mote = scene.add.rectangle(x+4,y-6,4,4,0x66d6ff).setAngle(45).setDepth(16);
+        scene.tweens.add({targets:mote,x:to.x,y:to.y,scale:0.5,duration:460,
+          ease:'Quad.in',onComplete:()=>mote.destroy()});
+      }
+      if (!text) return;
       const coin = scene.add.circle(x, y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
       scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, duration: 350,
         ease: 'Quad.in', onComplete: () => coin.destroy() });
@@ -285,7 +291,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     const round = entity.key === 'bullet' && entity.trailColor !== undefined;
     let view = views.get(id);
     if (!view) {
-      view = shard || mark ? scene.add.graphics().setDepth(shard ? 18 : 3)
+      view = entity.key === 'food' ? scene.add.graphics().setDepth(6)
+        : shard || mark ? scene.add.graphics().setDepth(shard ? 18 : 3)
         : warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
         : entity.terrain ? scene.add.graphics().setDepth(1)
         : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
@@ -295,6 +302,21 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     view.setPosition(entity.x, entity.y);
     if (view instanceof Phaser.GameObjects.Graphics) {
+      if (entity.key === 'food') {
+        const food = entity.food ?? 0;
+        view.setAlpha(entity.alpha ?? 1);
+        if (view.name === 'drop') return;
+        view.name = 'drop';
+        const mask = ['00183c7e7e7e3c00','387c7c38180c0603','18183c427e7e7e3c','00183c7e7e7e3c00'][food];
+        view.fillStyle(0x181228,0.75).fillCircle(0,0,8);
+        for (let y=0;y<8;y++) for (let x=0;x<8;x++) {
+          if (!(parseInt(mask.slice(2*y,2*y+2),16) & (128>>x))) continue;
+          const color = food===1 && y>4 ? 0xffedc5 : food===2 && y<4 ? 0xa1efff :
+            food!==1 && y===1 ? 0x76e775 : x===2 && y===3 ? 0xffffff : [0xff4551,0xc87448,0xff4196,0xffd143][food];
+          view.fillStyle(color).fillRect(x*2-8,y*2-8,2,2);
+        }
+        return;
+      }
       if (shard || mark) {
         const ice = entity.key !== 'rift' && entity.key !== 'umbra';
         const bright = ice ? 0x85faff : 0xff80ff;

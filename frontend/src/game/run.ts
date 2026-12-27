@@ -28,6 +28,10 @@ export const canBuy = (run: RunState, cost: number) =>
 export type RunState = {
   altar?:number; tempered?:ModifierId[];
   runId: string;
+  xp?: number;
+  level?: number;
+  bonuses?: Partial<Record<'hp'|'damage'|'rate'|'speed'|'crit'|'armor'|'luck'|'regen'|'drain'|'reach'|'xp'|'gold', number>>;
+  choices?: { stat: keyof NonNullable<RunState['bonuses']>; tier: number; amount: number }[];
   bosses: number;
   taken: number;
   earned: number;
@@ -93,7 +97,7 @@ export function createRun(hero = 0): RunState {
     : { hp, speed, damage };
   return {
     hero, base,
-    runId: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random(),
+    xp: 0, level: 1, bonuses: {}, runId: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random(),
     bosses: 0, taken: 0, earned: 0, spent: 0, cause: '', maxHit: 0,
     purchases: {}, casts: {}, encounters: {}, defeats: {}, flags: [],
     healing: 0, revives: 0,
@@ -131,7 +135,7 @@ export function stacks(id: Item, state: RunState = run): number {
 }
 
 export function gunStats(state: RunState = run): GunStats {
-  const rate = 1 + (heroName(state) === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
+  const rate = 1 + (state.bonuses?.rate ?? 0) / 100 + (heroName(state) === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
     stacks('drink', state) * 0.04 + stacks('overclock', state) * 0.5 +
     (state.hp < state.maxHp / 2 ? stacks('adrenaline', state) * 0.15 : 0);
   return {
@@ -140,13 +144,13 @@ export function gunStats(state: RunState = run): GunStats {
     fireDelay: Math.max(75, 280 / rate / (state.items.magazine ? 2 : 1)),
     bulletSpeed: (180 + stacks('powder', state) * 20) * (hasMod('lead', state) ? 0.85 : 1),
     moveSpeed:
-      (state.base.speed + stacks('drink', state) * 6 + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26) * (state.items.shackles ? 0.75 : 1),
+      (state.base.speed + stacks('drink', state) * 6 + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26) * (1 + ((state.bonuses?.speed ?? 0) + 3 * stacks('socks', state)) / 100) * (state.items.shackles ? 0.75 : 1),
     rear: hasMod('rear', state),
     wide: hasMod('wide', state),
     burst: hasMod('burst', state),
-    critPercent: Math.min(100, (heroName(state) === 'Scout' ? 18 : 10) + stacks('clover', state) * 3),
+    critPercent: Math.min(100, (heroName(state) === 'Scout' ? 18 : 10) + stacks('clover', state) * 3 + (state.bonuses?.crit ?? 0)),
     rechargePercent: (heroName(state) === 'Doug' ? 110 : 100) + stacks('clock', state) * 10 + stacks('reactor', state) * 15,
-    armor: (heroName(state) === 'Tank' ? 2 : 0) + stacks('plating', state) * 2 + stacks('vest', state),
+    armor: Math.min(5, state.bonuses?.armor ?? 0) + (heroName(state) === 'Tank' ? 2 : 0) + stacks('plating', state) * 2 + stacks('vest', state),
     bounce: hasMod('bounce', state),
     explode: hasMod('explode', state),
     poison: hasMod('poison', state),
@@ -163,7 +167,7 @@ export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
   return Math.max(
     1,
     Math.round(
-      (state.base.hp + extra + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
+      (state.base.hp + extra + (state.bonuses?.hp ?? 0) + 5 * stacks('carrot', state) + 15 * stacks('secondHeart', state) + 40 * stacks('tree', state) - 15 * stacks('forbidden', state) + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
         stacks('vest', state) * 25 + stacks('heart', state) * 100 - stacks('skull', state) * 10) *
         (state.altar ?? 1) * 0.6 ** (stacks('glass', state) + glass),
     ),
@@ -171,7 +175,7 @@ export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
 }
 export function damageFactor(state: RunState = run) {
   const penalty = heroName(state) === 'Engineer' || heroName(state) === 'Gunslinger' ? 0.8 : 1;
-  return penalty * (1 + 0.1 * (state.tempered?.filter(id => state.modifiers.includes(id)).length ?? 0)) * (state.items.devil ? 1.65 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
+  return penalty * (1 + ((state.bonuses?.damage ?? 0) + 3 * stacks('whet', state) + (state.level ?? 1) * stacks('evolution', state)) / 100) * (1 + 0.1 * (state.tempered?.filter(id => state.modifiers.includes(id)).length ?? 0)) * (state.items.devil ? 1.65 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
     stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp));
 }
 export function refreshMaxHp(state: RunState = run): void {
@@ -233,7 +237,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
 }
 
 export const lifestealPercent = (state: RunState) =>
-  (heroName(state) === 'Vampire' ? 1.5 : 0) + 10 * (1 - 0.85 ** stacks('vampire', state));
+  (state.bonuses?.drain ?? 0) + 0.25 * stacks('parasite', state) + 0.75 * stacks('vial', state) + 1.5 * stacks('batFang', state) + (heroName(state) === 'Vampire' ? 1.5 : 0) + 10 * (1 - 0.85 ** stacks('vampire', state));
 
 export const abilitySeconds = (id: Ability, state: RunState) =>
   abilities[id][2] * 100 / gunStats(state).rechargePercent;

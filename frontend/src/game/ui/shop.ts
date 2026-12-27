@@ -6,7 +6,7 @@ import { icon } from '../art/icons';
 import { showStats } from './stats';
 import { mapForFloor } from '../data/maps';
 import { abilityPreview, modPreview, preview } from '../preview';
-import type { Stock, Offer } from '../data/stock';
+import { upgradesByStat, type Stock, type Offer } from '../data/stock';
 import Phaser from 'phaser';
 import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
@@ -28,6 +28,62 @@ export function drawShop(
   online?: { run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
 ) {
   const run = online?.run ?? getRun();
+  if (run.choices) {
+    const choices = run.choices;
+    const panel = scene.add.container(0,0).setDepth(55);
+    let selected = -1;
+    const send = (action: ShopAction) => {
+      if (online) return online.send(action);
+      const result = applyShopAction(run, stock, action);
+      if (result) {
+        playSfx(scene, shopCue(action.type,stock.reward));
+        onRefresh(result);
+      }
+    };
+    panel.add([
+      scene.add.rectangle(240,135,480,270,0x100f20),
+      scene.add.rectangle(240,28,480,56,0x272039),
+      label(scene,240,19,'LEVEL  ' + ((run.level ?? 1)+1),17,gold).setFontStyle('bold'),
+      label(scene,240,41,'Choose one upgrade for this run',10,muted),
+      button(scene,431,26,66,'Stats',()=>showStats(scene,run)),
+      label(scene,49,26,run.gold+' GOLD',10,gold),
+    ]);
+    const frames: Phaser.GameObjects.Rectangle[] = [];
+    const info = label(scene,240,192,'Select a card to inspect it',10,muted);
+    const confirm = button(scene,316,227,135,'Confirm',()=> {
+      if (selected >= 0) send({type:'level',index:selected});
+    },true).setAlpha(0.45);
+    const icons = {hp:'heart',damage:'whet',rate:'spring',speed:'boots',crit:'clover',armor:'vest',
+      luck:'coin',regen:'herbs',drain:'vial',reach:'magnet',xp:'guide',gold:'purse'} as const;
+    const tips = {hp:'Raises maximum health and heals the difference.',damage:'Boosts your damage this run.',
+      rate:'Fire faster, up to the rifle speed limit.',speed:'Move faster in combat.',crit:'Increase critical hit chance.',
+      armor:'Reduce damage per hit. Up to 5 armor from levels.',luck:'Improve rarity and food drops. Maximum 100.',
+      regen:'Each point restores 1 HP every 5 seconds.',drain:'Heal from damage dealt, up to 5 HP per second before bonuses.',
+      reach:'Collect healing drops from farther away.',xp:'Increase shared XP. Team bonuses are averaged.',gold:'Earn more gold from enemies.'};
+    const width = 456/choices.length;
+    choices.forEach(({stat,tier,amount},i)=>{
+      const x = 12 + width*(i+0.5), tint = tiers[tier];
+      const frame = scene.add.rectangle(x,118,width-6,105,0x292541).setStrokeStyle(1,0x564e70)
+        .setInteractive({useHandCursor:true}).on('pointerup',()=>{
+          selected=i;
+          frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
+          confirm.setAlpha(1);
+          info.setText(tips[stat]).setScale(1);
+          info.setScale(Math.min(1,452/info.width));
+          playSfx(scene,'confirm');
+        });
+      frames.push(frame);
+      const name = label(scene,x,118,upgradesByStat[stat][0],10);
+      name.setScale(Math.min(1,(width-10)/name.width));
+      panel.add([frame,scene.add.rectangle(x,67,width-7,3,parseInt(tint.slice(1),16)),
+        icon(scene,icons[stat],x,92,tint).setScale(1.5),name,
+        label(scene,x,139,'+'+amount,15,tint).setFontStyle('bold'),
+        label(scene,x,158,['','COMMON','RARE','EPIC','LEGENDARY'][tier],8,tint)]);
+    });
+    panel.add([info,confirm,button(scene,164,227,135,'Reroll   15g',()=>send({type:'redraw'}),false,run.gold>=15),
+      label(scene,240,254,'Your '+(stock.reward?'boss reward':'shop')+' opens after all upgrades are confirmed',9,muted)]);
+    return panel;
+  }
   const offers = stock.offers;
   const limit = modLimit(run);
   const vampire = heroName(run) === 'Vampire';

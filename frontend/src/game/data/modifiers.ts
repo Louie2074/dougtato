@@ -147,13 +147,9 @@ export const MODIFIER_BY_ID: Record<ModifierId, Modifier> = Object.fromEntries(
 ) as Record<ModifierId, Modifier>;
 
 export function shopWeights(floor: number): Record<Tier, number> {
-  const t = Math.max(0, Math.min(1, floor / 60));
-  return {
-    1: 82 - t * 42,
-    2: 16 + t * 24,
-    3: 2 + t * 18,
-    4: 1 + 5 * t,
-  };
+  const [a,b,c,d] = [[85,15,0,0],[74,22,4,0],[65,26,8,1],[55,30,13,2],[47,32,17,4],[38,35,21,6]]
+    [Math.max(0, Math.min(5, Math.floor((floor - 1) / 10)))];
+  return {1:a,2:b,3:c,4:d};
 }
 
 // Shared by authoritative hit checks and the local pixel plume.

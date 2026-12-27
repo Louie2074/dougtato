@@ -1,3 +1,4 @@
+import { levelCost } from '../data/stock';
 import { textStyle } from '../display';
 import Phaser from 'phaser';
 import { MAX_FLOOR } from '../data/floors';
@@ -15,10 +16,12 @@ export type HudPanel = {
   setVisible: (visible: boolean) => void;
 };
 
-export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold'>;
+export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level'>;
 
 export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
   const root = scene.add.container(0, 0).setDepth(40).setScrollFactor(0);
+  const xp = scene.add.rectangle(0,13,1,2,0x5ec9ff).setOrigin(0);
+  const level = label(scene,273,7,'',8,'#97e2ff');
   const bg = scene.add.rectangle(240, 7, 480, 14, 0x141124);
   const border = scene.add.rectangle(240, 13, 480, 1, 0x655476);
   const heart = scene.add.image(10, 7, 'hud-heart');
@@ -29,10 +32,10 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   const goldText = label(scene, 158, 7, '', 9, '#ffd56b').setOrigin(0, 0.5);
   const floorText = label(scene, 215, 7, '', 9, '#91caff').setOrigin(0, 0.5);
   const wave = label(scene, 471, 7, '', 9, '#ffcf62').setOrigin(1, 0.5);
-  const alert = label(scene, 290, 7, '', 9).setFontStyle('bold');
+  const alert = label(scene, 305, 7, '', 8).setFontStyle('bold');
   const location = label(scene, 8, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5);
   root.add([
-    bg, border, heart, barBack, loss, barFill, hpText,
+    bg, border, xp, level, heart, barBack, loss, barFill, hpText,
     scene.add.image(148, 7, 'hud-coin'), goldText,
     scene.add.image(205, 7, 'hud-floor'), floorText, wave, alert,
     scene.add.rectangle(240, 263, 480, 14, 0x141124),
@@ -45,6 +48,8 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
       .strokeRect(1 + i * 2, 1 + i * 2, 478 - i * 4, 268 - i * 4);
   }
   let previous = 1;
+  let priorXp = 0;
+  let flashUntil = 0;
   let hitAt = -Infinity;
   let lostFrom = 0;
   let lastFloor = -1;
@@ -56,6 +61,13 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
         .setColor(!waveSeconds ? '#81edc1' : waveSeconds <= 5 ? '#ff9875' : '#ffcf62');
     }
     const run = read();
+    const fraction = (run.xp ?? 0)/levelCost(run);
+    if (priorXp < 1 && fraction >= 1) flashUntil = scene.time.now + 850;
+    priorXp = fraction;
+    xp.setAlpha(scene.time.now < flashUntil ? 0.72+0.28*Math.sin(scene.time.now/55) : 1);
+    xp.width = 480*Math.min(1,fraction);
+    xp.setFillStyle(fraction>=1 ? 0xffcf62 : 0x5ec9ff);
+    level.setText('Lv '+(run.level ?? 1)+(fraction>=1?' +':''));
     if (lastFloor !== run.floor) {
       lastFloor = run.floor;
       const map = mapForFloor(run.floor);
@@ -83,7 +95,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     border.setFillStyle(low ? accent : 0x655476);
     alert.setVisible(low && ratio > 0);
     if (low) {
-      alert.setText(critical ? '!! CRITICAL' : '! LOW HP');
+      alert.setText(critical ? '!!' : '!');
       alert.setColor(critical ? '#ff8491' : '#ffc37a').setAlpha(0.8 + beat * 0.2);
     }
     barFill.width = Math.max(1, Math.round(BAR_W * ratio));

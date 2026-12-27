@@ -77,6 +77,7 @@ export class CoopArenaScene extends GameScene {
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
       return { hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
+        xp: player?.loadout?.xp, level: player?.loadout?.level,
         gold: player?.loadout?.gold ?? -1 };
     });
     this.loadout = createLoadoutHud(this);
@@ -173,7 +174,7 @@ export class CoopArenaScene extends GameScene {
       const turn = current.aim - from.aim;
       return [session, { ...view, aim: from.aim + Math.atan2(Math.sin(turn), Math.cos(turn)) * blend }];
     }));
-    const entities = this.state.entities.map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
+    const entities = this.state.entities.filter(e=>!e.owner || e.owner===player?.loadout?.runId).map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
     if (players[id]) trackPlayer(this, players[id]);
     this.combatView.render(players, entities, this.state.phase === 'cleared');
     this.markers.clear();
@@ -261,7 +262,7 @@ export class CoopArenaScene extends GameScene {
   }
 
   private renderShop(view: ShopView) {
-    see(view.stock.offers, view.run);
+    if (!view.run.choices) see(view.stock.offers, view.run);
     if (this.leaving || this.state.phase !== 'shop') return;
     if (this.shopView?.revision === view.revision && !view.ready) return;
     this.shopView = view;

@@ -2,6 +2,8 @@ import type { ShopAction } from '../data/shopActions';
 import { isAttachment, type ModifierId } from '../data/modifiers';
 
 export function shopCue(action: ShopAction['type'], reward: boolean) {
+  if (action === 'level') return 'level';
+  if (action === 'redraw') return 'reroll';
   if (reward && action === 'buy') return 'reward';
   if (action === 'heal') return 'revive';
   if (action === 'sell') return 'buy';
@@ -46,6 +48,7 @@ export function channel(key: string): [string, number, number] {
   if (['laser', 'buried', 'veil', 'hurt', 'revive', 'block'].includes(key)) return [key, 120, 0.42];
   if (key === 'crit' || key === 'hit') return ['impact', 77, key === 'crit' ? 0.26 : 0.15];
   if (['enemyShot', 'pounce', 'summon'].includes(key)) return ['foe', 155, 0.23];
+  if (key === 'pickup') return [key, 180, 0.31];
   if (key === 'phase') return [key, 300, 0.38];
   return ['death', 88, 0.23];
 }
