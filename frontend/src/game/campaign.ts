@@ -29,6 +29,7 @@ export type CombatEffect = Position & {
   to?: Position;
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  lobbyStatus?: 'ready' | 'choosing' | 'offline';
   revive?: number;
   autoReturnUsed?: boolean;
   flaming?: boolean;
