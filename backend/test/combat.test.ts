@@ -1,3 +1,4 @@
+import { cameraOffset, LEFT, RIGHT, TOP, BOTTOM } from '../../frontend/src/game/field';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COMBAT_STEP, Combat, createFighter, fighterView, returnTeammate } from '../../frontend/src/game/combat';
@@ -150,7 +151,7 @@ test('windows block walking, blink and fire dash, including during the stairs ph
   for (const floor of [1, 5, 11, 25, 34, 42, 55, 6, 10]) {
     const p = createFighter(createRun());
     const c = new Combat(floor, () => [p]);
-    const limit = floor === 6 || floor === 10 ? 27 : 79;
+    const limit = floor === 6 || floor === 10 ? -34 : 18;
     c.movePlayer(p, { x: 0, y: -1, at: 0, aim: 0, fire: false }, 5000);
     assert.equal(p.y, limit);
     p.run.equipped = ['blink', 'dash'];
@@ -235,4 +236,32 @@ test('a second downed finish needs a rescue until the shop resets the automatic 
   run.hp = 0;
   returnTeammate(run);
   assert.equal(run.hp, 20);
+});
+
+test('camera scroll tracks the player and stops at all four arena edges', () => {
+  assert.deepEqual(cameraOffset(240, 135), { x: 0, y: 0 });
+  assert.deepEqual(cameraOffset(311.2, 110.8), { x: 71, y: -24 });
+  for (const x of [LEFT, RIGHT]) for (const y of [TOP, BOTTOM]) {
+    const scroll = cameraOffset(x, y);
+    assert.equal(x - scroll.x, x === LEFT ? 0 : 480);
+    assert.equal(y - scroll.y, y === TOP ? 14 : 256);
+    const player = createFighter(createRun(), x + (x === LEFT ? 12 : -12), y + (y === TOP ? 13 : -13));
+    const arena = new Combat(26, () => [player]);
+    arena.step(COMBAT_STEP);
+    assert.equal(player.ground, 'ice');
+  }
+});
+
+test('players and projectiles cross the old side walls in both directions', () => {
+  for (const direction of [-1, 1]) {
+    const p = createFighter(createRun(), direction > 0 ? 479 : 1, 130);
+    const c = new Combat(1, () => [p]);
+    p.nextFire = 0;
+    p.input = { x: direction, y: 0, aim: direction > 0 ? 0 : Math.PI, fire: true, at: 0 };
+    for (let i = 0; i < 10; i++) c.step(COMBAT_STEP);
+    assert.ok(direction > 0 ? p.x > 480 : p.x < 0);
+    assert.ok(c.shots.some(s => direction > 0 ? s.x > 480 : s.x < 0));
+    c.movePlayer(p, p.input, 4000);
+    assert.equal(p.x, direction > 0 ? RIGHT - 12 : LEFT + 12);
+  }
 });

@@ -87,19 +87,19 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
   }
 
   // A view through the upper arcade, with tiered mountain silhouettes.
-  box(0, 0, 240, 135, turf);
-  box(0, 0, 240, 28, sky);
+  box(0, 0, 360, 203, turf);
+  box(0, 0, 360, 28, sky);
   for (let y = 0; y < 26; y++) {
     ctx.globalAlpha = Math.floor(y / 3) / 8;
-    box(0, y, 240, 1, dawn);
+    box(0, y, 360, 1, dawn);
   }
   ctx.globalAlpha = 1;
-  oval(149, 11, 7, 7, dawn);
-  oval(149, 11, 5, 5, '#fff5cb');
-  if (region >= 4) oval(151, 9, 5, 5, sky);
-  for (let j = 0; j < 40; j++) box(roll(240), roll(15), region < 4 ? roll(14) + 3 : 1, 1, '#fff4da75');
+  oval(209, 11, 7, 7, dawn);
+  oval(209, 11, 5, 5, '#fff5cb');
+  if (region >= 4) oval(211, 9, 5, 5, sky);
+  for (let j = 0; j < 40; j++) box(roll(360), roll(15), region < 4 ? roll(14) + 3 : 1, 1, '#fff4da75');
   for (let layer = 0; layer < 2; layer++) {
-    for (let x = 0; x < 240; x++) {
+    for (let x = 0; x < 360; x++) {
       const y = Math.floor(15 + layer * 5 + 4 * Math.sin(x / 13 + stage + layer) + 2 * Math.sin(x / 4)) + roll(2);
       box(x, y, 1, 27 - y, layer ? dark : ridge);
       if (region === 2 && !layer) box(x, y, 1, roll(3) + 1, '#dbfbff');
@@ -107,7 +107,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
   }
   const water = stage === 3 || (stage === 2 && [2, 3].includes(region));
   const ruins = region === 5 || (region === 4 && stage === 2);
-  for (let x = 6; x < 240; x += 16 + roll(8)) {
+  for (let x = 6; x < 360; x += 16 + roll(8)) {
     const h = 6 + roll(9);
     if ((stage >= 4 && region === 0) || stage === 5) {
       box(x, 24 - h, 8, h, dark);
@@ -128,7 +128,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
     } else bush(x, 25, 3 + roll(3));
   }
   // Repeating stone arches and a recessed parapet.
-  for (let x = 0; x <= 240; x += 48) {
+  for (let x = 12; x <= 360; x += 48) {
     for (let j = 0; j < 10; j++) {
       const w = 5 + Math.floor((10 - j) ** 2 / 7);
       box(x - w, j, 2 * w, 1, ink);
@@ -136,24 +136,24 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
     }
     pillar(x, 26, 25);
   }
-  box(0, 25, 240, 4, ink);
-  for (let x = 0; x < 240; x += 9) {
+  box(0, 25, 360, 4, ink);
+  for (let x = 0; x < 360; x += 9) {
     box(x, 25, 8, 3, stone);
     box(x, 25, 8, 1, bevel);
   }
 
   // Broken paving, low-contrast grass tufts and a winding processional way.
-  for (let i = 0; i < 210; i++) oval(roll(240), 32 + roll(103), 3 + roll(11), 1 + roll(4), '#100f2619');
-  for (let y = 29; y < 135; y++) {
-    const x = Math.round(120 + Math.sin((y - 29) / (12 + 3 * region)) * [0, 25, -31, 8, 16, 0][stage]);
+  for (let i = 0; i < 480; i++) oval(roll(360), 32 + roll(171), 3 + roll(11), 1 + roll(4), '#100f2619');
+  for (let y = 29; y < 203; y++) {
+    const x = Math.round(180 + Math.sin((y - 29) / (12 + 3 * region)) * [0, 25, -31, 8, 16, 0][stage]);
     const r = 10 + Math.floor(y / 14) + roll(4);
     box(x - r, y, r * 2, 1, '#ffdfa012');
     if (y % 5 === 0) {
       for (let j = -1; j <= 1; j++) box(x + j * 10 - 5, y, 8 + roll(3), 4, '#f2d4b913');
     }
   }
-  for (let j = 0; j < 1300; j++) {
-    const x = roll(240), y = 29 + roll(106);
+  for (let j = 0; j < 3100; j++) {
+    const x = roll(360), y = 29 + roll(174);
     box(x, y, roll(3) + 1, 1, j % 2 ? '#ffffff14' : '#100b252b');
     if (j % 16 === 0) {
       box(x, y - 1, 1, 2, dark);
@@ -163,7 +163,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
   }
   if (jungle) {
     // Water spills through the arcade into a stepped, moss-covered basin.
-    for (const x of [71, 169]) {
+    for (const x of [131, 229]) {
       box(x - 6, 10, 13, 18, dark);
       box(x - 5, 10, 11, 20, '#2eaca1');
       for (const j of [-4, -3, 0, 4]) box(x + j, 11, 1, 21, '#98edbe');
@@ -171,7 +171,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
       oval(x, 31, 13, 3, '#268b7c');
       oval(x, 30, 8, 2, '#bdffda');
     }
-    for (let x = 0; x < 245; x += 7) {
+    for (let x = 0; x < 365; x += 7) {
       const h = 6 + roll(13);
       for (let y = 0; y < h; y++) {
         const dx = x + 2 * Math.sin(y / 4);
@@ -181,30 +181,30 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
       bush(x, -1, 3 + roll(4));
     }
     for (let i = 0; i < 36; i++) {
-      const x = roll(220) + 10, y = roll(84) + 40;
+      const x = roll(340) + 10, y = roll(152) + 40;
       oval(x, y, 5, 2, '#0e3e31');
       box(x - 4, y - 1, 8, 1, '#42775c');
       box(x - 2, y - 1, 3, 1, '#55834b');
     }
   }
   if (water) {
-    for (const x of [71, 169]) {
+    for (const x of [131, 229]) {
       box(x - 5, 13, 10, 20, '#5898ab');
       for (let j = 0; j < 8; j++) box(x - 5 + roll(10), 13, 1, 20, '#a1e7f888');
       oval(x, 34, 17, 4, '#256078');
       oval(x, 33, 9, 2, '#abe4e0');
     }
-    for (let j = 0; j < 85; j++) box(roll(240), 30 + roll(100), 3 + roll(6), 1, '#aeecff29');
+    for (let j = 0; j < 85; j++) box(roll(360), 30 + roll(168), 3 + roll(6), 1, '#aeecff29');
   }
   if (stage === 5) {
     for (let j = 0; j < 3; j++) {
       const r = 18 - j * 3;
-      oval(120, 21, r, r, [ink, stone, dark][j]);
-      box(120 - r, 21, r * 2 + 1, 9, [ink, stone, dark][j]);
+      oval(180, 21, r, r, [ink, stone, dark][j]);
+      box(180 - r, 21, r * 2 + 1, 9, [ink, stone, dark][j]);
     }
-    for (let j = -10; j <= 10; j += 4) box(120 + j, 14, 2, 15, ink);
-    for (let j = 0; j < 4; j++) box(106 - j, 28 + j * 2, 28 + j * 2, 2, j % 2 ? stone : bevel);
-    for (const x of [101, 139]) {
+    for (let j = -10; j <= 10; j += 4) box(180 + j, 14, 2, 15, ink);
+    for (let j = 0; j < 4; j++) box(166 - j, 28 + j * 2, 28 + j * 2, 2, j % 2 ? stone : bevel);
+    for (const x of [161, 199]) {
       pillar(x, 30, 23);
       crystal(x, 21, 7);
     }
@@ -212,7 +212,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
   // Landmarks hug the walls. Low-contrast patterns on the floor stay walkable.
   if (region === 5 || (region === 4 && stage === 2)) {
     for (let i = 0; i < 9; i++) {
-      let x = roll(240), y = i % 2 ? 129 : 30;
+      let x = roll(360), y = i % 2 ? 197 : 30;
       for (let j = 0; j < 12; j++) {
         const dx = roll(7) - 3;
         box(x + Math.min(0, dx), y, Math.abs(dx) + 2, 2, dark);
@@ -223,21 +223,21 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
     }
   }
   if (stage === 5 || (region === 0 && stage === 4)) {
-    for (let y = 36; y < 130; y += 8) {
-      for (let x = 14 + y % 16; x < 226; x += 16) {
-        if (Math.abs(x - 120) < 24 || !roll(4)) continue;
+    for (let y = 36; y < 198; y += 8) {
+      for (let x = 14 + y % 16; x < 346; x += 16) {
+        if (Math.abs(x - 180) < 24 || !roll(4)) continue;
         box(x, y, 15, 7, '#10072028');
         box(x, y, 14, 1, '#ffc37f22');
       }
     }
-    for (const x of [84, 155]) {
-      box(x, 30, 3, 100, dark);
-      for (let y = 30; y < 130; y += 8) box(x + 1, y, 1, 5, leaf);
+    for (const x of [144, 215]) {
+      box(x, 30, 3, 168, dark);
+      for (let y = 30; y < 198; y += 8) box(x + 1, y, 1, 5, leaf);
     }
   } else if (water) {
-    for (const start of [71, 169]) {
-      for (let y = 35; y < 130; y++) {
-        const x = start + 15 * Math.sin((y - 35) / 16 + (start === 71 ? 0 : Math.PI));
+    for (const start of [131, 229]) {
+      for (let y = 35; y < 198; y++) {
+        const x = start + 15 * Math.sin((y - 35) / 16 + (start === 131 ? 0 : Math.PI));
         const w = 7 + roll(3) + Math.floor(3 * Math.cos(y / 6));
         box(x - w - 2, y, 2 * w + 4, 1, dark);
         box(x - w, y, 2 * w, 1, '#38739888');
@@ -246,8 +246,8 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
     }
   }
   for (const side of [0, 1]) {
-    for (let n = 0; n < 4; n++) {
-      const x = side ? 220 - roll(6) : 19 + roll(6), y = 42 + 25 * n + roll(4);
+    for (let n = 0; n < 6; n++) {
+      const x = side ? 340 - roll(6) : 19 + roll(6), y = 42 + 25 * n + roll(4);
       oval(x, y, 10, 3, '#100f2655');
       if (stage === 5) {
         pillar(x, y, 15);
@@ -306,11 +306,11 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
       }
     }
   }
-  for (const side of [0, 239]) {
+  for (const side of [0, 359]) {
     const dir = side ? -1 : 1;
-    box(side ? 231 : 0, 28, 9, 107, ink);
-    for (let y = 30; y < 135; y += 6) box(side ? 232 : 1, y, 7, 5, stone);
-    for (let y = 32; y < 135; y += 9) {
+    box(side ? 351 : 0, 28, 9, 175, ink);
+    for (let y = 30; y < 203; y += 6) box(side ? 352 : 1, y, 7, 5, stone);
+    for (let y = 32; y < 203; y += 9) {
       const x = side + dir * (6 + roll(7));
       bush(x, y, 4 + roll(4));
       if (region === 2 || region >= 4) crystal(x, y, 7 + roll(9));
@@ -319,12 +319,12 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
         box(x - 1, y - 5, 2, 2, light);
       }
     }
-    for (const y of [60, 110]) pillar(side + dir * 6, y, 18);
+    for (const y of [60, 115, 170]) pillar(side + dir * 6, y, 18);
   }
-  for (let x = 0; x < 240; x += 8) {
-    box(x, 130, 8, 5, ink);
-    box(x, 130, 7, 3, stone);
-    box(x, 130, 7, 1, bevel);
-    if (roll(3)) bush(x, 136, 3 + roll(4));
+  for (let x = 0; x < 360; x += 8) {
+    box(x, 198, 8, 5, ink);
+    box(x, 198, 7, 3, stone);
+    box(x, 198, 7, 1, bevel);
+    if (roll(3)) bush(x, 204, 3 + roll(4));
   }
 }

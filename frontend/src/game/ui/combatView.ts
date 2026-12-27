@@ -1,3 +1,4 @@
+import { TOP, HEIGHT, ART_HEIGHT } from '../field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
@@ -48,7 +49,7 @@ function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, '
   } else if (key === 'seal') {
     const { dx, dy } = muralPoint(phase);
     const ink = parseInt(bossSeals[phase].color.slice(1), 16);
-    g.setPosition(2 * (120 + dx), 14 + 242 * (67 + dy) / 135);
+    g.setPosition(2 * (120 + dx), TOP + HEIGHT * (101 + dy) / ART_HEIGHT);
     g.lineStyle(2, ink, 0.7 + pulse * 0.2).fillStyle(ink, 0.12 + pulse * 0.06)
       .beginPath().moveTo(0, -30).lineTo(34, 0).lineTo(0, 30).lineTo(-34, 0).closePath().fillPath().strokePath();
   } else if (key === 'breath') {
@@ -327,7 +328,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           .arc(x, y, 14, facing - 1.1, facing + 1.1)
           .strokePath();
       if (tell === 'laser' || tell === 'veil') {
-        const range = tell === 'laser' ? 550 : 82;
+        const range = tell === 'laser' ? 820 : 82;
         warning
           .lineStyle(1, tell === 'laser' ? 0xff4848 : 0xe99cff, 0.85)
           .lineBetween(x, y, x + range * dx, y + range * dy);

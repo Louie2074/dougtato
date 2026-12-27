@@ -1,3 +1,4 @@
+import { health, trackPlayer } from '../ui/tracking';
 import { checkpoint, discard, type Resume } from '../checkpoint';
 import { portal, shrine, intro } from '../ui/secrets';
 import { choices, deal, inDoor, grant, secretAt } from '../secrets';
@@ -22,6 +23,7 @@ import { label } from '../ui/style';
 export class TowerScene extends GameScene {
   private combat?: Combat;
   private player!: Fighter;
+  private overhead!: Phaser.GameObjects.Graphics;
   private view!: ReturnType<typeof createCombatView>;
   private hud!: HudPanel;
   private loadout!: ReturnType<typeof createLoadoutHud>;
@@ -119,6 +121,7 @@ export class TowerScene extends GameScene {
     drawArena(this, run.floor, run.floor % 10 && !cleared ? run.hero : undefined);
     this.player = createFighter(run);
     this.combat = new Combat(run.floor, () => [this.player], ambush);
+    this.overhead = this.add.graphics().setDepth(20);
     this.view = createCombatView(this, () => run.floor);
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
@@ -234,7 +237,7 @@ export class TowerScene extends GameScene {
       else {
         this.renderCombat(false);
         this.scene.pause();
-        this.scene.launch('EndScene', { won: false, x: player.x, y: player.y, flip: Math.cos(aim) < 0 });
+        this.scene.launch('EndScene', { won: false, x: player.x - this.cameras.main.scrollX, y: player.y - this.cameras.main.scrollY, flip: Math.cos(aim) < 0 });
       }
       return;
     }
@@ -244,6 +247,9 @@ export class TowerScene extends GameScene {
   private renderCombat(showPlayer = true) {
     const combat = this.combat!;
     const player = fighterView(this.player, '', combat.time);
+    trackPlayer(this, player);
+    this.overhead.clear();
+    if (showPlayer) health(this.overhead, player, player.hp <= player.maxHp / 4 ? 0xff5968 : 0x78e4b4, this.cameras.main.scrollY);
     this.view.render(
       showPlayer ? { solo: player } : {},
       combat.entities(),

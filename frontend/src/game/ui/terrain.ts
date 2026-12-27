@@ -1,3 +1,4 @@
+import { WIDTH, HEIGHT } from '../field';
 import type Phaser from 'phaser';
 import type { EntityView } from '../campaign';
 
@@ -11,9 +12,9 @@ export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView
   const warning = patch.state === 'warning';
   g.clear();
   if (kind === 'ice') {
-    g.fillStyle(color, 0.16).fillRect(-240, -135, 480, 270);
-    for (let i = 0; i < 36; i++) {
-      const x = (i * 133 % 448) - 224, y = (i * 79 % 220) - 110;
+    g.fillStyle(color, 0.16).fillRect(-WIDTH / 2, -HEIGHT / 2, WIDTH, HEIGHT);
+    for (let i = 0; i < 80; i++) {
+      const x = (i * 133 % 688) - 344, y = (i * 79 % 340) - 170;
       g.lineStyle(1, 0xdbfbff, 0.4).lineBetween(x - 10, y + 12, x + 10, y - 12)
         .lineBetween(x, y + 7, x + 9, y - 4);
     }

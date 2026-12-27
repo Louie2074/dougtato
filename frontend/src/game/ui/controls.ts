@@ -7,7 +7,7 @@ import { label } from './style';
 export function combatControls(scene: Phaser.Scene, menu: () => void) {
   const keys = scene.input.keyboard!.addKeys('W,A,S,D,Q,E') as Record<string, Phaser.Input.Keyboard.Key>;
   const mobile = touchControls();
-  const panel = scene.add.container(0, 0).setDepth(65).setVisible(mobile);
+  const panel = scene.add.container(0, 0).setDepth(65).setScrollFactor(0).setVisible(mobile);
   const pending = [false, false];
   let angle = 0;
 
@@ -90,7 +90,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       const touch = mobile && (scene.input.activePointer.wasTouch || aim || movement);
       const target = touch
         ? { x: player.x + 120 * Math.cos(angle), y: player.y + 120 * Math.sin(angle) }
-        : { x: mouse.x / resolution, y: mouse.y / resolution };
+        : { x: mouse.x / resolution + scene.cameras.main.scrollX, y: mouse.y / resolution + scene.cameras.main.scrollY };
       const casting = [keys.Q, keys.E].map((key, i) => Phaser.Input.Keyboard.JustDown(key) || pending[i]);
       pending.fill(false);
       return {

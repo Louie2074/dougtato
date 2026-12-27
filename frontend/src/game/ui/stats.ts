@@ -74,14 +74,14 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
 
 export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunState | undefined) {
   closeStats(scene);
-  const root = scene.add.container(0, 0).setDepth(130);
+  const root = scene.add.container(0, 0).setDepth(130).setScrollFactor(0);
   panels.set(scene, root);
   let tab = 0, page = 0;
   const draw = () => {
     root.removeAll(true);
     const hero = heroes[run.hero];
     root.add([
-      scene.add.rectangle(240, 135, 480, 270, 0x100e20, 0.98).setInteractive(),
+      scene.add.rectangle(240, 135, 480, 270, 0x100e20, 0.98).setScrollFactor(0).setInteractive(),
       scene.add.image(25, 19, hero.name).setDisplaySize(25, 25),
       label(scene, 46, 13, hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 46, 28, hero.desc, 9, muted).setOrigin(0, 0.5),
@@ -149,7 +149,7 @@ export function bindStats(scene: Phaser.Scene, read: () => RunState | undefined,
   };
   scene.input.keyboard?.on('keydown-TAB', toggle);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.input.keyboard?.off('keydown-TAB', toggle));
-  const hit = scene.add.rectangle(226, 263, 49, 13, 0x443458).setInteractive({ useHandCursor: true })
+  const hit = scene.add.rectangle(226, 263, 49, 13, 0x443458).setScrollFactor(0).setInteractive({ useHandCursor: true })
     .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => toggle());
-  return scene.add.container(0, 0, [hit, label(scene, 226, 263, touchControls() ? 'Stats' : 'Stats · Tab', 8, gold)]).setDepth(43);
+  return scene.add.container(0, 0, [hit, label(scene, 226, 263, touchControls() ? 'Stats' : 'Stats · Tab', 8, gold)]).setDepth(43).setScrollFactor(0);
 }

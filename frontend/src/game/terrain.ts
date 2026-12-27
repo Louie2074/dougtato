@@ -1,3 +1,4 @@
+import { LEFT, RIGHT, TOP, BOTTOM, WIDTH, HEIGHT } from './field';
 import { outdoors } from './data/floors';
 import type { Position } from './campaign';
 
@@ -22,12 +23,12 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
   const target = targets[Math.floor(Math.random() * targets.length)];
   for (const kind of types) {
     if (kind === 'ice') {
-      patches.push({ kind, x: 240, y: 135, radius: 280, begins: time, ends: mixed ? time + 4800 : Infinity });
+      patches.push({ kind, x: 240, y: 135, radius: Math.hypot(WIDTH, HEIGHT) / 2, begins: time, ends: mixed ? time + 4800 : Infinity });
       continue;
     }
     const count = kind === 'honey' ? 5 : kind === 'lava' ? 4 : kind === 'gravity' ? 2 : 3;
     const lane = between(0, Math.PI * 2);
-    const origin = { x: between(130, 350), y: between(108, 172) };
+    const origin = { x: between(LEFT + 120, RIGHT - 120), y: between(TOP + 104, BOTTOM - 104) };
     const total = mixed ? Math.ceil(count / 2) : count;
     for (let i = 0; i < total; i++) {
       const radius = kind === 'gravity' ? 70 : kind === 'honey' ? 31 : kind === 'poison' ? 55 : between(35, 49);
@@ -39,8 +40,8 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
       } else {
         for (let attempt = 0; attempt < 12; attempt++) {
           const aim = !attempt && !patches.some(p => p.kind !== 'ice') && target;
-          x = aim ? Math.max(30, Math.min(450, aim.x + between(-18, 18))) : between(36, 444);
-          y = aim ? Math.max(42, Math.min(244, aim.y + between(-18, 18))) : between(46, 236);
+          x = aim ? Math.max(LEFT + 30, Math.min(RIGHT - 30, aim.x + between(-18, 18))) : between(LEFT + 36, RIGHT - 36);
+          y = aim ? Math.max(TOP + 28, Math.min(BOTTOM - 28, aim.y + between(-18, 18))) : between(TOP + 32, BOTTOM - 32);
           if (patches.every(p => p.kind === 'ice' || Math.hypot(x - p.x, y - p.y) > (radius + p.radius) * 0.85)) break;
         }
       }
