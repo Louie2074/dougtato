@@ -1,4 +1,4 @@
-app = 'fly-io-setup'
+app = 'dougtato'
 primary_region = 'iad'
 
 [build]

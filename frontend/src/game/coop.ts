@@ -7,7 +7,7 @@ const defaultServer = location.hostname === 'localhost' || location.hostname ===
   ? 'http://localhost:8080'
   : location.hostname.endsWith('.fly.dev')
     ? location.origin
-    : 'https://fly-io-setup.fly.dev';
+    : 'https://dougtato.fly.dev';
 const client = new Client(import.meta.env.VITE_GAME_SERVER || defaultServer);
 export const createLobby = () => client.create<CoopState>('coop');
 export const joinLobby = (code: string) => client.joinById<CoopState>(code.trim(), {});
