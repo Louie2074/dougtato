@@ -11,6 +11,7 @@ import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../
 import { CoopMotion } from '../../frontend/src/game/coopMotion';
 
 type MatchInternals = {
+  revision: number;
   combat?: Combat;
   phase: CampaignState['phase'];
   step(ms: number): void;
@@ -137,7 +138,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
 
     for (let transition = 0; transition < 100 && !['won', 'defeated'].includes(match.phase); transition++) {
       if (match.phase === 'shop') {
-        await waitFor(() => rooms.every(r => view(r).phase === 'shop' && shops.get(r.sessionId)?.floor === view(r).floor));
+        // The pre-boss shop and post-boss reward share a floor. Wait for the
+        // new revision and its unsent selection, even on a delayed socket.
+        await waitFor(() => rooms.every(r => {
+          const shop = shops.get(r.sessionId);
+          return view(r).phase === 'shop' && view(r).revision === match.revision &&
+            shop?.floor === view(r).floor && !shop.ready && shop.revision === 0;
+        }));
         if (shops.get(host.sessionId)!.stock.reward) rewards++;
         else stops.push(view(host).floor);
         for (const room of rooms) send(room, shops.get(room.sessionId)!.stock.reward
