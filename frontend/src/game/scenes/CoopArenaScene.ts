@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { CoopRoom, CoopState } from '../coop';
+import { CoopMotion, interpolatePosition } from '../coopMotion';
 import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
@@ -23,6 +24,10 @@ export class CoopArenaScene extends Phaser.Scene {
   private stairs!: Phaser.GameObjects.Text;
   private mapTitle?: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
+  private motion = new CoopMotion();
+  private previous?: CoopState;
+  private previousEntities = new Map<number, CoopState['entities'][number]>();
+  private received = 0;
   private sent = 0;
   private leaving = false;
   private leavePanel?: Phaser.GameObjects.Container;
@@ -37,6 +42,9 @@ export class CoopArenaScene extends Phaser.Scene {
     this.shop = undefined;
     this.shopView = undefined;
     this.leavePanel = undefined;
+    this.motion.reset();
+    this.previous = undefined;
+    this.previousEntities.clear();
     this.sent = 0;
     this.leaving = false;
   }
@@ -53,7 +61,12 @@ export class CoopArenaScene extends Phaser.Scene {
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.status = label(this, 240, 220, '', 11, gold).setDepth(60);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,Q,E,ESC') as typeof this.keys;
-    const drop = () => this.status.setText('RECONNECTING…');
+    const drop = () => {
+      this.motion.reset();
+      this.previous = undefined;
+      this.previousEntities.clear();
+      this.status.setText('RECONNECTING…');
+    };
     const reconnect = () => { this.status.setText(''); this.room.send('snapshot'); };
     const close = () => this.finish('CONNECTION LOST');
     const snapshot = this.room.onMessage('snapshot', (state: CoopState) => this.renderState(state));
@@ -74,28 +87,49 @@ export class CoopArenaScene extends Phaser.Scene {
     if (!this.leaving) this.room.send('snapshot');
   }
 
-  update(time: number) {
-    if (this.state.phase === 'playing' || this.state.phase === 'cleared') this.hud.refresh();
+  update(time: number, delta: number) {
     if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) this.toggleLeave();
     const casting = [this.keys.Q, this.keys.E].map(key => Phaser.Input.Keyboard.JustDown(key));
-    if (this.leaving || !this.room.connection.isOpen ||
-        (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
-    const player = this.state.players[this.room.sessionId];
-    if (!player || player.down) return;
+    if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
+    const id = this.room.sessionId;
+    const player = this.state.players[id];
     const { x, y } = this.input.activePointer;
-    const aim = Math.atan2(y - player.y, x - player.x);
-    const revision = this.state.revision;
-    if (!this.leavePanel) casting.forEach((pressed, slot) => {
-      if (pressed) this.room.send('ability', { slot, aim, revision, target: { x, y } });
-    });
-    if (time - this.sent < 50) return;
-    this.sent = time;
-    this.room.send('input', {
-      revision, aim,
-      x: this.leavePanel ? 0 : Number(this.keys.D.isDown) - Number(this.keys.A.isDown),
-      y: this.leavePanel ? 0 : Number(this.keys.S.isDown) - Number(this.keys.W.isDown),
-      fire: !this.leavePanel && this.input.activePointer.isDown,
-    });
+    const aimAt = (position: { x: number; y: number }) => Math.atan2(y - position.y, x - position.x);
+    const active = !!player && !player.down && this.room.connection.isOpen;
+    if (active) {
+      const input = {
+        aim: aimAt(this.motion.pose(player)),
+        x: this.leavePanel ? 0 : Number(this.keys.D.isDown) - Number(this.keys.A.isDown),
+        y: this.leavePanel ? 0 : Number(this.keys.S.isDown) - Number(this.keys.W.isDown),
+        fire: !this.leavePanel && this.input.activePointer.isDown,
+      };
+      const revision = this.state.revision;
+      if (!this.leavePanel) casting.forEach((pressed, slot) => {
+        if (pressed) this.room.send('ability', { slot, aim: input.aim, revision, target: { x, y } });
+      });
+      if (player.movement) {
+        const commands = this.motion.advance(player, input, delta);
+        if (commands) this.room.send('moves', { revision, commands });
+      } else if (time - this.sent >= 50) {
+        this.sent = time;
+        this.room.send('input', { revision, ...input });
+      }
+    }
+
+    const blend = Math.min(1, (performance.now() - this.received) / 50);
+    const players = Object.fromEntries(Object.entries(this.state.players).map(([session, current]) => {
+      if (session === id && active) {
+        const pose = this.motion.pose(current);
+        return [session, { ...current, x: pose.x, y: pose.y, aim: aimAt(pose) }];
+      }
+      const from = this.previous?.players[session];
+      const view = interpolatePosition(from, current, blend);
+      if (!from || current.down) return [session, view];
+      const turn = current.aim - from.aim;
+      return [session, { ...view, aim: from.aim + Math.atan2(Math.sin(turn), Math.cos(turn)) * blend }];
+    }));
+    const entities = this.state.entities.map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
+    this.combatView.render(players, entities, this.state.phase === 'cleared');
   }
 
   private finish(title: string) {
@@ -172,13 +206,21 @@ export class CoopArenaScene extends Phaser.Scene {
   private renderState(state: CoopState) {
     if (this.leaving) return;
     const changed = state.revision !== this.state.revision;
+    this.previous = changed ? undefined : this.state;
+    this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
+    this.received = performance.now();
     this.state = state;
     if (state.phase === 'closed') return this.finish(state.reason ?? 'RUN ENDED');
     if (state.phase === 'won' || state.phase === 'defeated')
       return this.finish(state.phase === 'won' ? 'THE CONVERGENCE DEFEATED' : 'TEAM DOWN');
-    if (changed) this.setPhase();
+    if (changed) {
+      this.motion.reset();
+      this.setPhase();
+    }
     if (state.phase === 'shop') return;
-    this.combatView.render(state.players, state.entities, state.phase === 'cleared', state.sounds, state.effects);
+    const player = state.players[this.room.sessionId];
+    if (player) this.motion.reconcile(player);
+    this.combatView.play(state.sounds, state.effects);
     this.hud.refresh();
     const loadout = state.players[this.room.sessionId]?.loadout;
     if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);

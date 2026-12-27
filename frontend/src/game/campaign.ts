@@ -25,6 +25,7 @@ export type CombatEffect = Position & {
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
   hurt?: boolean;
+  movement?: { ack: number; speed: number; dashing: boolean };
   loadout?: Pick<RunState, 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {

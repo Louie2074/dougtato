@@ -4,7 +4,7 @@ A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your 
 
 Online co-op supports two to four players from the bazaar through the floor 60 boss. Create a lobby, copy the code for your friends, and pick a character. Everyone shops with their own gold and loadout. The team advances when everyone connected is ready at a shop or a living teammate takes the stairs after combat. Fly runs the shared game. A brief disconnect reserves your seat for 30 seconds. If the host leaves or misses that window, the run ends. A server restart clears active rooms.
 
-Both modes run the same fixed-step combat engine for movement, hits, abilities, enemy attacks, and bosses. Single player runs it locally. Fly runs it for co-op and sends the results and combat effects to both browsers.
+Both modes run the same fixed-step combat engine for movement, hits, abilities, enemy attacks, and bosses. Single player runs it locally. Fly runs it for co-op and sends authoritative snapshots and combat effects to every browser over Colyseus 0.17. Each browser immediately displays its own movement and aim, replays unacknowledged movement after server corrections, and interpolates teammates and enemies between snapshots. Fly resolves damage, abilities, purchases, and floor transitions.
 
 Move with WASD and shoot toward the mouse.
 
@@ -28,7 +28,7 @@ Then open the local URL Vite prints.
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Start the development server |
-| `npm test` | Run the server campaign integration check |
+| `npm test` | Run combat, campaign, and delayed co-op input tests |
 | `npm run typecheck` | Run the TypeScript checker |
 | `npm run dev:server` | Start the local Colyseus co-op server on port 8080 |
 | `npm run build` | Typecheck and create a production build in `frontend/dist` |
@@ -37,6 +37,18 @@ Then open the local URL Vite prints.
 Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Start from an up-to-date `origin/main`, open pull requests from a git worktree with Conventional Commits, keep each change as small as the feature allows, and auto-merge the pull request after it is made. Any collaborator can merge to `main` with no review required. After the merge, delete the branch on the remote and locally.
 
 Agents working in this repo should also read [AGENTS.md](AGENTS.md).
+
+## Deployment
+
+Vercel serves the browser build at [dougtato.vercel.app](https://dougtato.vercel.app/). Co-op connects to [fly-io-setup.fly.dev](https://fly-io-setup.fly.dev/) by default. Fly also serves the browser build from the same release as its server.
+
+The [Fly release workflow](.github/workflows/fly.yml) runs tests and builds on PRs and pushes to `main`. After those checks pass on `main`, GitHub Actions deploys the Fly app using the repository's app-scoped `FLY_API_TOKEN` secret. Check the workflow's deploy job and [Fly health endpoint](https://fly-io-setup.fly.dev/healthz) after a merge. Publishing a Fly release can end active rooms because they live in memory.
+
+To rotate the deploy token, create a new app-scoped token and replace the GitHub Actions secret:
+
+```bash
+fly tokens create deploy -a fly-io-setup --expiry 8760h | gh secret set FLY_API_TOKEN --repo Louie2074/dougtato
+```
 
 ## Characters and records
 
