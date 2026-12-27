@@ -11,12 +11,15 @@ export const playerAuthConfig = url && publishableKey ? { url, publishableKey } 
 
 export type PlayerIdentity = { user_id: string; username: string };
 
+export function playerDatabase(token: string) {
+  if (!playerAuthConfig) throw new Error('Player accounts are disabled');
+  return createClient(playerAuthConfig.url, playerAuthConfig.publishableKey, { accessToken: async () => token });
+}
+
 export async function authorizePlayer(token: string | undefined): Promise<true | PlayerIdentity> {
   if (!playerAuthConfig) return true;
   if (!token) throw new ServerError(ErrorCode.AUTH_FAILED, 'Sign in to play online.');
-  const supabase = createClient(playerAuthConfig.url, playerAuthConfig.publishableKey, {
-    accessToken: async () => token,
-  });
+  const supabase = playerDatabase(token);
   const { data, error } = await supabase.from('player_profiles').select('user_id,username').maybeSingle();
   if (!error && data) return data;
   if (error && !['PGRST301', 'PGRST303'].includes(error.code)) {

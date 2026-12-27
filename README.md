@@ -226,3 +226,9 @@ For rollout:
 2. Add approved email addresses to `public.approved_players` through the Supabase dashboard. Enter addresses in lowercase. Players create their own accounts. Deleting a row blocks account data access and new co-op matches for that email.
 3. Enable **Allow new users to sign up** under **Authentication → Sign In / Providers** and use `https://dougtato.fly.dev` as the Site URL. **Confirm email** is off for the current rollout, so signup sends no verification email. Configure custom SMTP before turning confirmation on for players outside the Supabase project team.
 4. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on Fly when ready to require accounts. Use the project's `sb_publishable_` key. With both settings absent, the game runs in its existing guest mode. For Vite development with accounts, set the corresponding `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the frontend environment and use a matching backend.
+
+### Co-op friends
+
+In Online Co-op, enter a player's exact username to send a friend request. The recipient can accept or decline it on the same screen. Accepted friends can see and join each other's open hosted lobbies. A lobby drops out of the list when it fills, starts the run, or loses its connected host. The lobby also has a shareable code for direct joins.
+
+The friend migration stores requests in Supabase. Fly finds joinable rooms using the live room state and the signed-in player's accepted friendships. Friend activity refreshes while the co-op hub is open.

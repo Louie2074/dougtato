@@ -1,151 +1,411 @@
-import { GameScene } from '../display';
 import Phaser from 'phaser';
-import { heroes } from '../run';
+import { playerAccessToken, playerSupabase } from '../../playerAuth';
+import { skyline } from '../art/skyline';
+import { bindButtonSounds } from '../audio/sfx';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
+import type { CoopSocial } from '../coopFriends';
+import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
-import { button, gold, label } from '../ui/style';
-import { characterGrid } from '../ui/select';
+import { heroes, heroTexture } from '../run';
+import { heroLine } from '../ui/select';
+import '../ui/coop.css';
 
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
   create() {
-    label(this, 240, 12, 'ONLINE CO-OP', 13, gold);
-    const code = label(this, 168, 28, '', 10, gold);
-    const roster = Array.from({ length: 4 }, (_, i) => label(this, 90 + i * 100, 206, '', 8));
-    const hint = label(this, 240, 194, '', 8);
+    skyline(this);
+    const page = document.createElement('main');
+    page.id = 'coop-page';
+    const backdrop = this.textures.get('skyline').getSourceImage() as HTMLCanvasElement;
+    page.style.setProperty('--coop-skyline', 'url(' + backdrop.toDataURL() + ')');
+    page.innerHTML = `
+      <div class="coop-shell">
+        <header class="coop-header">
+          <div><button type="button" id="coop-back" class="coop-back">‹ Main menu</button>
+          <h1 id="coop-title">Online Co-op</h1></div>
+          <div class="coop-code" id="coop-code" hidden>
+            <div><span>Lobby code</span><code id="coop-room-id"></code></div>
+            <button type="button" id="coop-copy">Copy code</button>
+          </div>
+        </header>
+        <div class="coop-columns" id="coop-hub">
+          <div class="coop-stack">
+            <section class="coop-card coop-host">
+              <div><h2>Create lobby</h2><p>Host a run for up to four players.</p></div>
+              <button type="button" class="coop-gold" id="coop-create">Create lobby <span aria-hidden="true">›</span></button>
+            </section>
+            <section class="coop-card">
+              <h2>Join by code</h2>
+              <form class="coop-form" id="coop-join-form">
+                <input aria-label="Lobby code" id="coop-join-code" placeholder="Enter lobby code" required maxlength="40" spellcheck="false" autocapitalize="off" autocomplete="off">
+                <button type="submit">Join</button>
+              </form>
+            </section>
+          </div>
+          <div class="coop-stack">
+            <section class="coop-card">
+              <h2>Friend lobbies</h2>
+              <ul class="coop-list" id="coop-friend-lobbies"></ul>
+              <p id="coop-lobbies-empty">Looking for friend lobbies…</p>
+            </section>
+            <section class="coop-card">
+              <h2 id="coop-request-heading">Friend requests</h2>
+              <ul class="coop-list" id="coop-requests"></ul>
+              <p id="coop-requests-empty">Checking requests…</p>
+              <p id="coop-friends" hidden></p>
+            </section>
+            <section class="coop-card">
+              <h2>Add a friend</h2>
+              <form class="coop-form" id="coop-add-form">
+                <input aria-label="Friend’s username" id="coop-friend-name" placeholder="Exact username" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" spellcheck="false" autocapitalize="off" autocomplete="off">
+                <button type="submit">Send request</button>
+              </form>
+            </section>
+          </div>
+        </div>
+        <div class="coop-columns coop-lobby" id="coop-lobby" hidden>
+          <section class="coop-card">
+            <h2>Choose your hero</h2>
+            <div class="coop-heroes" id="coop-heroes" role="group" aria-label="Heroes"></div>
+            <div class="coop-hero-detail" id="coop-hero-detail">
+              <h3 id="coop-hero-name"></h3><p id="coop-hero-description"></p><p id="coop-hero-stats"></p>
+            </div>
+          </section>
+          <section class="coop-card coop-party">
+            <div class="coop-party-heading"><h2>Party</h2><span id="coop-party-count"></span></div>
+            <ul id="coop-roster" class="coop-list"></ul>
+            <p id="coop-ready-hint"></p>
+            <div class="coop-actions">
+              <button type="button" id="coop-ready" class="coop-gold" disabled>Ready up</button>
+              <button type="button" id="coop-start" class="coop-gold" hidden disabled>Enter Bazaar</button>
+            </div>
+          </section>
+        </div>
+        <p class="coop-status" id="coop-status" role="status"></p>
+      </div>`;
+    document.body.append(page);
+    bindButtonSounds(this, page);
 
-    const status = label(this, 240, 48, '', 8, '#ff8a77');
+    const get = <T extends HTMLElement = HTMLElement>(id: string) => page.querySelector<T>('#coop-' + id)!;
+    const notice = (text: string, error = false) => {
+      get('status').textContent = text;
+      get('status').classList.toggle('is-error', error);
+    };
+    const control = (text: string, action: () => void) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.onclick = action;
+      return button;
+    };
+    const row = (name: string, detail: string) => {
+      const item = document.createElement('li');
+      const text = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const meta = document.createElement('small');
+      meta.textContent = detail;
+      text.append(title, meta);
+      item.append(text);
+      return item;
+    };
+
     let room: CoopRoom | undefined;
-    let unsubscribe: (() => void) | undefined;
-    let pending = false;
+    let detachRoom: (() => void) | undefined;
     let active = true;
     let transferring = false;
-    let canStart = false;
-
-    const copy = button(this, 400, 28, 78, 'COPY CODE', () => {
-      if (!room) return;
-      void navigator.clipboard.writeText(room.roomId).then(
-        () => { if (active) status.setText('CODE COPIED'); },
-        () => { if (active) status.setText('COULD NOT COPY. SHARE THE CODE ABOVE.'); },
-      );
-    }).setVisible(false);
+    let pending = false;
     let ready = false;
-    const toggle = button(this, 240, 228, 132, 'READY UP', () => {
-      if (room?.connection.isOpen) room.send('lobbyReady', !ready);
-    }, true).setVisible(false);
-    const start = button(this, 319, 228, 148, 'ENTER BAZAAR', () => {
-      if (canStart && room?.connection.isOpen) room.send('start');
-    }, true).setVisible(false);
-    const back = button(this, 240, 239, 100, 'BACK', () => this.scene.start('MenuScene'));
-
     let hero = Math.max(0, heroes.findIndex(h => h.name === preference('hero')));
-    const grid = characterGrid(this, hero, next => {
-      if (!room?.connection.isOpen) return;
-      hero = next;
-      grid.setSelected(hero);
-      savePreference('hero', heroes[hero].name);
-      room.send('hero', hero);
-    }, 52, 150);
-    grid.root.setVisible(false);
+    let socialSignature: string | undefined;
+    let socialPending = false;
+    let socialBusy = false;
+    let rosterSignature = '';
 
-    const dropped = () => {
-      canStart = false;
-      start.setAlpha(0.45);
-      status.setText('RECONNECTING...');
-    };
-    const reconnected = () => {
-      status.setText('');
-      room?.send('snapshot');
-    };
-    const closed = () => {
-      room = undefined;
-      code.setText('');
-      roster.forEach(slot => slot.setText(''));
-      hint.setText('');
-      toggle.setVisible(false);
-      copy.setVisible(false);
-      grid.root.setVisible(false);
-      create.setVisible(true);
-      join.setVisible(true);
-      start.setVisible(false);
-      back.setPosition(240, 239);
-      status.setText('CONNECTION LOST. CREATE OR JOIN A LOBBY AGAIN.');
+    const social = playerSupabase();
+    const renderSocial = (state: CoopSocial) => {
+      const signature = JSON.stringify(state);
+      if (signature === socialSignature) return;
+      socialSignature = signature;
+      const lobbies = get('friend-lobbies');
+      lobbies.replaceChildren(...state.lobbies.map(lobby => {
+        const item = row(lobby.host, lobby.players + ' / ' + lobby.capacity + ' players');
+        item.append(control('Join', () => void connect(lobby.code)));
+        return item;
+      }));
+      const empty = get('lobbies-empty');
+      empty.textContent = 'No friends are hosting an open lobby.';
+      empty.hidden = state.lobbies.length > 0;
+
+      const requests = state.friends.filter(friend => friend.status !== 'friend');
+      const incoming = requests.filter(friend => friend.status === 'incoming').length;
+      get('request-heading').textContent = 'Friend requests' + (incoming ? ' (' + incoming + ' new)' : '');
+      get('requests').replaceChildren(...requests.map(request => {
+        const item = row(request.username, request.status === 'incoming' ? 'Incoming' : 'Sent');
+        if (request.status === 'incoming') {
+          const actions = document.createElement('div');
+          actions.className = 'coop-actions';
+          actions.append(
+            control('Accept', () => void changeRequest(request.user_id, true)),
+            control('Decline', () => void changeRequest(request.user_id, false)),
+          );
+          item.append(actions);
+        }
+        return item;
+      }));
+      get('requests-empty').textContent = 'No pending friend requests.';
+      get('requests-empty').hidden = requests.length > 0;
+      const friends = state.friends.filter(friend => friend.status === 'friend');
+      get('friends').hidden = !friends.length;
+      get('friends').textContent = 'Friends: ' + friends.map(friend => friend.username).join(', ');
     };
 
-    const connect = async (make: boolean) => {
-      if (pending || room) return;
-      const lobbyCode = make ? '' : window.prompt('Lobby code')?.trim();
-      if (!make && !lobbyCode) return;
-      pending = true;
-      status.setText('CONNECTING...');
+    async function refreshSocial() {
+      if (!social || !active || room || socialPending) return;
+      socialPending = true;
       try {
-        const joined = make ? await createLobby() : await joinLobby(lobbyCode!);
+        const token = await playerAccessToken();
+        if (!token) throw new Error('Sign in to see friends.');
+        const response = await fetch('/api/coop/friends', { headers: { Authorization: 'Bearer ' + token } });
+        if (!response.ok) throw new Error('Could not load friend activity.');
+        const data: CoopSocial = await response.json();
+        if (active && !room) renderSocial(data);
+      } catch {
+        if (!active || room) return;
+        socialSignature = undefined;
+        get('friend-lobbies').replaceChildren();
+        get('requests').replaceChildren();
+        get('lobbies-empty').hidden = get('requests-empty').hidden = false;
+        get('lobbies-empty').textContent = 'Friend lobbies unavailable. Retrying…';
+        get('requests-empty').textContent = 'Requests unavailable.';
+      } finally {
+        socialPending = false;
+      }
+    }
+
+    async function changeRequest(sender: string, accept: boolean) {
+      if (!social || socialBusy) return;
+      socialBusy = true;
+      try {
+        const requests = social.from('coop_friend_requests');
+        const action = accept ? requests.update({ accepted: true }) : requests.delete();
+        const { error } = await action.eq('sender_id', sender).eq('accepted', false).select('sender_id').single();
+        if (error) throw error;
+        if (active) notice(accept ? 'Friend request accepted.' : 'Friend request declined.');
+      } catch {
+        if (active) notice('Could not update the request. Try again.', true);
+      } finally {
+        socialBusy = false;
+        void refreshSocial();
+      }
+    }
+
+    const addForm = get<HTMLFormElement>('add-form');
+    addForm.onsubmit = async event => {
+      event.preventDefault();
+      if (!social || socialBusy) return;
+      const input = get<HTMLInputElement>('friend-name');
+      const submit = addForm.querySelector('button')!;
+      socialBusy = submit.disabled = true;
+      try {
+        const { data, error } = await social.rpc('request_coop_friend', { handle: input.value.trim() });
+        if (error) throw error;
+        if (!active) return;
+        if (data) {
+          input.value = '';
+          notice('Friend request sent.');
+        } else notice('No request sent. Check the username or your pending requests.', true);
+      } catch {
+        if (active) notice('Could not send the request. Try again.', true);
+      } finally {
+        socialBusy = submit.disabled = false;
+        void refreshSocial();
+      }
+    };
+
+    const portrait = (index: number) => {
+      const image = document.createElement('img');
+      image.alt = '';
+      const source = this.textures.get(heroTexture(index) + '-head').getSourceImage() as HTMLCanvasElement;
+      image.src = source.toDataURL();
+      return image;
+    };
+    const heroButtons = heroes.map((character, index) => {
+      const button = control(character.name, () => {
+        if (!room?.connection.isOpen) return;
+        hero = index;
+        renderHero();
+        savePreference('hero', character.name);
+        room.send('hero', hero);
+      });
+      button.prepend(portrait(index));
+      return button;
+    });
+    get('heroes').append(...heroButtons);
+    const renderHero = () => {
+      heroButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === hero)));
+      const line = heroLine(hero);
+      get('hero-name').textContent = line.name;
+      get('hero-description').textContent = line.desc;
+      get('hero-stats').textContent = line.stats;
+    };
+    renderHero();
+
+    const readyButton = get<HTMLButtonElement>('ready');
+    const startButton = get<HTMLButtonElement>('start');
+    readyButton.onclick = () => { if (room?.connection.isOpen) room.send('lobbyReady', !ready); };
+    startButton.onclick = () => { if (room?.connection.isOpen && !startButton.disabled) room.send('start'); };
+    get('copy').onclick = async () => {
+      if (!room) return;
+      try {
+        await navigator.clipboard.writeText(room.roomId);
+        if (active) notice('Lobby code copied.');
+      } catch {
+        if (active) notice('Could not copy. You can select and copy the code above.', true);
+      }
+    };
+
+    function showHub(message = '') {
+      detachRoom?.();
+      detachRoom = undefined;
+      room = undefined;
+      get('title').textContent = 'Online Co-op';
+      get('back').textContent = '‹ Main menu';
+      get('lobby').hidden = get('code').hidden = true;
+      get('hub').hidden = false;
+      notice(message, Boolean(message));
+      void refreshSocial();
+    }
+
+    function renderLobby(snapshot: CoopState, joined: CoopRoom) {
+      if (transferring || !active) return;
+      if (snapshot.phase !== 'lobby') {
+        transferring = true;
+        thisScene.scene.start('CoopArenaScene', { room: joined, snapshot });
+        return;
+      }
+      const players = Object.entries(snapshot.players).sort((a, b) => (a[1].slot ?? 0) - (b[1].slot ?? 0));
+      const host = snapshot.host === joined.sessionId;
+      ready = snapshot.players[joined.sessionId]?.lobbyStatus === 'ready';
+      const allReady = players.every(([, player]) => player.lobbyStatus === 'ready');
+      readyButton.disabled = !joined.connection.isOpen;
+      readyButton.textContent = ready ? 'Unready' : 'Ready up';
+      startButton.hidden = !host;
+      startButton.disabled = !joined.connection.isOpen || players.length < 2 || !allReady;
+      get('party-count').textContent = players.length + ' / 4';
+      get('ready-hint').textContent = players.length < 2 ? 'Share the code or have a friend join.'
+        : !allReady ? 'Everyone must ready up before entering.'
+          : host ? 'The party is ready.' : 'Waiting for the host to enter the Bazaar.';
+      const fingerprint = JSON.stringify([snapshot.host, players.map(([id, p]) => [id, p.name, p.hero, p.lobbyStatus])]);
+      if (fingerprint === rosterSignature) return;
+      rosterSignature = fingerprint;
+      get('roster').replaceChildren(...Array.from({ length: 4 }, (_, index) => {
+        const entry = players[index];
+        if (!entry) {
+          const item = row('Open slot', '');
+          item.className = 'coop-empty-seat';
+          return item;
+        }
+        const [id, player] = entry;
+        const item = row(player.name, [heroes[player.hero]?.name, id === snapshot.host && 'Host', id === joined.sessionId && 'You'].filter(Boolean).join(' · '));
+        item.prepend(portrait(player.hero));
+        const state = document.createElement('span');
+        state.className = 'coop-seat-status';
+        state.dataset.state = player.lobbyStatus;
+        state.textContent = player.lobbyStatus === 'ready' ? 'Ready' : player.lobbyStatus === 'offline' ? 'Reconnecting' : 'Choosing';
+        item.append(state);
+        return item;
+      }));
+    }
+    const thisScene = this;
+
+    async function connect(code?: string) {
+      if (pending || room || !active) return;
+      pending = true;
+      notice(code ? 'Joining lobby…' : 'Creating lobby…');
+      get<HTMLButtonElement>('create').disabled = true;
+      try {
+        const joined = code ? await joinLobby(code) : await createLobby();
         if (!active) {
           void joined.leave();
           return;
         }
         room = joined;
-        grid.root.setVisible(true);
-        grid.setSelected(hero);
-        savePreference('hero', heroes[hero].name);
-        joined.send('hero', hero);
-        create.setVisible(false);
-        join.setVisible(false);
-        back.setPosition(52, 28);
-        code.setText(`LOBBY CODE  ${joined.roomId}`);
-        copy.setVisible(true);
-        status.setText('');
-        unsubscribe = joined.onMessage('snapshot', (snapshot: CoopState) => {
-          if (transferring) return;
-          if (snapshot.phase !== 'lobby') {
-            transferring = true;
-            this.scene.start('CoopArenaScene', { room: joined, snapshot });
-            return;
-          }
-          const players = Object.entries(snapshot.players);
-          const host = snapshot.host === joined.sessionId;
-          const mine = snapshot.players[joined.sessionId];
-          ready = mine?.lobbyStatus === 'ready';
-          const count = players.filter(([, p]) => p.lobbyStatus === 'ready').length;
-          canStart = host && players.length >= 2 && count === players.length;
-          roster.forEach((slot, i) => {
-            const entry = players[i];
-            if (!entry) return slot.setText('');
-            const [id, player] = entry;
-            const tag = id === joined.sessionId ? ' · YOU' : id === snapshot.host ? ' · HOST' : '';
-            slot.setX(240 + (i - (players.length - 1) / 2) * 100)
-              .setText(player.name + '\n' + player.lobbyStatus?.toUpperCase() + tag)
-              .setColor(player.lobbyStatus === 'ready' ? '#78e4b4' : player.lobbyStatus === 'offline' ? '#ff8a77' : '#fff3d5');
-          });
-          toggle.setVisible(true).setX(host ? 165 : 240);
-          (toggle.list[2] as Phaser.GameObjects.Text).setText(ready ? 'UNREADY' : 'READY UP');
-          hint.setText(players.length < 2 ? 'WAITING FOR ANOTHER PLAYER' :
-            count + '/' + players.length + ' READY' + (!host && ready ? ' · WAITING FOR HOST' : ''));
-          start.setVisible(host).setAlpha(canStart ? 1 : 0.45);
-        });
+        rosterSignature = '';
+        readyButton.disabled = startButton.disabled = true;
+        startButton.hidden = true;
+        get('roster').replaceChildren();
+        get('party-count').textContent = '';
+        get('ready-hint').textContent = 'Loading party…';
+        get('room-id').textContent = joined.roomId;
+        get('title').textContent = 'Co-op Lobby';
+        get('back').textContent = '‹ Leave lobby';
+        get('hub').hidden = true;
+        get('lobby').hidden = get('code').hidden = false;
+        notice('');
+        const unsubscribe = joined.onMessage('snapshot', (snapshot: CoopState) => renderLobby(snapshot, joined));
+        const dropped = () => {
+          readyButton.disabled = startButton.disabled = true;
+          notice('Reconnecting…');
+        };
+        const reconnected = () => {
+          notice('');
+          joined.send('snapshot');
+        };
+        const closed = () => showHub('Connection lost. Join or create another lobby.');
         joined.onDrop(dropped);
         joined.onReconnect(reconnected);
         joined.onLeave(closed);
+        detachRoom = () => {
+          unsubscribe();
+          joined.onDrop.remove(dropped);
+          joined.onReconnect.remove(reconnected);
+          joined.onLeave.remove(closed);
+        };
+        joined.send('hero', hero);
         joined.send('snapshot');
       } catch (error) {
-        if (!active) return;
-        const message = error instanceof Error ? error.message : '';
-        status.setText(message && message !== '[object Object]' ? message.slice(0, 76) : 'COULD NOT CONNECT TO CO-OP.');
+        const message = error instanceof Error && error.message !== '[object Object]' ? error.message : '';
+        if (active) notice(message || 'Could not connect to co-op.', true);
+        void refreshSocial();
       } finally {
         pending = false;
+        get<HTMLButtonElement>('create').disabled = false;
       }
-    };
+    }
 
-    const create = button(this, 153, 150, 130, 'CREATE LOBBY', () => void connect(true));
-    const join = button(this, 327, 150, 130, 'JOIN BY CODE', () => void connect(false));
+    get('create').onclick = () => void connect();
+    get<HTMLFormElement>('join-form').onsubmit = event => {
+      event.preventDefault();
+      const code = get<HTMLInputElement>('join-code').value.trim();
+      if (code) void connect(code);
+    };
+    const back = () => {
+      if (!room) return this.scene.start('MenuScene');
+      const leaving = room;
+      showHub();
+      void leaving.leave();
+    };
+    get('back').onclick = back;
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') back(); };
+    page.addEventListener('keydown', escape);
+    get('back').focus({ preventScroll: true });
+    if (!social) {
+      get('lobbies-empty').textContent = 'Sign in to see friend lobbies.';
+      get('requests-empty').textContent = 'Sign in to see friend requests.';
+      for (const input of addForm.querySelectorAll('button,input')) input.setAttribute('disabled', '');
+    }
+    void refreshSocial();
+    const refresh = window.setInterval(() => {
+      if (!document.hidden) void refreshSocial();
+    }, 6000);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       active = false;
-      unsubscribe?.();
-      room?.onDrop.remove(dropped);
-      room?.onReconnect.remove(reconnected);
-      room?.onLeave.remove(closed);
+      window.clearInterval(refresh);
+      detachRoom?.();
       if (!transferring) void room?.leave();
+      page.remove();
     });
   }
 }
