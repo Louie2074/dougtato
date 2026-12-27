@@ -6,6 +6,7 @@ import { Client as GameClient, type Room } from '@colyseus/sdk';
 import type { AddressInfo } from 'node:net';
 import type { CampaignState, ShopView } from '../../frontend/src/game/campaign';
 import type { ShopAction } from '../../frontend/src/game/data/shopActions';
+import { attachmentFull, isAttachment } from '../../frontend/src/game/data/modifiers';
 import { CoopRoom } from '../coopRoom';
 import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../frontend/src/game/combat';
 import { CoopMotion } from '../../frontend/src/game/coopMotion';
@@ -151,8 +152,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         }));
         if (shops.get(host.sessionId)!.stock.reward) rewards++;
         else stops.push(view(host).floor);
-        for (const room of rooms) send(room, shops.get(room.sessionId)!.stock.reward
-          ? { type: 'buy', index: 0, slot: 0 } : { type: 'ready' });
+        for (const room of rooms) {
+          const { stock, run } = shops.get(room.sessionId)!;
+          const first = stock.offers[0];
+          const slot = first.kind === 'mod' && attachmentFull(run.modifiers, first.id)
+            ? run.modifiers.findIndex(isAttachment) : 0;
+          send(room, stock.reward ? { type: 'buy', index: 0, slot } : { type: 'ready' });
+        }
         await waitFor(() => match.phase !== 'shop');
         continue;
       }

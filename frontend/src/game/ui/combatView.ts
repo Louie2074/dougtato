@@ -131,17 +131,35 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     lastEffect = effect.id;
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (kind === 'pool') {
+      const pool = scene.add.graphics().setDepth(3);
+      pool.fillStyle(0xa8ff39, 0.24).fillCircle(x,y,25).lineStyle(1,0xb0ff4a,0.75).strokeCircle(x,y,25);
+      if (!calm) for(let i=0;i<10;i++) pool.fillStyle(0xd7ff79,0.65)
+        .fillRect(x+Math.round(Math.sin(i*4)*i*2), y+Math.round(Math.cos(i*4)*i*2),3,2);
+      scene.tweens.add({targets:pool,alpha:0,delay:2500,duration:500,onComplete:()=>pool.destroy()});
+    }
+    if (kind === 'cryo' && to) {
+      const jet = scene.add.graphics().setDepth(7);
+      const aim = Math.atan2(to.y-y,to.x-x);
+      for(let i=-4;i<=4;i++){
+        const a = aim+i*0.12;
+        const tx=x+Math.cos(a)*92, ty=y+Math.sin(a)*92;
+        jet.lineStyle(calm ? 1 : 4,0x54cfff,0.4).lineBetween(x,y,tx,ty);
+        jet.fillStyle(0xe0ffff).fillRect(tx,ty,3,3);
+      }
+      scene.tweens.add({targets:jet,alpha:0,duration:290,onComplete:()=>jet.destroy()});
+    }
     if (kind === 'grenade' && to) {
       const shell = scene.add.graphics().setDepth(13);
       const mark = scene.add.graphics().setDepth(5);
       const draw = (t: number) => {
         const px = Math.round(x + (to.x - x) * t), py = Math.round(y + (to.y - y) * t);
         const lift = calm ? 0 : Math.round(88 * t * (1 - t));
-        mark.clear().lineStyle(1, 0xffbd55, 0.8).strokeCircle(to.x, to.y, 6)
+        mark.clear().lineStyle(1, color ?? 0xffbd55, 0.8).strokeCircle(to.x, to.y, 6)
           .fillStyle(0x150e21, 0.55).fillEllipse(px, py, 10, 4);
         shell.setPosition(px, py - lift).clear()
           .fillStyle(0x1b1224).fillRect(-4, -5, 8, 10).fillRect(-5, -3, 10, 6)
-          .fillStyle(0xb8c54f).fillRect(-3, -3, 6, 6)
+          .fillStyle(color ?? 0xb8c54f).fillRect(-3, -3, 6, 6)
           .fillStyle(0x415234).fillRect(-3, 1, 6, 2)
           .fillStyle(0xffef92).fillRect(-2, -3, 2, 2)
           .fillStyle(0xff7b22).fillRect(-2, -6, 4, 2);
@@ -330,6 +348,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if (entity.key === 'plague' || entity.key === 'pod') {
       view.setScale(entity.scale * (1 - 0.03 * pulse), entity.scale * (1 + 0.05 * pulse));
       warning.fillStyle(0xd5ff67, 0.14 + 0.09 * pulse).fillCircle(entity.x, entity.y, 7 + pulse);
+    }
+    if (entity.key === 'plasma' || entity.key === 'missile') {
+      const orb = entity.key === 'plasma';
+      const hue = orb ? 0xd478ff : 0xff8e37;
+      const a = entity.angle ?? 0;
+      trail.fillStyle(hue,0.33).fillCircle(entity.x,entity.y,orb ? 10 + pulse : 5);
+      if (!lowFX) trail.lineStyle(orb ? 6 : 3,hue,0.62).lineBetween(entity.x,entity.y,
+        entity.x - Math.cos(a)*18,entity.y - Math.sin(a)*18);
     }
     if (hostile || round) {
       const { x, y, angle = 0 } = entity;

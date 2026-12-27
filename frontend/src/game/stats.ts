@@ -6,7 +6,7 @@ export const goldPercent = (run: RunState) =>
 export const hitbox = (run: RunState) => Math.max(1, 6 * 0.7 ** stacks('tiny', run)) * 1.6;
 export const dodge = (run: RunState) => 100 * (1 - 0.96 ** stacks('rabbit', run));
 export const blastRadius = (run: RunState) => heroName(run) === 'Demolitionist' ? 33 : 22;
-export const lifetime = (run: RunState) => 1800 + 600 * stacks('range', run);
+export const lifetime = (run: RunState) => (1800 + 600 * stacks('range', run)) * (hasMod('barrel', run) ? 1.3 : 1);
 export const targets = (run: RunState) => gunStats(run).pierce + Number(hasMod('spiral', run));
 export const bullets = (run: RunState) => 1 + Number(hasMod('split', run)) + Number(hasMod('burst', run)) +
   Number(hasMod('rear', run)) + 2 * Number(hasMod('side', run));

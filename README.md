@@ -87,7 +87,7 @@ The end screen shows floor, kills, damage dealt and survival time. The timer cou
 
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
-- **Rifle mods** (gold) change bullet behavior. Choose from 29 mods. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
+- **Weapon mods** include 40 bullet mods (gold) and 15 attachments (orange). Up to three attachments can occupy weapon slots, including on Engineer. At the cap, swap an existing attachment to equip another. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
 - **Items** (green) add passive stats. The 45 standard items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
