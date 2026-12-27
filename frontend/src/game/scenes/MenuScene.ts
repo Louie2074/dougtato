@@ -1,3 +1,5 @@
+import { playtest } from '../ui/playtest';
+import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { skyline } from '../art/skyline';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
@@ -14,7 +16,7 @@ const letters: Record<string, string[]> = {
   A: ['01110', '11011', '11011', '11111', '11011', '11011', '11011'],
 };
 
-export class MenuScene extends Phaser.Scene {
+export class MenuScene extends GameScene {
   constructor() {
     super('MenuScene');
   }
@@ -75,7 +77,7 @@ export class MenuScene extends Phaser.Scene {
           <p>Equip up to six pistol mods and stack unlimited passive items.</p>
           <p>Clear each floor, take the stairs and defeat the boss on floor 60.</p>
         </section>
-        <button id="close" class="primary">Back</button>
+        <div class="menu-footer"><button id="playtest">Playtest</button><button id="close" class="primary">Back</button></div>
       </dialog>`;
     document.body.append(menu);
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
@@ -119,6 +121,7 @@ export class MenuScene extends Phaser.Scene {
     get('effects').onclick = () => { setSfxOn(!isSfxOn()); refresh(); };
     const open = (settings: boolean) => {
       get('heading').textContent = settings ? 'Settings' : 'How to play';
+      get('playtest').hidden = !settings;
       get('guide').hidden = settings;
       get('options').hidden = !settings;
       dialog.showModal();
@@ -126,12 +129,26 @@ export class MenuScene extends Phaser.Scene {
     get('settings').onclick = () => open(true);
     get('help').onclick = () => open(false);
     get('close').onclick = () => dialog.close();
+    let picker: Phaser.GameObjects.Container | undefined;
+    const back = () => {
+      picker?.destroy();
+      picker = undefined;
+      menu.hidden = false;
+      open(true);
+    };
+    get('playtest').onclick = () => {
+      dialog.close();
+      menu.hidden = true;
+      resetRun(hero);
+      picker = playtest(this, back, direct => this.scene.start('TowerScene', { shopped: direct }));
+    };
     const keydown = (event: KeyboardEvent) => {
       if (dialog.open || event.repeat) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        open(true);
-      } else if (event.key === 'Enter' && event.target === document.body) start();
+        if (picker) back();
+        else open(true);
+      } else if (!picker && event.key === 'Enter' && event.target === document.body) start();
     };
     window.addEventListener('keydown', keydown);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

@@ -1,5 +1,6 @@
+import { textStyle } from '../display';
 import Phaser from 'phaser';
-import { MAX_FLOOR } from '../data/floors';
+import { floorsUntilShop, MAX_FLOOR } from '../data/floors';
 import { MODIFIER_BY_ID, TIER_COLOR } from '../data/modifiers';
 import { getRun, type RunState } from '../run';
 import { abilities, itemCount } from '../data/gear';
@@ -35,7 +36,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
       .strokeRect(1 + i * 2, 1 + i * 2, 478 - i * 4, 268 - i * 4);
   }
   const alert = scene.add.text(PAD, 0, '', {
-    fontFamily: 'monospace',
+    ...textStyle,
     fontSize: '9px',
     fontStyle: 'bold',
     backgroundColor: '#341529',
@@ -46,25 +47,25 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   let lostFrom = 0;
   const barFill = scene.add.rectangle(16, 7, BAR_W, BAR_H, 0xd4543c).setOrigin(0);
   const hpText = scene.add.text(84, 5, '', {
-    fontFamily: 'monospace',
+    ...textStyle,
     fontSize: '8px',
     color: '#f4f0e6',
   });
   const coin = scene.add.image(128, 5, 'hud-coin').setOrigin(0);
   const goldText = scene.add.text(140, 5, '', {
-    fontFamily: 'monospace',
+    ...textStyle,
     fontSize: '8px',
     color: '#f0d060',
   });
   const floorIcon = scene.add.image(172, 5, 'hud-floor').setOrigin(0);
   const floorText = scene.add.text(184, 5, '', {
-    fontFamily: 'monospace',
+    ...textStyle,
     fontSize: '8px',
     color: '#6aa0d8',
   });
   const modsRoot = scene.add.container(PAD, 18);
   const pistol = scene.add.text(PAD, 18, 'PISTOL', {
-    fontFamily: 'monospace',
+    ...textStyle,
     fontSize: '8px',
     color: '#ffcf62',
   });
@@ -97,13 +98,24 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   };
 
   const wave = scene.add.text(252, 2, '', {
-    fontFamily: 'monospace', fontSize: '9px', color: '#ffcf62', backgroundColor: '#141222', padding: { x: 3, y: 1 },
+    ...textStyle, fontSize: '9px', color: '#ffcf62', backgroundColor: '#141222', padding: { x: 3, y: 1 },
   });
-  root.add(wave);
+  const shop = scene.add.text(469, 18, '', {
+    ...textStyle, fontSize: '9px',
+    color: '#79efbb', backgroundColor: '#141222', padding: { x: 3, y: 1 },
+  }).setOrigin(1, 0);
+  root.add([wave, shop]);
+  let lastFloor = -1;
   const refresh = (remaining?: number): void => {
     wave.setVisible(!!remaining);
     if (remaining) wave.setText(remaining + ' LEFT');
     const run = read();
+    if (lastFloor !== run.floor) {
+      lastFloor = run.floor;
+      const distance = floorsUntilShop(run.floor);
+      shop.setY(run.floor % 10 === 0 ? 31 : 17);
+      shop.setText(distance === null ? 'NO MORE SHOPS' : 'SHOP IN ' + distance + (distance === 1 ? ' FLOOR' : ' FLOORS'));
+    }
     const hp = Math.max(0, Math.ceil(run.hp));
     const ratio = run.maxHp > 0 ? Phaser.Math.Clamp(run.hp / run.maxHp, 0, 1) : 0;
     const now = scene.time.now;
@@ -148,7 +160,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
         run.modifiers.forEach((id) => {
           const mod = MODIFIER_BY_ID[id];
           const label = scene.add.text(x, 0, mod.name, {
-            fontFamily: 'monospace',
+            ...textStyle,
             fontSize: '8px',
             color: TIER_COLOR[mod.tier],
           });
@@ -178,7 +190,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
 
 export function createLoadoutHud(scene: Phaser.Scene) {
   const text = (y: number, color: string) => scene.add.text(5, y, '', {
-    fontFamily: 'monospace', fontSize: '9px', color,
+    ...textStyle, fontSize: '9px', color,
     backgroundColor: '#19152b', padding: { x: 4, y: 2 },
   }).setDepth(41);
   const itemsText = text(237, '#78e4b4');
@@ -205,7 +217,7 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
   const mini = minibossAt(floor);
   const { name, hp: max, color } = mini ?? finalBoss;
   const root = scene.add.container(0, 0).setDepth(39);
-  const title = scene.add.text(364, 12, '', { fontFamily: 'monospace', fontSize: '9px', color }).setOrigin(0.5);
+  const title = scene.add.text(364, 12, '', { ...textStyle, fontSize: '9px', color }).setOrigin(0.5);
   root.add([
     scene.add.rectangle(364, 18, 224, 28, 0x171328, 0.96),
     scene.add.rectangle(364, 24, 210, 6, 0x43354c),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
 import { wavePlan } from '../../frontend/src/game/data/enemies';
-import { floorKind } from '../../frontend/src/game/data/floors';
+import { floorKind, floorsUntilShop } from '../../frontend/src/game/data/floors';
 import { finalBoss } from '../../frontend/src/game/data/minibosses';
 import { MODIFIER_BY_ID } from '../../frontend/src/game/data/modifiers';
 import { applyShopAction } from '../../frontend/src/game/data/shopActions';
@@ -66,4 +66,17 @@ test('locked prices survive district changes and mod charges match the card', ()
   applyShopAction(early, held, { type: 'lock', index: 0 });
   early.floor = 54;
   assert.equal(rollStock(early).offers[0].cost, held.offers[0].cost);
+});
+
+test('shop countdown skips the current shop and the final boss', () => {
+  assert.deepEqual([1, 5, 10, 29, 30, 53, 54, 55, 60].map(floorsUntilShop),
+    [5, 1, 2, 1, 6, 1, null, null, null]);
+});
+
+test('denser waves keep their original spawn windows', () => {
+  for (const [floor, party, size, duration] of [[1, 1, 25, 29200], [59, 4, 142, 40800]]) {
+    const plan = wavePlan(floor, party);
+    assert.equal(plan.size, size);
+    assert.equal(Math.round(plan.interval * (size - 1)), duration);
+  }
 });

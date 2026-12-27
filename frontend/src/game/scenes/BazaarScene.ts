@@ -1,3 +1,4 @@
+import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { playMusic } from '../audio/sfx';
 import { rollStock, type Stock } from '../data/stock';
@@ -5,7 +6,7 @@ import { drawShop } from '../ui/shop';
 import { getRun } from '../run';
 import { bindPause } from './PauseScene';
 
-export class BazaarScene extends Phaser.Scene {
+export class BazaarScene extends GameScene {
   private pause!: () => void;
   private shop?: Phaser.GameObjects.Container;
   private offers!: Stock;

@@ -1,3 +1,4 @@
+import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { record, clock, bests } from '../records';
 import { getRun, resetRun } from '../run';
@@ -5,7 +6,7 @@ import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
 import { button, gold, label } from '../ui/style';
 
-export class EndScene extends Phaser.Scene {
+export class EndScene extends GameScene {
   constructor() {
     super('EndScene');
   }

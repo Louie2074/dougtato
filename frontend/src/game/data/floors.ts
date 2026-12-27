@@ -16,3 +16,11 @@ export function floorKind(floor: number, shopped = false): FloorKind {
   }
   return minibossAt(floor) ? 'miniboss' : 'combat';
 }
+
+// Floor 30 has already served its shop when combat starts. Floor 60 is boss only.
+export function floorsUntilShop(floor: number) {
+  for (let next = floor + 1; next < MAX_FLOOR; next++) {
+    if (floorKind(next) === 'shop') return next - floor;
+  }
+  return null;
+}

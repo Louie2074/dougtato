@@ -1,3 +1,4 @@
+import { GameScene } from '../display';
 import { RESCUE_RADIUS } from '../combat';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
@@ -17,7 +18,7 @@ const markerColors: Record<string, number> = {
   P1: 0x49ddff, P2: 0xffcb39, P3: 0xff72bd, P4: 0x77f572,
 };
 
-export class CoopArenaScene extends Phaser.Scene {
+export class CoopArenaScene extends GameScene {
   private room!: CoopRoom;
   private state!: CoopState;
   private markers!: Phaser.GameObjects.Graphics;
@@ -44,6 +45,7 @@ export class CoopArenaScene extends Phaser.Scene {
   constructor() { super('CoopArenaScene'); }
 
   init({ room, snapshot }: { room: CoopRoom; snapshot: CoopState }) {
+    super.init();
     this.room = room;
     this.state = snapshot;
     this.bossHud = undefined;
@@ -274,7 +276,7 @@ export class CoopArenaScene extends Phaser.Scene {
 
 }
 
-export class CoopResultScene extends Phaser.Scene {
+export class CoopResultScene extends GameScene {
   constructor() { super('CoopResultScene'); }
 
   create({ title, floor, players, local }: {

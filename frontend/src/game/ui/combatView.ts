@@ -1,3 +1,4 @@
+import { textStyle } from '../display';
 import { drawPatch } from './terrain';
 import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
@@ -48,7 +49,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
     }
     if (text) {
       const caption = scene.add.text(x, y + (kind === 'kill' ? 11 : -8), text, {
-        fontFamily: 'monospace', fontSize: kind === 'revive' ? '12px' : '8px',
+        ...textStyle, fontSize: kind === 'revive' ? '12px' : '8px',
         color: '#' + (color ?? 0xffdb86).toString(16).padStart(6, '0'),
       }).setOrigin(0.5).setDepth(17);
       scene.tweens.add({ targets: caption, y: caption.y - 17, alpha: 0, duration: 620,

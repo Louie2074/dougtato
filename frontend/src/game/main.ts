@@ -1,3 +1,4 @@
+import { resolution } from './display';
 import { MenuScene } from './scenes/MenuScene';
 import Phaser from 'phaser';
 import { BazaarScene } from './scenes/BazaarScene';
@@ -11,8 +12,8 @@ import { CoopArenaScene, CoopResultScene } from './scenes/CoopArenaScene';
 export function startGame(parent: string): Phaser.Game {
   return new Phaser.Game({
     type: Phaser.AUTO,
-    width: 480,
-    height: 270,
+    width: 480 * resolution,
+    height: 270 * resolution,
     parent,
     backgroundColor: '#1a1a1a',
     pixelArt: true,
