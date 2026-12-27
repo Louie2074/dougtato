@@ -105,7 +105,7 @@ export const upgradesByStat = {
   hp:['Max HP',6,12,20,30], damage:['Damage %',3,5,8,12], rate:['Fire rate %',6,9,13,18],
   speed:['Speed %',2,4,6,9], crit:['Crit %',2,4,6,10], armor:['Armor',1,2,3,4],
   luck:['Luck',5,8,12,20], regen:['HP regen',1,2,3,5], drain:['Drain %',0.25,0.5,0.75,1],
-  reach:['Range %',10,20,30,50], xp:['XP %',5,10,15,25], gold:['Gold %',3,5,8,12],
+  reach:['Pickup %',10,20,30,50], xp:['XP %',5,10,15,25], gold:['Gold %',3,5,8,12],
 } as const;
 export function upgrades(run: RunState): NonNullable<RunState['choices']> {
   const stats = (Object.keys(upgradesByStat) as (keyof typeof upgradesByStat)[]).filter(k =>

@@ -56,6 +56,38 @@ test('banked upgrades require valid confirmation before rewards, preserve overfl
   assert.equal(applyShopAction(r,next,{type:'level',index:0}),undefined);
 });
 
+test('opening draw includes sustain, with no duplicate cards or legendary offers', () => {
+  const r = createRun();
+  for (const f of [0,5]) {
+    r.floor = f;
+    for (let i=0; i<100; i++) {
+      const cards = rollStock(r).offers;
+      assert.ok(cards.some(o=>['herbs','parasite','kit','vial'].includes(o.id)));
+      assert.ok(cards.every(o=>o.tier<=2));
+      assert.equal(new Set(cards.map(o=>o.id)).size,4);
+    }
+  }
+});
+
+test('recovery respects the drain budget, full HP and pickup expiry', () => {
+  const p = createFighter(createRun(4));
+  p.run.hp = 20;
+  const fight = new Combat(10,()=>[p]);
+  fight['damage'](fight.boss!,500,p);
+  fight['damage'](fight.boss!,100,p);
+  assert.equal(p.run.hp,25);
+  fight.time = 1001;
+  fight['damage'](fight.boss!,100,p);
+  assert.equal(p.run.hp,26);
+  p.run.hp = p.run.maxHp;
+  fight['drops'].push({owner:p,id:100,x:p.x,y:p.y,food:1,ends:1100});
+  fight.step(COMBAT_STEP);
+  assert.equal(fight['drops'].length,1);
+  fight.time=1101;
+  fight.step(COMBAT_STEP);
+  assert.equal(fight['drops'].length,0);
+});
+
 test('shared XP averages bonuses and food belongs to one player', () => {
   const a = createFighter(createRun()), b = createFighter(createRun());
   a.run.items.guide = 2;

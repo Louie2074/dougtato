@@ -68,7 +68,8 @@ export function drawShop(
           selected=i;
           frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
           confirm.setAlpha(1);
-          info.setText(tips[stat]);
+          info.setText(tips[stat]).setScale(1);
+          info.setScale(Math.min(1,452/info.width));
           playSfx(scene,'confirm');
         });
       frames.push(frame);

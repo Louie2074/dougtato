@@ -1,6 +1,6 @@
 import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
-import { items, abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
+import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
 import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
 import { xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
