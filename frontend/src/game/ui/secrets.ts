@@ -1,0 +1,254 @@
+import type Phaser from 'phaser';
+import { rooms, descriptions } from '../secrets';
+import { button, label, gold } from './style';
+import { reducedEffects } from '../preferences';
+import { minibosses, finalBoss } from '../data/minibosses';
+import { muralPoint } from '../art/arena';
+import { heroTexture } from '../run';
+import { skyline } from '../art/skyline';
+
+const colors = [0xff4159, 0x44d6ff, 0xad68ff, 0xff8e42, 0xffce49, 0x64ffbd];
+const icons = [
+  '....+..../...+++.../..+++++../.++*++++./.++*++++./..+++++../...+++.../=========/#..###..#',
+  '....+..../..=====../.#.....#./.#..*..#./.#..#..#./=========/#+++++++#/.#=#=#=#./.=======.',
+  '..+++++../.+*****+./+=======+/#########/====*====/###+*+###/#++###++#/#+++++++#/=========',
+  '....##.../...####../..####.../...=...../..=....../=========/..#####../...###.../..=====..',
+  '..=====../.=+++++=./=++*++++=/=+++++++=/=+++*+++=/=+++++++=/=+++++*+=/.=+++++=./..=====..',
+  '....*..../.*..+..*./..+...+../===...===/#**===**#/#=**#**=#/#**=#=**#/#===#===#/...###...',
+];
+export function portal(s: Phaser.Scene) {
+  const door = s.add.container(327, 155).setDepth(22);
+  const glow = s.add.circle(0, 0, 18, 0xaa50ff, 0.25);
+  door.add(glow);
+  if (!reducedEffects()) {
+    const tween = s.tweens.add({ targets: glow, alpha: 0.6, scale: 1.3, yoyo: true, repeat: -1, duration: 700 });
+    glow.once('destroy', () => tween.remove());
+  }
+  for (let i = 0; i < 4; i++)
+    door.add(s.add.rectangle(0, 7 - i * 5, 32 - i * 4, 5, 0x53287b).setStrokeStyle(1, 0xd496ff));
+  door.add(label(s, 0, 20, 'Secret room', 8, '#edbaff'));
+  return door;
+}
+export function shrine(
+  s: Phaser.Scene,
+  k: number,
+  options: string[],
+  choose: (i: number) => void,
+  note = '',
+  voting = false,
+) {
+  const root = s.add.container(0, 0).setDepth(90);
+  const tint = colors[k];
+  root.add(s.add.rectangle(240, 135, 480, 270, 0x100d20).setInteractive());
+  const g = s.add.graphics();
+  root.add(g);
+  for (let y = 0; y < 16; y++)
+    for (let x = -1; x < 16; x++)
+      g.fillStyle((x + y) % 3 ? 0x201b32 : 0x252039).fillRect(x * 32 + (y % 2) * 16, y * 17, 31, 16);
+  for (const x of [32, 85, 395, 448]) {
+    g.fillStyle(0x100f20).fillRect(x - 14, 0, 28, 270);
+    for (let j = 0; j < 10; j++)
+      g.fillStyle(tint, 0.26)
+        .fillRect(x - 10, j * 28, 20, 24)
+        .fillStyle(tint, 0.4)
+        .fillRect(x - 9, j * 28, 3, 24);
+    g.fillStyle(tint)
+      .fillRect(x - 4, 89, 8, 17)
+      .fillRect(x - 7, 96, 14, 6);
+  }
+  for (const side of [-1, 1]) {
+    const x = 240 + side * 102;
+    if (k === 0) {
+      for (let i = 0; i < 10; i++)
+        g.lineStyle(2, 0x8e5360).strokeRect(x - (i % 2 ? 3 : 1), i * 8, i % 2 ? 6 : 2, 10);
+      g.fillStyle(0xff5757).fillTriangle(x, 99, x - 8, 80, x + 8, 80);
+    } else if (k === 1) {
+      for (let i = 0; i < 6; i++)
+        g.fillStyle(i % 2 ? 0x3c9ddd : 0x59faff, 0.55).fillRect(x - 12 + i * 4, 0, 4, 93 - (i % 3) * 4);
+      for (let i = 0; i < 3; i++) g.fillStyle(0x5fbde2, 0.55).fillRect(x - 22 + i * 5, 94 + i * 4, 44 - i * 10, 2);
+    } else if (k === 2) {
+      for (let i = 0; i < 5; i++) {
+        const px = x + i * 6 - 13;
+        g.fillStyle(i % 2 ? 0x7741bf : 0xaf7fed).fillTriangle(px, 105, px + 9, 105, px + 4, 52 + (i % 3) * 14);
+      }
+    } else if (k === 3) {
+      g.fillStyle(0x140e22).fillRect(x - 19, 51, 38, 58);
+      for (let i = 0; i < 7; i++)
+        g.fillStyle(i % 2 ? 0xfe6438 : 0xffb92d).fillRect(x - 17 + i * 5, 76 + (i % 3) * 8, 5, 30 - (i % 3) * 8);
+      for (let i = 0; i < 4; i++) g.fillStyle(0x614659).fillRect(x - 17 + i * 10, 50, 3, 57);
+    } else if (k === 4) {
+      g.fillStyle(0xfde6b1).fillRoundedRect(x - 15, 60, 30, 30, 4);
+      for (const d of [-8, 0, 8]) g.fillStyle(0x631d40).fillCircle(x + d, 75 + d, 3);
+      if (side > 0) for (const d of [-8, 8]) g.fillCircle(x - d, 75 + d, 3);
+    } else {
+      for (let j = 0; j < 4; j++) {
+        const y = 29 + j * 20;
+        g.fillStyle(0x704450).fillRect(x - 28, y, 56, 4);
+        for (let i = 0; i < 9; i++) {
+          const h = 9 + ((i + j * 3) % 7);
+          g.fillStyle(colors[(i + j) % 6], 0.7).fillRect(x - 26 + i * 6, y - h, 5, h);
+          g.fillStyle(0xffd97c).fillRect(x - 26 + i * 6, y - 4, 5, 1);
+        }
+      }
+    }
+  }
+  for (let i = 4; i > 0; i--) g.fillStyle(tint, 0.07).fillCircle(240, 84, 16 * i);
+  icons[k].split('/').forEach((row, y) =>
+    [...row].forEach((c, x) => {
+      if (c !== '.')
+        g.fillStyle(c === '*' ? 0xfff9d2 : c === '=' ? 0xffca66 : c === '#' ? 0x675377 : tint).fillRect(
+          213 + x * 6,
+          56 + y * 6,
+          6,
+          6,
+        );
+    }),
+  );
+  root.add([
+    label(s, 240, 23, rooms[k].toUpperCase(), 15, gold),
+    label(s, 240, 126, descriptions[k], 9),
+    label(s, 240, 145, note, 9, '#97eacc'),
+  ]);
+  const list = options.map((name, i) => ({ name, i })).filter((o) => o.name);
+  list.forEach(({ name, i }, j) =>
+    root.add(
+      button(
+        s,
+        list.length === 1 ? 240 : 69 + (j % 4) * 114,
+        167 + Math.floor(j / 4) * 28,
+        list.length === 1 ? 142 : 107,
+        name,
+        () => choose(i),
+        list.length === 1,
+      ),
+    ),
+  );
+  root.add(button(s, 240, 251, 134, voting ? 'Vote to skip' : 'Leave', () => choose(-1)));
+  return root;
+}
+
+const guardians = Object.values(minibosses);
+export function intro(s: Phaser.Scene, floor: number) {
+  const i = floor / 10 - 1,
+    b = [...guardians, finalBoss][i],
+    c = parseInt(b.color.slice(1), 16);
+  const banner = s.add.container(240, 76).setDepth(65);
+  banner.add([
+    s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
+    label(s, 0, -10, 'FLOOR ' + floor, 8, gold),
+    label(s, 0, 7, b.name.toUpperCase(), 15, b.color),
+  ]);
+  for (const side of [-1, 1])
+    for (let n = 0; n < 8; n++) {
+      const x = side * (106 + n * 9),
+        y = Math.round(Math.sin(n * 1.5) * 6);
+      const part = s.add
+        .rectangle(
+          x,
+          y,
+          i === 0 ? 13 : 7,
+          i === 1 ? 8 + n * 3 : i === 2 ? 22 : 9,
+          i === 5 ? parseInt(guardians[n % 5].color.slice(1), 16) : c,
+        )
+        .setAngle(i === 0 ? (n % 2) * 90 : i === 3 ? side * 38 : 45);
+      if (i === 0 || i === 4) part.setFillStyle(0x110d22).setStrokeStyle(2, c);
+      banner.add(part);
+      if (i === 1) part.setOrigin(0.5, 0);
+      if (i === 2) part.setAngle(side * (n - 4) * 10);
+      if (i === 4) part.setAngle(45 + n * 11).setScale(1 + n / 12);
+      if (!reducedEffects())
+        s.tweens.add({
+          targets: part,
+          x: { from: side * 250, to: x },
+          y: { from: i === 1 ? -90 : i === 3 ? 130 : 0, to: y },
+          duration: 370,
+          delay: n * 38,
+          ease: 'Quad.out',
+        });
+    }
+  s.tweens.add({
+    targets: banner,
+    alpha: { from: 0, to: 1 },
+    duration: 260,
+    hold: 1400,
+    yoyo: true,
+    onComplete: () => banner.destroy(),
+  });
+}
+
+export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
+  document.body.classList.add('tower-finale');
+  const restore = () => document.body.classList.remove('tower-finale');
+  s.events.once('shutdown', restore);
+  const root = s.add.container(0, 0).setDepth(120);
+  root.add(s.add.rectangle(240, 135, 480, 270, 0x110d21, 0.96).setInteractive());
+  const core = s.add.image(240, 135, 'boss').setScale(3);
+  root.add(core);
+  const skip = button(s, 432, 249, 78, 'Skip', finish).setDepth(130);
+  let ended = false;
+  const timers: Phaser.Time.TimerEvent[] = [];
+  function after(ms: number, cb: () => void) {
+    timers.push(s.time.delayedCall(ms, cb));
+  }
+  function finish() {
+    if (ended) return;
+    ended = true;
+    restore();
+    timers.forEach((t) => t.remove());
+    root.destroy();
+    skip.destroy();
+    done();
+  }
+  guardians.forEach((b, i) =>
+    after(420 + i * 740, () => {
+      const { dx, dy } = muralPoint(i),
+        x = 240 + 2 * dx,
+        y = 135 + 2 * dy,
+        c = parseInt(b.color.slice(1), 16);
+      const beam = s.add.rectangle(x, y, 1, 4, c).setOrigin(0, 0.5).setRotation(Math.atan2(-dy, -dx));
+      root.add([beam, s.add.image(x, y, b.key).setScale(1.5)]);
+      s.tweens.add({ targets: beam, width: 2 * Math.hypot(dx, dy), duration: 440 });
+      after(440, () => {
+        core.setTint(c);
+        root.add(s.add.rectangle(234 + i * 3, 135, 2, 28, 0xffffcc).setAngle(i % 2 ? 24 : -24));
+        if (!reducedEffects()) s.cameras.main.shake(150, 0.004);
+      });
+    }),
+  );
+  after(4300, () => {
+    core.setVisible(false);
+    for (let i = 0; i < (reducedEffects() ? 6 : 38); i++) {
+      const shard = s.add.rectangle(240, 135, 5, 8, colors[i % 5]);
+      root.add(shard);
+      s.tweens.add({
+        targets: shard,
+        x: 240 + 225 * Math.cos(i),
+        y: 135 + 158 * Math.sin(i),
+        angle: 220,
+        alpha: 0,
+        duration: 800,
+      });
+    }
+  });
+  after(5200, () => {
+    root.removeAll(true);
+    const start = s.children.length;
+    skyline(s);
+    root.add(s.children.list.slice(start));
+    root.add(s.add.rectangle(240, 236, 480, 68, 0x171328));
+    for (let j = 0; j < 24; j++) root.add(s.add.rectangle(j * 21, 207, 20, 10, 0x564266));
+    heroes.forEach((h, i) =>
+      root.add(s.add.image(240 + (i - (heroes.length - 1) / 2) * 44, 180, heroTexture(h)).setScale(3)),
+    );
+    const title = label(s, 240, 76, 'TOWER CONQUERED', 24, gold).setShadow(2, 3, '#431835');
+    root.add([s.add.rectangle(240, 76, 300, 42, 0x160c24, 0.82).setStrokeStyle(1, 0xffbd56), title]);
+    s.tweens.add({
+      targets: title,
+      y: { from: 20, to: 76 },
+      alpha: { from: 0, to: 1 },
+      duration: 950,
+      ease: 'Quad.out',
+    });
+  });
+  after(9800, finish);
+}

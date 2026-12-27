@@ -1,3 +1,4 @@
+import { choices, deal, grant, inDoor, secretAt } from '../frontend/src/game/secrets';
 import { Room, type Client } from 'colyseus';
 import { COMBAT_STEP, Combat, createFighter, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
 import { shopBefore, MAX_FLOOR } from '../frontend/src/game/data/floors';
@@ -28,18 +29,42 @@ export class CoopRoom extends Room {
   private elapsed = 0;
   private snapshotElapsed = 0;
 
+  private loot?: Record<string, string>;
+  private entrance = -1;
+  private shrine?: CampaignState['shrine'];
+  private deadline = 0;
+  private ambush = false;
+  private introMs = 0;
+
   onCreate() {
-    this.onMessage('snapshot', client => {
+    this.onMessage('shrine', (client, msg) => {
+      const room = this.shrine,
+        p = this.players.get(client.sessionId);
+      if (
+        !room ||
+        !p?.connected ||
+        msg?.revision !== this.revision ||
+        msg.voting !== room.voting ||
+        room.answers[client.sessionId] ||
+        !Number.isInteger(msg.index)
+      )
+        return;
+      const i = msg.index;
+      const result = i === -1 ? 'Skip' : room.voting ? (i === 0 ? 'Enter' : '') : deal(p.run, room.kind, i);
+      if (result) room.answers[client.sessionId] = result;
+    });
+    this.onMessage('snapshot', (client) => {
       client.send('snapshot', this.snapshot());
       this.sendShop(client);
     });
     this.onMessage('hero', (client, hero: number) => {
       const player = this.players.get(client.sessionId);
-      if (this.phase !== 'lobby' || !player || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length) return;
+      if (this.phase !== 'lobby' || !player || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length)
+        return;
       player.run = createRun(hero);
       this.publish();
     });
-    this.onMessage('start', client => {
+    this.onMessage('start', (client) => {
       if (this.phase !== 'lobby' || client.sessionId !== this.host || this.connected().length < 2) return;
       void this.lock();
       this.openShop();
@@ -60,13 +85,19 @@ export class CoopRoom extends Room {
     });
     this.onMessage('moves', (client, packet) => {
       const player = this.players.get(client.sessionId);
-      if (!player?.connected || !this.acceptsMovement(packet?.revision) ||
-          !Array.isArray(packet.commands) || !packet.commands.length || packet.commands.length > 6) return;
+      if (
+        !player?.connected ||
+        !this.acceptsMovement(packet?.revision) ||
+        !Array.isArray(packet.commands) ||
+        !packet.commands.length ||
+        packet.commands.length > 6
+      )
+        return;
       for (const command of packet.commands) {
         const move = readMove(command);
         const last = player.moves?.at(-1)?.seq ?? player.ack;
         if (!move || !Number.isSafeInteger(command.seq) || command.seq <= last) continue;
-        const queue = player.moves ??= [];
+        const queue = (player.moves ??= []);
         // A delayed burst may lose old input, but it cannot buy extra server ticks.
         if (queue.length === 12) queue.shift();
         queue.push({ ...move, seq: command.seq });
@@ -74,27 +105,44 @@ export class CoopRoom extends Room {
     });
     this.onMessage('ability', (client, action) => {
       const player = this.players.get(client.sessionId);
-      if (this.phase !== 'playing' || !player?.connected || action?.revision !== this.revision ||
-          (action.slot !== 0 && action.slot !== 1) || !Number.isFinite(action.aim)) return;
-      const target = action.target && Number.isFinite(action.target.x) && Number.isFinite(action.target.y)
-        ? { x: action.target.x, y: action.target.y } : undefined;
+      if (
+        this.introMs ||
+        this.phase !== 'playing' ||
+        !player?.connected ||
+        action?.revision !== this.revision ||
+        (action.slot !== 0 && action.slot !== 1) ||
+        !Number.isFinite(action.aim)
+      )
+        return;
+      const target =
+        action.target && Number.isFinite(action.target.x) && Number.isFinite(action.target.y)
+          ? { x: action.target.x, y: action.target.y }
+          : undefined;
       this.combat?.cast(player, action.slot, action.aim % (2 * Math.PI), target);
     });
     this.onMessage('shop', (client, message) => {
       const player = this.players.get(client.sessionId);
       const action: ShopAction | undefined = message?.action;
-      if (this.phase !== 'shop' || !player?.connected || !player.shop || player.ready ||
-          !action || message.phase !== this.revision || message.revision !== player.shopRevision) return;
+      if (
+        this.phase !== 'shop' ||
+        !player?.connected ||
+        !player.shop ||
+        player.ready ||
+        !action ||
+        message.phase !== this.revision ||
+        message.revision !== player.shopRevision
+      )
+        return;
       if (action.type === 'ready' && player.shop.reward) return;
       const stock = applyShopAction(player.run, player.shop, action);
       if (!stock) return;
       player.shop = stock;
       player.shopRevision++;
-      if (action.type === 'ready' || stock.reward && action.type === 'buy') player.ready = true;
+      if (action.type === 'ready' || (stock.reward && action.type === 'buy')) player.ready = true;
       this.publishShop();
       this.advanceShop();
     });
-    this.setSimulationInterval(dt => {
+    this.setSimulationInterval((dt) => {
       this.elapsed += Math.min(dt, 100);
       while (this.elapsed >= COMBAT_STEP) {
         this.step(COMBAT_STEP);
@@ -109,11 +157,27 @@ export class CoopRoom extends Room {
       return;
     }
     if (!this.host) this.host = client.sessionId;
-    const slots = new Set([...this.players.values()].map(player => player.name));
-    const name = ['P1', 'P2', 'P3', 'P4'].find(slot => !slots.has(slot))!;
+    const slots = new Set([...this.players.values()].map((player) => player.name));
+    const name = ['P1', 'P2', 'P3', 'P4'].find((slot) => !slots.has(slot))!;
     this.players.set(client.sessionId, {
-      name, run: createRun(), x: 240, y: 135, aim: 0, connected: true, ready: false, shopRevision: 0, ack: 0,
-      nextFire: 0, cooldown: [0, 0], dash: undefined, invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0,
+      name,
+      run: createRun(),
+      x: 240,
+      y: 135,
+      aim: 0,
+      connected: true,
+      ready: false,
+      shopRevision: 0,
+      ack: 0,
+      nextFire: 0,
+      cooldown: [0, 0],
+      dash: undefined,
+      invuln: 0,
+      guard: 0,
+      sprint: 0,
+      bandage: 4000,
+      renew: 0,
+      healTicks: 0,
     });
     this.publish();
   }
@@ -150,12 +214,16 @@ export class CoopRoom extends Room {
     this.advanceShop();
   }
 
-  private connected() { return [...this.players.values()].filter(player => player.connected); }
+  private connected() {
+    return [...this.players.values()].filter((player) => player.connected);
+  }
   private acceptsMovement(revision: unknown) {
     return revision === this.revision && (this.phase === 'playing' || this.phase === 'cleared');
   }
 
-  private terminal() { return ['won', 'defeated', 'closed'].includes(this.phase); }
+  private terminal() {
+    return ['won', 'defeated', 'closed'].includes(this.phase);
+  }
 
   private openShop(reward = false) {
     this.phase = 'shop';
@@ -175,13 +243,17 @@ export class CoopRoom extends Room {
   private advanceShop() {
     if (this.phase !== 'shop') return;
     const connected = this.connected();
-    if (!connected.length || connected.some(player => !player.ready)) return;
+    if (!connected.length || connected.some((player) => !player.ready)) return;
     const reward = connected[0].shop?.reward;
     if (this.floor && !reward) this.openFloor(this.floor, true);
     else this.openFloor(this.floor + 1);
   }
 
-  private openFloor(floor: number, shopped = false) {
+  private openFloor(floor: number, shopped = false, ambush = false) {
+    this.loot = undefined;
+    this.entrance = -1;
+    this.shrine = undefined;
+    this.ambush = ambush;
     this.floor = floor;
     if (!shopped && shopBefore(floor)) {
       this.openShop();
@@ -193,11 +265,18 @@ export class CoopRoom extends Room {
     for (const player of this.players.values()) {
       if (player.run.hp === 0) player.run.hp = player.run.maxHp;
       player.run.floor = floor;
-      Object.assign(player, createFighter(player.run, 240 + 16 * (i++ - (this.players.size - 1) / 2)),
-        { connected: player.connected, input: undefined, dash: undefined, hurtUntil: undefined, shop: undefined,
-          moves: undefined, ack: 0 });
+      Object.assign(player, createFighter(player.run, 240 + 16 * (i++ - (this.players.size - 1) / 2)), {
+        connected: player.connected,
+        input: undefined,
+        dash: undefined,
+        hurtUntil: undefined,
+        shop: undefined,
+        moves: undefined,
+        ack: 0,
+      });
     }
-    this.combat = new Combat(floor, () => [...this.players.values()]);
+    this.combat = new Combat(floor, () => [...this.players.values()], ambush);
+    this.introMs = this.combat.boss ? 2000 : 0;
     this.publish();
   }
 
@@ -217,15 +296,48 @@ export class CoopRoom extends Room {
       player.input = command && { ...command, at: combat.time };
       if (command) player.ack = command.seq;
     }
-    if (this.phase === 'playing') {
+    if (this.introMs > 0) {
+      this.introMs = Math.max(0, this.introMs - dt);
+      if (!this.introMs) this.publish();
+      return;
+    }
+    if (this.shrine) {
+      const room = this.shrine;
+      this.deadline -= dt;
+      const ids = [...this.players].filter(([, p]) => p.connected).map(([id]) => id);
+      if (this.deadline <= 0 || ids.every((id) => room.answers[id])) {
+        const enter = ids.filter((id) => room.answers[id] === 'Enter').length > ids.length / 2;
+        if (room.voting && enter) {
+          if (room.kind === 2) {
+            this.openFloor(this.floor, true, true);
+            return;
+          }
+          room.voting = false;
+          room.answers = {};
+          this.deadline = 30000;
+        } else {
+          this.progress();
+          this.openFloor(this.floor + 1);
+          return;
+        }
+      }
+    } else if (this.phase === 'playing') {
       const before = combat.time;
       const next = combat.step(dt);
-      if (next === 'cleared' || (next === 'playing' && Math.floor(before / 2000) !== Math.floor(combat.time / 2000))) this.progress();
+      if (
+        next === 'cleared' ||
+        (next === 'playing' && Math.floor(before / 2000) !== Math.floor(combat.time / 2000))
+      )
+        this.progress();
       if (next === 'defeated' || next === 'won') this.finish(next);
       if (next === 'cleared') {
         if (minibossAt(this.floor)) this.openShop(true);
         else {
           this.phase = 'cleared';
+          if (this.ambush) {
+            this.loot = Object.fromEntries([...this.players].map(([id, p]) => [id, grant(p.run)]));
+            this.progress();
+          } else this.entrance = secretAt(this.roomId, this.floor);
           combat.shots = [];
           this.publish();
         }
@@ -236,6 +348,19 @@ export class CoopRoom extends Room {
         const input = p.input;
         if (p.run.hp <= 0 || !input || combat.time - input.at > 250) continue;
         combat.movePlayer(p, input, dt);
+        if (this.entrance >= 0 && inDoor(p)) {
+          const kind = this.entrance;
+          this.entrance = -1;
+          this.shrine = {
+            kind,
+            voting: true,
+            answers: {},
+            options: Object.fromEntries([...this.players].map(([id, player]) => [id, choices(player.run, kind)])),
+          };
+          this.deadline = 12000;
+          this.publish();
+          return;
+        }
         if (touchesStairs(p)) {
           if (this.floor < MAX_FLOOR) this.openFloor(this.floor + 1);
           return;
@@ -265,18 +390,46 @@ export class CoopRoom extends Room {
     const combat = this.combat;
     const boss = combat?.boss;
     return {
-      phase: this.phase, host: this.host, floor: this.floor, revision: this.revision,
-      players: Object.fromEntries([...this.players].map(([id, player]) => [id,
-        { ...fighterView(player, player.name, combat?.time ?? 0),
-          score: this.terminal() ? { damage: Math.round(player.run.damage), kills: player.run.kills,
-            healing: player.run.healing, revives: player.run.revives } : undefined,
-          movement: combat && { top: combat.top, ground: player.ground, drift: player.drift,
-            ack: player.ack, speed: moveSpeed(player, combat.time), dashing: this.phase === 'playing' && !!player.dash,
-          } }])),
+      loot: this.loot,
+      entrance: this.entrance,
+      shrine: this.shrine,
+      introMs: this.introMs,
+      phase: this.phase,
+      host: this.host,
+      floor: this.floor,
+      revision: this.revision,
+      players: Object.fromEntries(
+        [...this.players].map(([id, player]) => [
+          id,
+          {
+            ...fighterView(player, player.name, combat?.time ?? 0),
+            score: this.terminal()
+              ? {
+                  damage: Math.round(player.run.damage),
+                  kills: player.run.kills,
+                  healing: player.run.healing,
+                  revives: player.run.revives,
+                }
+              : undefined,
+            movement: combat && {
+              top: combat.top,
+              ground: player.ground,
+              drift: player.drift,
+              ack: player.ack,
+              speed: moveSpeed(player, combat.time),
+              dashing: this.phase === 'playing' && !!player.dash,
+            },
+          },
+        ]),
+      ),
       entities: this.combat?.entities() ?? [],
       remaining: combat?.remaining,
-      boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,
-        hp: boss.hp, maxHp: boss.def.hp, color: (minibossAt(this.floor) ?? finalBoss).color },
+      boss: boss && {
+        name: (minibossAt(this.floor) ?? finalBoss).name,
+        hp: boss.hp,
+        maxHp: boss.def.hp,
+        color: (minibossAt(this.floor) ?? finalBoss).color,
+      },
       reason: this.reason,
       sounds: this.combat ? [...this.combat.sounds] : [],
     };
@@ -294,11 +447,18 @@ export class CoopRoom extends Room {
     if (this.phase !== 'shop' || !player?.shop) return;
     const { sold, ...stock } = player.shop;
     const view: ShopView = {
-      revision: player.shopRevision, floor: this.floor, run: player.run, stock,
-      sold: stock.offers.flatMap((offer, i) => sold.has(offer) ? [i] : []),
-      team: this.connected().map(p => ({ name: p.name, ready: p.ready,
-        purchases: Object.values(p.run.purchases).reduce((total, n) => total + n, 0) })),
-      ready: player.ready, waiting: this.connected().filter(p => !p.ready).length,
+      revision: player.shopRevision,
+      floor: this.floor,
+      run: player.run,
+      stock,
+      sold: stock.offers.flatMap((offer, i) => (sold.has(offer) ? [i] : [])),
+      team: this.connected().map((p) => ({
+        name: p.name,
+        ready: p.ready,
+        purchases: Object.values(p.run.purchases).reduce((total, n) => total + n, 0),
+      })),
+      ready: player.ready,
+      waiting: this.connected().filter((p) => !p.ready).length,
     };
     client.send('shop', view);
   }

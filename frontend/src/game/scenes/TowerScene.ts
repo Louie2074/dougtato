@@ -1,3 +1,6 @@
+import { checkpoint, discard, type Resume } from '../checkpoint';
+import { portal, shrine, intro } from '../ui/secrets';
+import { choices, deal, inDoor, grant, secretAt } from '../secrets';
 import { bindStats, statsOpen } from '../ui/stats';
 import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
@@ -31,9 +34,73 @@ export class TowerScene extends GameScene {
   private elapsed = 0;
   private phase: 'playing' | 'cleared' | 'ending' = 'playing';
 
-  constructor() { super('TowerScene'); }
+  constructor() {
+    super('TowerScene');
+  }
 
-  create({ reward, shopped }: { reward?: boolean; shopped?: boolean } = {}) {
+  private room?: Phaser.GameObjects.Container;
+  private door?: Phaser.GameObjects.Container;
+  private ambush = false;
+  private delay = 0;
+
+  private clearFloor() {
+    const r = getRun();
+    this.phase = 'cleared';
+    this.combat!.shots = [];
+    this.combat!.enemies = [];
+    this.combat!.clearWave();
+    this.combat!.patches = [];
+    if (this.ambush) {
+      r.flags.push('room' + r.floor);
+      label(this, 240, 106, 'Treasure · ' + grant(r), 11, '#ffda71').setDepth(41);
+      saveProgress(r);
+    } else if (secretAt(r.runId, r.floor) >= 0 && !r.flags.includes('room' + r.floor)) this.door = portal(this);
+    checkpoint(r, { cleared: true, shopped: true });
+  }
+
+  private enter() {
+    const r = getRun(),
+      k = secretAt(r.runId, r.floor);
+    this.controls.show(false);
+    const show = (note: string, done = false) => {
+      this.room?.destroy();
+      const list = done ? [] : choices(r, k);
+      this.room = shrine(
+        this,
+        k,
+        list,
+        (i) => {
+          if (i < 0) {
+            this.room?.destroy();
+            this.room = undefined;
+            this.player.x = 280;
+            this.controls.show(true);
+            return;
+          }
+          const result = deal(r, k, i);
+          if (!result) return show('Cannot afford this offering');
+          this.door?.destroy();
+          this.door = undefined;
+          if (k === 2) {
+            this.phase = 'ending';
+            this.scene.restart({ ambush: true, shopped: true });
+            return;
+          }
+          r.flags.push('room' + r.floor);
+          checkpoint(r, { cleared: true, shopped: true });
+          saveProgress(r);
+          show(result, true);
+        },
+        !done && !list.some(Boolean) ? 'No eligible upgrades' : note,
+      );
+    };
+    show(r.gold + ' gold  ·  ' + r.hp + '/' + r.maxHp + ' HP');
+  }
+
+  create({ reward, shopped, cleared, ambush, stock }: Resume = {}) {
+    this.delay = 0;
+    this.ambush = !!ambush;
+    this.door = this.room = undefined;
     const run = getRun();
     this.combat = undefined;
     this.bossHud = undefined;
@@ -44,21 +111,26 @@ export class TowerScene extends GameScene {
     this.hud = createHud(this);
     if (reward || (!shopped && shopBefore(run.floor))) {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
-      if (!reward) healPlayer(25);
-      this.stock = rollStock(run, 0, !!reward);
+      if (!reward && !stock) healPlayer(25);
+      this.stock = stock ?? rollStock(run, 0, !!reward);
       saveProgress(run, 1, undefined, this.stock.offers);
       this.renderShop();
       return;
     }
 
-    drawArena(this, run.floor, run.hero);
+    checkpoint(run, { shopped: true, ambush, cleared });
+    drawArena(this, run.floor, run.floor % 10 && !cleared ? run.hero : undefined);
     this.player = createFighter(run);
-    this.combat = new Combat(run.floor, () => [this.player]);
+    this.combat = new Combat(run.floor, () => [this.player], ambush);
     this.view = createCombatView(this, () => run.floor);
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
-    const blur = () => { if (this.phase === 'playing' && this.scene.isActive() && !statsOpen(this)) this.pause(); };
-    const hidden = () => { if (document.hidden) blur(); };
+    const blur = () => {
+      if (this.phase === 'playing' && this.scene.isActive() && !statsOpen(this)) this.pause();
+    };
+    const hidden = () => {
+      if (document.hidden) blur();
+    };
     window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', hidden);
     this.events.once('shutdown', () => {
@@ -70,27 +142,46 @@ export class TowerScene extends GameScene {
     bindStats(this, () => run);
     if (this.combat.boss) this.bossHud = createBossHud(this, run.floor);
     playMusic(this, stageMusic(run.floor, !!this.combat.boss));
+    if (cleared) this.clearFloor();
+    if (this.combat.boss) {
+      intro(this, run.floor);
+      this.delay = 2000;
+    }
     this.renderCombat();
   }
 
   private renderShop() {
     const run = getRun();
+    checkpoint(run, { stock: this.stock, reward: this.stock.reward });
     this.shop?.destroy();
-    this.shop = drawShop(this, run.floor, this.stock, stock => {
-      this.stock = stock;
-      if (stock.canUndo) see(stock.offers, run);
-      else saveProgress(run, 1, undefined, stock.offers);
-      this.renderShop();
-    }, () => this.renderShop(), () => {
-      if (this.phase === 'ending') return;
-      this.phase = 'ending';
-      saveProgress(run);
-      if (this.stock.reward) run.floor++;
-      this.scene.restart({ shopped: !this.stock.reward });
-    }, this.pause);
+    this.shop = drawShop(
+      this,
+      run.floor,
+      this.stock,
+      (stock) => {
+        this.stock = stock;
+        if (stock.canUndo) see(stock.offers, run);
+        else saveProgress(run, 1, undefined, stock.offers);
+        this.renderShop();
+      },
+      () => this.renderShop(),
+      () => {
+        if (this.phase === 'ending') return;
+        this.phase = 'ending';
+        saveProgress(run);
+        if (this.stock.reward) run.floor++;
+        this.scene.restart({ shopped: !this.stock.reward });
+      },
+      this.pause,
+    );
   }
 
   update(_time: number, delta: number) {
+    if (this.room) return;
+    if (this.delay > 0) {
+      this.delay -= Math.min(delta, 100);
+      return;
+    }
     const combat = this.combat;
     if (!combat || this.phase === 'ending' || statsOpen(this)) return;
     const player = this.player;
@@ -104,12 +195,20 @@ export class TowerScene extends GameScene {
     while (this.elapsed >= COMBAT_STEP) {
       this.elapsed -= COMBAT_STEP;
       const input = {
-        x, y, aim, fire, at: combat.time,
+        x,
+        y,
+        aim,
+        fire,
+        at: combat.time,
       };
       player.input = input;
       if (this.phase === 'cleared') {
         combat.time += COMBAT_STEP;
         combat.movePlayer(player, input, COMBAT_STEP);
+        if (this.door && inDoor(player)) {
+          this.enter();
+          return;
+        }
         if (touchesStairs(player)) {
           this.phase = 'ending';
           player.run.floor++;
@@ -129,11 +228,11 @@ export class TowerScene extends GameScene {
           this.scene.restart({ reward: true });
           return;
         }
-        this.phase = 'cleared';
-        combat.shots = [];
+        this.clearFloor();
         break;
       }
       this.phase = 'ending';
+      if (!player.run.testing) discard();
       if (result === 'won') this.scene.start('EndScene', { won: true });
       else {
         this.renderCombat(false);
@@ -148,8 +247,13 @@ export class TowerScene extends GameScene {
   private renderCombat(showPlayer = true) {
     const combat = this.combat!;
     const player = fighterView(this.player, '', combat.time);
-    this.view.render(showPlayer ? { solo: player } : {}, combat.entities(), this.phase === 'cleared',
-      [...combat.sounds], combat.drainEffects());
+    this.view.render(
+      showPlayer ? { solo: player } : {},
+      combat.entities(),
+      this.phase === 'cleared',
+      [...combat.sounds],
+      combat.drainEffects(),
+    );
     combat.sounds.clear();
     this.hud.refresh(combat.remaining);
     this.loadout.refresh(player.loadout!, player.loadout!.cooldowns);

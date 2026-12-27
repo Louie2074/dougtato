@@ -26,6 +26,7 @@ export const canBuy = (run: RunState, cost: number) =>
   !cost || (run.items.bloodMoney ? run.hp > cardPrice(run, cost) : run.gold >= cost);
 
 export type RunState = {
+  altar?:number; tempered?:ModifierId[];
   runId: string;
   bosses: number;
   taken: number;
@@ -163,13 +164,13 @@ export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
     Math.round(
       (state.base.hp + extra + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
         stacks('vest', state) * 25 + stacks('heart', state) * 100 - stacks('skull', state) * 10) *
-        0.6 ** (stacks('glass', state) + glass),
+        (state.altar ?? 1) * 0.6 ** (stacks('glass', state) + glass),
     ),
   );
 }
 export function damageFactor(state: RunState = run) {
   const penalty = heroName(state) === 'Engineer' || heroName(state) === 'Gunslinger' ? 0.8 : 1;
-  return penalty * (state.items.devil ? 2 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
+  return penalty * (1 + 0.1 * (state.tempered?.filter(id => state.modifiers.includes(id)).length ?? 0)) * (state.items.devil ? 2 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
     stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp));
 }
 export function refreshMaxHp(state: RunState = run): void {

@@ -1,3 +1,4 @@
+import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
 import { minibosses } from '../data/minibosses';
 import { preference, reducedEffects as minimal } from '../preferences';
@@ -102,7 +103,58 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     lastEffect = effect.id;
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
-    if (kind === 'kill') sparks.explode(calm ? 2 : 9, x, y);
+    if (kind === 'kill') {
+      sparks.explode(calm ? 2 : 4, x, y);
+      if (!calm && effect.species) {
+        const key = effect.species;
+        const n = ENEMY_IDS.indexOf(key as EnemyId);
+        const ghost = scene.add
+          .image(x, y, enemyTexture(scene, floor(), key))
+          .setScale(1.4)
+          .setDepth(12);
+        const sink = ['digger', 'shield', 'brute', 'bulwark'].includes(key);
+        const rise = ['lich', 'caller', 'mender', 'shade'].includes(key);
+        const burst = ['bomber', 'bloater', 'splitter', 'nest'].includes(key);
+        const slide = ['runner', 'charger', 'swarmling'].includes(key);
+        const vanish = key === 'blinker' || key === 'shade';
+        const armor = ['shield', 'plated', 'bulwark', 'warlord'].includes(key);
+        if (key === 'lich') ghost.setTint(0x91ffad);
+        if (key === 'mimic') ghost.setTint(0xffdd77);
+        if (key === 'sniper' || key === 'spitter') {
+          const ray = scene.add.rectangle(x, y, 32, 2, key === 'sniper' ? 0xff4a58 : 0x92ed60).setDepth(13);
+          scene.tweens.add({ targets: ray, scaleX: 0, angle: 90, duration: 180, onComplete: () => ray.destroy() });
+        }
+        const shards = [0xff8a45, 0xffc53d, 0x84edff, 0xb5fc55, 0xa775ff, 0xff83bc][
+          Math.floor((floor() - 1) / 10)
+        ];
+        scene.tweens.add({
+          targets: ghost,
+          angle: sink ? 0 : ((n % 7) - 3) * 28,
+          y: y + (rise ? -23 : sink ? 10 : -4),
+          x: x + (slide ? 15 : 0),
+          scaleY: rise ? 2.5 : burst ? 2 : 0.05,
+          scaleX: vanish ? 0.02 : burst ? 2 : sink ? 1.55 : 0.15,
+          alpha: 0,
+          duration: 230 + n * 4,
+          onComplete: () => ghost.destroy(),
+        });
+        for (let i = 0; i < 4; i++) {
+          const a = n * 0.72 + (i * Math.PI) / 2;
+          const bit = scene.add
+            .rectangle(x, y, armor ? 7 : 3, armor ? 5 : 3, key === 'mimic' ? 0xffcf42 : armor ? 0xbbcde2 : shards)
+            .setDepth(14);
+          scene.tweens.add({
+            targets: bit,
+            x: x + Math.cos(a) * (burst ? 25 : 17),
+            y: y + (rise ? -27 : sink ? 11 : Math.sin(a) * (burst ? 24 : 15)),
+            angle: n * 24,
+            alpha: 0,
+            duration: 290,
+            onComplete: () => bit.destroy(),
+          });
+        }
+      }
+    }
     if (!calm && kind === 'blast') {
       const blast = scene.add.sprite(x, y, 'boom').setDepth(15).setScale(1.5);
       blast.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => blast.destroy()).play('boom');
@@ -168,6 +220,35 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
     } else {
       view.setAlpha(entity.alpha ?? 1);
+    }
+    if (entity.tell) {
+      const { x, y, facing = 0, tell } = entity;
+      const dx = Math.cos(facing),
+        dy = Math.sin(facing);
+      if (tell === 'guard')
+        warning
+          .lineStyle(4, 0xffda72)
+          .beginPath()
+          .arc(x, y, 14, facing - 1.1, facing + 1.1)
+          .strokePath();
+      if (tell === 'laser' || tell === 'veil') {
+        const range = tell === 'laser' ? 550 : 82;
+        warning
+          .lineStyle(1, tell === 'laser' ? 0xff4848 : 0xe99cff, 0.85)
+          .lineBetween(x, y, x + range * dx, y + range * dy);
+      }
+      if (tell === 'buried') warning.lineStyle(2, 0xffab55).strokeCircle(x, y, 12 + pulse * 3);
+      if (tell === 'chest') {
+        view.setAlpha(0);
+        warning
+          .fillStyle(0x692e20)
+          .fillRect(x - 10, y - 7, 20, 15)
+          .lineStyle(2, 0xffbf45)
+          .strokeRect(x - 10, y - 7, 20, 15)
+          .lineBetween(x - 10, y, x + 10, y)
+          .fillStyle(0xffeb92)
+          .fillRect(x - 2, y - 2, 4, 5);
+      }
     }
     if (entity.key === 'plague' || entity.key === 'pod') {
       view.setScale(entity.scale * (1 - 0.03 * pulse), entity.scale * (1 + 0.05 * pulse));

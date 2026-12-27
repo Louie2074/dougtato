@@ -1,3 +1,4 @@
+import { finale, portal, shrine, intro } from '../ui/secrets';
 import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
 import { track, see } from '../collection';
 import { createRun, type RunState as ProgressRun } from '../run';
@@ -22,6 +23,9 @@ const markerColors: Record<string, number> = {
 };
 
 export class CoopArenaScene extends GameScene {
+  private door?:Phaser.GameObjects.Container;
+  private roomPanel?:Phaser.GameObjects.Container;
+  private roomKey="";
   private room!: CoopRoom;
   private state!: CoopState;
   private markers!: Phaser.GameObjects.Graphics;
@@ -79,7 +83,7 @@ export class CoopArenaScene extends GameScene {
     this.controls = combatControls(this, () => this.toggleLeave());
     const template = createRun();
     this.statButton = bindStats(this, () => {
-      if (this.leavePanel || this.state.phase === 'shop') return;
+      if (this.state.shrine || this.state.introMs || this.leavePanel || this.state.phase === 'shop') return;
       const p = this.state.players[this.room.sessionId];
       if (!p?.loadout) return;
       return { ...template, ...p.loadout, hero: p.hero, hp: p.hp, maxHp: p.maxHp, floor: this.state.floor };
@@ -123,6 +127,7 @@ export class CoopArenaScene extends GameScene {
   }
 
   update(time: number, delta: number) {
+    if(this.state.shrine||this.state.introMs)return;
     if (Phaser.Input.Keyboard.JustDown(this.escape) && !closeStats(this)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
     const id = this.room.sessionId;
@@ -223,6 +228,8 @@ export class CoopArenaScene extends GameScene {
 
   private setPhase() {
     closeStats(this);
+    this.roomPanel?.destroy();this.roomPanel=undefined;this.roomKey='';
+    this.door?.destroy();this.door=undefined;
     this.statButton.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.shop?.destroy();
     this.shopView = this.shop = undefined;
@@ -243,7 +250,8 @@ export class CoopArenaScene extends GameScene {
     }
     if (!floor) return;
     const hero = phase === 'playing' ? this.state.players[this.room.sessionId]?.hero : undefined;
-    drawArena(this, floor, hero, this.board, this.room.roomId);
+    drawArena(this, floor, boss ? undefined : hero, this.board, this.room.roomId);
+    if(this.state.introMs)intro(this,floor);
     playMusic(this, stageMusic(floor, !!boss));
   }
 
@@ -288,10 +296,38 @@ export class CoopArenaScene extends GameScene {
       this.setPhase();
     }
     if (state.phase === 'shop') return;
+    if ((state.entrance ?? -1) >= 0 && !this.door) this.door = portal(this);
+    if (state.shrine) {
+      const room = state.shrine,
+        id = this.room.sessionId;
+      const answer = room.answers[id],
+        key = String(room.voting) + answer;
+      if (key !== this.roomKey) {
+        closeStats(this);
+        this.controls.show(false);
+        this.roomKey = key;
+        this.roomPanel?.destroy();
+        const wallet = state.players[id]?.loadout?.gold;
+        this.roomPanel = shrine(
+          this,
+          room.kind,
+          answer ? [] : room.voting ? ['Vote to enter'] : (room.options[id] ?? []),
+          (index) => this.room.send('shrine', { index, voting: room.voting, revision: state.revision }),
+          answer
+            ? answer + ' · Waiting for team'
+            : room.voting
+              ? 'Majority vote · 12 seconds'
+              : wallet + ' gold · 30 seconds',
+          room.voting,
+        );
+      }
+      return;
+    }
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
     const rescue = state.phase === 'playing' && Object.values(state.players).some(p => p.down && p.revive !== undefined);
-    this.status.setText(rescue ? (player?.down ? 'DOWN • WAIT FOR A TEAMMATE' : 'STAND IN RING TO REVIVE') : '');
+    const loot=state.loot?.[this.room.sessionId];
+    this.status.setText(loot?'Treasure · '+loot:rescue ? (player?.down ? 'DOWN • WAIT FOR A TEAMMATE' : 'STAND IN RING TO REVIVE') : '');
     this.combatView.play(state.sounds, state.effects);
     this.hud.refresh(state.remaining);
     const loadout = state.players[this.room.sessionId]?.loadout;
@@ -336,5 +372,6 @@ export class CoopResultScene extends GameScene {
     }
     if (run) button(this, 158, 229, 140, 'FINAL BUILD', () => showStats(this, run));
     button(this, run ? 322 : 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
+    if(title==='THE CONVERGENCE DEFEATED')finale(this,rows.map(([,p])=>p.hero),()=>{});
   }
 }

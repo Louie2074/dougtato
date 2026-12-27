@@ -4,6 +4,7 @@ import type { Stock } from './data/stock';
 
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
+  tell?: string; facing?: number;
   id: number;
   key: string;
   scale: number;
@@ -21,6 +22,7 @@ export type EntityView = Position & {
 export type CombatEffect = Position & {
   id: number;
   kind: 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
+  species?: string;
   radius?: number;
   color?: number;
   text?: string;
@@ -31,9 +33,13 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
-  loadout?: Pick<RunState, 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
+  loadout?: Pick<RunState, 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
+  loot?:Record<string,string>;
+  introMs?:number;
+  entrance?:number;
+  shrine?:{kind:number; voting:boolean; answers:Record<string,string>; options:Record<string,string[]>};
   phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won' | 'closed';
   host: string;
   floor: number;

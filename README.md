@@ -168,3 +168,11 @@ Open **Settings** on the main menu or press Escape in the bazaar or tower, then 
 - **Floors** follows normal progression, including the pre-fight shops every five floors.
 
 Starting a new run clears all rifle mods, items and abilities.
+
+## Secrets of the Tower
+
+Solo runs save in this browser after combat clears, shop changes and shrine decisions. Continue shows the character and floor, with health, wallet and time below the menu. Leaving mid-fight restarts that fight. Starting a new campaign replaces the checkpoint after confirmation. Death and victory clear it. Playtest and online games leave it untouched. Undo history ends when reloading a shop.
+
+Five floors per run offer purple stairs alongside the normal exit. In co-op, enter the purple stairs to start a 12-second majority vote. A tie skips the room. The party shares a chest ambush. Other offerings are individual, with 30 seconds to decide. A tempered rifle attachment adds 10% damage while equipped. The library teaches a free ability and fills an empty ability slot when possible.
+
+Shieldbearers block frontal shots. Watch for Burrower rings, Sniper lasers, Assassins' violet dash lines and suspicious chests. Defeat Summoners and Necromancers before they reinforce the wave. Reanimated enemies do not pay wave gold. Bosses wait for the entrance banner before attacking. Skip on the final cinematic goes directly to results.

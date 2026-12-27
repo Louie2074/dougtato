@@ -65,6 +65,10 @@ export function listenForBadges(scene:Phaser.Scene) {
   if (listening.has(scene.game)) return;
   listening.add(scene.game);
   function announce(){
+    if(document.body.classList.contains('tower-finale')){
+      window.setTimeout(announce,500);
+      return;
+    }
     const b=queue[0];
     if(!b) return;
     const notice=el('div','','achievement-toast');
@@ -81,13 +85,20 @@ export function listenForBadges(scene:Phaser.Scene) {
   const unlocked=(e:Event)=>{
     const busy=queue.length;
     queue.push(...(e as CustomEvent<Badge[]>).detail);
-    if(!busy) announce();
+    if(!busy) window.setTimeout(announce,250);
   };
   window.addEventListener('dougtato-unlock',unlocked);
   scene.game.events.once(Phaser.Core.Events.DESTROY,()=>window.removeEventListener('dougtato-unlock',unlocked));
 }
 
 const tactics:Record<EnemyId,string>={
+  shield: 'Circle around its locked shield or wait for it to lower.',
+  digger: 'Step out of the dirt ring before it surfaces.',
+  sniper: 'Move across the red sight line before it fires.',
+  mimic: 'Approach the gold chest and retreat as it opens.',
+  caller: 'Destroy the caller to stop its pairs of hatchlings.',
+  shade: 'Sidestep its violet shadow before it lunges.',
+  lich: 'Kill it first. Raised foes give no wave gold.',
   shambler:'Walks straight at you. Gather the pack into a firing lane.',
   runner:'Sprints into contact. Turn early and keep an exit open.',
   swarmling:'Small and quick. Sweep a wide arc to catch the stragglers.',

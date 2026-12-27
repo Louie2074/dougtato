@@ -11,6 +11,8 @@ import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../
 import { CoopMotion } from '../../frontend/src/game/coopMotion';
 
 type MatchInternals = {
+  entrance:number;
+  shrine?:CampaignState['shrine'];
   revision: number;
   combat?: Combat;
   phase: CampaignState['phase'];
@@ -133,6 +135,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
 
     const visited = new Set<number>();
     const bosses = new Set<string>();
+    let visits=0;
     let rewards = 0;
     const stops: number[] = [];
 
@@ -159,10 +162,12 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       const shooter = match.players.get(host.sessionId)!;
       // Accelerate the playthrough through the actual projectile and damage rules.
       shooter.run.items.core = 900;
+      shooter.run.items.spring = 40;
       shooter.run.items.plating = 100;
       shooter.run.hp = shooter.run.maxHp = 10000;
       for (let tick = 0; tick < 3000 && match.phase === 'playing'; tick++) {
-        const target = combat.enemies.find(enemy => enemy.hp > 0);
+        const target = combat.enemies.find(enemy => enemy.hp > 0 && !['guard','buried'].includes(enemy.tell??'')) ??
+          combat.enemies.find(enemy=>enemy.hp>0);
         if (target) {
           // Chase distant targets. Gravity wells can pull a stationary shooter out of rifle range.
           const dx = target.x - shooter.x, dy = target.y - shooter.y;
@@ -174,7 +179,24 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         match.step(1000 / 60);
       }
       assert.notEqual(match.phase, 'playing', `floor ${combat.floor} did not resolve`);
-      if (match.phase === 'cleared') {
+      if (match.phase === 'cleared' && match.entrance >= 0) {
+        visits++;
+        const kind = match.entrance;
+        shooter.x = 327;
+        shooter.y = 155;
+        shooter.input = { x: 0, y: 0, aim: 0, fire: false, at: combat.time };
+        match.step(COMBAT_STEP);
+        await waitFor(() => rooms.every((r) => view(r).shrine?.voting));
+        for (const room of rooms) room.send('shrine', { revision: match.revision, voting: true, index: 0 });
+        await waitFor(() => Object.keys(match.shrine!.answers).length === 2);
+        match.step(COMBAT_STEP);
+        if (kind !== 2) {
+          assert.equal(match.shrine?.voting, false);
+          for (const room of rooms) room.send('shrine', { revision: match.revision, voting: false, index: -1 });
+          await waitFor(() => Object.keys(match.shrine!.answers).length === 2);
+          match.step(COMBAT_STEP);
+        }
+      } else if (match.phase === 'cleared') {
         shooter.x = 240;
         shooter.y = 154;
         shooter.input = { x: 0, y: 1, aim: 0, fire: false, at: combat.time };
@@ -191,6 +213,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         healing: player.run.healing, revives: player.run.revives,
       });
     }
+    assert.equal(visits,5);
     assert.equal(rewards, 5);
     assert.deepEqual(stops, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
     assert.deepEqual([...bosses], ['butcher', 'hive', 'warden', 'plague', 'void', 'boss']);
