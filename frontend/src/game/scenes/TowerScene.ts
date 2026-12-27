@@ -2,6 +2,7 @@ import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
 import { floorKind } from '../data/floors';
+import { stageMusic } from '../data/maps';
 import { minibossAt } from '../data/minibosses';
 import { rollStock, type Stock } from '../data/stock';
 import { getRun, healPlayer } from '../run';
@@ -42,7 +43,7 @@ export class TowerScene extends Phaser.Scene {
     drawArena(this, run.floor, kind === 'boss' || kind === 'miniboss');
     this.hud = createHud(this);
     if (reward || kind === 'shop') {
-      playMusic(this, reward ? 'music-boss' : 'music-shop');
+      playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
       if (!reward) healPlayer(25);
       this.stock = rollStock(run, 0, !!reward);
       this.renderShop();
@@ -56,7 +57,7 @@ export class TowerScene extends Phaser.Scene {
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.controls = combatControls(this, this.pause);
     if (this.combat.boss) this.bossHud = createBossHud(this, run.floor);
-    playMusic(this, this.combat.boss ? 'music-boss' : 'music-combat');
+    playMusic(this, stageMusic(run.floor, !!this.combat.boss));
     this.renderCombat();
   }
 

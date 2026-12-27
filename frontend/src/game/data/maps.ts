@@ -9,7 +9,14 @@ const districts = [
   { name: 'Prism Sanctum', boss: finalBoss, base: '#121529', tile: '#242640', edge: '#444162' },
 ];
 
+const stageTracks = ['foundry', 'hive', 'citadel', 'marsh', 'rift', 'sanctum'] as const;
+
 export function mapForFloor(floor: number) {
   const index = Math.floor((Math.max(1, floor) - 1) / 10);
   return { ...districts[index], stage: Math.max(1, floor) - index * 10 };
+}
+
+export function stageMusic(floor: number, boss = false) {
+  const index = Math.floor((Math.max(1, floor) - 1) / 10);
+  return `music-${stageTracks[index]}${boss ? '-boss' : ''}`;
 }
