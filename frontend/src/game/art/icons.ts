@@ -14,6 +14,7 @@ export const masks: Record<Offer['id'], string> = {
   scorch: '08182a297f7e3c18',
   flamethrower: '00052bffef2b0500',
   grow: '000003071f3f7fff',
+  grenade: '1c143e7f5f7f3e1c',
   rail: '0001007eff7e0100',
   replicate: '6666662408181818',
   storm: '6618245a24186600',

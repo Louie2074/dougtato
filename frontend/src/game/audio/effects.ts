@@ -67,6 +67,7 @@ const gun: Record<ModifierId, Patch> = {
     [76, 300, 80, 0.16],
   ],
   grow: [[126, 214, 83, 0.29, 'sine']],
+  grenade: [[148, 203, 48, 0.39, 'sine'], [70, 730, 180, 0.32, 'dust'], bolt],
   rail: [
     [172, 1630, 71, 0.25, 'triangle'],
     [74, 3800, 250, 0.15, 'dust'],
@@ -173,6 +174,7 @@ const patches: Record<string, Patch> = {
   squeak: [[65, 646, 94, 0.18]],
   thud: [[122, 148, 38, 0.36], snap],
   splat: acid,
+  detonate: [...smash, [320, 105, 37, 0.26, 'sine', 38]],
   blast: smash,
   clang: metal,
   spirit: [[213, 749, 171, 0.21, 'sine', 0, 55]],

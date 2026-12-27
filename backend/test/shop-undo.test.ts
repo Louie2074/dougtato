@@ -99,7 +99,7 @@ test('stats include damage modifiers, curses, caps and character-specific luck',
   assert.equal(preview('spring', r), 'Fire rate capped');
   assert.equal(preview('clover', r), 'Crit capped');
   r.modifiers.push('rail');
-  assert.equal(modPreview('pierce', r), 'Rail overrides this');
+  assert.equal(modPreview('pierce', r), 'Targets 1 > 2');
   const gambler = createRun(heroes.findIndex(h => h.name === 'Gambler'));
   assert.equal(preview('dice', gambler), 'Luck pts 10 > 15');
 });

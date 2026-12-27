@@ -24,8 +24,8 @@ function volley(...mods: ModifierId[]) {
 
 test('all upgrades have unique IDs, stackable previews and valid prices', () => {
   assert.equal(itemIds.length, 50);
-  assert.equal(MODIFIERS.length, 28);
-  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 78);
+  assert.equal(MODIFIERS.length, 29);
+  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 79);
   const run = createRun();
   for (const id of itemIds) {
     run.items[id] = 2;
@@ -91,6 +91,7 @@ test('rail hits two targets immediately, drills tick and shards cannot recurse',
   const { fight, player } = volley();
   fight.shots.length = 0;
   player.run.modifiers = ['rail', 'shrapnel', 'drill'];
+  player.volley = 0;
   const boss = fight.boss!;
   const targets = [300, 380].map(x => ({ ...boss, id: x, x, y: 135, hp: 500 }));
   fight.enemies.push(...targets);
@@ -99,9 +100,11 @@ test('rail hits two targets immediately, drills tick and shards cannot recurse',
   fight.step(COMBAT_STEP);
   player.input!.fire = false;
   assert.ok(targets.every(t => t.hp < 500));
-  assert.equal(fight.shots.length, 3);
+  assert.equal(fight.shots.length, 1);
   const health = targets[0].hp;
-  for (let i = 0; i < 34; i++) fight.step(COMBAT_STEP);
+  for (let i = 0; i < 24; i++) fight.step(COMBAT_STEP);
+  assert.equal(fight.shots.filter(s => s.fragment).length, 3);
+  for (let i = 0; i < 38; i++) fight.step(COMBAT_STEP);
   assert.ok(targets[0].hp < health);
   assert.equal(fight.shots.length, 0);
 });
@@ -258,4 +261,62 @@ test('co-op flame snapshots and damage follow each shooter independently', () =>
   assert.ok(party.every(p => fighterView(p, 'coop', fight.time).flaming));
   assert.ok(Math.abs(party[0].run.damage - 2 * 550/280) < 0.001);
   assert.equal(party[1].run.damage, 0);
+});
+
+test('grenade lands on the nearest enemy in aim and damages the group after flight', () => {
+  const { fight, player, advance } = volley();
+  fight.shots.length = 0;
+  fight.drainEffects();
+  const targets = [375,330,355].map(x => ({ ...fight.boss!, id:x, x, y:135, hp:500 }));
+  fight.enemies.push(...targets);
+  player.volley = 0;
+  player.run.modifiers = ['grenade', 'split', 'burst'];
+  player.nextFire = 0;
+  player.input!.fire = true;
+  advance(1);
+  player.input!.fire = false;
+  assert.deepEqual(fight.drainEffects().filter(e => e.kind === 'grenade').map(e => e.to), [{x:330,y:135}]);
+  assert.ok(fight.sounds.has('mod-grenade'));
+  advance(16);
+  assert.deepEqual(targets.map(t=>t.hp), [500,500,500]);
+  advance(3);
+  assert.ok(fight.sounds.has('detonate'));
+  assert.deepEqual(targets.map(t=>t.hp), [500,480,480]);
+});
+
+test('extra bullets do not multiply attachment cadence', () => {
+  const { fight, player } = volley('grenade', 'rail', 'split', 'side', 'burst', 'bounce');
+  const beams:number[] = [], bombs:number[] = [];
+  for(let n=1;n<=11;n++){
+    if(n>1){
+      player.input!.fire=true;
+      player.nextFire=0;
+      fight.step(COMBAT_STEP);
+    }
+    for(const e of fight.drainEffects()){
+      if(e.kind==='rail') beams.push(n);
+      if(e.kind==='grenade') bombs.push(n);
+    }
+  }
+  assert.deepEqual(beams,[1,4,7,10]);
+  assert.deepEqual(bombs,[1,6,11]);
+  assert.ok(fight.shots.length>=44);
+});
+
+test('co-op attachments use individual aim, blast size and travel limits', () => {
+  const party = [createFighter(createRun(), 450, 135),
+    createFighter(createRun(7), 210, 135)];
+  const fight = new Combat(10, () => party);
+  fight.boss!.frozen = Infinity;
+  for (const [i, p] of party.entries()) {
+    p.run.modifiers = ['grenade', 'rail'];
+    p.nextFire = 0;
+    p.input = { x: 0, y: 0, aim: i * Math.PI, fire: true, at: 0 };
+  }
+  fight.step(COMBAT_STEP);
+  const fired = fight.drainEffects();
+  assert.deepEqual(fired.filter(e => e.kind === 'rail').map(e => e.to?.x), [480, 0]);
+  assert.deepEqual(fired.filter(e => e.kind === 'grenade').map(e => e.to?.x), [480, 50]);
+  for (let i = 0; i < 20; i++) fight.step(COMBAT_STEP);
+  assert.deepEqual(fight.drainEffects().filter(e => e.kind === 'blast').map(e => e.radius), [33, 49.5]);
 });
