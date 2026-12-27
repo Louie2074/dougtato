@@ -8,6 +8,16 @@
   </head>
   <body>
     <div id="game-container"></div>
+    <script>
+      window.addEventListener('error', event => {
+        if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return;
+        const id = globalThis.crypto?.randomUUID?.();
+        if (id) fetch('/api/client-report', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
+          keepalive: true, body: JSON.stringify({ id, stage: 'boot', reason: 'bundle_load' }),
+        }).catch(() => {});
+      }, true);
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

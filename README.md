@@ -67,6 +67,14 @@ Press **Tab** or tap **Stats** to inspect your rifle, bonuses and loadout. This 
 
 In a regular shop, **Undo** reverses up to 16 recent actions, including purchases, locks and equipment changes. Rerolling or leaving ends the undo history. Boss rewards require confirmation and cannot be undone.
 
+## Observability
+
+Run `fly logs -a dougtato --json` for app and platform logs. Matchmaking responses carry `X-Dougtato-Request-Id`. Use that ID to find the HTTP outcome and room join, then use the generated internal `roomId` to trace departures, reconnects, host changes, floor and shop transitions, and disposal. The internal room ID cannot be used to join. Browser connection failures include the same request ID when available.
+
+The server emits one runtime summary per minute while active, with tick callback duration, capped ticks, event-loop delay, CPU, memory, room count, rejected inputs, and estimates of browser RTT and snapshot gaps. Browser samples are collected from visible combat sessions. A shop waiting on ready players for two minutes logs one warning. Shutdown logs the number of active rooms and runs before the process closes them. Release and region are attached to server entries.
+
+Browser reports use a small body limit, an allowlist, deduplication, and a per-Machine rate cap. They can be missed if the browser cannot reach Fly. Logs omit lobby codes, tokens, session IDs, IP addresses, raw payloads, asset requests, health probes, and per-frame updates. Fly still provides its own infrastructure logs.
+
 ## Characters and records
 
 Use the arrows on the main menu to choose a character. New Run keeps the same character. All nine characters start with the same rifle. Your selection carries into the co-op lobby, where you can change it before the host starts.
