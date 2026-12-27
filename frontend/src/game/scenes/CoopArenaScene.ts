@@ -1,3 +1,4 @@
+import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import type { CoopRoom, CoopState } from '../coop';
 import { CoopMotion, interpolatePosition } from '../coopMotion';
@@ -14,7 +15,8 @@ export class CoopArenaScene extends Phaser.Scene {
   private room!: CoopRoom;
   private state!: CoopState;
   private combatView!: ReturnType<typeof createCombatView>;
-  private keys!: Record<'W' | 'A' | 'S' | 'D' | 'Q' | 'E' | 'ESC', Phaser.Input.Keyboard.Key>;
+  private controls!: ReturnType<typeof combatControls>;
+  private escape!: Phaser.Input.Keyboard.Key;
   private shop?: Phaser.GameObjects.Container;
   private shopView?: ShopView;
   private board!: Phaser.GameObjects.Container;
@@ -60,7 +62,8 @@ export class CoopArenaScene extends Phaser.Scene {
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.status = label(this, 240, 220, '', 11, gold).setDepth(60);
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,Q,E,ESC') as typeof this.keys;
+    this.controls = combatControls(this, () => this.toggleLeave());
+    this.escape = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     const drop = () => {
       this.motion.reset();
       this.previous = undefined;
@@ -88,20 +91,20 @@ export class CoopArenaScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
-    if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) this.toggleLeave();
-    const casting = [this.keys.Q, this.keys.E].map(key => Phaser.Input.Keyboard.JustDown(key));
+    if (Phaser.Input.Keyboard.JustDown(this.escape)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
     const id = this.room.sessionId;
     const player = this.state.players[id];
-    const { x, y } = this.input.activePointer;
+    const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 });
+    const { target: { x, y }, casting } = controls;
     const aimAt = (position: { x: number; y: number }) => Math.atan2(y - position.y, x - position.x);
     const active = !!player && !player.down && this.room.connection.isOpen;
     if (active) {
       const input = {
         aim: aimAt(this.motion.pose(player)),
-        x: this.leavePanel ? 0 : Number(this.keys.D.isDown) - Number(this.keys.A.isDown),
-        y: this.leavePanel ? 0 : Number(this.keys.S.isDown) - Number(this.keys.W.isDown),
-        fire: !this.leavePanel && this.input.activePointer.isDown,
+        x: this.leavePanel ? 0 : controls.x,
+        y: this.leavePanel ? 0 : controls.y,
+        fire: !this.leavePanel && controls.fire,
       };
       const revision = this.state.revision;
       if (!this.leavePanel) casting.forEach((pressed, slot) => {
@@ -139,6 +142,7 @@ export class CoopArenaScene extends Phaser.Scene {
   }
 
   private toggleLeave() {
+    this.controls.show(!!this.leavePanel && this.state.phase !== 'shop');
     if (this.leavePanel) {
       this.leavePanel.destroy();
       this.leavePanel = undefined;
@@ -174,6 +178,7 @@ export class CoopArenaScene extends Phaser.Scene {
     this.bossHud?.destroy();
     this.bossHud = undefined;
     const { floor, phase, boss } = this.state;
+    this.controls.show(!this.leavePanel && (phase === "playing" || phase === "cleared"));
     if (phase === 'shop') {
       playMusic(this, 'music-shop');
       return;
@@ -200,7 +205,7 @@ export class CoopArenaScene extends Phaser.Scene {
     };
     this.shop = drawShop(this, view.floor, {
       ...view.stock, sold: new Set(view.sold.map(i => view.stock.offers[i])),
-    }, () => {}, () => {}, () => send({ type: 'ready' }), { run: view.run, send });
+    }, () => {}, () => {}, () => send({ type: 'ready' }), () => this.toggleLeave(), { run: view.run, send });
   }
 
   private renderState(state: CoopState) {

@@ -108,8 +108,8 @@ export class MenuScene extends Phaser.Scene {
       this.add.rectangle(240, 135, 480, 270, 0x090718, 0.8).setInteractive(),
       this.add.rectangle(240, 135, 364, 224, 0x211c36).setStrokeStyle(1, 0x917099),
       label(this, 240, 48, 'HOW TO PLAY', 16, gold),
-      label(this, 240, 78, 'WASD   Move     /     Mouse   Aim', 10),
-      label(this, 240, 96, 'Hold left click to fire', 10),
+      label(this, 240, 78, navigator.maxTouchPoints ? 'Drag left stick to move' : 'WASD   Move     /     Mouse   Aim', 10),
+      label(this, 240, 96, navigator.maxTouchPoints ? 'Drag right stick to aim and fire' : 'Hold left click to fire', 10),
       label(
         this,
         240,

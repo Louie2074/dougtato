@@ -6,6 +6,7 @@ import { getRun } from '../run';
 import { bindPause } from './PauseScene';
 
 export class BazaarScene extends Phaser.Scene {
+  private pause!: () => void;
   private shop?: Phaser.GameObjects.Container;
   private offers!: Stock;
 
@@ -15,7 +16,7 @@ export class BazaarScene extends Phaser.Scene {
 
   create(): void {
     playMusic(this, 'music-shop');
-    bindPause(this);
+    this.pause = bindPause(this);
     this.offers = rollStock(getRun());
     this.refreshShop();
   }
@@ -35,6 +36,7 @@ export class BazaarScene extends Phaser.Scene {
         getRun().floor = 1;
         this.scene.start('TowerScene');
       },
+      this.pause,
     );
   }
 }
