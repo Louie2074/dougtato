@@ -20,6 +20,7 @@ const onImpact = new Set<ModifierId>([
   'pierce',
   'drill',
   'storm',
+  'flamethrower',
   'singularity',
   'rail',
 ]);
@@ -32,6 +33,7 @@ export function accent(mods: readonly ModifierId[], volley: number) {
 // have their own lanes and can't be crowded out by projectiles.
 export function channel(key: string): [string, number, number] {
   if (key === 'rifle') return ['rifle', 52, 0.32];
+  if (key === 'mod-flamethrower') return ['flame', 72, 0.32];
   if (key === 'mod-rail') return ['beam', 90, 0.25];
   if (key === 'stinger' || key === 'spore') return ['salvo', 155, 0.32];
   if (key.startsWith('mod-')) return [onImpact.has(key.slice(4) as ModifierId) ? 'contact' : 'mod', 90, 0.25];

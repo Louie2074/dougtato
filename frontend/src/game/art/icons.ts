@@ -12,6 +12,7 @@ export const masks: Record<Offer['id'], string> = {
   drill: '187e3c7e3c181800',
   orbit: '3c42998199423c00',
   scorch: '08182a297f7e3c18',
+  flamethrower: '00052bffef2b0500',
   grow: '000003071f3f7fff',
   rail: '0001007eff7e0100',
   replicate: '6666662408181818',
