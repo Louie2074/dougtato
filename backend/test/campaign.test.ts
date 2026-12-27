@@ -167,15 +167,18 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         if (shops.get(host.sessionId)!.stock.reward) rewards++;
         else stops.push(view(host).floor);
         for (const room of rooms) {
+          // Check the revive before a level choice can change maximum and current HP.
+          const entry = shops.get(room.sessionId)!;
+          if (room === guest && view(host).floor === 10 && !entry.stock.reward) {
+            assert.equal(entry.run.hp, Math.ceil(entry.run.maxHp * 0.2), 'return before shopping without the free heal');
+          }
           while (shops.get(room.sessionId)!.run.choices) {
             const rev = shops.get(room.sessionId)!.revision;
             send(room, {type:'level', index:0});
             await waitFor(() => shops.get(room.sessionId)!.revision > rev);
           }
           const { stock, run } = shops.get(room.sessionId)!;
-          if (room === guest && view(host).floor === 10 && !stock.reward) {
-            assert.equal(run.hp, Math.ceil(run.maxHp * 0.2), 'return before shopping without the free heal');
-          }
+
           const first = stock.offers[0];
           const slot = first.kind === 'mod' && attachmentFull(run.modifiers, first.id)
             ? run.modifiers.findIndex(isAttachment) : 0;
