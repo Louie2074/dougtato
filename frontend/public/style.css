@@ -26,8 +26,8 @@ body {
   -webkit-touch-callout: none;
 }
 
-@media (pointer: coarse) and (orientation: portrait) {
-  body::after {
+@media (orientation: portrait) {
+  body.touch-controls::after {
     content: "Rotate for a larger game view";
     position: fixed;
     bottom: 10%;
@@ -36,3 +36,94 @@ body {
     font: bold 14px monospace;
   }
 }
+
+#main-menu {
+  -webkit-tap-highlight-color: transparent;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, 177.7778vh);
+  aspect-ratio: 16/9;
+  height: auto;
+  max-height: 100vh;
+  container-type: inline-size;
+  color: #fff3d5;
+  font-family: "Courier New", monospace;
+  text-align: center;
+}
+
+#main-menu .selection {
+  position: absolute;
+  top: 39%;
+  width: 50%;
+  left: 2.7%;
+  font-size: 2cqw;
+}
+
+#main-menu .heroes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2.3cqw;
+}
+
+#main-menu strong {
+  color: #ffcf62;
+  font-size: 2.45cqw;
+  line-height: 1.65;
+}
+
+#main-menu button {
+  display: block;
+  background: #302945;
+  color: #fff3d5;
+  border: .28cqw solid #78658c;
+  box-shadow: 0 .5cqw #0c0b19;
+  font: bold 2.15cqw/1 "Courier New", monospace;
+  height: 4.8cqw;
+  cursor: pointer;
+  text-transform: uppercase;
+  padding: 0;
+}
+
+#main-menu .heroes button { width: 5.3cqw; font-size: 3.6cqw; }
+#main-menu .actions {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.25cqw 1cqw;
+  width: 39cqw;
+  margin: auto;
+}
+#solo, #online { grid-column: span 2; }
+#main-menu .primary {
+  color: #251628;
+  border-color: #ffec9e;
+  background: #ffcf62;
+  box-shadow: 0 .5cqw #c5603d;
+}
+#main-menu button:hover { filter: brightness(1.18); }
+#main-menu button:focus-visible { outline: .35cqw solid white; outline-offset: .25cqw; }
+#main-menu button:active { translate: 0 .3cqw; }
+#best { margin-top: 2cqw; color: #ddd4ed; white-space: pre; font-size: 1.8cqw; }
+
+#main-menu dialog {
+  width: 52cqw;
+  margin: auto;
+  padding: 3cqw 4cqw;
+  border: .35cqw solid #917099;
+  background: #211c36;
+  color: inherit;
+  font-size: 2.1cqw;
+}
+#main-menu dialog::backdrop { background: #090718d9; }
+#main-menu h2 { color: #ffcf62; font-size: 3.3cqw; text-transform: uppercase; margin: 0 0 2.4cqw; }
+#options > button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 2cqw; margin-bottom: 1.4cqw; }
+#options span { color: #dacde8; }
+#options [aria-pressed=true] span { color: #79efbb; }
+#main-menu .control-label { margin: 2.7cqw 0 1cqw; font-weight: bold; }
+#main-menu .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1cqw; }
+#main-menu .modes [aria-pressed=true] { border-color: #ffcf62; color: #ffcf62; background: #493744; }
+#detected { color: #ddd4ed; margin-top: 1.6cqw; }
+#guide { line-height: 1.35; }
+#guide p:first-child { color: #ffcf62; }
+#close { margin: 2.5cqw auto 0; width: 23cqw; }

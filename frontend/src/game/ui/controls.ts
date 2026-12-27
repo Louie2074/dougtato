@@ -1,9 +1,10 @@
+import { touchControls } from '../preferences';
 import Phaser from 'phaser';
 import { label } from './style';
 
 export function combatControls(scene: Phaser.Scene, menu: () => void) {
   const keys = scene.input.keyboard!.addKeys('W,A,S,D,Q,E') as Record<string, Phaser.Input.Keyboard.Key>;
-  const mobile = navigator.maxTouchPoints > 0;
+  const mobile = touchControls();
   const panel = scene.add.container(0, 0).setDepth(65).setVisible(mobile);
   const pending = [false, false];
   let angle = 0;
@@ -84,7 +85,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       const aim = shoot.read();
       if (aim && (aim.x || aim.y)) angle = Math.atan2(aim.y, aim.x);
       const mouse = scene.input.mousePointer;
-      const touch = scene.input.activePointer.wasTouch || aim || movement;
+      const touch = mobile && (scene.input.activePointer.wasTouch || aim || movement);
       const target = touch
         ? { x: player.x + 120 * Math.cos(angle), y: player.y + 120 * Math.sin(angle) }
         : { x: mouse.x, y: mouse.y };

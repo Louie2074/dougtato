@@ -1,3 +1,4 @@
+import { touchControls } from '../preferences';
 import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
 import { preview } from '../preview';
@@ -29,7 +30,7 @@ export function drawShop(
   root.add([
     scene.add.rectangle(240, 135, 480, 270, 0x151226),
     scene.add.rectangle(240, 18, 480, 36, 0x272039),
-    navigator.maxTouchPoints ? button(scene, 23, 17, 34, 'II', menu) : scene.add.image(24, 24, 'stall').setScale(2),
+    touchControls() ? button(scene, 23, 17, 34, 'II', menu) : scene.add.image(24, 24, 'stall').setScale(2),
     label(
       scene,
       46,
