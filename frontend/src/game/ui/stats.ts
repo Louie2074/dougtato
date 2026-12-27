@@ -99,11 +99,11 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       text(22,89,'LEVEL '+(run.level ?? 1)+'    '+Math.floor(run.xp ?? 0)+' / '+levelCost(run)+' XP',gold);
       text(22,110,'Team XP contribution    +'+xpBonus(run)+'%');
       text(22,127,'Pickup radius    '+reach(run)+'%');
-      text(22,144,'Regen    '+regen(run)+' pts  +  '+(n('bandage')+2*n('heart'))+' HP / 4s');
+      text(22,144,'Regen    '+regen(run)+' pts  +  ' + (stacks('bandage',run)+2*stacks('heart',run))+' HP / 4s');
       text(22,166,'LUCK   '+luck(run)+' / 100',gold);
       text(22,183,'Common   '+fmt(odds[1])+'%     Rare   '+fmt(odds[2])+'%');
       text(22,200,'Epic   '+fmt(odds[3])+'%     Legendary   '+fmt(odds[4])+'%');
-      text(22,221,'Base odds before stock limits');
+      text(22,221,'Roll odds before stock limits');
       text(244,89,'UPGRADES FROM LEVELS',gold);
       Object.entries(upgradesByStat).forEach(([key,[name]],i)=>{
         const value = run.bonuses?.[key as keyof typeof upgradesByStat] ?? 0;

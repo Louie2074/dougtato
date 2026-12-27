@@ -1,6 +1,6 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
-import { upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
+import { rerollCost, upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, shopPrice, payCard, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 export type ShopAction =
@@ -52,6 +52,7 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
     if (!previous || previous.owner !== run || previous.state.floor !== run.floor) return;
     history.pop();
     Object.assign(run, previous.state);
+    stock.refreshCost = rerollCost(run, stock.refreshes);
     stock.sold = previous.sold;
     stock.canUndo = history.length > 0;
     return stock;
@@ -133,6 +134,7 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
         run.locks[action.index] = null;
         run.purchases[offer.id] = (run.purchases[offer.id] ?? 0) + 1;
       }
+      stock.refreshCost = rerollCost(run, stock.refreshes);
       stock.sold.add(offer);
       return stock;
     }

@@ -22,6 +22,21 @@ test('rarity gates and Luck apply even with no early abilities left', () => {
   }
 });
 
+test('Jackpot applies on acquisition, undo restores price and free rerolls are spent', () => {
+  const r = createRun();
+  const stock = rollStock(r);
+  stock.offers[0] = {kind:'item',id:'jackpot',cost:5,tier:4,name:'Jackpot',desc:''};
+  const cost = stock.refreshCost;
+  applyShopAction(r,stock,{type:'buy',index:0});
+  assert.equal(stock.refreshCost,0);
+  applyShopAction(r,stock,{type:'undo'});
+  assert.equal(stock.refreshCost,cost);
+  applyShopAction(r,stock,{type:'buy',index:0});
+  const next = applyShopAction(r,stock,{type:'reroll'})!;
+  assert.ok(next.refreshCost > 0);
+  assert.equal(r.gold,95);
+});
+
 test('banked upgrades require valid confirmation before rewards, preserve overflow and reject repeats', () => {
   const r = createRun();
   r.xp = levelCost(r)+17;

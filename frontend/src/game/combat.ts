@@ -1668,8 +1668,9 @@ export class Combat {
     this.effect(enemy, {
       kind: 'kill',
       species: enemy.key,
+      xp: !!enemy.wave && this.plan.duration !== 12000,
       text: reward ? '+' + reward + 'g' : undefined,
-      to: reward ? { x: owner.x, y: owner.y } : undefined,
+      to: reward || enemy.wave ? { x: owner.x, y: owner.y } : undefined,
     });
     this.sounds.add(enemy.def.id === 'boss' ? 'blast' : deaths[enemy.def.id]);
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {

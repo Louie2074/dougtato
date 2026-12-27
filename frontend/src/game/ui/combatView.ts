@@ -236,6 +236,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       blast.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => blast.destroy()).play('boom');
     }
     if (!calm && to && kind === 'kill') {
+      if (effect.xp && !lowFX) {
+        const mote = scene.add.rectangle(x+4,y-6,4,4,0x66d6ff).setAngle(45).setDepth(16);
+        scene.tweens.add({targets:mote,x:to.x,y:to.y,scale:0.5,duration:460,
+          ease:'Quad.in',onComplete:()=>mote.destroy()});
+      }
+      if (!text) return;
       const coin = scene.add.circle(x, y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
       scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, duration: 350,
         ease: 'Quad.in', onComplete: () => coin.destroy() });
