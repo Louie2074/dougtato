@@ -37,7 +37,7 @@ test('boss contact uses armor and consumes a Phoenix Feather before defeat', () 
 });
 
 test('lava and poison lock their warning before dealing damage', () => {
-  for (const floor of [1, 31]) {
+  for (const floor of [6, 36]) {
     const player = createFighter(createRun());
     const combat = new Combat(floor, () => [player]);
     combat.time = 2200;
@@ -52,12 +52,12 @@ test('lava and poison lock their warning before dealing damage', () => {
     combat.time = patch.begins;
     combat.step(COMBAT_STEP);
     assert.equal(combat.entities()[0].state, 'active');
-    assert.equal(player.run.hp, floor === 1 ? 92 : 96);
+    assert.equal(player.run.hp, floor === 6 ? 92 : 96);
   }
 });
 
 test('honey slows movement, ice preserves momentum and wells pull inward', () => {
-  for (const floor of [11, 21, 41]) {
+  for (const floor of [16, 26, 46]) {
     const player = createFighter(createRun());
     const combat = new Combat(floor, () => [player]);
     combat.time = 2200;
@@ -66,16 +66,16 @@ test('honey slows movement, ice preserves momentum and wells pull inward', () =>
     combat.time = patch.begins;
     player.x = patch.x + 15;
     player.y = patch.y;
-    player.input = { x: floor === 41 ? 0 : 1, y: 0, aim: 0, fire: false, at: combat.time };
+    player.input = { x: floor === 46 ? 0 : 1, y: 0, aim: 0, fire: false, at: combat.time };
     const start = player.x;
     combat.step(COMBAT_STEP);
-    if (floor === 41) assert.ok(player.x < start);
+    if (floor === 46) assert.ok(player.x < start);
     else assert.ok(player.x > start && player.x < start + 1);
     const stop = player.x;
     player.input.x = 0;
     combat.step(COMBAT_STEP);
-    if (floor === 21) assert.ok(player.x > stop);
-    if (floor === 11) assert.equal(player.x, stop);
+    if (floor === 26) assert.ok(player.x > stop);
+    if (floor === 16) assert.equal(player.x, stop);
   }
 });
 
@@ -113,7 +113,7 @@ test('healing counts only restored HP', () => {
 
 test('wells fade without pulling, disappear and reroll on the next wave', () => {
   const player = createFighter(createRun());
-  const combat = new Combat(41, () => [player]);
+  const combat = new Combat(46, () => [player]);
   combat.time = 2200;
   combat.step(COMBAT_STEP);
   const well = combat.patches[0];
@@ -134,9 +134,9 @@ test('wells fade without pulling, disappear and reroll on the next wave', () => 
 
 test('ice covers opposite corners and poison grows beyond its initial footprint', () => {
   const players = [createFighter(createRun(), 14, 22), createFighter(createRun(), 465, 251)];
-  new Combat(21, () => players).step(COMBAT_STEP);
+  new Combat(26, () => players).step(COMBAT_STEP);
   assert.ok(players.every(p => p.ground === 'ice'));
-  const marsh = new Combat(31, () => players);
+  const marsh = new Combat(36, () => players);
   marsh.time = 2200;
   marsh.step(COMBAT_STEP);
   const cloud = marsh.patches[0];

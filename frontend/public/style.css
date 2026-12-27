@@ -127,9 +127,16 @@ body {
 #guide { line-height: 1.35; }
 #guide p:first-child { color: #ffcf62; }
 #main-menu .menu-footer { display: flex; justify-content: center; gap: 2cqw; margin-top: 2.5cqw; }
-#main-menu .menu-footer button { width: 23cqw; }
+#main-menu .menu-footer button { width: 23cqw; min-width: 0; font-size: 2cqw; }
 #main-menu button[hidden] { display: none; }
 #game-container canvas { image-rendering: auto !important; }
 #main-menu #perk { color: #8cedce; margin-bottom: .55cqw; }
 #main-menu #stats { font-size: 1.8cqw; }
 #main-menu .heroes { margin-bottom: 1.45cqw; }
+
+@media (min-aspect-ratio: 16/9) {
+  #game-container {
+    background: linear-gradient(#110f2580, #110f25b0), var(--vista, none) center / cover;
+    image-rendering: pixelated;
+  }
+}

@@ -2,7 +2,7 @@ import { GameScene } from '../display';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
-import { floorKind, shopBefore } from '../data/floors';
+import { shopBefore } from '../data/floors';
 import { stageMusic } from '../data/maps';
 import { rollStock, type Stock } from '../data/stock';
 import { getRun, healPlayer } from '../run';
@@ -33,14 +33,12 @@ export class TowerScene extends GameScene {
 
   create({ reward, shopped }: { reward?: boolean; shopped?: boolean } = {}) {
     const run = getRun();
-    const kind = floorKind(run.floor);
     this.combat = undefined;
     this.bossHud = undefined;
     this.shop = undefined;
     this.phase = 'playing';
     this.elapsed = 0;
     this.pause = bindPause(this);
-    drawArena(this, run.floor, kind === 'boss' || kind === 'miniboss');
     this.hud = createHud(this);
     if (reward || (!shopped && shopBefore(run.floor))) {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
@@ -50,6 +48,7 @@ export class TowerScene extends GameScene {
       return;
     }
 
+    drawArena(this, run.floor, run.hero);
     this.player = createFighter(run);
     this.combat = new Combat(run.floor, () => [this.player]);
     this.view = createCombatView(this, () => run.floor);

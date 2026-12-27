@@ -275,10 +275,45 @@ const accents: Record<District, string> = {
   boss: '#76eaff',
 };
 
+// Terrace creatures keep the same role equipment and hitboxes as dungeon foes.
+// Sapling, moth, snow fox, toad, star bat, and fractured sentinel.
+const wild: Record<District, string[]> = {
+  butcher: [
+    '........','..ll....','..lcc..s','...ccssc','....sccl','...sccll','..sckkkc','..scwwkc',
+    '..sskkkc','...scllc','..scsccs','.scc.ssa','..s..scc','....sc..','....ss..',
+  ],
+  hive: [
+    '........','...l....','....s...','..w..ssc','.wll.sll','.wllsccl','..llskkk',
+    '...wskww','.lllsckk','.wlwsscc','..ll.sca','...w.scc','.....sas','....ss..','........',
+  ],
+  warden: [
+    '........','..w.....','..wl....','..wal...','..walllc','..wcllcc','...lskkk',
+    '...llwwk','..wwlskk','...wwwlc','.ll..cww','.clllclw','..cccslc','....cl..','....ss..',
+  ],
+  plague: [
+    '........','........','........','...cccc.','..clwwwc','..clwkkc','..ccwkkc',
+    '...sccll','..cllllc','..cssssk','...sllll','.cccslww','.lcc.sll','..sscccc','.ccc..ss',
+  ],
+  void: [
+    '........','........','..l...a.','.lc..ac.','.cs..cll','.csccllc','.sscckkk',
+    '..cscaww','..scckkk','.ccssccc','.s..sllc','....sccl','...s.scc','......sc','.......l',
+  ],
+  boss: [
+    '.......a','...l..aa','..cl...c','..cs.lcc','..s.ccww','...cscll','.c.sskkk',
+    '.s..kall','...scskk','..ac.scc','..cs..ac','..s..scw','....c.cs','....s..c','.......a',
+  ],
+};
+const wildColors = [
+  ['#81ca58', '#356345', '#f5de83'], ['#ffab51', '#96416b', '#fff1b4'],
+  ['#6fbaff', '#424e9b', '#d3ffff'], ['#a0db54', '#427352', '#fff794'],
+  ['#ae69ed', '#6438a5', '#ffa3e4'], ['#fc799f', '#673b9b', '#fff5c0'],
+];
+
 export function enemyTexture(scene: Phaser.Scene, floor: number, key: string) {
   if (!Object.hasOwn(ENEMIES, key)) return key;
-  const boss = mapForFloor(floor).boss;
-  const textureKey = boss.key + '-' + key;
+  const { boss, index, stage } = mapForFloor(floor);
+  const outside = stage <= 5;
+  const textureKey = boss.key + (outside ? '-wild-' : '-') + key;
   if (scene.textures.exists(textureKey)) return textureKey;
 
   const [start, ...equipment] = gear[key as EnemyId];
@@ -295,7 +330,9 @@ export function enemyTexture(scene: Phaser.Scene, floor: number, key: string) {
   const texture = scene.textures.createCanvas(textureKey, 16, 16)!;
   const ctx = texture.context;
   const pixels: [number, number, string][] = [];
-  bodies[boss.key].forEach((row, y) => {
+  if (outside) [palette.c, palette.s, palette.l] = wildColors[index];
+  const body = outside ? wild : bodies;
+  body[boss.key].forEach((row, y) => {
     for (let x = 0; x < 8; x++) {
       const overlay = equipment[y - start]?.[x];
       const ink = palette[overlay && overlay !== ' ' ? overlay : row[x]];
