@@ -1,10 +1,11 @@
+import { preference, savePreference } from '../preferences';
 import Phaser from 'phaser';
 import { buildChipAudio } from './chip';
 
 const lastPlayed = new Map<string, number>();
 let musicKey = '';
-let musicOn = true;
-let sfxOn = true;
+let musicOn = preference('music') !== 'off';
+let sfxOn = preference('sfx') !== 'off';
 
 export function isMusicOn(): boolean {
   return musicOn;
@@ -16,6 +17,7 @@ export function isSfxOn(): boolean {
 
 export function setMusicOn(scene: Phaser.Scene, on: boolean): void {
   musicOn = on;
+  savePreference('music', on ? 'on' : 'off');
   if (!musicKey) {
     return;
   }
@@ -28,6 +30,7 @@ export function setMusicOn(scene: Phaser.Scene, on: boolean): void {
 
 export function setSfxOn(on: boolean): void {
   sfxOn = on;
+  savePreference('sfx', on ? 'on' : 'off');
 }
 
 export function loadChipAudio(scene: Phaser.Scene, done: () => void): void {

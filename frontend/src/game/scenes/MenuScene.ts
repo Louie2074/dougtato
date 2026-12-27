@@ -3,7 +3,7 @@ import { skyline } from '../art/skyline';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { heroes, resetRun } from '../run';
-import { button, gold, label, muted } from '../ui/style';
+import { controlMode, setControlMode, touchControls, type ControlMode } from '../preferences';
 
 const letters: Record<string, string[]> = {
   D: ['11110', '11011', '11011', '11011', '11011', '11011', '11110'],
@@ -39,87 +39,104 @@ export class MenuScene extends Phaser.Scene {
     }
     let hero = 0;
     const portrait = this.add.image(287, 213, 'player').setScale(4);
-    const name = label(this, 133, 122, '', 11, gold).setFontStyle('bold');
-    const stats = label(this, 133, 140, '', 9);
+    this.add.image(303, 214, 'gun').setScale(3);
+
+    // Keep type at browser resolution while the scene artwork stays at 480×270.
+    const menu = document.createElement('main');
+    menu.id = 'main-menu';
+    menu.innerHTML = `
+      <section class="selection">
+        <div class="heroes">
+          <button id="prev" aria-label="Previous character">‹</button>
+          <div aria-live="polite"><strong id="hero"></strong><div id="stats"></div></div>
+          <button id="next" aria-label="Next character">›</button>
+        </div>
+        <div class="actions">
+          <button id="solo" class="primary">Single player</button>
+          <button id="online">Online co-op</button>
+          <button id="help">How to play</button>
+          <button id="settings">Settings</button>
+        </div>
+        <div id="best"></div>
+      </section>
+      <dialog aria-labelledby="heading">
+        <h2 id="heading"></h2>
+        <section id="options">
+          <button id="music">Music <span></span></button>
+          <button id="effects">Sound FX <span></span></button>
+          <div class="control-label">Controls</div>
+          <div class="modes" role="group" aria-label="Controls">
+            <button id="auto">Auto</button><button id="desktop">Desktop</button><button id="touch">Touch</button>
+          </div>
+          <div id="detected" aria-live="polite"></div>
+        </section>
+        <section id="guide">
+          <p id="move"></p>
+          <p>Equip up to six pistol mods and stack unlimited passive items.</p>
+          <p>Clear each floor, take the stairs and defeat the boss on floor 60.</p>
+        </section>
+        <button id="close" class="primary">Back</button>
+      </dialog>`;
+    document.body.append(menu);
+    const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
+    const dialog = menu.querySelector('dialog')!;
     const choose = (step: number) => {
       hero = (hero + step + heroes.length) % heroes.length;
       const h = heroes[hero];
-      name.setText(h.name + ' / ' + h.desc);
-      stats.setText(h.hp + ' HP    ' + h.speed + ' speed    ' + h.damage + ' damage');
+      get('hero').textContent = h.name + ' / ' + h.desc;
+      get('stats').textContent = h.hp + ' HP · ' + h.speed + ' speed · ' + h.damage + ' damage';
       portrait.setTint(h.tint);
     };
     choose(0);
-    button(this, 31, 127, 26, '<', () => choose(-1));
-    button(this, 235, 127, 26, '>', () => choose(1));
+    get('prev').onclick = () => choose(-1);
+    get('next').onclick = () => choose(1);
     const best = bests();
-    label(
-      this,
-      133,
-      246,
-      'BEST   F' + best.floor + '   ' + best.kills + ' kills   ' + best.damage + ' dmg   ' + clock(best.time),
-      8,
-      muted,
-    );
+    get('best').textContent = 'BEST   F' + best.floor + '   ' + best.kills + ' kills   ' + best.damage + ' dmg   ' + clock(best.time);
     const start = () => {
       resetRun(hero);
       this.scene.start('BazaarScene');
     };
-    button(this, 133, 171, 154, '>  SINGLE PLAYER', start, true);
-    button(this, 133, 198, 154, 'ONLINE CO-OP', () => this.scene.start('CoopLobbyScene'));
-    button(this, 133, 225, 154, 'HOW TO PLAY', () => this.guide());
+    get('solo').onclick = start;
+    get('online').onclick = () => this.scene.start('CoopLobbyScene');
 
-    this.input.keyboard?.on('keydown-ENTER', () => {
-      if (!this.children.getByName('guide')) start();
-    });
-    let settings: Phaser.GameObjects.Container | undefined;
-    const toggleSettings = () => {
-      if (settings) {
-        settings.destroy();
-        settings = undefined;
-        return;
+    const modes: ControlMode[] = ['auto', 'desktop', 'touch'];
+    const refresh = () => {
+      for (const [key, on] of [['music', isMusicOn()], ['effects', isSfxOn()]] as const) {
+        get(key).setAttribute('aria-pressed', String(on));
+        get(key).querySelector('span')!.textContent = on ? 'On' : 'Off';
       }
-      settings = this.add.container(0, 0).setName('settings');
-      settings.add([
-        this.add.rectangle(240, 135, 480, 270, 0x090718, 0.8).setInteractive(),
-        this.add.rectangle(240, 135, 220, 152, 0x211c36).setStrokeStyle(1, 0x917099),
-        label(this, 240, 78, 'SETTINGS', 15, gold),
-      ]);
-      const audio = button(this, 240, 112, 160, isMusicOn() ? 'AUDIO  ON' : 'AUDIO  OFF', () => {
-        setMusicOn(this, !isMusicOn());
-        (audio.list[2] as Phaser.GameObjects.Text).setText(isMusicOn() ? 'AUDIO  ON' : 'AUDIO  OFF');
-      });
-      const sfx = button(this, 240, 145, 160, isSfxOn() ? 'SOUND FX  ON' : 'SOUND FX  OFF', () => {
-        setSfxOn(!isSfxOn());
-        (sfx.list[2] as Phaser.GameObjects.Text).setText(isSfxOn() ? 'SOUND FX  ON' : 'SOUND FX  OFF');
-      });
-      settings.add([audio, sfx, button(this, 240, 184, 100, 'CLOSE', toggleSettings)]);
+      for (const mode of modes) get(mode).setAttribute('aria-pressed', String(mode === controlMode));
+      const touch = touchControls();
+      document.body.classList.toggle('touch-controls', touch);
+      get('detected').textContent = touch ? 'On-screen joysticks and buttons' : 'Keyboard and mouse';
+      get('move').textContent = touch
+        ? 'Drag left to move and right to aim and fire. Tap Q or E to cast.'
+        : 'Move with WASD, aim with the mouse and hold left click to fire. Press Q or E to cast.';
     };
-    this.input.keyboard?.on(Phaser.Input.Keyboard.Events.KEY_DOWN + 'ESC', toggleSettings);
+    refresh();
+    for (const mode of modes) get(mode).onclick = () => { setControlMode(mode); refresh(); };
+    get('music').onclick = () => { setMusicOn(this, !isMusicOn()); refresh(); };
+    get('effects').onclick = () => { setSfxOn(!isSfxOn()); refresh(); };
+    const open = (settings: boolean) => {
+      get('heading').textContent = settings ? 'Settings' : 'How to play';
+      get('guide').hidden = settings;
+      get('options').hidden = !settings;
+      dialog.showModal();
+    };
+    get('settings').onclick = () => open(true);
+    get('help').onclick = () => open(false);
+    get('close').onclick = () => dialog.close();
+    const keydown = (event: KeyboardEvent) => {
+      if (dialog.open || event.repeat) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        open(true);
+      } else if (event.key === 'Enter' && event.target === document.body) start();
+    };
+    window.addEventListener('keydown', keydown);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.keyboard?.off(Phaser.Input.Keyboard.Events.KEY_DOWN + 'ESC', toggleSettings);
+      window.removeEventListener('keydown', keydown);
+      menu.remove();
     });
-
-    this.add.image(303, 214, 'gun').setScale(3);
-  }
-
-  private guide() {
-    const guide = this.add.container(0, 0).setName('guide');
-    guide.add([
-      this.add.rectangle(240, 135, 480, 270, 0x090718, 0.8).setInteractive(),
-      this.add.rectangle(240, 135, 364, 224, 0x211c36).setStrokeStyle(1, 0x917099),
-      label(this, 240, 48, 'HOW TO PLAY', 16, gold),
-      label(this, 240, 78, navigator.maxTouchPoints ? 'Drag left stick to move' : 'WASD   Move     /     Mouse   Aim', 10),
-      label(this, 240, 96, navigator.maxTouchPoints ? 'Drag right stick to aim and fire' : 'Hold left click to fire', 10),
-      label(
-        this,
-        240,
-        132,
-        'Equip six pistol mods. Stack unlimited passive items.\nClear each floor and walk onto the stairs.\nDefeat the boss on floor 60 to win.',
-        10,
-        muted,
-      ).setLineSpacing(4),
-      label(this, 240, 181, 'Equip abilities in the shop. Press Q or E to cast.', 9, gold),
-      button(this, 240, 216, 116, 'BACK', () => guide.destroy()),
-    ]);
   }
 }
