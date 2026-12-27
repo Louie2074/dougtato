@@ -8,7 +8,33 @@ import { heroTexture } from '../run';
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
-export function createCombatView(scene: Phaser.Scene, floor: () => number) {
+export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo') {
+  const walks = new Map<string, { x: number; y: number; distance: number; lastMove: number }>();
+
+  function stride(id: string, player: PlayerView) {
+    const { x, y } = player;
+    const now = scene.time.now;
+    const walk = walks.get(id) ?? { x, y, distance: 0, lastMove: now };
+    const delta = Math.hypot(x - walk.x, y - walk.y);
+    // Ignore teleports and allow a brief gap between network snapshots.
+    if (player.down || delta > 24 || now - walk.lastMove > 110) {
+      walk.distance = 0;
+    } else if (delta > 0) {
+      const before = walk.distance;
+      walk.distance = (before + delta) % 36;
+      if (id === localId && Math.floor(before / 18) !== Math.floor((before + delta) / 18)) {
+        playSfx(scene, 'step', 0.08);
+      }
+    }
+    if (delta > 0) walk.lastMove = now;
+    walk.x = x;
+    walk.y = y;
+    walks.set(id, walk);
+    const lift = walk.distance % 18 >= 8;
+    const foot = walk.distance < 18 ? '-left' : '-right';
+    return { key: heroTexture(player.hero) + (lift ? foot : ''), y: y - Number(lift) };
+  }
+
   const views = new Map<string, Shape>();
   const trail = scene.add.graphics().setDepth(6);
   const warning = scene.add.graphics().setDepth(17);
@@ -85,6 +111,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       view.clear().lineStyle(flame ? 12 : 4, flame ? 0xff7842 : 0xff5349, 0.65)
         .lineBetween(0, 0, Math.cos(angle) * length, Math.sin(angle) * length);
     } else if (view instanceof Phaser.GameObjects.Image) {
+      if (id[0] === 'p' && view.texture.key !== entity.key) view.setTexture(entity.key);
       view.setFlipY(entity.key === 'gun' && Math.cos(entity.angle ?? 0) < 0);
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
@@ -119,10 +146,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       for (const [id, player] of Object.entries(players)) {
-        entries.push(['p' + id, { ...player, key: heroTexture(player.hero), scale: 1.6, flip: Math.cos(player.aim) < 0,
+        const pose = stride(id, player);
+        entries.push(['p' + id, { ...player, ...pose, scale: 1.6, flip: Math.cos(player.aim) < 0,
           tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : 0xffffff,
           alpha: player.down ? 0.55 : 1 }]);
-        if (!player.down) entries.push(['g' + id, { ...player, key: 'gun', angle: player.aim, scale: 1 }]);
+        if (!player.down) entries.push(['g' + id, { ...player, y: pose.y, key: 'gun', angle: player.aim, scale: 1 }]);
       }
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);
       const present = new Set(entries.map(([id]) => id));
@@ -135,6 +163,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
     clear() {
       for (const view of views.values()) view.destroy();
       views.clear();
+      walks.clear();
       trail.clear();
       warning.clear();
       sparks.killAll();

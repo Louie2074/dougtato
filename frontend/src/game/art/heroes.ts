@@ -171,3 +171,13 @@ export const portraits = {
     '...kkkk..kkkk...',
   ],
 };
+
+// Lift one boot by one pixel, leaving capes and the planted foot in place.
+export function walkingFrame(rows: readonly string[], right: boolean) {
+  const start = right ? 8 : 3;
+  return rows.map((row, y) => {
+    if (y < 13) return row;
+    const boot = rows[y + 1]?.slice(start, start + 5) ?? '.....';
+    return row.slice(0, start) + boot + row.slice(start + 5);
+  });
+}
