@@ -50,13 +50,21 @@ export function drawShop(
   if (heroName(run) === 'Gambler' && !floor) {
     root.add(label(scene, 181, 18, run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg', 9, gold));
   }
+  let submitted = false;
   function act(action: ShopAction) {
+    if (stock.reward && action.type === 'buy') {
+      if (submitted) return;
+      submitted = true;
+    }
     if (online) {
       online.send(action);
       return;
     }
     const updated = applyShopAction(run, stock, action);
-    if (!updated) return;
+    if (!updated) {
+      submitted = false;
+      return;
+    }
     if (stock.reward && action.type === 'buy') leave();
     else if (action.type === 'reroll') onRefresh(updated);
     else onRedraw();
@@ -161,6 +169,16 @@ export function drawShop(
     draw(selected);
   }
 
+  let selected: Phaser.GameObjects.Rectangle | undefined;
+  let confirm: Phaser.GameObjects.Container;
+  function selectReward(offer: Offer, card: Phaser.GameObjects.Rectangle) {
+    selected?.setStrokeStyle(1, 0x554865);
+    selected = card.setStrokeStyle(2, 0xffcf62);
+    confirm.destroy();
+    confirm = button(scene, 240, 232, 204, 'Confirm ' + offer.name, () => buy(offer), true);
+    root.add(confirm);
+  }
+
   offers.forEach((offer, i) => {
     if (!offer) return;
     const x = stock.reward ? 100 + i * 140 : 69 + i * 114;
@@ -221,14 +239,16 @@ export function drawShop(
       bg.setInteractive({ useHandCursor: true })
         .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => bg.setFillStyle(0x463552))
         .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => bg.setFillStyle(0x2a233f))
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => buy(offer));
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => stock.reward ? selectReward(offer, bg) : buy(offer));
     }
   });
 
   if (stock.reward) {
+    confirm = button(scene, 240, 232, 204, 'Confirm reward', () => {}, false, false);
     root.add([
-      label(scene, 240, 191, 'Choose one free upgrade', 14, gold),
-      label(scene, 240, 217, 'Your locked shop cards are safe.', 10, muted),
+      label(scene, 240, 181, 'Choose one free upgrade', 14, gold),
+      label(scene, 240, 201, 'Your locked shop cards are safe.', 10, muted),
+      confirm,
     ]);
     return root;
   }
