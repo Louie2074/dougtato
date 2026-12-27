@@ -6,6 +6,7 @@ import { CoopMotion, interpolatePosition } from '../coopMotion';
 import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
+import { stageMusic } from '../data/maps';
 import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
@@ -214,7 +215,7 @@ export class CoopArenaScene extends Phaser.Scene {
     }
     if (!floor) return;
     this.mapTitle = drawArena(this, floor, !!boss, this.board);
-    playMusic(this, boss ? 'music-boss' : 'music-combat');
+    playMusic(this, stageMusic(floor, !!boss));
   }
 
   private renderShop(view: ShopView) {
