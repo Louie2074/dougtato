@@ -9,10 +9,10 @@ let seed=1
 t.mock.method(Math,'random',()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296))
 for(const floor of [30,50])for(const count of [1,2,3,4]){
 const rows=[],hits=[0,0,0,0],casts=[0,0,0]
-for(let trial=0;trial<10;trial++){
+for(let trial=0;trial<12;trial++){
 const party=Array.from({length:count},(_,i)=>{
 seed=12345+Math.floor(trial/2)*177+i*3001
-const run=createRun((Math.floor(trial/2)+i)%5)
+const run=createRun((Math.floor(trial/2)+i)%6)
 for(let f=0;f<=floor;f+=5){
 run.floor=f
 if(f)run.gold+=115
@@ -39,7 +39,7 @@ for(let tick=0;tick<6000&&status==='playing';tick++){
 for(const [i,p] of party.entries()){
 if(!p.run.hp)continue
 const a=Math.atan2(b.y-p.y,b.x-p.x)
-if(tick%(trial%2?7:17)===0){
+if(tick%(trial%2?9:18)===0){
 const d=Math.hypot(b.x-p.x,b.y-p.y),r=Math.max(-1,Math.min(1,(d-137)/36))
 const dir=i%2?-1:1
 let x=Math.cos(a)*r-Math.sin(a)*dir,y=Math.sin(a)*r+Math.cos(a)*dir
@@ -47,15 +47,31 @@ if(p.x<LEFT+50)x=1
 if(p.x>RIGHT-50)x=-1
 if(p.y<TOP+55)y=1
 if(p.y>BOTTOM-50)y=-1
+let best=-Infinity
+const close=c.shots.filter(s=>!s.player&&Math.hypot(s.x-p.x,s.y-p.y)<150)
+for(let k=0;k<16;k++){
+const u=Math.cos(k*Math.PI/8),v=Math.sin(k*Math.PI/8)
+let score=2*(u*x+v*y)
+for(const dt of [0.22,0.46,0.8]){
+const slip=floor===30?0.19*(1-Math.exp(-dt/0.19)):0
+const px=p.x+85*(u*(dt-slip)+p.drift.x*slip),py=p.y+85*(v*(dt-slip)+p.drift.y*slip)
+const gap=Math.hypot(px-b.x,py-b.y)-34*dt
+score-=Math.max(0,110-gap)*0.6+Math.max(0,gap-210)*0.08
+score-=Math.max(0,LEFT+24-px,px-RIGHT+24,TOP+26-py,py-BOTTOM+26)*0.8
 if(trial%2){
-for(const s of c.shots)if(!s.player){
-const dx=p.x-s.x,dy=p.y-s.y,u=Math.cos(s.angle),v=Math.sin(s.angle),along=dx*u+dy*v,cross=dy*u-dx*v
-if(along>0&&along<52&&Math.abs(cross)<15){x-=v*Math.sign(cross)*2;y+=u*Math.sign(cross)*2}
+for(const s of close){
+const dx=px-s.x-Math.cos(s.angle)*dt*s.speed,dy=py-s.y-Math.sin(s.angle)*dt*s.speed
+score-=Math.max(0,29-Math.sqrt(dx*dx+dy*dy))*0.6
 }
-for(const z of c.zones)if(z.kind==='frost'&&Math.hypot(p.x-z.x,p.y-z.y)<34){x+=(p.x-z.x)/10;y+=(p.y-z.y)/10}
+for(const z of c.zones)if(z.kind==='frost'&&z.begins<c.time+dt*1000+180&&z.ends>c.time+dt*1000)
+score-=Math.max(0,32-Math.hypot(px-z.x,py-z.y))
 }
+}
+if(score>best){best=score;var mx=u,my=v}
+}
+x=mx;y=my
 p.input={x,y,fire:true,aim:a,at:c.time}
-if(tick%7===0)c.cast(p,0,a)
+if(tick%18===0&&!['blink','dash'].includes(p.run.equipped[0]))c.cast(p,0,a)
 }
 p.input!.at=c.time;p.input!.aim=a
 }
