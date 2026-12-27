@@ -57,10 +57,13 @@ fly tokens create deploy -a dougtato --expiry 8760h | gh secret set FLY_DOUGTATO
 
 ## Characters and records
 
-Use the arrows on the main menu to choose Doug (100 HP, 78 speed, 10 damage), Scout (75 HP, 106 speed, 10 damage) or Tank (140 HP, 58 speed, 11 damage). New Run keeps the same character. All nine characters start with the same rifle. Your selection carries into the co-op lobby, where you can change it before the host starts.
+Use the arrows on the main menu to choose a character. New Run keeps the same character. All nine characters start with the same rifle. Your selection carries into the co-op lobby, where you can change it before the host starts.
 
 | Character | Perk | Tradeoff |
 | --- | --- | --- |
+| Doug | Knight with 10% faster ability recharge | Standard health and speed |
+| Scout | 106 speed and 18% critical chance | 75 starting HP |
+| Tank | 130 HP and 2 armor | 58 speed |
 | Engineer | Seven mod slots | 20% less damage |
 | Vampire | Steal 3% of actual damage as HP | Cannot buy shop healing |
 | Merchant | 20% off cards, rerolls and healing | 75 starting HP |

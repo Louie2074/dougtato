@@ -23,7 +23,11 @@ export function preview(id: Item, run = getRun()) {
     case 'dice':
       return delta('Luck pts', Math.min(30, n * 5), Math.min(30, n * 5 + 5));
     case 'clover':
-      return delta('Crit %', Math.min(100, 10 + n * 3), Math.min(100, 13 + n * 3));
+      return delta('Crit %', s.critPercent, gunStats(next).critPercent);
+    case 'clock':
+      return delta('Charge %', s.rechargePercent, gunStats(next).rechargePercent);
+    case 'plating':
+      return delta('Armor', s.armor, gunStats(next).armor);
     case 'tiny':
       return delta('Size %', Math.max(100 / 6, 100 * 0.7 ** n), Math.max(100 / 6, 100 * 0.7 ** (n + 1)));
     default: {
@@ -36,13 +40,11 @@ export function preview(id: Item, run = getRun()) {
           feather: ['Lives', 0, 1],
           idol: ['Gold x', 1 + stacks('penny', run) * 0.05, 0.2],
           blood: ['Bonus %', 0, 100],
-          plating: ['Armor', stacks('vest', run), 2],
           powder: ['Velocity', 180, 20],
           fang: ['Crit bonus', 0, 5],
           medal: ['Boss dmg +', 0, 6],
           bandage: ['HP/4s', 2 * stacks('heart', run), 1],
           charm: ['Guard ms', 500, 50],
-          clock: ['Charge %', 100 + stacks('reactor', run) * 15, 10],
           battery: ['Power', 12 * stacks('reactor', run), 8],
           range: ['Life s', 1.8, 0.6],
         } as const

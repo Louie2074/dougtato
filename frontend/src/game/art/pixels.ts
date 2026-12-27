@@ -168,25 +168,6 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     });
   }
   for (const [name, rows] of Object.entries(portraits)) paint(scene, name, rows, heroPalette);
-  paint(scene, 'player', [
-    '................',
-    '.......kk.......',
-    '......kUUk......',
-    '.....kUUUUk.....',
-    '....kUUwwUUk....',
-    '....kkkkkkkk....',
-    '....kUUUUUUk....',
-    '...kRRRRRRRRk...',
-    '..kUURRRRRRUUk..',
-    '..kUUkRRRRkUUk..',
-    '..kuUkUkkUkUuk..',
-    '...kUUUUUUUUk...',
-    '...kUUk..kUUk...',
-    '...kkk....kkk...',
-    '................',
-    '................',
-  ]);
-
   paint(scene, 'gun', [
     '.........kkkkk..........',
     '.........ByyUB....k.....',

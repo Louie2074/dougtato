@@ -9,10 +9,11 @@ import { portraits, heroPalette } from '../../frontend/src/game/art/heroes';
 
 const character = (name: string) => createRun(heroes.findIndex(h => h.name === name));
 
-test('each new hero has a complete 16px portrait', () => {
-  for (const hero of heroes.slice(3)) {
-    const rows = portraits[hero.name as keyof typeof portraits];
+test('each hero has a complete 16px portrait', () => {
+  for (const hero of heroes) {
+    const rows = portraits[hero.name];
     assert.equal(rows.length, 16);
+    assert.ok(rows.every(row => /[^.]/.test(row)), hero.name);
     for (const row of rows) {
       assert.equal(row.length, 16, hero.name + ' ' + row);
       assert.ok([...row].every(pixel => pixel === '.' || Object.hasOwn(heroPalette, pixel)));
@@ -103,4 +104,15 @@ test('Gambler keeps rolled stats, with a higher rare threshold', t => {
   assert.equal(gunStats(r).moveSpeed, 86);
   assert.ok(rollStock(r).offers.every(o => o.tier > 1));
   assert.ok(rollStock(createRun()).offers.every(o => o.tier === 1));
+});
+
+test('character bonuses stack with matching items', () => {
+  const doug = character('Doug'), scout = character('Scout'), tank = character('Tank');
+  assert.equal(gunStats(doug).rechargePercent, 110);
+  assert.equal(gunStats(scout).critPercent, 18);
+  assert.equal(gunStats(tank).armor, 2);
+  doug.items.clock = scout.items.clover = tank.items.plating = 1;
+  assert.equal(gunStats(doug).rechargePercent, 120);
+  assert.equal(gunStats(scout).critPercent, 21);
+  assert.equal(gunStats(tank).armor, 4);
 });
