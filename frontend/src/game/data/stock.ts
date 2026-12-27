@@ -46,16 +46,15 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const passives = itemIds.filter((id) => eligible(id) && (!reward || items[id][3] > 1));
   const count = (kind: Offer['kind']) => held.filter((o) => o.kind === kind).length;
   const slots = locks.length - held.length;
+  const modChance = run.modifiers.length < MAX_MODIFIERS ? 0.75 : 0.4;
+  const room = slots - Number(!count('item'));
   const powerCount = Number(
-    (reward || slots > Number(!count('mod')) + Number(!count('item'))) &&
-      powers.length > 0 &&
-      !count('ability') &&
+    (reward || room > 0) && powers.length > 0 && !count('ability') &&
       Math.random() < (reward ? 0.5 : 0.65),
   );
-  const target = Math.random() < (run.modifiers.length < MAX_MODIFIERS ? 0.65 : 0.25) ? 2 : 1;
   const modCount = reward
     ? 1 - powerCount
-    : Math.max(0, Math.min(target - count('mod'), slots - powerCount - Number(!count('item'))));
+    : Number(room > powerCount && !count('mod') && Math.random() < modChance);
   const itemCount = locks.length - held.length - modCount - powerCount;
   const fresh: Offer[] = [];
   for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, run.items.dice)) fresh.push({ ...m, kind: 'mod' });

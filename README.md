@@ -65,13 +65,13 @@ The end screen shows floor, kills, damage dealt and survival time. The timer cou
 
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
-- **Rifle mods** (gold) change bullet behavior. Choose up to six different mods from 28. Open **Inspect rifle** or select an attachment icon to see the six-slot wheel. Buying a seventh mod opens a replacement picker.
+- **Rifle mods** (gold) change bullet behavior. Choose up to six different mods from 27. Open **Inspect rifle** or select an attachment icon to see the six-slot wheel. Buying a seventh mod opens a replacement picker.
 - **Items** (green) add passive stats. All 45 items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 ## Shop rolls
 
-Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a rifle mod and a stackable item, with a 65% chance of an ability if one is available. Item cards preview the stat change. Pick Q or E when buying an ability.
+Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all six slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
 - **Reroll** costs 15 gold plus 3 per district after the first and 8 per previous reroll at this shop.
