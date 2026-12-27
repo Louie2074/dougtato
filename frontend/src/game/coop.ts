@@ -1,4 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
+import { observeConnection, reportClient } from './clientDiagnostics';
 
 import type { CampaignState as CoopState } from './campaign';
 export type { CampaignState as CoopState } from './campaign';
@@ -8,7 +9,32 @@ const defaultServer = location.hostname === 'localhost' || location.hostname ===
   : location.hostname.endsWith('.fly.dev')
     ? location.origin
     : 'https://dougtato.fly.dev';
-const client = new Client(import.meta.env.VITE_GAME_SERVER || defaultServer);
-export const createLobby = () => client.create<CoopState>('coop');
-export const joinLobby = (code: string) => client.joinById<CoopState>(code.trim(), {});
+const endpoint = import.meta.env.VITE_GAME_SERVER || defaultServer;
+
+async function connect(action: 'create' | 'join', code = '') {
+  const requestId = globalThis.crypto?.randomUUID?.();
+  let response: Response | undefined;
+  const client = new Client(endpoint, {
+    fetchFn: async (url, options) => {
+      response = await fetch(url, options);
+      return response;
+    },
+    // Avoid adding a preflight requirement when developing against a different origin.
+    headers: requestId && new URL(endpoint, location.href).origin === location.origin ? { 'X-Dougtato-Request-Id': requestId } : {},
+  });
+  try {
+    const options = { requestId };
+    const room = action === 'create' ? await client.create<CoopState>('coop', options)
+      : await client.joinById<CoopState>(code.trim(), options);
+    observeConnection(room, requestId);
+    return room;
+  } catch (error) {
+    // Fly already logs explicit HTTP rejections. Report only failures it may not have seen.
+    if (!response || response.ok) reportClient({ stage: 'matchmaking', reason: response ? 'socket' : 'network', requestId });
+    throw error;
+  }
+}
+
+export const createLobby = () => connect('create');
+export const joinLobby = (code: string) => connect('join', code);
 export type CoopRoom = Room<CoopState>;

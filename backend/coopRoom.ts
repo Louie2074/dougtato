@@ -1,6 +1,8 @@
 import { shopCue } from '../frontend/src/game/audio/mix';
 import { choices, deal, grant, inDoor, secretAt } from '../frontend/src/game/secrets';
-import { Room, type Client } from 'colyseus';
+import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
+import { randomUUID } from 'node:crypto';
+import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
 import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
 import { shopBefore, MAX_FLOOR } from '../frontend/src/game/data/floors';
 import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
@@ -36,8 +38,26 @@ export class CoopRoom extends Room {
   private deadline = 0;
   private ambush = false;
   private introMs = 0;
+  private readonly diagnosticsId = randomUUID();
+  private phaseStarted = performance.now();
+  private shopWarned = false;
+  private shuttingDown = false;
 
-  onCreate() {
+  private logContext() {
+    return { roomId: this.diagnosticsId, floor: this.floor, phase: this.phase,
+      revision: this.revision, players: this.players.size, connected: this.clients.length };
+  }
+
+  private transition(event: string, fields: Record<string, unknown> = {}) {
+    const now = performance.now();
+    log(event, { ...this.logContext(), previousStageMs: Math.round(now - this.phaseStarted), ...fields });
+    this.phaseStarted = now;
+  }
+
+  onCreate(options?: { requestId?: unknown }) {
+    const requestId = diagnosticId(options?.requestId);
+    registerRoom(this.roomId, this.diagnosticsId, () => this.phase !== 'lobby' && !this.terminal(), requestId);
+    log('room_created', { ...this.logContext(), requestId });
     this.onMessage('shrine', (client, msg) => {
       const room = this.shrine,
         p = this.players.get(client.sessionId);
@@ -90,25 +110,37 @@ export class CoopRoom extends Room {
       const at = this.combat!.time;
       if (player.input && at - player.input.at < 30) return;
       const move = readMove(input);
-      if (move) player.input = { ...move, at };
+      if (!move) return invalidCommand('invalid');
+      player.input = { ...move, at };
     });
     this.onMessage('moves', (client, packet) => {
       const player = this.players.get(client.sessionId);
       if (
         !player?.connected ||
-        !this.acceptsMovement(packet?.revision) ||
+        !this.acceptsMovement(packet?.revision)
+      ) return;
+      if (
         !Array.isArray(packet.commands) ||
         !packet.commands.length ||
         packet.commands.length > 6
-      )
-        return;
+      ) return invalidCommand('invalid');
       for (const command of packet.commands) {
         const move = readMove(command);
         const last = player.moves?.at(-1)?.seq ?? player.ack;
-        if (!move || !Number.isSafeInteger(command.seq) || command.seq <= last) continue;
+        if (!move || !Number.isSafeInteger(command.seq)) {
+          invalidCommand('invalid');
+          continue;
+        }
+        if (command.seq <= last) {
+          invalidCommand('stale');
+          continue;
+        }
         const queue = (player.moves ??= []);
         // A delayed burst may lose old input, but it cannot buy extra server ticks.
-        if (queue.length === 12) queue.shift();
+        if (queue.length === 12) {
+          invalidCommand('queueFull');
+          queue.shift();
+        }
         queue.push({ ...move, seq: command.seq });
       }
     });
@@ -144,7 +176,7 @@ export class CoopRoom extends Room {
         return;
       if (action.type === 'ready' && player.shop.reward) return;
       const stock = applyShopAction(player.run, player.shop, action);
-      if (!stock) return;
+      if (!stock) return invalidCommand('invalid');
       client.send('shopCue', shopCue(action.type,stock.reward));
       player.shop = stock;
       player.shopRevision++;
@@ -153,16 +185,28 @@ export class CoopRoom extends Room {
       this.advanceShop();
     });
     this.setSimulationInterval((dt) => {
+      const started = performance.now();
+      const simulating = !!this.combat;
+      if (this.phase === 'shop' && !this.shopWarned && started - this.phaseStarted >= 120_000) {
+        const pending = this.connected().filter(player => !player.ready).length;
+        if (pending) {
+          this.shopWarned = true;
+          log('shop_waiting', { ...this.logContext(), pending, durationMs: Math.round(started - this.phaseStarted) }, 'warn');
+        }
+      }
       this.elapsed += Math.min(dt, 100);
       while (this.elapsed >= COMBAT_STEP) {
         this.step(COMBAT_STEP);
         this.elapsed -= COMBAT_STEP;
       }
+      if (simulating) tickSample(performance.now() - started, dt);
     }, COMBAT_STEP);
   }
 
-  onJoin(client: Client) {
+  onJoin(client: Client, options?: { requestId?: unknown }) {
+    const requestId = diagnosticId(options?.requestId);
     if (this.phase !== 'lobby') {
+      log('seat_rejected', { ...this.logContext(), requestId, reason: 'run_already_started' });
       client.leave(4000, 'Run already started');
       return;
     }
@@ -190,10 +234,11 @@ export class CoopRoom extends Room {
       renew: 0,
       healTicks: 0,
     });
+    log('player_joined', { ...this.logContext(), requestId, slot: name });
     this.publish();
   }
 
-  onDrop(client: Client) {
+  onDrop(client: Client, closeCode?: number) {
     const player = this.players.get(client.sessionId);
     if (!player || this.terminal()) return;
     player.connected = false;
@@ -201,6 +246,7 @@ export class CoopRoom extends Room {
     player.input = undefined;
     if (player.moves) player.moves.length = 0;
     this.allowReconnection(client, 30);
+    log('player_dropped', { ...this.logContext(), slot: player.name, closeCode, reconnectSeconds: 30 });
     this.publish();
     this.publishShop();
     this.advanceShop();
@@ -210,22 +256,47 @@ export class CoopRoom extends Room {
     const player = this.players.get(client.sessionId);
     if (player) {
       player.connected = true;
-      this.host ||= client.sessionId;
+      if (!this.host) {
+        this.host = client.sessionId;
+        log('host_transferred', { ...this.logContext(), newHost: player.name, reason: 'seat_reconnected' });
+      }
+      log('player_reconnected', { ...this.logContext(), slot: player.name });
     }
     this.publish();
     this.publishShop();
   }
 
-  onLeave(client: Client) {
+  onLeave(client: Client, closeCode?: number) {
+    const player = this.players.get(client.sessionId);
     this.players.delete(client.sessionId);
-    if (this.terminal()) return;
+    if (!player || this.terminal()) return;
+    const reason = closeCode === CloseCode.SERVER_SHUTDOWN ? 'server_shutdown'
+      : closeCode === CloseCode.CONSENTED ? 'voluntary' : player.connected ? 'connection_closed' : 'reconnect_expired';
+    log('player_left', { ...this.logContext(), slot: player.name, closeCode, reason });
     if (client.sessionId === this.host) {
       // Map order is join order. If all seats are reserved, the first reconnect takes over.
-      this.host = [...this.players].find(([, player]) => player.connected)?.[0] ?? '';
+      const next = [...this.players].find(([, candidate]) => candidate.connected);
+      this.host = next?.[0] ?? '';
+      if (next) log('host_transferred', { ...this.logContext(), previousHost: player.name, newHost: next[1].name, reason });
     }
     this.publish();
     this.publishShop();
     this.advanceShop();
+  }
+
+  onBeforeShutdown() {
+    this.shuttingDown = true;
+    super.onBeforeShutdown();
+  }
+
+  onDispose() {
+    unregisterRoom(this.roomId);
+    const outcome = this.terminal() ? this.phase : this.shuttingDown ? 'server_shutdown' : 'empty';
+    log('room_disposed', { ...this.logContext(), outcome });
+  }
+
+  onUncaughtException(error: RoomException, operation: RoomMethodName) {
+    logError(error, { ...this.logContext(), operation });
   }
 
   private connected() {
@@ -242,6 +313,8 @@ export class CoopRoom extends Room {
   private openShop(reward = false) {
     this.phase = 'shop';
     this.revision++;
+    this.shopWarned = false;
+    this.transition('shop_opened', { reward });
     this.combat = undefined;
     for (const player of this.players.values()) {
       player.run.floor = this.floor;
@@ -293,6 +366,7 @@ export class CoopRoom extends Room {
     }
     this.combat = new Combat(floor, () => [...this.players.values()], ambush);
     this.introMs = this.combat.boss ? 2000 : 0;
+    this.transition('floor_started', { ambush });
     this.publish();
   }
 
@@ -324,6 +398,7 @@ export class CoopRoom extends Room {
       if (this.deadline <= 0 || ids.every((id) => room.answers[id])) {
         const enter = ids.filter((id) => room.answers[id] === 'Enter').length > ids.length / 2;
         if (room.voting && enter) {
+          this.transition('shrine_vote_resolved', { kind: room.kind, entered: true });
           if (room.kind === 2) {
             this.openFloor(this.floor, true, true);
             return;
@@ -332,6 +407,8 @@ export class CoopRoom extends Room {
           room.answers = {};
           this.deadline = 30000;
         } else {
+          this.transition(room.voting ? 'shrine_vote_resolved' : 'shrine_resolved',
+            { kind: room.kind, entered: !room.voting, timedOut: this.deadline <= 0 });
           this.progress();
           this.openFloor(this.floor + 1);
           return;
@@ -347,6 +424,7 @@ export class CoopRoom extends Room {
         this.progress();
       if (next === 'defeated' || next === 'won') this.finish(next);
       if (next === 'cleared') {
+        this.transition('floor_cleared', { ambush: this.ambush });
         if (minibossAt(this.floor)) this.openShop(true);
         else {
           this.phase = 'cleared';
@@ -373,6 +451,7 @@ export class CoopRoom extends Room {
             options: Object.fromEntries([...this.players].map(([id, player]) => [id, choices(player.run, kind)])),
           };
           this.deadline = 12000;
+          this.transition('shrine_opened', { kind });
           this.publish();
           return;
         }
@@ -392,6 +471,7 @@ export class CoopRoom extends Room {
   private finish(phase: 'closed' | 'won' | 'defeated', reason?: string) {
     if (this.floor) this.progress(phase === 'won' ? 'won' : phase === 'defeated' ? 'lost' : 'abandoned');
     this.phase = phase;
+    this.transition('run_ended', { outcome: phase });
     this.reason = reason;
     this.revision++;
     this.combat = undefined;
@@ -405,6 +485,7 @@ export class CoopRoom extends Room {
     const combat = this.combat;
     const boss = combat?.boss;
     return {
+      diagnosticsId: this.diagnosticsId,
       loot: this.loot,
       entrance: this.entrance,
       shrine: this.shrine,

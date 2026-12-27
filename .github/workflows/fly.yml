@@ -32,7 +32,7 @@ jobs:
       - run: |
           main_sha=$(git ls-remote origin refs/heads/main | cut -f1)
           if [ "$main_sha" = "$GITHUB_SHA" ]; then
-            flyctl deploy --remote-only --ha=false
+            flyctl deploy --remote-only --ha=false --env APP_RELEASE="$GITHUB_SHA" --build-arg APP_RELEASE="$GITHUB_SHA"
           else
             echo "Skipping superseded main commit"
           fi

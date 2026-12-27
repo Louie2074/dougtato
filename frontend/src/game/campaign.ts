@@ -39,6 +39,7 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   loadout?: Pick<RunState, 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
+  diagnosticsId?: string;
   loot?:Record<string,string>;
   introMs?:number;
   entrance?:number;
