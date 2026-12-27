@@ -1,0 +1,114 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRun} from '../../frontend/src/game/run';
+import {achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../frontend/src/game/collection';
+
+function storage(){
+  const data=new Map<string,string>();
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:(key:string)=>data.get(key)??null,
+    setItem:(key:string,value:string)=>data.set(key,value)
+  }});
+  return data;
+}
+
+test('legacy records, malformed data, import rollback and version checks',()=>{
+  const s=storage();
+  s.set('dougtato.bests.v1','{"kills":25,"floor":12}');
+  s.set('dougtato.collection.v1','{');
+  const p=readCollection();
+  assert.equal(p.totals['max:kills'],25);
+  assert.equal(p.totals.kills,undefined);
+  assert.throws(()=>parseCollection('{}'));
+  assert.throws(()=>parseCollection('{"version":1,"totals":{"__proto__":7},"badges":{}}'));
+  for(const invalid of [{history:[{}]},{badges:{a:-1}},{version:2},{active:[null]},{totals:{a:'hello'}}])
+    assert.throws(()=>restoreCollection(JSON.stringify({...p,...invalid})));
+  restoreCollection('{"version":1,"totals":{"kills":15},"badges":{}}');
+  assert.equal(readCollection().totals.kills,15);
+  restoreCollection();
+  assert.deepEqual(readCollection(),p);
+});
+
+test('discovery respects playtest, shop visibility, reconnects and duplicate results',()=>{
+  storage();
+  const r=createRun(3);
+  r.floor=10;
+  r.testing=true;
+  r.modifiers=['wide'];
+  r.equipped=['pulse',null];
+  r.abilities=['pulse'];
+  r.items={feather:2};
+  r.purchases={feather:1};
+  r.casts={pulse:5};
+  r.kills=12;
+  r.damage=500;
+  r.time=10000;
+  r.encounters={'runner:0':12,boss10:1};
+  r.defeats={'runner:0':12};
+  r.flags=['first','boss10','clean','alive'];
+  track(r,2,'won',catalog);
+  assert.deepEqual(readCollection().totals,{'max:kills':0,'max:damage':0,'max:floor':0,'max:time':0});
+  r.testing=false;
+  see(catalog,r);
+  assert.equal(readCollection().totals['found:wide'],undefined);
+  assert.equal(readCollection().totals['seen:wide'],1);
+  track(r,2);
+  const initial=readCollection();
+  track(structuredClone(r),2);
+  assert.deepEqual(readCollection(),initial);
+  assert.equal(initial.totals['found:wide'],1);
+  assert.equal(initial.totals['stack:feather'],2);
+  assert.equal(initial.totals['found:runner'],1);
+  assert.equal(initial.totals['defeat:runner:0'],12);
+  assert.ok(initial.badges.boss10 && initial.badges.alive);
+  r.kills++;
+  r.cause='boss10';
+  track(r,2,'lost');
+  track(r,2,'lost');
+  track(r,2,'won');
+  const p=readCollection();
+  assert.equal(p.totals.kills,13);
+  assert.equal(p.totals.buys,1);
+  assert.equal(p.totals['death:boss10'],1);
+  assert.equal(p.totals.coopRuns,1);
+  assert.equal(p.totals.coopWins,undefined);
+  assert.equal(p.history.length,1);
+  assert.deepEqual(p.history[0].build,{feather:2,wide:1,pulse:1});
+  assert.deepEqual(p.history[0].equipped,['pulse','']);
+});
+
+test('all 51 goals can be achieved, with ten completed runs retained and separate unfinished counts',()=>{
+  storage();
+  for(let i=0;i<12;i++){
+    const r=createRun(i%9);
+    r.floor=60;
+    r.kills=1000;
+    r.bosses=10;
+    r.maxHit=101;
+    r.gold=r.earned=r.spent=1000;
+    r.time=1000000+i;
+    r.revives=1;
+    r.flags=['first','four','alive','close','clean','cleanBoss'];
+    r.modifiers=['wide','rear','burst','split','knockback','chain','pierce'];
+    r.equipped=['dash','shield'];
+    for(const g of catalog){
+      r.purchases[g.id]=1;
+      if(g.kind==='item') r.items[g.id]=1;
+    }
+    r.items.spring=25;
+    for(const {id} of foes) r.encounters[id]=1;
+    r.encounters.rush=r.encounters.volley=1;
+    for(const {floor} of regions){
+      r.encounters['boss'+floor]=1;
+      r.flags.push('boss'+floor);
+    }
+    track(r,4,i===11?'abandoned':'won');
+  }
+  const p=readCollection();
+  assert.equal(p.history.length,10);
+  assert.equal(p.totals.coopStarts,12);
+  assert.equal(p.totals.coopRuns,11);
+  assert.equal(p.totals.fastest,1000000);
+  assert.equal(achievements(p).length,51);
+  assert.deepEqual(achievements(p).filter(a=>!p.badges[a.id]),[]);
+});

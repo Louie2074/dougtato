@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Offer } from '../data/stock';
 
 // Eight rows of eight pixels per upgrade, high bit on the left.
-const masks: Record<Offer['id'], string> = {
+export const masks: Record<Offer['id'], string> = {
   side: '18995aff5a991800',
   accelerate: '0048249249244800',
   return: '003e430319304020',

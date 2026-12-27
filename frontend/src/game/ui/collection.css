@@ -1,0 +1,155 @@
+#main-menu #collection {
+  position:absolute;
+  top:5%; right:3%;
+  padding:0 1.6cqw;
+  font-size:1.8cqw;
+  border-color:#e4ad55;
+  color:#ffdc87;
+}
+#main-menu #collection::before {
+  content:'';
+  display:inline-block;
+  vertical-align:middle;
+  width:.62em;
+  height:.82em;
+  box-shadow:inset .14em 0 #c16c3e, inset 0 -.15em #fff3d4;
+  background:#ffcf62;
+  margin-right:.5em;
+}
+#field-book,.achievement-toast {
+  color:#fff3d5;
+  background:#19162c;
+  font:bold clamp(13px,1.25vw,20px)/1.3 'Courier New',monospace;
+  border:3px solid #a17caa;
+  box-shadow:0 5px #0a0716,inset 0 0 0 3px #2f2447;
+  padding:.8em;
+}
+#field-book {
+  width:min(94vw,1460px);
+  height:min(94dvh,1000px);
+  box-sizing:border-box;
+  max-width:none;
+  max-height:none;
+  overflow:hidden;
+}
+#field-book[open] {display:flex;flex-direction:column;gap:.75em}
+#field-book::backdrop {background:#090619dd}
+#field-book * {box-sizing:border-box}
+#field-book header,#field-book nav,.book-tools {display:flex;align-items:center;gap:.45em}
+#field-book header {justify-content:space-between}
+#field-book h2,#field-book h3 {margin:0;font-size:1.42em;color:#ffcf62;text-transform:uppercase}
+#field-book button,#field-book select,#field-book input {
+  background:#302949;
+  border:2px solid #594c73;
+  color:#fff4df;
+  font:inherit;
+  min-height:2.5em;
+  padding:.4em .6em;
+  cursor:pointer;
+}
+#field-book button:hover {border-color:#c9a8df}
+#field-book :focus-visible {outline:2px solid #fff;outline-offset:-3px}
+#field-book header button {padding-inline:1.4em}
+#field-book nav button {flex:1;min-height:3em}
+#field-book nav small {display:inline;margin-left:.6em}
+#field-book [aria-pressed=true] {color:#ffcf62;border-color:#ffcf62;background:#483040}
+#field-book article {
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  gap:.75em;
+}
+#field-book .book-tools {grid-column:1/-1;flex-wrap:wrap;font-size:.93em}
+#field-book .book-tools input {width:15em;cursor:text;user-select:text}
+#field-book .book-tools input::placeholder {color:#c6bbd9}
+#field-book .book-tools span {color:#94e3c9;margin-left:auto}
+#field-book .book-grid,#field-book aside,#field-book .book-scroll {
+  overflow:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  scrollbar-color:#8d78a1 #161026;
+}
+.book-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(14em,100%),1fr));
+  gap:.5em;
+  align-content:start;
+  padding-right:.4em;
+}
+#field-book .book-grid button {
+  display:flex;
+  align-items:center;
+  gap:.75em;
+  text-align:left;
+  min-height:4.8em;
+  position:relative;
+}
+#field-book .book-grid button.done::after {
+  content:'✓';
+  color:#72ebca;
+  position:absolute;right:.3em;top:.1em
+}
+#field-book small {display:block;font-size:.85em;color:#cec1e1}
+#field-book img,.achievement-toast img {width:3em;height:3em;object-fit:contain;image-rendering:pixelated}
+#field-book .shadow {filter:brightness(0) opacity(.56)}
+#field-book progress {width:100%;height:.6em;accent-color:#85e6c9;display:block;margin-top:.25em}
+#field-book aside {background:#251f3a;text-align:center;padding:1em;border:2px solid #493963}
+#field-book aside img {width:min(42%,8em);height:min(18vh,8em);margin:.8em .2em}
+#field-book strong {color:#90e7c7;display:block;margin-top:.3em}
+#field-book p {font-weight:normal}
+#field-book .book-scroll {grid-column:1/-1;grid-row:1/-1}
+#field-book details {margin-bottom:.6em;background:#2a2342;padding:.8em}
+#field-book summary {color:#ffda85;cursor:pointer}
+#field-book .book-stats {display:grid;gap:.6em;grid-template-columns:repeat(auto-fill,minmax(min(14em,100%),1fr))}
+.book-stats div {padding:1em;background:#302949}
+#field-book .book-stats strong {font-size:1.25em}
+.achievement-toast {display:flex;align-items:center;gap:.6em;pointer-events:none;position:fixed;right:2vw;bottom:10%;z-index:10;font-size:clamp(11px,1vw,18px);color:#ffcf62;border-color:#e7ae56}
+.achievement-toast strong {display:block;color:#fff;font-size:1.2em}
+.book-demo {height:4em;position:relative;background:#171326;overflow:hidden}
+.book-demo>* {position:absolute;left:18%;top:50%;translate:-50% -50%;width:1em;height:1em;background:#73e4c5}
+.book-demo b {height:.32em;width:.45em;background:#ffcf62;animation:shot-demo 1.5s linear infinite}
+.book-demo b+b {display:none}
+.book-demo.split b+b,.book-demo.rear b+b,.book-demo.burst b+b {display:block}
+.book-demo.rear b+b {--x:0%}
+.book-demo.split b+b {--y:10%}
+.book-demo.burst b+b {animation-delay:.18s}
+.book-demo.return b {animation-direction:alternate}
+.book-demo.wide b {scale:2}
+.book-demo.accelerate b {animation-timing-function:ease-in}
+.book-demo.grow b {--scale:5}
+.book-demo.dash i,.book-demo.blink i {animation:shot-demo 1.5s ease-out infinite}
+.book-demo.dash b {background:#f07437;width:58%;left:47%;animation:none}
+.book-demo.blink i {animation-timing-function:steps(1,end);animation-direction:alternate}
+.book-demo.blink b {display:none}
+.book-demo.pulse>*,.book-demo.frost>* {left:50%}
+.book-demo.pulse b,.book-demo.frost b {--x:50%;--scale:10;border:1px solid #96e1ff;border-radius:50%;background:none}
+@keyframes shot-demo {to{left:var(--x,90%);top:var(--y,50%);scale:var(--scale,1)}}
+@media(prefers-reduced-motion:reduce){.book-demo{display:none}}
+@media(max-width:900px),(max-height:520px){
+  #field-book{font-size:13px;width:100vw;height:100dvh;gap:.4em;padding:.55em}
+  #field-book[open]{gap:.4em}
+  #field-book nav small{display:block;margin:0}
+  #field-book nav button,#field-book .book-tools>*{padding:.25em}
+  #field-book .book-tools input{width:8em}
+  #field-book article{gap:.45em}
+  #field-book aside{padding:.65em}
+  #field-book aside img{height:4em;margin:.3em}
+}
+@media(max-width:640px) and (orientation:portrait){
+  #field-book nav {flex-wrap:wrap}
+  #field-book nav button {min-height:2em}
+  #field-book .book-tools span{display:none}
+  #field-book article{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(0,.85fr)}
+  .book-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #field-book .book-grid button{gap:.35em;padding:.35em}
+  #field-book .book-grid img{width:2.5em;height:2.5em}
+  #field-book aside img{width:4em;float:left}
+}
+@media(max-width:640px) and (orientation:landscape){
+  #field-book{font-size:11px}
+  #field-book .book-tools span{display:none}
+  #field-book .book-tools input{width:6em}
+  #field-book nav button{font-size:.95em}
+}
