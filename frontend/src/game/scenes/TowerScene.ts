@@ -2,9 +2,8 @@ import { GameScene } from '../display';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
-import { floorKind } from '../data/floors';
+import { floorKind, shopBefore } from '../data/floors';
 import { stageMusic } from '../data/maps';
-import { minibossAt } from '../data/minibosses';
 import { rollStock, type Stock } from '../data/stock';
 import { getRun, healPlayer } from '../run';
 import { playMusic } from '../audio/sfx';
@@ -34,7 +33,7 @@ export class TowerScene extends GameScene {
 
   create({ reward, shopped }: { reward?: boolean; shopped?: boolean } = {}) {
     const run = getRun();
-    const kind = floorKind(run.floor, shopped);
+    const kind = floorKind(run.floor);
     this.combat = undefined;
     this.bossHud = undefined;
     this.shop = undefined;
@@ -43,7 +42,7 @@ export class TowerScene extends GameScene {
     this.pause = bindPause(this);
     drawArena(this, run.floor, kind === 'boss' || kind === 'miniboss');
     this.hud = createHud(this);
-    if (reward || kind === 'shop') {
+    if (reward || (!shopped && shopBefore(run.floor))) {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
       if (!reward) healPlayer(25);
       this.stock = rollStock(run, 0, !!reward);
@@ -71,9 +70,8 @@ export class TowerScene extends GameScene {
     }, () => this.renderShop(), () => {
       if (this.phase === 'ending') return;
       this.phase = 'ending';
-      const fight = !this.stock.reward && !!minibossAt(run.floor);
-      if (!fight) run.floor++;
-      this.scene.restart({ shopped: fight });
+      if (this.stock.reward) run.floor++;
+      this.scene.restart({ shopped: !this.stock.reward });
     }, this.pause);
   }
 

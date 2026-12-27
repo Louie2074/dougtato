@@ -4,7 +4,7 @@ import { icon } from '../art/icons';
 import { preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
 import Phaser from 'phaser';
-import { minibossAt } from '../data/minibosses';
+import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID } from '../data/modifiers';
 import { gearPanel } from './gear';
 import { isCurse, abilities, gearColors, itemCount } from '../data/gear';
@@ -38,7 +38,7 @@ export function drawShop(
       scene,
       46,
       18,
-      stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Shop  /  Floor ' + floor : 'Bazaar',
+      stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar',
       14,
       gold,
     )
@@ -296,7 +296,7 @@ export function drawShop(
       380,
       243,
       168,
-      minibossAt(floor) ? 'Fight Warden  >' : floor ? 'Climb  >' : 'Enter tower  >',
+      !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + floor + '  >' : 'Fight boss  >',
       leave,
       true,
     ),
