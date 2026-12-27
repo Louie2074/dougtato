@@ -55,6 +55,7 @@ export type RunState = {
   idolCredit: number;
   healCredit: number;
   hp: number;
+  autoReturnUsed?: boolean;
   maxHp: number;
   floor: number;
   modifiers: ModifierId[];

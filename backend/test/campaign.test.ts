@@ -156,6 +156,9 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         else stops.push(view(host).floor);
         for (const room of rooms) {
           const { stock, run } = shops.get(room.sessionId)!;
+          if (room === guest && view(host).floor === 10 && !stock.reward) {
+            assert.equal(run.hp, Math.ceil(run.maxHp * 0.2), 'return before shopping without the free heal');
+          }
           const first = stock.offers[0];
           const slot = first.kind === 'mod' && attachmentFull(run.modifiers, first.id)
             ? run.modifiers.findIndex(isAttachment) : 0;
@@ -166,6 +169,11 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       }
 
       const combat = match.combat!;
+      if (combat.floor === 2 && !visited.has(2)) {
+        const ally = match.players.get(guest.sessionId)!;
+        assert.equal(ally.run.hp, Math.ceil(ally.run.maxHp * 0.2));
+        assert.equal(ally.rescued, false);
+      }
       visited.add(combat.floor);
       if (combat.boss) bosses.add(combat.boss.key);
       const shooter = match.players.get(host.sessionId)!;
@@ -206,6 +214,12 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           match.step(COMBAT_STEP);
         }
       } else if (match.phase === 'cleared') {
+        // Exercise a downed guest entering both a normal floor and a shop.
+        if (combat.floor === 1 || combat.floor === 9) {
+          const ally = match.players.get(guest.sessionId)!;
+          ally.run.hp = 0;
+          ally.rescued = true;
+        }
         shooter.x = 240;
         shooter.y = 154;
         shooter.input = { x: 0, y: 1, aim: 0, fire: false, at: combat.time };

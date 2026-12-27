@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COMBAT_STEP, Combat, createFighter } from '../../frontend/src/game/combat';
+import { COMBAT_STEP, Combat, createFighter, fighterView, returnTeammate } from '../../frontend/src/game/combat';
 import { createRun, healPlayer } from '../../frontend/src/game/run';
 
 test('a fast shot hits across a tick and emits damage, kill and blast effects once', () => {
@@ -175,4 +175,64 @@ test('the Butcher adds a six-way volley to low-health landings', () => {
     for (let i = 0; i < 72; i++) c.step(COMBAT_STEP);
     assert.equal(c.shots.length, enraged ? 6 : 0);
   }
+});
+
+test('each teammate gets one rescue per encounter and exhausted rings disappear', () => {
+  const helper = createFighter(createRun());
+  const a = createFighter(createRun());
+  const b = createFighter(createRun());
+  const combat = new Combat(1, () => [helper, a, b]);
+  a.run.hp = 0;
+  assert.equal(fighterView(a, 'A', 0).revive, 0);
+  combat['rescue'](1500);
+  assert.equal(a.run.hp, 40);
+  a.run.hp = b.run.hp = 0;
+  combat['rescue'](1500);
+  assert.equal(a.run.hp, 0);
+  assert.equal(fighterView(a, 'A', 0).revive, undefined);
+  assert.equal(b.run.hp, 40);
+  assert.equal(helper.run.revives, 2);
+  returnTeammate(a.run);
+  assert.equal(a.run.hp, 20);
+  Object.assign(a, createFighter(a.run));
+  a.run.hp = 0;
+  const next = new Combat(2, () => [helper, a]);
+  next['rescue'](1500);
+  assert.equal(a.run.hp, 40);
+});
+
+test('automatic recovery rounds up, never heals survivors and never grants healing credit', () => {
+  const run = createRun();
+  run.maxHp = 103;
+  run.hp = 0;
+  returnTeammate(run);
+  assert.equal(run.hp, 21);
+  run.hp = 1;
+  returnTeammate(run);
+  assert.equal(run.hp, 1);
+  assert.equal(run.healing, 0);
+});
+
+test('a second downed finish needs a rescue until the shop resets the automatic return', () => {
+  const run = createRun();
+  run.hp = 0;
+  returnTeammate(run);
+  assert.equal(run.hp, 20);
+  run.hp = 0;
+  returnTeammate(run);
+  assert.equal(run.hp, 0);
+  const helper = createFighter(createRun(), 216);
+  const ally = createFighter(run);
+  const fight = new Combat(3, () => [helper, ally]);
+  assert.equal(fighterView(ally, 'ally', 0).revive, 0);
+  fight['rescue'](1500);
+  assert.equal(run.hp, 40);
+  assert.equal(helper.run.revives, 1);
+  run.hp = 0;
+  returnTeammate(run, true);
+  assert.equal(run.hp, 20);
+  assert.equal(run.autoReturnUsed, false);
+  run.hp = 0;
+  returnTeammate(run);
+  assert.equal(run.hp, 20);
 });
