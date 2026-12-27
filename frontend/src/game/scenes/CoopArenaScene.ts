@@ -11,9 +11,14 @@ import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
 import { button, gold, label } from '../ui/style';
 
+const markerColors: Record<string, number> = {
+  P1: 0x49ddff, P2: 0xffcb39, P3: 0xff72bd, P4: 0x77f572,
+};
+
 export class CoopArenaScene extends Phaser.Scene {
   private room!: CoopRoom;
   private state!: CoopState;
+  private markers!: Phaser.GameObjects.Graphics;
   private combatView!: ReturnType<typeof createCombatView>;
   private controls!: ReturnType<typeof combatControls>;
   private escape!: Phaser.Input.Keyboard.Key;
@@ -52,6 +57,7 @@ export class CoopArenaScene extends Phaser.Scene {
   }
 
   create() {
+    this.markers = this.add.graphics().setDepth(20);
     this.combatView = createCombatView(this, () => this.state.floor);
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
@@ -133,6 +139,14 @@ export class CoopArenaScene extends Phaser.Scene {
     }));
     const entities = this.state.entities.map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
     this.combatView.render(players, entities, this.state.phase === 'cleared');
+    this.markers.clear();
+    for (const [session, player] of Object.entries(players)) {
+      const x = Math.round(player.x);
+      const y = Math.max(0, Math.round(player.y) - 19);
+      this.markers.fillStyle(0x110e20).fillTriangle(x - 6, y, x + 6, y, x, y + 7);
+      this.markers.fillStyle(markerColors[player.name]).fillTriangle(x - 4, y + 1, x + 4, y + 1, x, y + 6);
+      if (session === id) this.markers.fillStyle(0xffffff).fillRect(x - 2, y + 1, 4, 1);
+    }
   }
 
   private finish(title: string) {
@@ -171,6 +185,7 @@ export class CoopArenaScene extends Phaser.Scene {
     this.board.removeAll(true);
     this.mapTitle?.destroy();
     this.mapTitle = undefined;
+    this.markers.clear();
     this.combatView.clear();
     this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.loadout.setVisible(false);
