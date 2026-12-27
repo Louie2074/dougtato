@@ -35,17 +35,20 @@ export function gearPanel(
         back();
       }),
     );
-    entries.forEach((name, i) => {
+    const page = Math.floor(index / 25);
+    if (entries.length > 25) panel.add(button(scene, 277, 16, 136,
+      page ? '< Items  2 / 2' : 'Items  1 / 2 >', () => render(page ? 0 : 25)));
+    entries.slice(page * 25, page * 25 + 25).forEach((name, i) => {
       const cols = 5;
       const x = 240 + ((i % cols) - (cols - 1) / 2) * 93;
       const y = (passive ? 42 : 48) + Math.floor(i / cols) * (passive ? 26 : 32);
-      const selected = index === i;
-      const owned = passive ? run.items[itemList[i]] : run.abilities.includes(powerList[i]);
+      const selected = index === i + page * 25;
+      const owned = passive ? run.items[itemList[i + page * 25]] : run.abilities.includes(powerList[i]);
       const bg = scene.add
         .rectangle(x, y, 88, 22, selected ? 0x46395e : 0x28223e)
         .setStrokeStyle(1, selected ? parseInt(color.slice(1), 16) : 0x524662)
         .setInteractive({ useHandCursor: true })
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i));
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i + page * 25));
       const caption = label(
         scene,
         x,
@@ -64,7 +67,7 @@ export function gearPanel(
       panel.add([
         label(scene, 240, 175, name + '   /   x' + count, 11, color),
         label(scene, 240, 193, desc + ' per copy', 10),
-        label(scene, 240, 212, 'Passive   /   Unlimited stacks   /   No pistol slots used', 9, muted),
+        label(scene, 240, 212, 'Passive   /   Unlimited stacks   /   No rifle slots used', 9, muted),
       ]);
       if (free)
         panel.add(

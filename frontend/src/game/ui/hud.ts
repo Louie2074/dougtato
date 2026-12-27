@@ -64,14 +64,14 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     color: '#6aa0d8',
   });
   const modsRoot = scene.add.container(PAD, 18);
-  const pistol = scene.add.text(PAD, 18, 'PISTOL', {
+  const rifle = scene.add.text(PAD, 18, 'RIFLE', {
     ...textStyle,
     fontSize: '8px',
     color: '#ffcf62',
   });
   root.add([
     bg,
-    pistol,
+    rifle,
     heart,
     barBack,
     loss,

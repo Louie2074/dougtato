@@ -87,22 +87,54 @@ export function drawShop(
       return;
     }
     if (run.modifiers.length < MAX_MODIFIERS) return act({ type: 'buy', index });
-    const picker = scene.add.container(0, 0);
-    picker.add([
-      scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.86).setInteractive(),
-      scene.add.rectangle(240, 135, 260, 206, 0x211c36).setStrokeStyle(1, 0x917099),
-      label(scene, 240, 57, 'Swap for ' + offer.name + '?', 12, gold),
-      label(scene, 240, 79, 'Choose a slot to replace', 9, muted),
-      button(scene, 240, 209, 114, 'Cancel', () => picker.destroy()),
-    ]);
-    run.modifiers.forEach((id, i) =>
-      picker.add(
-        button(scene, 181 + (i % 2) * 118, 106 + Math.floor(i / 2) * 31, 110, MODIFIER_BY_ID[id].name, () => {
-          act({ type: 'buy', index, slot: i });
-        }),
-      ),
-    );
-    root.add(picker);
+    wheel(0, index);
+  }
+
+  function wheel(selected = 0, purchase?: number) {
+    const panel = scene.add.container(0, 0);
+    root.add(panel);
+    const points = [[240, 50], [398, 84], [398, 161], [240, 195], [82, 161], [82, 84]];
+    const incoming = purchase === undefined ? null : offers[purchase];
+    const draw = (slot: number) => {
+      panel.removeAll(true);
+      const current = MODIFIER_BY_ID[run.modifiers[slot]];
+      const lines = scene.add.graphics();
+      panel.add([
+        scene.add.rectangle(240, 135, 480, 270, 0x121021).setInteractive(),
+        scene.add.rectangle(240, 14, 480, 28, 0x28233e),
+        label(scene, 240, 14, incoming ? 'Swap in ' + incoming.name + '  /  ' + incoming.cost + 'g'
+          : 'RIFLE   /   ' + run.modifiers.length + ' OF 6 ATTACHMENTS', 12, gold).setFontStyle('bold'),
+        lines,
+        scene.add.image(233, 120, 'gun').setScale(6),
+      ]);
+      lines.lineStyle(1, 0x48405d).beginPath().moveTo(240, 50);
+      for (const [x, y] of points) lines.lineTo(x, y);
+      lines.closePath().strokePath();
+      points.forEach(([x, y], i) => {
+        const mod = MODIFIER_BY_ID[run.modifiers[i]];
+        const color = mod ? tiers[mod.tier] : muted;
+        const tint = parseInt(color.slice(1), 16);
+        const [ax, ay] = [[230, 102], [276, 113], [296, 125], [242, 139], [209, 133], [184, 117]][i];
+        if (mod) {
+          lines.lineStyle(1, tint, i === slot ? 1 : 0.42).lineBetween(x, y, ax, ay);
+          panel.add(scene.add.rectangle(ax, ay, 12, 6, tint).setStrokeStyle(1, 0x151226));
+        }
+        const box = scene.add.rectangle(x, y, 138, 34, i === slot ? 0x443559 : 0x242037)
+          .setStrokeStyle(i === slot ? 2 : 1, i === slot ? 0xffcf62 : mod ? tint : 0x534968)
+          .setInteractive({ useHandCursor: true }).on('pointerup', () => draw(i));
+        panel.add([box, label(scene, x + 11, y, mod?.name ?? 'Empty slot ' + (i + 1), 10, color)]);
+        if (mod) panel.add(icon(scene, mod.id, x - 54, y, color));
+        else panel.add(label(scene, x - 54, y, '+', 14, muted));
+      });
+      panel.add([
+        label(scene, 240, 226, current?.desc ?? 'Buy a rifle mod in the shop to fill this slot.', 10, muted),
+        button(scene, 126, 249, 144, incoming ? 'Cancel' : '< Shop', () => panel.destroy()),
+      ]);
+      if (current) panel.add(button(scene, 340, 249, 192,
+        incoming ? 'Replace ' + current.name : 'Sell for ' + Math.floor(current.cost / 2) + 'g',
+        () => act(purchase === undefined ? { type: 'sell', index: slot } : { type: 'buy', index: purchase, slot }), true));
+    };
+    draw(selected);
   }
 
   offers.forEach((offer, i) => {
@@ -128,12 +160,12 @@ export function drawShop(
         scene,
         x + 10,
         56,
-        ['PISTOL MOD', 'ITEM', 'ABILITY'][category],
+        ['RIFLE MOD', 'ITEM', 'ABILITY'][category],
         9,
         gearColors[category],
       ).setFontStyle('bold'),
       label(scene, x + 10, 69, ['', 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
-      label(scene, x, 84, offer.name, 10).setFontStyle('bold'),
+      label(scene, x, 84, offer.name, offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
       label(scene, x, 107, offer.desc, 9, muted).setWordWrapWidth(98),
       label(scene, x, 130, detail, detail.length > 20 ? 7 : 8, muted),
       label(
@@ -176,14 +208,8 @@ export function drawShop(
     return root;
   }
   root.add([
-    label(
-      scene,
-      16,
-      176,
-      'PISTOL MODS   ' + run.modifiers.length + '/' + MAX_MODIFIERS + '   /   Click to sell',
-      9,
-      gold,
-    ).setOrigin(0, 0.5),
+    button(scene, 150, 180, 268, 'Inspect rifle   /   ' + run.modifiers.length + ' of 6 >', () => wheel(), false, true, gold),
+    scene.add.image(40, 180, 'gun').setScale(1.5),
     button(
       scene,
       378,
@@ -208,34 +234,12 @@ export function drawShop(
     ),
   ]);
   for (let i = 0; i < MAX_MODIFIERS; i++) {
-    const x = 60 + (i % 3) * 91,
-      y = 192 + Math.floor(i / 3) * 18;
+    const x = 37 + i * 45,
+      y = 208;
     const mod = MODIFIER_BY_ID[run.modifiers[i]];
-    const slot = scene.add.rectangle(x, y, 88, 16, 0x241e36);
-    if (mod)
-      slot.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-        const dialog = scene.add.container(0, 0);
-        const price = Math.floor(mod.cost / 2);
-        root.add(dialog);
-        dialog.add([
-          scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.86).setInteractive(),
-          scene.add.rectangle(240, 135, 290, 102, 0x211c36).setStrokeStyle(1, 0x917099),
-          label(scene, 240, 112, 'Sell ' + mod.name + ' for ' + price + 'g?', 12, gold),
-          button(scene, 178, 154, 110, 'Cancel', () => dialog.destroy()),
-          button(
-            scene,
-            302,
-            154,
-            110,
-            'Sell',
-            () => {
-              act({ type: 'sell', index: i });
-            },
-            true,
-          ),
-        ]);
-      });
-    root.add([slot, label(scene, x, y, mod ? mod.name : '-', 8, mod ? tiers[mod.tier] : muted)]);
+    const slot = scene.add.rectangle(x, y, 42, 22, 0x241e36);
+    slot.setInteractive({ useHandCursor: true }).on('pointerup', () => wheel(i));
+    root.add([slot, mod ? icon(scene, mod.id, x, y, tiers[mod.tier]) : label(scene, x, y, '+', 10, muted)]);
   }
   root.add([
     button(

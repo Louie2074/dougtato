@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
+import { itemIds, items } from '../../frontend/src/game/data/gear';
+import { MODIFIERS, type ModifierId } from '../../frontend/src/game/data/modifiers';
+import { preview } from '../../frontend/src/game/preview';
+import { buyModifier, createRun, damageFactor, gunStats, healPlayer, refreshMaxHp } from '../../frontend/src/game/run';
+
+function volley(...mods: ModifierId[]) {
+  const run = createRun();
+  run.modifiers = mods;
+  const player = createFighter(run);
+  player.nextFire = 0;
+  player.input = { x: 0, y: 0, aim: 0, fire: true, at: 0 };
+  const fight = new Combat(10, () => [player]);
+  fight.boss!.frozen = Infinity;
+  fight.step(COMBAT_STEP);
+  player.input.fire = false;
+  const advance = (frames: number) => {
+    for (let i = 0; i < frames; i++) fight.step(COMBAT_STEP);
+  };
+  return { fight, advance, run, player };
+}
+
+test('all upgrades have unique IDs, stackable previews and valid prices', () => {
+  assert.equal(itemIds.length, 45);
+  assert.equal(MODIFIERS.length, 28);
+  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 73);
+  const run = createRun();
+  for (const id of itemIds) {
+    run.items[id] = 2;
+    refreshMaxHp(run);
+    assert.doesNotMatch(preview(id, run), /NaN|undefined|Infinity/);
+    assert.ok(items[id][2] > 0);
+  }
+  run.gold = 5000;
+  for (const mod of MODIFIERS.slice(0, 6)) assert.ok(buyModifier(mod.id, undefined, mod.cost, run));
+  assert.ok(!buyModifier('rail', undefined, 170, run));
+  assert.ok(buyModifier('rail', 3, 170, run));
+  assert.equal(run.modifiers.length, 6);
+});
+
+test('stacked health, damage, healing, armor and low-health fire rate', () => {
+  const run = createRun();
+  run.items = { vest: 2, heart: 1, skull: 1, titan: 2, aid: 2, adrenaline: 1, crown: 1 };
+  refreshMaxHp(run);
+  assert.equal(run.maxHp, 240);
+  assert.equal(gunStats(run).damage, 34);
+  assert.equal(gunStats(run).armor, 2);
+  assert.ok(Math.abs(damageFactor(run) - 1.4) < 0.001);
+  run.hp = 50;
+  assert.ok(gunStats(run).fireDelay < 250);
+  healPlayer(20, run);
+  assert.equal(run.hp, 76);
+});
+
+test('side shots, speed, growth, spiral, orbit and return change flight', () => {
+  assert.equal(volley('side').fight.shots.length, 3);
+  const { fight, advance } = volley('accelerate', 'grow', 'return');
+  advance(32);
+  assert.ok(fight.shots[0].speed > 180);
+  assert.ok(fight.shots[0].size! > 2);
+  assert.ok(Math.cos(fight.shots[0].angle) < 0);
+  const orbit = volley('orbit');
+  orbit.advance(9);
+  const shot = orbit.fight.shots[0];
+  assert.ok(Math.abs(Math.hypot(shot.x - 240, shot.y - 135) - 26) < 0.01);
+  orbit.advance(15);
+  assert.ok(shot.angle < 0);
+  const spiral = volley('spiral');
+  spiral.advance(5);
+  assert.ok(spiral.fight.shots[0].y > 135);
+});
+
+test('replication and fractal rounds stop after their intended generations', () => {
+  const { fight, advance } = volley('replicate', 'fractal', 'storm', 'scorch', 'bounce', 'singularity');
+  advance(45);
+  assert.equal(fight.shots.length, 6);
+  assert.ok(fight.entities().some(e => e.key === 'trail'));
+  assert.ok(fight.drainEffects().some(e => e.kind === 'chain'));
+  advance(65);
+  assert.equal(fight.shots.length, 0);
+  assert.ok(fight.entities().some(e => e.terrain === 'gravity'));
+});
+
+test('rail hits two targets immediately, drills tick and shards cannot recurse', () => {
+  const { fight, player } = volley();
+  fight.shots.length = 0;
+  player.run.modifiers = ['rail', 'shrapnel', 'drill'];
+  const boss = fight.boss!;
+  const targets = [300, 380].map(x => ({ ...boss, id: x, x, y: 135, hp: 500 }));
+  fight.enemies.push(...targets);
+  player.nextFire = 0;
+  player.input!.fire = true;
+  fight.step(COMBAT_STEP);
+  player.input!.fire = false;
+  assert.ok(targets.every(t => t.hp < 500));
+  assert.equal(fight.shots.length, 3);
+  const health = targets[0].hp;
+  for (let i = 0; i < 34; i++) fight.step(COMBAT_STEP);
+  assert.ok(targets[0].hp < health);
+  assert.equal(fight.shots.length, 0);
+});
+
+test('four rapid-fire rifles keep separate projectile and trail budgets', () => {
+  const party = Array.from({ length: 4 }, () => createFighter(createRun()));
+  const fight = new Combat(10, () => party);
+  fight.boss!.frozen = Infinity;
+  for (const p of party) {
+    p.run.modifiers = ['side', 'fractal', 'replicate', 'bounce', 'scorch', 'burst'];
+    p.run.items.trigger = 5;
+  }
+  const peaks = party.map(() => 0);
+  for (let i = 0; i < 180; i++) {
+    for (const p of party) p.input = { x: 0, y: 0, fire: true, aim: 0, at: fight.time };
+    fight.step(COMBAT_STEP);
+    party.forEach((p, index) => {
+      peaks[index] = Math.max(peaks[index], fight.shots.filter(s => s.player === p).length);
+    });
+    assert.ok(fight.entities().filter(e => e.key === 'trail').length <= 80);
+  }
+  assert.deepEqual(peaks, [64, 64, 64, 64]);
+});

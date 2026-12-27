@@ -74,7 +74,7 @@ export class MenuScene extends GameScene {
         </section>
         <section id="guide">
           <p id="move"></p>
-          <p>Equip up to six pistol mods and stack unlimited passive items.</p>
+          <p>Equip up to six rifle mods and stack unlimited passive items.</p>
           <p>Clear each floor, take the stairs and defeat the boss on floor 60.</p>
         </section>
         <div class="menu-footer"><button id="playtest">Playtest</button><button id="close" class="primary">Back</button></div>

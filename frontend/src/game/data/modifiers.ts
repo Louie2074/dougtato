@@ -1,6 +1,21 @@
 export type Tier = 1 | 2 | 3 | 4;
 
 export type ModifierId =
+  | 'side'
+  | 'accelerate'
+  | 'return'
+  | 'shrapnel'
+  | 'spiral'
+  | 'redirect'
+  | 'drill'
+  | 'orbit'
+  | 'scorch'
+  | 'grow'
+  | 'rail'
+  | 'replicate'
+  | 'storm'
+  | 'singularity'
+  | 'fractal'
   | 'rear'
   | 'burst'
   | 'wide'
@@ -44,6 +59,21 @@ export const MODIFIERS: Modifier[] = [
   { id: 'homing', name: 'Seeker Hex', tier: 3, cost: 110, desc: 'Bullets curve toward foes' },
   { id: 'chain', name: 'Arc Coil', tier: 3, cost: 105, desc: 'Hits jump to a nearby foe' },
   { id: 'blackhole', name: 'Well Hex', tier: 3, cost: 112, desc: 'Hits pull nearby enemies in' },
+  { id: 'side', name: 'Sidewinder', tier: 1, cost: 36, desc: 'Half-power shots to both sides' },
+  { id: 'accelerate', name: 'Accelerator', tier: 1, cost: 24, desc: 'Rounds speed up to 2x' },
+  { id: 'return', name: 'Boomerang', tier: 2, cost: 67, desc: 'Shots turn back after 0.5s' },
+  { id: 'shrapnel', name: 'Shrapnel', tier: 2, cost: 74, desc: '3 small shards on first hit' },
+  { id: 'spiral', name: 'Spiral Barrel', tier: 2, cost: 46, desc: 'Spiral through an extra foe' },
+  { id: 'redirect', name: 'Ricochet', tier: 2, cost: 69, desc: 'Jump to one more target' },
+  { id: 'drill', name: 'Drill Shot', tier: 3, cost: 104, desc: '3 extra damage ticks on hit' },
+  { id: 'orbit', name: 'Orbit Chamber', tier: 3, cost: 93, desc: 'Orbit, then aim at nearest foe' },
+  { id: 'scorch', name: 'Fire Trail', tier: 3, cost: 106, desc: 'Leave a burning trail' },
+  { id: 'grow', name: 'Gravity Cannon', tier: 3, cost: 86, desc: 'Shots expand as they fly' },
+  { id: 'rail', name: 'Railgun', tier: 4, cost: 170, desc: 'Instant beams pierce all foes' },
+  { id: 'replicate', name: 'Replicator', tier: 4, cost: 148, desc: 'Copy shots after 0.4s' },
+  { id: 'storm', name: 'Storm Core', tier: 4, cost: 142, desc: 'Arc between nearby rounds' },
+  { id: 'singularity', name: 'Singularity', tier: 4, cost: 138, desc: 'Dying rounds form gravity wells' },
+  { id: 'fractal', name: 'Fractal Rounds', tier: 4, cost: 164, desc: 'Split twice into smaller rounds' },
 ];
 
 export const MODIFIER_BY_ID: Record<ModifierId, Modifier> = Object.fromEntries(

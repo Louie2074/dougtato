@@ -2,7 +2,7 @@ import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from
 import { abilities } from './data/gear';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
-import { damageFactor, gunStats, healPlayer, stacks, type RunState } from './run';
+import { damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -82,14 +82,21 @@ type Enemy = Position & {
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'scale'> & { id: EnemyId | 'boss' };
   key: string; hp: number; frozen: number; next: number; shot: number; elite?: 'volley' | 'rush';
   wave?: boolean; eliteNext: number; poison?: { player: Fighter; until: number };
+  drillUntil?: number;
   pull?: Position & { until: number }; knockback?: { angle: number; until: number };
 };
 type Shot = Position & {
   id: number; key: string; angle: number; speed: number; expires: number;
   player?: Fighter; damage: number; pierce: number; lastHit?: number; wide?: boolean;
+  age?: number; power?: number; size?: number; copied?: boolean; generation?: number;
+  fragment?: boolean; redirected?: boolean; shattered?: boolean; returned?: boolean;
+  trailStart?: Position; nextTrail?: number;
 };
+function shotScale(shot: Shot) {
+  return shot.fragment ? 0.6 : (shot.size ?? 1) * 0.78 ** (shot.generation ?? 0);
+}
 type Zone = Position & { id: number; begins: number; ends: number; gravity: boolean };
-type Trail = Position & { id: number; to: Position; ends: number; next: number; player: Fighter; damage: number };
+type Trail = Position & { scorch?: boolean; id: number; to: Position; ends: number; next: number; player: Fighter; damage: number };
 
 export class Combat {
   time = 0;
@@ -99,6 +106,9 @@ export class Combat {
   private effects: CombatEffect[] = [];
   private zones: Zone[] = [];
   private trails: Trail[] = [];
+  private roundStats = new Map<Fighter, ReturnType<typeof gunStats>>();
+  private nextStorm = 0;
+  private wells: (Position & { id: number; ends: number })[] = [];
   private jobs: { at: number; run: () => void }[] = [];
   private id = 0;
   private spawnAt = 200;
@@ -160,7 +170,39 @@ export class Combat {
     for (const job of jobs) job.run();
     for (const player of this.players()) if (player.run.hp > 0) this.stepPlayer(player, ms);
     for (const enemy of [...this.enemies]) if (enemy.hp > 0) this.stepEnemy(enemy, ms);
-    for (const shot of [...this.shots]) this.stepShot(shot, ms);
+    this.roundStats.clear();
+    for (const shot of [...this.shots]) {
+      if (shot.player && !this.roundStats.has(shot.player)) this.roundStats.set(shot.player, gunStats(shot.player.run));
+      this.stepShot(shot, ms);
+    }
+    if (this.time >= this.nextStorm) {
+      this.nextStorm = this.time + 220;
+      for (const player of this.players()) {
+        if (!hasMod('storm', player.run)) continue;
+        const rounds = this.shots.filter(s => s.player === player && s.expires > this.time && !s.fragment);
+        const struck = new Set<Enemy>();
+        for (let i = 1; i < Math.min(13, rounds.length); i++) {
+          const a = rounds[i - 1], b = rounds[i];
+          if (distance(a, b) > 105) continue;
+          this.effect(a, { kind: 'chain', to: { x: b.x, y: b.y } });
+          for (const enemy of this.enemies) {
+            if (struck.has(enemy) || !hitAlongPath(a, b, enemy, this.enemyRadius(enemy) + 3)) continue;
+            struck.add(enemy);
+            this.damage(enemy, a.damage * 0.45, player);
+          }
+        }
+      }
+    }
+    this.wells = this.wells.filter(w => w.ends > this.time);
+    for (const shot of this.shots) {
+      if (shot.expires > this.time || !shot.player || shot.fragment || !hasMod('singularity', shot.player.run)) continue;
+      if (this.wells.length >= 24 || this.wells.some(w => distance(w, shot) < 24)) continue;
+      this.wells.push({ id: ++this.id, x: shot.x, y: shot.y, ends: this.time + 800 });
+    }
+    for (const well of this.wells) for (const enemy of this.enemies) {
+      if (enemy.def.id !== 'boss' && distance(enemy, well) < 50)
+        enemy.pull = { x: well.x, y: well.y, until: this.time + 60 };
+    }
     for (const trail of this.trails) {
       if (this.time < trail.ends && this.time >= trail.next) {
         trail.next = this.time + 250;
@@ -176,7 +218,18 @@ export class Combat {
     this.trails = this.trails.filter(trail => trail.ends > this.time);
     this.zones = this.zones.filter(zone => zone.ends > this.time);
     this.enemies = this.enemies.filter(enemy => enemy.hp > 0);
-    this.shots = this.shots.filter(shot => shot.expires > this.time);
+    // Recycle the oldest projectiles per owner so high fire rates and splitting
+    // cannot flood co-op snapshots or evict another player's shots or dash.
+    const counts = new Map<Fighter, number>();
+    const retain = (player: Fighter, limit: number) => {
+      const n = (counts.get(player) ?? 0) + 1;
+      counts.set(player, n);
+      return n <= limit;
+    };
+    this.shots = this.shots.reverse().filter(s => s.expires > this.time &&
+      (!s.player || retain(s.player, 64))).reverse();
+    counts.clear();
+    this.trails = this.trails.reverse().filter(t => !t.scorch || retain(t.player, 20)).reverse();
     if (!this.players().some(player => player.run.hp > 0)) return 'defeated';
     if (this.won || (!this.pending && !this.enemies.length)) {
       this.patches.length = 0;
@@ -243,22 +296,23 @@ export class Combat {
     const stats = gunStats(run);
     run.time += ms;
     player.ground = undefined;
+    const protection = stacks('goggles', run);
     for (const patch of this.patches) {
       const d = distance(player, patch);
       if (this.time < patch.begins || this.time >= patch.ends || d > patchRadius(patch, this.time)) continue;
       switch (patch.kind) {
         case 'ice': case 'honey': player.ground = patch.kind; break;
-        case 'lava': this.hurt(player, 8); break;
-        case 'poison': this.hurt(player, 4); break;
+        case 'lava': this.hurt(player, 8 - protection); break;
+        case 'poison': this.hurt(player, 4 - protection); break;
         case 'gravity':
-          if (d < 9) this.hurt(player, 5);
+          if (d < 9) this.hurt(player, 5 - protection);
           if (!player.dash) move(player, angleTo(player, patch), Math.min(d, 32 * ms / 1000));
           break;
       }
     }
     if (run.hp <= 0) return;
     if (this.time >= player.bandage) {
-      healPlayer(stacks('bandage', run), run);
+      healPlayer(stacks('bandage', run) + 2 * stacks('heart', run), run);
       player.bandage += 4000;
     }
     if (player.healTicks && this.time >= player.renew) {
@@ -286,15 +340,19 @@ export class Combat {
     if (!input.fire || this.time < player.nextFire) return;
     player.nextFire = this.time + stats.fireDelay;
     this.sounds.add(stats.homing ? 'homing' : stats.split ? 'split' : 'shot');
-    const shoot = (angle: number) => {
+    const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       this.shots.push({
         id: ++this.id, x: player.x, y: player.y, key: 'bullet', angle, speed: stats.bulletSpeed,
-        player, damage: stats.damage, pierce: stats.pierce,
+        player, power, age: 0, damage: stats.damage, pierce: stats.pierce + Number(hasMod('spiral', run)),
         expires: this.time + 1800 + 600 * stacks('range', run), wide: stats.wide,
       });
     };
     shoot(input.aim);
+    if (hasMod('side', run)) {
+      shoot(input.aim - Math.PI / 2, 0.5);
+      shoot(input.aim + Math.PI / 2, 0.5);
+    }
     if (stats.rear) shoot(input.aim + Math.PI);
     if (stats.split) shoot(input.aim + 0.22);
     if (stats.burst) this.later(120, () => shoot(input.aim));
@@ -309,7 +367,7 @@ export class Combat {
     const run = player.run;
     const id = run.equipped[slot];
     if (!id || run.hp <= 0 || (player.cooldown[slot] ?? 0) > this.time) return;
-    const power = 8 * stacks('battery', run);
+    const power = 8 * stacks('battery', run) + 12 * stacks('reactor', run);
     const protect = (ms: number) => { player.invuln = Math.max(player.invuln, this.time + ms); };
     if (player.dash && (id === 'blink' || id === 'dash')) return;
     if (target) aim = angleTo(player, target);
@@ -344,7 +402,7 @@ export class Combat {
       case 'sprint': player.sprint = this.time + 4000; break;
       case 'renew': player.healTicks = 5; player.renew = this.time + 1000; break;
     }
-    player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (1 + stacks('clock', run) * 0.1);
+    player.cooldown[slot] = this.time + abilities[id][2] * 1000 / (1 + stacks('clock', run) * 0.1 + stacks('reactor', run) * 0.15);
     const radius = id === 'pulse' || id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
     this.effect(player, { kind: 'aura', radius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
     this.sounds.add('nova');
@@ -353,6 +411,11 @@ export class Combat {
   private hurt(player: Fighter, damage: number) {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
+    if (stacks('rabbit', run) && Math.random() >= 0.96 ** stacks('rabbit', run)) {
+      player.invuln = this.time + 500;
+      this.effect(player, { kind: 'aura', text: 'DODGE', color: 0x78e4b4 });
+      return;
+    }
     run.hp = Math.max(0, run.hp - Math.max(1, damage - gunStats(run).armor - (player.guard > this.time ? 8 : 0)));
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
     this.sounds.add('hurt');
@@ -475,11 +538,58 @@ export class Combat {
       damage: 8 + Math.floor(this.floor / 10), pierce: 1, expires: Infinity });
   }
 
+  // Child shots share the original expiry. Only a primary can replicate or shed shards.
+  private fork(shot: Shot, offset: number, power: number, changes: Partial<Shot>) {
+    this.shots.push({ ...shot, id: ++this.id, angle: shot.angle + offset,
+      power: (shot.power ?? 1) * power, copied: true, shattered: true, trailStart: undefined, ...changes });
+  }
+
   private stepShot(shot: Shot, ms: number) {
     if (shot.expires <= this.time) return;
     const player = shot.player;
-    const stats = player && gunStats(player.run);
-    if (stats && stats.homing) {
+    const stats = player && this.roundStats.get(player)!;
+    const mods = player?.run.modifiers;
+    const rail = !shot.fragment && mods?.includes('rail');
+    if (player && mods && !shot.fragment) {
+      const age = shot.age = (shot.age ?? 0) + ms;
+      if (mods.includes('orbit') && age < 360) {
+        const a = shot.angle + age * Math.PI / 180;
+        shot.x = Math.min(478, Math.max(2, player.x + 26 * Math.cos(a)));
+        shot.y = Math.min(268, Math.max(2, player.y + 26 * Math.sin(a)));
+        return;
+      }
+      const flight = age - (mods.includes('orbit') ? 360 : 0);
+      if (mods.includes('orbit') && flight < ms) {
+        const target = nearest(shot, this.enemies.filter(e => e.hp > 0));
+        if (target) shot.angle = angleTo(shot, target);
+      }
+      if (mods.includes('accelerate')) shot.speed = stats!.bulletSpeed * (1 + Math.min(1, flight / 650));
+      if (mods.includes('grow')) shot.size = 1 + Math.min(2, flight / 350);
+      if (mods.includes('spiral') && !rail) {
+        const t = flight / 65;
+        const before = t - ms / 65;
+        const heading = (phase: number) => Math.atan2(1.25 * Math.sin(phase), 1 + 1.25 * Math.cos(phase));
+        shot.angle += heading(t) - heading(before);
+        const base = mods.includes('accelerate') ? shot.speed : stats!.bulletSpeed;
+        shot.speed = base * Math.hypot(1 + 1.25 * Math.cos(t), 1.25 * Math.sin(t));
+      }
+      if (mods.includes('return') && flight >= 500 && !shot.returned) {
+        shot.returned = true;
+        shot.angle = angleTo(shot, player);
+      }
+      if (mods.includes('replicate') && !shot.copied && (rail || flight >= 400)) {
+        shot.copied = true;
+        this.fork(shot, 0.14, 0.75, {});
+      }
+      while (mods.includes('fractal') && (shot.generation ?? 0) < 2 &&
+          (rail || flight >= ((shot.generation ?? 0) + 1) * 220)) {
+        shot.generation = (shot.generation ?? 0) + 1;
+        this.fork(shot, 0.32, 0.68, {});
+        shot.angle -= 0.16;
+        shot.power = (shot.power ?? 1) * 0.68;
+      }
+    }
+    if (stats && stats.homing && !shot.fragment) {
       const target = nearest(shot, this.enemies.filter(enemy => enemy.hp > 0));
       if (target) {
         const difference = angleTo(shot, target) - shot.angle;
@@ -488,9 +598,25 @@ export class Combat {
       }
     }
     const from = { x: shot.x, y: shot.y };
-    shot.x += Math.cos(shot.angle) * shot.speed * ms / 1000;
-    shot.y += Math.sin(shot.angle) * shot.speed * ms / 1000;
-    if (stats && stats.bounce) {
+    const dx = Math.cos(shot.angle), dy = Math.sin(shot.angle);
+    const travel = rail ? Math.min((dx > 0 ? 480 - shot.x : shot.x) / Math.abs(dx || 1e-9),
+      (dy > 0 ? 270 - shot.y : shot.y) / Math.abs(dy || 1e-9)) : shot.speed * ms / 1000;
+    shot.x += dx * travel;
+    shot.y += dy * travel;
+    if (rail) {
+      shot.expires = 0;
+      this.effect(from, { kind: 'chain', to: { x: shot.x, y: shot.y }, color: 0x73ffff });
+    }
+    if (player && !shot.fragment && mods?.includes('scorch')) {
+      shot.trailStart ??= from;
+      if (rail || this.time >= (shot.nextTrail ?? 0)) {
+        this.trails.push({ scorch: true, ...shot.trailStart, id: ++this.id, to: { x: shot.x, y: shot.y },
+          ends: this.time + 500, next: this.time + 120, player, damage: shot.damage * (shot.power ?? 1) * 0.12 });
+        shot.trailStart = undefined;
+        shot.nextTrail = this.time + 160;
+      }
+    }
+    if (!rail && stats && stats.bounce) {
       if (shot.x < 2 || shot.x > 478) { shot.angle = Math.PI - shot.angle; shot.x = Math.max(2, Math.min(478, shot.x)); }
       if (shot.y < 2 || shot.y > 268) { shot.angle = -shot.angle; shot.y = Math.max(2, Math.min(268, shot.y)); }
     }
@@ -505,14 +631,29 @@ export class Combat {
     }
     for (const enemy of [...this.enemies]) {
       if (enemy.hp <= 0 || shot.lastHit === enemy.id ||
-          !hitAlongPath(from, shot, enemy, this.enemyRadius(enemy) + (shot.wide ? 4 : 2))) continue;
+          !hitAlongPath(from, shot, enemy, this.enemyRadius(enemy) + (shot.wide ? 4 : 2) * shotScale(shot))) continue;
       shot.lastHit = enemy.id;
       const run = player.run;
-      let damage = shot.damage;
+      const range = distance(player, enemy);
+      let damage = shot.damage + (range <= 60 ? 4 * stacks('boxing', run) : range >= 140 ? 4 * stacks('lens', run) : 0);
+      if (enemy.elite) damage += 8 * stacks('stone', run);
       if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') damage = Math.max(1, damage - 3);
       if (enemy.def.id === 'boss') damage += stacks('medal', run) * 6;
       const critical = Math.random() < 0.1 + stacks('clover', run) * 0.03;
-      this.damage(enemy, critical ? damage * 2 + stacks('fang', run) * 5 : damage, player, true, critical);
+      const power = (shot.power ?? 1) * 0.85 ** stacks('overclock', run);
+      this.damage(enemy, (critical ? damage * 2 + stacks('fang', run) * 5 : damage) * power, player, true, critical);
+      damage *= power;
+      if (shot.fragment) { shot.expires = 0; break; }
+      if (hasMod('shrapnel', run) && !shot.shattered) {
+        shot.shattered = true;
+        for (const offset of [-0.65, 0, 0.65]) this.fork(shot, offset, 0.35, {
+          x: enemy.x, y: enemy.y, fragment: true, expires: this.time + 500, pierce: 1,
+        });
+      }
+      if (hasMod('drill', run) && enemy.hp > 0) {
+        enemy.drillUntil = this.time + 450;
+        for (const delay of [150, 300, 450]) this.later(delay, () => this.damage(enemy, damage * 0.23, player));
+      }
       if (stats.pierce > 1) this.sounds.add('pierce');
       if (stats.poison) {
         enemy.poison = { player, until: this.time + 2500 };
@@ -538,6 +679,16 @@ export class Combat {
       }
       if (stats.blackhole) for (const other of this.enemies)
         if (other !== enemy && distance(other, enemy) <= 56) other.pull = { x: enemy.x, y: enemy.y, until: this.time + 240 };
+      if (rail) continue;
+      if (!shot.redirected && hasMod('redirect', run)) {
+        const target = nearest(enemy, this.enemies.filter(e => e.hp > 0 && e !== enemy));
+        if (target) {
+          shot.redirected = true;
+          shot.angle = angleTo(shot, target);
+          shot.power = (shot.power ?? 1) * 0.8;
+          break;
+        }
+      }
       if (--shot.pierce <= 0) { shot.expires = 0; break; }
     }
   }
@@ -549,9 +700,15 @@ export class Combat {
 
   private damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false) {
     if (enemy.hp <= 0) return;
-    const effective = amount * damageFactor(owner.run);
+    const run = owner.run;
+    const max = enemy.def.id === 'boss' ? enemy.def.hp :
+      Math.ceil(scaledHp(enemy.def.hp, this.floor) * this.plan.hp * (enemy.elite ? 1.75 : 1));
+    const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
+    const effective = amount * damageFactor(run) * (1 + execute);
     const damage = round ? Math.round(effective) : effective;
-    owner.run.damage += Math.min(damage, enemy.hp);
+    const dealt = Math.min(damage, enemy.hp);
+    run.damage += dealt;
+    if (run.hp > 0 && run.items.vampire) healPlayer(dealt * 0.1 * (1 - 0.8 ** run.items.vampire), run);
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) return;
@@ -567,9 +724,10 @@ export class Combat {
       for (const player of this.players()) {
         const run = player.run;
         run.gold += reward;
-        run.idolCredit += reward * stacks('idol', run);
-        run.gold += Math.floor(run.idolCredit / 5);
-        run.idolCredit %= 5;
+        if (enemy === this.boss) run.gold += 10 * stacks('bounty', run);
+        run.idolCredit += reward * (4 * stacks('idol', run) + stacks('penny', run));
+        run.gold += Math.floor(run.idolCredit / 20);
+        run.idolCredit %= 20;
       }
     }
     this.effect(enemy, { kind: 'kill', text: reward ? '+' + reward + 'g' : undefined,
@@ -592,8 +750,8 @@ export class Combat {
     }
   }
 
-  private trailColor(run: RunState) {
-    const stats = gunStats(run);
+  private trailColor(player: Fighter) {
+    const stats = this.roundStats.get(player) ?? gunStats(player.run);
     if (stats.poison) return 0x95ff54;
     if (stats.freeze) return 0x70ebff;
     if (stats.explode) return 0xff7842;
@@ -616,7 +774,12 @@ export class Combat {
       ...this.enemies.filter(e => e.hp > 0).map(e => ({ id: e.id, x: e.x, y: e.y, key: e.key,
         scale: e.def.id === 'boss' ? e.def.scale : e.def.scale * 1.45,
         tint: e.frozen > this.time ? 0x88ccee : e.elite === 'rush' ? 0xffb12d : e.elite === 'volley' ? 0xff62ee : undefined })),
-      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.wide ? 2 : s.player ? 1 : 1.15, angle: s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player.run) })),
+      ...this.enemies.filter(e => (e.drillUntil ?? 0) > this.time).map(e => ({
+        id: -100 - e.id, x: e.x, y: e.y, key: 'bullet', scale: 1.3, angle: this.time / 40, tint: 0xff8822 })),
+      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.player ? (s.wide ? 2 : 1) * shotScale(s) : 1.15, angle: s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player) })),
+      ...this.wells.map(w => ({ id: w.id, x: w.x, y: w.y, key: 'terrain', terrain: 'gravity' as const,
+        radius: 50, tint: 0x59ffd5, scale: 1, state: 'active' as const, phase: (this.time - w.ends + 800) / 1000,
+        alpha: Math.min(0.85, (w.ends - this.time) / 350) })),
       ...this.zones.map(z => ({ id: z.id, x: z.x, y: z.y, key: 'hazard', scale: 1, radius: z.gravity ? 65 : 28,
         tint: z.gravity ? 0xce76ff : 0x91ec50, alpha: z.begins > this.time ? 0.12 : 0.35 })),
       ...this.trails.map(t => ({ id: t.id, x: t.x, y: t.y, key: 'trail', scale: distance(t, t.to), angle: angleTo(t, t.to) })),

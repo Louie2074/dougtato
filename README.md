@@ -1,6 +1,6 @@
 # Dougtato
 
-A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your pistol in the bazaar and on shop floors, and fight the boss at the top.
+A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your rifle in the bazaar and on shop floors, and fight the boss at the top.
 
 Online co-op supports two to four players from the bazaar through the floor 60 boss. Create a lobby, copy the code for your friends, and pick a character. Everyone shops with their own gold and loadout. The team advances when everyone connected is ready at a shop or a living teammate takes the stairs after combat. Fly runs the shared game. A brief disconnect reserves your seat for 30 seconds. If the host leaves or misses that window, the run ends. A server restart clears active rooms.
 
@@ -57,28 +57,28 @@ fly tokens create deploy -a dougtato --expiry 8760h | gh secret set FLY_DOUGTATO
 
 ## Characters and records
 
-Use the arrows on the main menu to choose Doug (100 HP, 78 speed, 10 damage), Scout (75 HP, 106 speed, 10 damage) or Tank (140 HP, 58 speed, 11 damage). New Run keeps the same character. All three start with a pistol.
+Use the arrows on the main menu to choose Doug (100 HP, 78 speed, 10 damage), Scout (75 HP, 106 speed, 10 damage) or Tank (140 HP, 58 speed, 11 damage). New Run keeps the same character. All three start with a rifle.
 
 The end screen shows floor, kills, damage dealt and survival time. The timer counts active tower play, excluding shops, rewards and pauses. Damage excludes overkill. The browser saves each personal best locally at the end of a run or on Leave Game. Playtest runs do not update records.
 
 ## Loadout
 
-The pistol is your only gun. Each shop mixes three kinds of upgrades in one row.
+The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
-- **Pistol mods** (gold) change bullet behavior. Each effect works independently. Fit up to six different mods.
-- **Items** (green) add passive stats. All 25 items stack without a copy limit or slot cost, including health, armor and boots.
+- **Rifle mods** (gold) change bullet behavior. Choose up to six different mods from 28. Open **Inspect rifle** or select an attachment icon to see the six-slot wheel. Buying a seventh mod opens a replacement picker.
+- **Items** (green) add passive stats. All 45 items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 ## Shop rolls
 
-Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a pistol mod and a stackable item, with a 65% chance of an ability if one is available. Item cards preview the stat change. Pick Q or E when buying an ability.
+Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a rifle mod and a stackable item, with a 65% chance of an ability if one is available. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
 - **Reroll** costs 15 gold plus 3 per district after the first and 8 per previous reroll at this shop.
-- Click an equipped pistol mod to sell it for half its base price, rounded down.
+- Select an equipped mod on the wheel and press Sell to sell it for half its base price, rounded down.
 - Playtest keeps the full catalog.
 
-The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 at floor 60. Item rolls also include a legendary weight that grows from 1 to 6. Each draw uses the relative weights of tiers with eligible stock.
+The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 at floor 60. Item and rifle mod rolls also include a legendary weight that grows from 1 to 6. Each draw uses the relative weights of tiers with eligible stock.
 
 | Legendary item | Effect per copy | Base gold |
 | --- | --- | --- |
@@ -87,6 +87,17 @@ The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 a
 | Blood Pact | +1% damage per 1% missing HP | 135 |
 | Golden Idol | +20% enemy gold | 150 |
 | Tiny Titan | 30% smaller hitbox radius, minimum one pixel | 120 |
+| Loaded Dice | Move 5 percentage points from basic to higher tiers on regular rolls, up to 30 points | 92 |
+| Crown of Greed | +1% damage per 10 gold held, up to +50% | 130 |
+| Dragon Heart | +100 max HP and 2 HP every four seconds | 156 |
+| Overclock | +50% firing rate and 15% less shot damage | 135 |
+| Titan's Blood | +1 rifle damage per 20 max HP | 138 |
+
+### Rifle builds
+
+Boxing Gloves boost hits within 60 pixels. Binoculars boost hits at 140 pixels or more. Rabbit Foot rolls 4% dodge per copy. Vampire Teeth starts at 2% of actual damage dealt and approaches 10% with repeated copies. Fractional healing carries over. Bounty Contract pays each owner 10 extra gold per copy on boss kills.
+
+Railgun hits every enemy in a straight line instantly, so flight effects like Boomerang and Accelerator are best used on other builds. Replicator copies a round once. Fractal Rounds split for two generations. Shrapnel fragments cannot trigger more fragments. Storm Core links nearby rounds. Singularity creates teal wells that pull regular enemies, while purple wells threaten players. Combat retains the newest 64 live rounds and 20 fire trail segments per player.
 
 ## Elites and boss rewards
 
@@ -116,8 +127,8 @@ Floor 60 pits you against **The Convergence**. Its 4,000 HP combines the five mi
 
 Open **Settings** on the main menu or press Escape in the bazaar or tower, then select **Playtest**. Each jump refills health and sets gold to 1,000.
 
-- **Loadout** lets you select up to six pistol mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
+- **Loadout** lets you select up to six rifle mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
 - **Bosses** starts a fight immediately, including the Warden without the shop.
 - **Floors** follows normal progression, including the floor 30 shop before the Warden.
 
-Starting a new run clears all pistol mods, items and abilities.
+Starting a new run clears all rifle mods, items and abilities.

@@ -5,7 +5,7 @@ const colors = { lava: 0xff6438, honey: 0xffb723, ice: 0x80e6ff, poison: 0x9aef5
 
 export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView, 'id'>) {
   const kind = patch.terrain!;
-  const color = colors[kind];
+  const color = patch.tint ?? colors[kind];
   const r = patch.radius!;
   const t = patch.phase!;
   const warning = patch.state === 'warning';
