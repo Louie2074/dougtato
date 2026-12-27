@@ -26,6 +26,18 @@ export const canBuy = (run: RunState, cost: number) =>
   !cost || (run.items.bloodMoney ? run.hp > cardPrice(run, cost) : run.gold >= cost);
 
 export type RunState = {
+  runId: string;
+  bosses: number;
+  taken: number;
+  earned: number;
+  spent: number;
+  cause: string;
+  purchases: Record<string, number>;
+  casts: Record<string, number>;
+  encounters: Record<string, number>;
+  defeats: Record<string, number>;
+  maxHit: number;
+  flags: string[];
   hero: number;
   base: { hp: number; speed: number; damage: number };
   healing: number;
@@ -79,6 +91,9 @@ export function createRun(hero = 0): RunState {
     : { hp, speed, damage };
   return {
     hero, base,
+    runId: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random(),
+    bosses: 0, taken: 0, earned: 0, spent: 0, cause: '', maxHit: 0,
+    purchases: {}, casts: {}, encounters: {}, defeats: {}, flags: [],
     healing: 0, revives: 0,
     kills: 0,
     damage: 0,
@@ -173,6 +188,7 @@ export function spendGold(amount: number, state: RunState = run): boolean {
     return false;
   }
   state.gold -= amount;
+  state.spent += amount;
   return true;
 }
 
@@ -188,7 +204,7 @@ export function healPlayer(amount: number, state: RunState = run): void {
 export function payCard(cost: number, state: RunState) {
   if (!canBuy(state, cost)) return false;
   if (state.items.bloodMoney) state.hp -= cardPrice(state, cost);
-  else state.gold -= cost;
+  else spendGold(cost, state);
   return true;
 }
 

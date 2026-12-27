@@ -195,6 +195,13 @@ export class CoopRoom extends Room {
     this.publish();
   }
 
+  private progress(outcome?: 'won' | 'lost' | 'abandoned') {
+    for (const client of this.clients) {
+      const player = this.players.get(client.sessionId);
+      if (player) client.send('progress', { run: player.run, party: this.players.size, outcome });
+    }
+  }
+
   private step(dt: number) {
     const combat = this.combat;
     if (!combat || this.terminal()) return;
@@ -205,7 +212,9 @@ export class CoopRoom extends Room {
       if (command) player.ack = command.seq;
     }
     if (this.phase === 'playing') {
+      const before = combat.time;
       const next = combat.step(dt);
+      if (next === 'cleared' || (next === 'playing' && Math.floor(before / 2000) !== Math.floor(combat.time / 2000))) this.progress();
       if (next === 'defeated' || next === 'won') this.finish(next);
       if (next === 'cleared') {
         if (minibossAt(this.floor)) this.openShop(true);
@@ -235,6 +244,7 @@ export class CoopRoom extends Room {
   }
 
   private finish(phase: 'closed' | 'won' | 'defeated', reason?: string) {
+    if (this.floor) this.progress(phase === 'won' ? 'won' : phase === 'defeated' ? 'lost' : 'abandoned');
     this.phase = phase;
     this.reason = reason;
     this.revision++;

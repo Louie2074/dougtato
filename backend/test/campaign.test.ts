@@ -36,6 +36,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
   const add = (room: Room<CampaignState>) => {
     rooms.push(room);
     room.onMessage('snapshot', (view: CampaignState) => snapshots.set(room.sessionId, view));
+    room.onMessage('progress', ({ run }) => assert.ok(run.runId && run.floor >= 1));
     room.onMessage('shop', (view: ShopView) => shops.set(room.sessionId, view));
     room.send('snapshot');
     return room;
