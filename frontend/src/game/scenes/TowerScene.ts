@@ -1,3 +1,5 @@
+import { bindStats, statsOpen } from '../ui/stats';
+import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
@@ -44,6 +46,7 @@ export class TowerScene extends GameScene {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
       if (!reward) healPlayer(25);
       this.stock = rollStock(run, 0, !!reward);
+      saveProgress(run, 1, undefined, this.stock.offers);
       this.renderShop();
       return;
     }
@@ -54,7 +57,17 @@ export class TowerScene extends GameScene {
     this.view = createCombatView(this, () => run.floor);
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
+    const blur = () => { if (this.phase === 'playing' && this.scene.isActive() && !statsOpen(this)) this.pause(); };
+    const hidden = () => { if (document.hidden) blur(); };
+    window.addEventListener('blur', blur);
+    document.addEventListener('visibilitychange', hidden);
+    this.events.once('shutdown', () => {
+      window.removeEventListener('blur', blur);
+      document.removeEventListener('visibilitychange', hidden);
+    });
+    saveProgress(run);
     this.controls = combatControls(this, this.pause);
+    bindStats(this, () => run);
     if (this.combat.boss) this.bossHud = createBossHud(this, run.floor);
     playMusic(this, stageMusic(run.floor, !!this.combat.boss));
     this.renderCombat();
@@ -65,10 +78,13 @@ export class TowerScene extends GameScene {
     this.shop?.destroy();
     this.shop = drawShop(this, run.floor, this.stock, stock => {
       this.stock = stock;
+      if (stock.canUndo) see(stock.offers, run);
+      else saveProgress(run, 1, undefined, stock.offers);
       this.renderShop();
     }, () => this.renderShop(), () => {
       if (this.phase === 'ending') return;
       this.phase = 'ending';
+      saveProgress(run);
       if (this.stock.reward) run.floor++;
       this.scene.restart({ shopped: !this.stock.reward });
     }, this.pause);
@@ -76,7 +92,7 @@ export class TowerScene extends GameScene {
 
   update(_time: number, delta: number) {
     const combat = this.combat;
-    if (!combat || this.phase === 'ending') return;
+    if (!combat || this.phase === 'ending' || statsOpen(this)) return;
     const player = this.player;
     const { target, casting, x, y, fire } = this.controls.read(player);
     const aim = Math.atan2(target.y - player.y, target.x - player.x);
@@ -102,7 +118,10 @@ export class TowerScene extends GameScene {
         }
         continue;
       }
+      const before = combat.time;
       const result = combat.step(COMBAT_STEP);
+      if (result !== 'playing' || Math.floor(before / 2000) !== Math.floor(combat.time / 2000))
+        saveProgress(player.run, 1, result === 'won' ? 'won' : result === 'defeated' ? 'lost' : undefined);
       if (result === 'playing') continue;
       if (result === 'cleared') {
         if (combat.mini) {

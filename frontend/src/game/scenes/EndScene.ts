@@ -1,7 +1,10 @@
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { record, clock, bests } from '../records';
-import { heroTexture, getRun, resetRun } from '../run';
+import { mapForFloor } from '../data/maps';
+import { showStats } from '../ui/stats';
+import { reducedEffects } from '../preferences';
+import { heroName, heroTexture, getRun, resetRun } from '../run';
 import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
 import { button, gold, label } from '../ui/style';
@@ -39,7 +42,7 @@ export class EndScene extends GameScene {
           ease: 'Quad.in',
           onComplete: () => {
             hero.destroy();
-            for (let i = 0; i < 24; i++) {
+            for (let i = 0; i < (reducedEffects() ? 4 : 24); i++) {
               const angle = (i * Math.PI) / 12;
               const radius = 22 + (i % 4) * 9;
               const bit = this.add.rectangle(x, landing, 3, 3, [0xff545d, 0xffcd70, 0xff9466][i % 3]);
@@ -102,6 +105,18 @@ export class EndScene extends GameScene {
       10,
       gold,
     );
+    this.add.rectangle(356, 131, 194, 178, 0x171226, 0.93).setStrokeStyle(1, 0x82658e);
+    label(this, 356, 61, heroName(run).toUpperCase() + '  /  ' + mapForFloor(run.floor).name, 10, gold);
+    const cause = run.cause.replace(/:\d+$/, '').replace(/^boss(\d+)$/, 'Floor $1 boss');
+    const lines = [
+      won ? 'Tower conquered' : 'Fell to ' + (cause || 'the tower'),
+      run.bosses + ' bosses  /  ' + run.revives + ' revives',
+      Math.round(run.taken) + ' damage taken',
+      run.healing + ' HP restored',
+      run.earned + 'g earned  /  ' + run.spent + 'g spent',
+    ];
+    lines.forEach((text, i) => label(this, 356, 85 + 18 * i, text, 9));
+    button(this, 356, 192, 145, 'FINAL BUILD', () => showStats(this, run));
     const high = bests();
     label(
       this,

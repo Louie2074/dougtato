@@ -1,3 +1,5 @@
+import { track } from '../collection';
+import { showStats, closeStats } from '../ui/stats';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sfx';
@@ -35,14 +37,15 @@ export class PauseScene extends GameScene {
       picker?.destroy();
       picker = undefined;
     };
-    button(this, 240, 142, 160, 'PLAYTEST  >', () => {
+    button(this, 198, 142, 76, 'STATS', () => showStats(this, getRun()));
+    button(this, 282, 142, 82, 'PLAYTEST', () => {
       picker = playtest(this, back, (direct) => {
         this.scene.stop(this.from);
         this.scene.start('TowerScene', { shopped: direct });
       });
     });
 
-    const resume = () => (picker ? back() : this.resumeGame());
+    const resume = () => closeStats(this) || (picker ? back() : this.resumeGame());
     this.input.keyboard?.on('keydown-ESC', resume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-ESC', resume);
@@ -56,6 +59,7 @@ export class PauseScene extends GameScene {
 
   private leaveGame(): void {
     stopMusic(this);
+    track(getRun(), 1, 'abandoned');
     record(getRun());
     resetRun();
     this.scene.stop(this.from);
@@ -74,7 +78,7 @@ function sfxLabel(): string {
 
 export function bindPause(scene: Phaser.Scene) {
   const open = () => {
-    if (scene.scene.isPaused() || scene.scene.isActive('PauseScene')) {
+    if (closeStats(scene) || scene.scene.isPaused() || scene.scene.isActive('PauseScene')) {
       return;
     }
     scene.scene.pause();

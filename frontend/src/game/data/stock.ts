@@ -1,4 +1,5 @@
-import { heroName, modLimit, shopPrice } from '../run';
+import { luck } from '../stats';
+import { modLimit, shopPrice } from '../run';
 import { isCurse, items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
 import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
 import type { RunState } from '../run';
@@ -56,14 +57,14 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     ? 1 - powerCount
     : Number(room > powerCount && !count('mod') && Math.random() < modChance);
   const itemCount = locks.length - held.length - modCount - powerCount;
-  const luck = (run.items.dice ?? 0) + (heroName(run) === 'Gambler' ? 2 : 0);
+  const dice = luck(run) / 5;
   const fresh: Offer[] = [];
-  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, luck)) fresh.push({ ...m, kind: 'mod' });
-  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, luck)) {
+  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
+  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, dice)) {
     const [name, desc, cost, tier] = items[id];
     fresh.push({ kind: 'item', id, name, desc, cost, tier });
   }
-  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, luck)) {
+  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, dice)) {
     const [name, desc, , cost, tier] = abilities[id];
     fresh.push({ kind: 'ability', id, name, desc, cost, tier });
   }
@@ -71,6 +72,6 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const district = Math.floor(Math.max(0, run.floor - 1) / 10);
   for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1));
   const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
-  return { offers, reward, sold: new Set<Offer>(), refreshes, refreshCost: shopPrice(run, 15 + 3 * district + 8 * refreshes) };
+  return { offers, reward, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: shopPrice(run, 15 + 3 * district + 8 * refreshes) };
 }
 export type Stock = ReturnType<typeof rollStock>;

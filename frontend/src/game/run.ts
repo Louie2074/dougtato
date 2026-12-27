@@ -8,7 +8,7 @@ export const heroes = [
   { name: 'Scout', desc: 'Fast / +8% crit chance / 75 HP', hp: 75, speed: 106, damage: 10 },
   { name: 'Tank', desc: '+2 armor / slow', hp: 130, speed: 58, damage: 10 },
   { name: 'Engineer', desc: '7 slots / -20% damage', hp: 100, speed: 78, damage: 10 },
-  { name: 'Vampire', desc: '3% lifesteal / no paid heals', hp: 100, speed: 78, damage: 10 },
+  { name: 'Vampire', desc: '1.5% lifesteal / no paid heals', hp: 100, speed: 78, damage: 10 },
   { name: 'Merchant', desc: '20% off shop / -25 HP', hp: 75, speed: 78, damage: 10 },
   { name: 'Gunslinger', desc: '+35% fire rate / -20% damage', hp: 100, speed: 78, damage: 10 },
   { name: 'Demolitionist', desc: '+50% blast size / slow', hp: 100, speed: 63, damage: 10 },
@@ -26,6 +26,18 @@ export const canBuy = (run: RunState, cost: number) =>
   !cost || (run.items.bloodMoney ? run.hp > cardPrice(run, cost) : run.gold >= cost);
 
 export type RunState = {
+  runId: string;
+  bosses: number;
+  taken: number;
+  earned: number;
+  spent: number;
+  cause: string;
+  purchases: Record<string, number>;
+  casts: Record<string, number>;
+  encounters: Record<string, number>;
+  defeats: Record<string, number>;
+  maxHit: number;
+  flags: string[];
   hero: number;
   base: { hp: number; speed: number; damage: number };
   healing: number;
@@ -79,6 +91,9 @@ export function createRun(hero = 0): RunState {
     : { hp, speed, damage };
   return {
     hero, base,
+    runId: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random(),
+    bosses: 0, taken: 0, earned: 0, spent: 0, cause: '', maxHit: 0,
+    purchases: {}, casts: {}, encounters: {}, defeats: {}, flags: [],
     healing: 0, revives: 0,
     kills: 0,
     damage: 0,
@@ -173,6 +188,7 @@ export function spendGold(amount: number, state: RunState = run): boolean {
     return false;
   }
   state.gold -= amount;
+  state.spent += amount;
   return true;
 }
 
@@ -188,7 +204,7 @@ export function healPlayer(amount: number, state: RunState = run): void {
 export function payCard(cost: number, state: RunState) {
   if (!canBuy(state, cost)) return false;
   if (state.items.bloodMoney) state.hp -= cardPrice(state, cost);
-  else state.gold -= cost;
+  else spendGold(cost, state);
   return true;
 }
 
@@ -213,7 +229,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
 }
 
 export const lifestealPercent = (state: RunState) =>
-  (heroName(state) === 'Vampire' ? 3 : 0) + 10 * (1 - 0.8 ** stacks('vampire', state));
+  (heroName(state) === 'Vampire' ? 1.5 : 0) + 10 * (1 - 0.8 ** stacks('vampire', state));
 
 export const abilitySeconds = (id: Ability, state: RunState) =>
   abilities[id][2] * 100 / gunStats(state).rechargePercent;

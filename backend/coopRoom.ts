@@ -44,6 +44,12 @@ export class CoopRoom extends Room {
       void this.lock();
       this.openShop();
     });
+    this.onMessage('blur', (client, revision) => {
+      const player = this.players.get(client.sessionId);
+      if (!player || !this.acceptsMovement(revision)) return;
+      player.input = undefined;
+      player.moves = undefined;
+    });
     this.onMessage('input', (client, input) => {
       const player = this.players.get(client.sessionId);
       if (!player?.connected || player.moves || !this.acceptsMovement(input?.revision)) return;
@@ -195,6 +201,13 @@ export class CoopRoom extends Room {
     this.publish();
   }
 
+  private progress(outcome?: 'won' | 'lost' | 'abandoned') {
+    for (const client of this.clients) {
+      const player = this.players.get(client.sessionId);
+      if (player) client.send('progress', { run: player.run, party: this.players.size, outcome });
+    }
+  }
+
   private step(dt: number) {
     const combat = this.combat;
     if (!combat || this.terminal()) return;
@@ -205,7 +218,9 @@ export class CoopRoom extends Room {
       if (command) player.ack = command.seq;
     }
     if (this.phase === 'playing') {
+      const before = combat.time;
       const next = combat.step(dt);
+      if (next === 'cleared' || (next === 'playing' && Math.floor(before / 2000) !== Math.floor(combat.time / 2000))) this.progress();
       if (next === 'defeated' || next === 'won') this.finish(next);
       if (next === 'cleared') {
         if (minibossAt(this.floor)) this.openShop(true);
@@ -235,6 +250,7 @@ export class CoopRoom extends Room {
   }
 
   private finish(phase: 'closed' | 'won' | 'defeated', reason?: string) {
+    if (this.floor) this.progress(phase === 'won' ? 'won' : phase === 'defeated' ? 'lost' : 'abandoned');
     this.phase = phase;
     this.reason = reason;
     this.revision++;
@@ -280,6 +296,8 @@ export class CoopRoom extends Room {
     const view: ShopView = {
       revision: player.shopRevision, floor: this.floor, run: player.run, stock,
       sold: stock.offers.flatMap((offer, i) => sold.has(offer) ? [i] : []),
+      team: this.connected().map(p => ({ name: p.name, ready: p.ready,
+        purchases: Object.values(p.run.purchases).reduce((total, n) => total + n, 0) })),
       ready: player.ready, waiting: this.connected().filter(p => !p.ready).length,
     };
     client.send('shop', view);

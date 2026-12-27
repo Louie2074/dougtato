@@ -24,3 +24,4 @@ export function setControlMode(mode: ControlMode) {
   controlMode = mode;
   savePreference('controls', mode);
 }
+export const reducedEffects = () => preference('reducedEffects') === 'on';

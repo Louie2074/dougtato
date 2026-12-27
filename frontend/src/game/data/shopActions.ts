@@ -1,6 +1,6 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
-import { rollStock, type Stock } from './stock';
+import { rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, shopPrice, payCard, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 export type ShopAction =
@@ -8,17 +8,54 @@ export type ShopAction =
   | { type: 'sell'; index: number }
   | { type: 'lock'; index: number }
   | { type: 'equip'; id: Ability; slot: number }
-  | { type: 'reroll' | 'heal' | 'ready' };
+  | { type: 'reroll' | 'heal' | 'ready' | 'undo' };
 
-export function grantLegendaries(run: RunState) {
+// Keep random grants tied to the original card, even through undo and locks.
+const grants = new WeakMap<Offer, ReturnType<typeof pickLegendaries>>();
+function pickLegendaries() {
   const pool = itemIds.filter(id => items[id][3] === 4 && !isCurse(id));
-  for (let i = 0; i < 2; i++) {
-    const [id] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+  return [0, 1].map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+}
+export function grantLegendaries(run: RunState, offer?: Offer) {
+  const rewards = (offer && grants.get(offer)) ?? pickLegendaries();
+  if (offer) grants.set(offer, rewards);
+  for (const id of rewards) {
     run.items[id] = (run.items[id] ?? 0) + 1;
   }
 }
 
 export function applyShopAction(run: RunState, stock: Stock, action: ShopAction): Stock | undefined {
+  if (stock.reward && (action.type !== 'buy' || stock.sold.size)) return;
+  const history = undoHistory.get(stock) ?? [];
+  if (action.type === 'undo') {
+    const previous = history.at(-1);
+    if (!previous || previous.owner !== run || previous.state.floor !== run.floor) return;
+    history.pop();
+    Object.assign(run, previous.state);
+    stock.sold = previous.sold;
+    stock.canUndo = history.length > 0;
+    return stock;
+  }
+  // The server owns the snapshots. Never accept inventory or prices from a client.
+  const snapshot = stock.reward || action.type === 'ready' || action.type === 'reroll' ? null :
+    { owner: run, state: { ...structuredClone(run), locks: [...run.locks] }, sold: new Set(stock.sold) };
+  const result = execute(run, stock, action);
+  if (!result) return;
+  if (snapshot) {
+    history.push(snapshot);
+    if (history.length > 16) history.shift();
+    undoHistory.set(stock, history);
+    stock.canUndo = true;
+  } else {
+    undoHistory.delete(stock);
+    stock.canUndo = false;
+  }
+  return result;
+}
+
+const undoHistory = new WeakMap<Stock, { owner: RunState; state: RunState; sold: Set<Offer> }[]>();
+
+function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undefined {
   switch (action.type) {
     case 'ready': return stock;
     case 'reroll':
@@ -68,11 +105,14 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
         if (sacrifice && (action.slot === undefined || !run.modifiers[action.slot])) return;
         if (!payCard(offer.cost, run)) return;
         if (sacrifice) run.modifiers.splice(action.slot!, 1);
-        if (offer.id === 'broken') grantLegendaries(run);
+        if (offer.id === 'broken') grantLegendaries(run, offer);
         run.items[offer.id] = (run.items[offer.id] ?? 0) + 1;
         refreshMaxHp(run);
       }
-      if (!stock.reward) run.locks[action.index] = null;
+      if (!stock.reward) {
+        run.locks[action.index] = null;
+        run.purchases[offer.id] = (run.purchases[offer.id] ?? 0) + 1;
+      }
       stock.sold.add(offer);
       return stock;
     }

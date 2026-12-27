@@ -140,3 +140,8 @@ body {
     image-rendering: pixelated;
   }
 }
+
+#main-menu dialog { max-height: 96cqh; overflow-y: auto; }
+#options .visuals { display: flex; gap: .5cqw; }
+#options .visuals button { flex: 1; height: auto; padding: .6cqw 0; font-size: 1.6cqw; }
+#options .visuals span { display: block; }

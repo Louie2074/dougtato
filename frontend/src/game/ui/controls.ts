@@ -1,3 +1,4 @@
+import { statsOpen } from './stats';
 import { resolution } from '../display';
 import { touchControls } from '../preferences';
 import Phaser from 'phaser';
@@ -60,7 +61,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       label(scene, x, y, text, 12)]);
   }
   scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
-    if (!p.wasTouch || !panel.visible) return;
+    if (!p.wasTouch || !panel.visible || statsOpen(scene) || p.y / resolution >= 256) return;
     const button = buttons.find(b => Math.hypot(p.x / resolution - b.x, p.y / resolution - b.y) <= 21);
     if (button) button.press();
     else (p.x / resolution < 240 ? move : shoot).start(p);

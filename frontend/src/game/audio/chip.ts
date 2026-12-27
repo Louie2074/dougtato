@@ -121,6 +121,8 @@ function melody(notes: Array<number | 0>, beats = 0.5, wave: Wave = 'square', vo
 export function buildChipAudio(): Array<{ key: string; data: ArrayBuffer }> {
   const clips: Record<string, Float32Array> = {
     step: mix(tone(155, 0.065, 'triangle', 0.16, -85), tone(100, 0.035, 'noise', 0.04)),
+    phase: tone(170, 0.24, 'square', 0.19, -95),
+    clear: tone(460, 0.17, 'square', 0.14, 510),
     shot: tone(880, 0.07, 'square', 0.28, -520),
     split: tone(660, 0.06, 'square', 0.22, -280),
     explode: mix(tone(140, 0.18, 'noise', 0.34, -80), tone(90, 0.16, 'square', 0.18, -40)),

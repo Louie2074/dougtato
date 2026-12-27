@@ -11,6 +11,7 @@ import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../
 import { CoopMotion } from '../../frontend/src/game/coopMotion';
 
 type MatchInternals = {
+  revision: number;
   combat?: Combat;
   phase: CampaignState['phase'];
   step(ms: number): void;
@@ -36,6 +37,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
   const add = (room: Room<CampaignState>) => {
     rooms.push(room);
     room.onMessage('snapshot', (view: CampaignState) => snapshots.set(room.sessionId, view));
+    room.onMessage('progress', ({ run }) => assert.ok(run.runId && run.floor >= 1));
     room.onMessage('shop', (view: ShopView) => shops.set(room.sessionId, view));
     room.send('snapshot');
     return room;
@@ -66,6 +68,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     await waitFor(() => shops.get(host.sessionId)?.sold.includes(index) === true);
     assert.equal(shops.get(host.sessionId)!.run.gold, bazaar.run.gold - bazaar.stock.offers[index].cost);
     assert.equal(shops.get(guest.sessionId)!.run.gold, 100);
+    assert.equal(shops.get(host.sessionId)!.stock.canUndo, true);
+    send(host, { type: 'undo' });
+    await waitFor(() => shops.get(host.sessionId)?.sold.length === 0);
+    assert.deepEqual(shops.get(host.sessionId)!.run, bazaar.run);
+    assert.equal(shops.get(host.sessionId)!.stock.canUndo, false);
+    send(host, { type: 'buy', index, slot: 0 });
+    await waitFor(() => shops.get(host.sessionId)?.sold.includes(index) === true);
     host.send('shop', { phase: view(host).revision, revision: bazaar.revision, action: { type: 'reroll' } });
     send(host, { type: 'ready' });
     await waitFor(() => shops.get(host.sessionId)?.ready === true);
@@ -129,7 +138,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
 
     for (let transition = 0; transition < 100 && !['won', 'defeated'].includes(match.phase); transition++) {
       if (match.phase === 'shop') {
-        await waitFor(() => rooms.every(r => view(r).phase === 'shop' && shops.get(r.sessionId)?.floor === view(r).floor));
+        // The pre-boss shop and post-boss reward share a floor. Wait for the
+        // new revision and its unsent selection, even on a delayed socket.
+        await waitFor(() => rooms.every(r => {
+          const shop = shops.get(r.sessionId);
+          return view(r).phase === 'shop' && view(r).revision === match.revision &&
+            shop?.floor === view(r).floor && !shop.ready && shop.revision === 0;
+        }));
         if (shops.get(host.sessionId)!.stock.reward) rewards++;
         else stops.push(view(host).floor);
         for (const room of rooms) send(room, shops.get(room.sessionId)!.stock.reward
@@ -148,9 +163,14 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       shooter.run.hp = shooter.run.maxHp = 10000;
       for (let tick = 0; tick < 3000 && match.phase === 'playing'; tick++) {
         const target = combat.enemies.find(enemy => enemy.hp > 0);
-        if (target) shooter.input = {
-          x: 0, y: 0, aim: Math.atan2(target.y - shooter.y, target.x - shooter.x), fire: true, at: combat.time,
-        };
+        if (target) {
+          // Chase distant targets. Gravity wells can pull a stationary shooter out of rifle range.
+          const dx = target.x - shooter.x, dy = target.y - shooter.y;
+          const aim = Math.atan2(dy, dx);
+          const advance = Math.hypot(dx, dy) > 125;
+          shooter.input = { x: advance ? Math.cos(aim) : 0, y: advance ? Math.sin(aim) : 0,
+            aim, fire: true, at: combat.time };
+        }
         match.step(1000 / 60);
       }
       assert.notEqual(match.phase, 'playing', `floor ${combat.floor} did not resolve`);

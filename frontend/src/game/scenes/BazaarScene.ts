@@ -1,3 +1,4 @@
+import { see, track } from '../collection';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { playMusic } from '../audio/sfx';
@@ -24,6 +25,7 @@ export class BazaarScene extends GameScene {
 
   private refreshShop(): void {
     this.shop?.destroy();
+    see(this.offers.offers,getRun());
     this.shop = drawShop(
       this,
       0,
@@ -35,6 +37,7 @@ export class BazaarScene extends GameScene {
       () => this.refreshShop(),
       () => {
         getRun().floor = 1;
+        track(getRun());
         this.scene.start('TowerScene');
       },
       this.pause,

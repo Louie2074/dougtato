@@ -1,3 +1,4 @@
+import { listenForBadges, openCollection } from '../ui/collection';
 import { playtest } from '../ui/playtest';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
@@ -5,7 +6,7 @@ import { skyline } from '../art/skyline';
 import { isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { heroes, heroTexture, resetRun } from '../run';
-import { controlMode, setControlMode, touchControls, type ControlMode } from '../preferences';
+import { preference, savePreference, controlMode, setControlMode, touchControls, type ControlMode } from '../preferences';
 
 const letters: Record<string, string[]> = {
   D: ['11110', '11011', '11011', '11011', '11011', '11011', '11110'],
@@ -39,7 +40,7 @@ export class MenuScene extends GameScene {
         left += (letters[char][0].length + 1) * 4;
       }
     }
-    let hero = 0;
+    let hero = Math.max(0, heroes.findIndex(h => h.name === preference('hero')));
     const portrait = this.add.image(296, 206, heroTexture(hero)).setScale(4);
     this.add.image(311, 221, 'gun').setScale(3);
 
@@ -47,6 +48,7 @@ export class MenuScene extends GameScene {
     const menu = document.createElement('main');
     menu.id = 'main-menu';
     menu.innerHTML = `
+      <button id="collection">Collection</button>
       <section class="selection">
         <div class="heroes">
           <button id="prev" aria-label="Previous character">‹</button>
@@ -66,6 +68,11 @@ export class MenuScene extends GameScene {
         <section id="options">
           <button id="music">Music <span></span></button>
           <button id="effects">Sound FX <span></span></button>
+          <div class="visuals">
+            <button id="shake">Shake <span></span></button>
+            <button id="numbers">Damage text <span></span></button>
+            <button id="reducedEffects">Reduce FX <span></span></button>
+          </div>
           <div class="control-label">Controls</div>
           <div class="modes" role="group" aria-label="Controls">
             <button id="auto">Auto</button><button id="desktop">Desktop</button><button id="touch">Touch</button>
@@ -85,6 +92,7 @@ export class MenuScene extends GameScene {
     const choose = (step: number) => {
       hero = (hero + step + heroes.length) % heroes.length;
       const h = heroes[hero];
+      savePreference('hero', h.name);
       get('hero').textContent = h.name;
       get('perk').textContent = h.desc;
       const damage = h.name === 'Engineer' || h.name === 'Gunslinger' ? 8 : h.damage;
@@ -106,7 +114,9 @@ export class MenuScene extends GameScene {
 
     const modes: ControlMode[] = ['auto', 'desktop', 'touch'];
     const refresh = () => {
-      for (const [key, on] of [['music', isMusicOn()], ['effects', isSfxOn()]] as const) {
+      for (const [key, on] of [['music', isMusicOn()], ['effects', isSfxOn()],
+        ['shake', preference('shake') !== 'off'], ['numbers', preference('numbers') !== 'off'],
+        ['reducedEffects', preference('reducedEffects') === 'on']] as const) {
         get(key).setAttribute('aria-pressed', String(on));
         get(key).querySelector('span')!.textContent = on ? 'On' : 'Off';
       }
@@ -117,6 +127,10 @@ export class MenuScene extends GameScene {
       get('move').textContent = touch
         ? 'Drag left to move and right to aim and fire. Tap Q or E to cast.'
         : 'Move with WASD, aim with the mouse and hold left click to fire. Press Q or E to cast.';
+    };
+    for (const key of ['shake', 'numbers', 'reducedEffects']) get(key).onclick = () => {
+      savePreference(key, get(key).getAttribute('aria-pressed') === 'true' ? 'off' : 'on');
+      refresh();
     };
     refresh();
     for (const mode of modes) get(mode).onclick = () => { setControlMode(mode); refresh(); };
@@ -144,6 +158,8 @@ export class MenuScene extends GameScene {
       get('options').hidden = !settings;
       dialog.showModal();
     };
+    listenForBadges(this);
+    get('collection').onclick = () => openCollection(this);
     get('settings').onclick = () => open(true);
     get('help').onclick = () => open(false);
     get('close').onclick = () => dialog.close();
@@ -161,7 +177,7 @@ export class MenuScene extends GameScene {
       picker = playtest(this, back, direct => this.scene.start('TowerScene', { shopped: direct }));
     };
     const keydown = (event: KeyboardEvent) => {
-      if (dialog.open || event.repeat) return;
+      if (dialog.open || event.repeat || document.querySelector('#field-book[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (picker) back();

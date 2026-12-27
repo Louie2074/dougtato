@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
+import { createRun } from '../../frontend/src/game/run';
+import { muralPoint } from '../../frontend/src/game/art/arena';
+import { minibosses } from '../../frontend/src/game/data/minibosses';
+
+function arena(floor: number, size = 1) {
+  const players = Array.from({ length: size }, (_, i) => createFighter(createRun(), 40 + i * 100, 210));
+  for (const p of players) p.invuln = Infinity;
+  const fight = new Combat(floor, () => players);
+  function advance(until: number) {
+    while (fight.time < until) fight.step(COMBAT_STEP);
+    return fight.entities();
+  }
+  function shoot(target: { x: number; y: number }) {
+    fight.shots.push({ id: 99999, x: target.x, y: target.y, player: players[0], key: 'bullet',
+      speed: 0, angle: 0, expires: Infinity, pierce: 1, damage: 50000 });
+    return fight.step(COMBAT_STEP);
+  }
+  return { fight, players, advance, shoot };
+}
+
+test('Plagueheart warns, sweeps, hatches destructible pods and clears its attacks on death', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const { fight, advance, shoot, players } = arena(40, size);
+    assert.ok(advance(1300).some(e => e.key === 'bloom' && e.state === 'warning'));
+    assert.equal(advance(2000).filter(e => e.key === 'spore').length, size >= 3 ? 16 : 12);
+    assert.ok(advance(4200).some(e => e.key === 'root' && e.state === 'warning'));
+    assert.ok(advance(5100).some(e => e.key === 'root' && e.state === 'active'));
+    const warning = advance(7000).find(e => e.key === 'breath')!;
+    const active = advance(8200).find(e => e.key === 'breath')!;
+    assert.equal(warning.state, 'warning');
+    assert.equal(active.state, 'active');
+    assert.ok(active.angle! > warning.angle!);
+    const pods = advance(9900).filter(e => e.key === 'pod');
+    assert.equal(pods.length, 2 + Math.floor(size / 2));
+    shoot(pods[0]);
+    assert.equal(players[0].run.gold, 100);
+    assert.equal(players[0].run.kills, 0);
+    assert.equal(advance(13600).filter(e => e.key === 'swarmling').length, pods.length - 1);
+    assert.ok(fight.entities().some(e => e.key === 'blight' && e.state === 'active'));
+    fight.boss!.hp *= 0.3;
+    advance(14000);
+    assert.equal(fight.drainEffects().filter(e => e.text === 'OVERGROWTH').length, 1);
+    assert.equal(shoot(fight.boss!), 'cleared');
+    assert.deepEqual(fight.entities(), []);
+  }
+});
+
+test('the Convergence illuminates all five murals and inherits the bloom', () => {
+  const { fight, advance, shoot } = arena(60);
+  const seen = new Set<number>();
+  let bloom = false;
+  for (let t = 100; t <= 11000; t += 100) {
+    for (const e of advance(t)) {
+      if (e.key === 'seal') seen.add(e.phase!);
+      if (e.key === 'bloom') bloom = true;
+    }
+  }
+  assert.equal(seen.size, 5);
+  assert.ok(bloom);
+  assert.equal(shoot(fight.boss!), 'won');
+  assert.deepEqual(fight.entities(), []);
+});
+
+test('visible mural pixels and diamond borders lie inside the innermost final ellipse', () => {
+  Object.values(minibosses).forEach((boss, i) => {
+    const { dx, dy } = muralPoint(i);
+    const inside = (x: number, y: number) =>
+      assert.ok(Math.hypot((Math.round(dx) + x) / 101, (Math.round(dy) + y) / 56.56) < 0.95);
+    for (const side of [-17, 17]) {
+      inside(side, 0);
+      inside(0, side);
+    }
+    boss.art.forEach((row, y) => [...row].forEach((pixel, x) => {
+      if (pixel === '.') return;
+      inside(x - 10, y - 9);
+      inside(9 - x, y - 9);
+    }));
+  });
+});
+
+test('a player walking onto a spawn warning gets a new warning elsewhere', () => {
+  const { players, advance } = arena(1);
+  const original = advance(230).find(e => e.key === 'arrival')!;
+  players[0].x = original.x;
+  players[0].y = original.y;
+  const next = advance(650).find(e => e.key === 'arrival')!;
+  assert.ok(Math.hypot(original.x - next.x, original.y - next.y) >= 45);
+});

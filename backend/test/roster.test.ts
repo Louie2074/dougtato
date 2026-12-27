@@ -52,7 +52,13 @@ test('Vampire drains actual damage and cannot buy healing', () => {
   const c = new Combat(10, () => [p]);
   r.equipped[0] = 'pulse';
   c.cast(p, 0, 0);
+  assert.equal(r.hp, 50);
+  assert.ok(Math.abs(r.healCredit - 0.675) < 1e-9);
+  p.cooldown[0] = 0;
+  c.enemies[0].hp = 25;
+  c.cast(p, 0, 0);
   assert.equal(r.hp, 51);
+  assert.ok(Math.abs(r.healCredit - 0.05) < 1e-9);
   assert.equal(applyShopAction(r, rollStock(r), { type: 'heal' }), undefined);
 });
 
@@ -126,9 +132,9 @@ test('character bonuses stack with matching items', () => {
 
 test('ability and lifesteal previews include hero perks and item stacks', () => {
   const vampire = character('Vampire');
-  assert.equal(preview('vampire', vampire), 'Lifesteal % 3 > 5');
+  assert.equal(preview('vampire', vampire), 'Lifesteal % 1.5 > 3.5');
   vampire.items.vampire = 1;
-  assert.equal(preview('vampire', vampire), 'Lifesteal % 5 > 6.6');
+  assert.equal(preview('vampire', vampire), 'Lifesteal % 3.5 > 5.1');
   const doug = character('Doug');
   assert.equal(abilityPreview('sprint', doug).cooldown, '9.09s cooldown');
   doug.items.clock = doug.items.reactor = 1;
