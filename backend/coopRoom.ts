@@ -1,6 +1,6 @@
 import { Room, type Client } from 'colyseus';
 import { COMBAT_STEP, Combat, createFighter, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
-import { floorKind, MAX_FLOOR } from '../frontend/src/game/data/floors';
+import { shopBefore, MAX_FLOOR } from '../frontend/src/game/data/floors';
 import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
 import { rollStock, type Stock } from '../frontend/src/game/data/stock';
 import { applyShopAction, type ShopAction } from '../frontend/src/game/data/shopActions';
@@ -171,13 +171,13 @@ export class CoopRoom extends Room {
     const connected = this.connected();
     if (!connected.length || connected.some(player => !player.ready)) return;
     const reward = connected[0].shop?.reward;
-    if (this.floor && !reward && minibossAt(this.floor)) this.openFloor(this.floor, true);
+    if (this.floor && !reward) this.openFloor(this.floor, true);
     else this.openFloor(this.floor + 1);
   }
 
   private openFloor(floor: number, shopped = false) {
     this.floor = floor;
-    if (floorKind(floor, shopped) === 'shop') {
+    if (!shopped && shopBefore(floor)) {
       this.openShop();
       return;
     }

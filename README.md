@@ -1,6 +1,6 @@
 # Dougtato
 
-A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your rifle in the bazaar and on shop floors, and fight the boss at the top.
+A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your rifle in the bazaar and between fights, and fight the boss at the top.
 
 Online co-op supports two to four players from the bazaar through the floor 60 boss. Create a lobby, copy the code for your friends, and pick a character. Everyone shops with their own gold and loadout. The team advances when everyone connected is ready at a shop or a living teammate takes the stairs after combat. Fly runs the shared game. A brief disconnect reserves your seat for 30 seconds. If the host leaves or misses that window, the run ends. A server restart clears active rooms.
 
@@ -90,6 +90,8 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 
 ## Shop rolls
 
+Start in the bazaar, then shop before the fifth and tenth fights of each district (floors 5, 10, 15 and so on through 60). Leaving the shop starts that floor. All 60 floors have combat, and the five mini-bosses still grant a free reward afterward.
+
 Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
@@ -148,6 +150,6 @@ Open **Settings** on the main menu or press Escape in the bazaar or tower, then 
 
 - **Loadout** lets you select up to six rifle mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
 - **Bosses** starts a fight immediately, including the Warden without the shop.
-- **Floors** follows normal progression, including the floor 30 shop before the Warden.
+- **Floors** follows normal progression, including the pre-fight shops every five floors.
 
 Starting a new run clears all rifle mods, items and abilities.

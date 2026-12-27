@@ -125,13 +125,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     const visited = new Set<number>();
     const bosses = new Set<string>();
     let rewards = 0;
-    const shopFloors = new Set<number>();
+    const stops: number[] = [];
 
     for (let transition = 0; transition < 100 && !['won', 'defeated'].includes(match.phase); transition++) {
       if (match.phase === 'shop') {
         await waitFor(() => rooms.every(r => view(r).phase === 'shop' && shops.get(r.sessionId)?.floor === view(r).floor));
         if (shops.get(host.sessionId)!.stock.reward) rewards++;
-        else shopFloors.add(view(host).floor);
+        else stops.push(view(host).floor);
         for (const room of rooms) send(room, shops.get(room.sessionId)!.stock.reward
           ? { type: 'buy', index: 0, slot: 0 } : { type: 'ready' });
         await waitFor(() => match.phase !== 'shop');
@@ -172,10 +172,10 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       });
     }
     assert.equal(rewards, 5);
-    assert.deepEqual([...shopFloors], [6, 12, 18, 24, 30, 36, 42, 48, 54]);
+    assert.deepEqual(stops, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
     assert.deepEqual([...bosses], ['butcher', 'hive', 'warden', 'plague', 'void', 'boss']);
     for (let floor = 1; floor <= 60; floor++)
-      assert.ok(visited.has(floor) || shopFloors.has(floor), `missing floor ${floor}`);
+      assert.ok(visited.has(floor), `missing floor ${floor}`);
 
     const secondHost = add(await sdk.create<CampaignState>('coop'));
     const secondGuest = add(await sdk.joinById<CampaignState>(secondHost.roomId));

@@ -71,9 +71,9 @@ test('locked prices survive district changes and mod charges match the card', t 
   assert.equal(rollStock(early).offers[0].cost, held.offers[0].cost);
 });
 
-test('shop countdown skips the current shop and the final boss', () => {
-  assert.deepEqual([1, 5, 10, 29, 30, 53, 54, 55, 60].map(floorsUntilShop),
-    [5, 1, 2, 1, 6, 1, null, null, null]);
+test('shop countdown counts down to the next stop including the final boss', () => {
+  assert.deepEqual([1, 5, 10, 29, 30, 53, 54, 55, 59, 60].map(floorsUntilShop),
+    [4, 5, 5, 1, 5, 2, 1, 5, 1, null]);
 });
 
 test('denser waves keep their original spawn windows', () => {
