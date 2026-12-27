@@ -54,23 +54,10 @@ body {
 
 #main-menu .selection {
   position: absolute;
-  top: 39%;
+  top: 46%;
   width: 50%;
   left: 2.7%;
   font-size: 2cqw;
-}
-
-#main-menu .heroes {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 2.3cqw;
-}
-
-#main-menu strong {
-  color: #ffcf62;
-  font-size: 2.45cqw;
-  line-height: 1.65;
 }
 
 #main-menu button {
@@ -86,7 +73,6 @@ body {
   padding: 0;
 }
 
-#main-menu .heroes button { width: 5.3cqw; font-size: 3.6cqw; }
 #main-menu .actions {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
@@ -130,10 +116,6 @@ body {
 #main-menu .menu-footer button { width: 23cqw; min-width: 0; font-size: 2cqw; }
 #main-menu button[hidden] { display: none; }
 #game-container canvas { image-rendering: auto !important; }
-#main-menu #perk { color: #8cedce; margin-bottom: .55cqw; }
-#main-menu #stats { font-size: 1.8cqw; }
-#main-menu .heroes { margin-bottom: 1.45cqw; }
-
 @media (min-aspect-ratio: 16/9) {
   #game-container {
     background: linear-gradient(#110f2580, #110f25b0), var(--vista, none) center / cover;

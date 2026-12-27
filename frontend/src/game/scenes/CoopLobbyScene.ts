@@ -1,19 +1,21 @@
 import { GameScene } from '../display';
 import Phaser from 'phaser';
-import { heroes, heroTexture } from '../run';
+import { heroes } from '../run';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
+import { preference, savePreference } from '../preferences';
 import { button, gold, label } from '../ui/style';
+import { characterGrid } from '../ui/select';
 
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
-  create(data: { hero?: number } = {}) {
-    label(this, 240, 42, 'ONLINE CO-OP', 16, gold);
-    const code = label(this, 190, 80, '', 13, gold);
-    const roster = Array.from({ length: 4 }, (_, i) => label(this, 90 + i * 100, 115, '', 9));
-    const hint = label(this, 240, 174, '', 8);
+  create() {
+    label(this, 240, 12, 'ONLINE CO-OP', 13, gold);
+    const code = label(this, 168, 28, '', 10, gold);
+    const roster = Array.from({ length: 4 }, (_, i) => label(this, 90 + i * 100, 206, '', 8));
+    const hint = label(this, 240, 194, '', 8);
 
-    const status = label(this, 240, 62, '', 8, '#ff8a77');
+    const status = label(this, 240, 48, '', 8, '#ff8a77');
     let room: CoopRoom | undefined;
     let unsubscribe: (() => void) | undefined;
     let pending = false;
@@ -21,7 +23,7 @@ export class CoopLobbyScene extends GameScene {
     let transferring = false;
     let canStart = false;
 
-    const copy = button(this, 337, 80, 86, 'COPY CODE', () => {
+    const copy = button(this, 400, 28, 78, 'COPY CODE', () => {
       if (!room) return;
       void navigator.clipboard.writeText(room.roomId).then(
         () => { if (active) status.setText('CODE COPIED'); },
@@ -29,13 +31,23 @@ export class CoopLobbyScene extends GameScene {
       );
     }).setVisible(false);
     let ready = false;
-    const toggle = button(this, 240, 205, 132, 'READY UP', () => {
+    const toggle = button(this, 240, 228, 132, 'READY UP', () => {
       if (room?.connection.isOpen) room.send('lobbyReady', !ready);
     }, true).setVisible(false);
-    const start = button(this, 319, 205, 148, 'ENTER BAZAAR', () => {
+    const start = button(this, 319, 228, 148, 'ENTER BAZAAR', () => {
       if (canStart && room?.connection.isOpen) room.send('start');
     }, true).setVisible(false);
-    button(this, 240, 239, 100, 'BACK', () => this.scene.start('MenuScene'));
+    const back = button(this, 240, 239, 100, 'BACK', () => this.scene.start('MenuScene'));
+
+    let hero = Math.max(0, heroes.findIndex(h => h.name === preference('hero')));
+    const grid = characterGrid(this, hero, next => {
+      if (!room?.connection.isOpen) return;
+      hero = next;
+      grid.setSelected(hero);
+      savePreference('hero', heroes[hero].name);
+      room.send('hero', hero);
+    }, 52, 150);
+    grid.root.setVisible(false);
 
     const dropped = () => {
       canStart = false;
@@ -53,28 +65,13 @@ export class CoopLobbyScene extends GameScene {
       hint.setText('');
       toggle.setVisible(false);
       copy.setVisible(false);
-      heroLabel.setVisible(false);
-      portrait.setVisible(false);
-      previous.setVisible(false);
-      next.setVisible(false);
+      grid.root.setVisible(false);
       create.setVisible(true);
       join.setVisible(true);
       start.setVisible(false);
+      back.setPosition(240, 239);
       status.setText('CONNECTION LOST. CREATE OR JOIN A LOBBY AGAIN.');
     };
-
-    let hero = data.hero ?? 0;
-    const portrait = this.add.image(123, 151, heroTexture(hero)).setScale(2).setVisible(false);
-    const heroLabel = label(this, 240, 151, heroes[hero].name, 10, gold).setVisible(false);
-    const chooseHero = (delta: number) => {
-      if (!room?.connection.isOpen) return;
-      hero = (hero + delta + heroes.length) % heroes.length;
-      portrait.setTexture(heroTexture(hero)).setVisible(true);
-      heroLabel.setText(heroes[hero].name + '\n' + heroes[hero].desc).setVisible(true);
-      room.send('hero', hero);
-    };
-    const previous = button(this, 89, 151, 28, '<', () => chooseHero(-1)).setVisible(false);
-    const next = button(this, 391, 151, 28, '>', () => chooseHero(1)).setVisible(false);
 
     const connect = async (make: boolean) => {
       if (pending || room) return;
@@ -89,11 +86,13 @@ export class CoopLobbyScene extends GameScene {
           return;
         }
         room = joined;
-        chooseHero(0);
-        previous.setVisible(true);
-        next.setVisible(true);
+        grid.root.setVisible(true);
+        grid.setSelected(hero);
+        savePreference('hero', heroes[hero].name);
+        joined.send('hero', hero);
         create.setVisible(false);
         join.setVisible(false);
+        back.setPosition(52, 28);
         code.setText(`LOBBY CODE  ${joined.roomId}`);
         copy.setVisible(true);
         status.setText('');
@@ -106,7 +105,8 @@ export class CoopLobbyScene extends GameScene {
           }
           const players = Object.entries(snapshot.players);
           const host = snapshot.host === joined.sessionId;
-          ready = snapshot.players[joined.sessionId]?.lobbyStatus === 'ready';
+          const mine = snapshot.players[joined.sessionId];
+          ready = mine?.lobbyStatus === 'ready';
           const count = players.filter(([, p]) => p.lobbyStatus === 'ready').length;
           canStart = host && players.length >= 2 && count === players.length;
           roster.forEach((slot, i) => {

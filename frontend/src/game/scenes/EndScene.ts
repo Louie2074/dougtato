@@ -141,10 +141,7 @@ export class EndScene extends GameScene {
       148,
       150,
       'NEW RUN',
-      () => {
-        resetRun(run.hero);
-        this.scene.start('BazaarScene');
-      },
+      () => this.scene.start('SelectScene'),
       true,
     );
     button(this, 135, 181, 150, 'MAIN MENU', () => this.scene.start('MenuScene'));

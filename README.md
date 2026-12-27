@@ -77,7 +77,7 @@ Browser reports use a small body limit, an allowlist, deduplication, and a per-M
 
 ## Characters and records
 
-Use the arrows on the main menu to choose a character. New Run keeps the same character. All nine characters start with the same rifle. Your selection carries into the co-op lobby, where you can change it before the host starts.
+Start a new game or join a co-op lobby to open character select. Heads sit in a grid on the upper half, and the lower half shows the selected character's perk. All nine characters start with the same rifle. Changing heroes in the lobby clears your ready status.
 
 | Character | Perk | Tradeoff |
 | --- | --- | --- |

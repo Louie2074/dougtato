@@ -41,8 +41,7 @@ export class MenuScene extends GameScene {
         left += (letters[char][0].length + 1) * 4;
       }
     }
-    let hero = Math.max(0, heroes.findIndex(h => h.name === preference('hero')));
-    const portrait = this.add.image(296, 206, heroTexture(hero)).setScale(4);
+    this.add.image(296, 206, heroTexture(0)).setScale(4);
     this.add.image(311, 221, 'gun').setScale(3);
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
@@ -52,11 +51,6 @@ export class MenuScene extends GameScene {
     menu.innerHTML = `
       <button id="collection">Collection</button>
       <section class="selection">
-        <div class="heroes">
-          <button id="prev" aria-label="Previous character">‹</button>
-          <div aria-live="polite"><strong id="hero"></strong><div id="perk"></div><div id="stats"></div></div>
-          <button id="next" aria-label="Next character">›</button>
-        </div>
         <div class="actions">
           <button id="solo" class="primary">Single player</button>
           <button id="online">Online co-op</button>
@@ -91,20 +85,6 @@ export class MenuScene extends GameScene {
     document.body.append(menu);
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
     const dialog = menu.querySelector('dialog')!;
-    const choose = (step: number) => {
-      hero = (hero + step + heroes.length) % heroes.length;
-      const h = heroes[hero];
-      savePreference('hero', h.name);
-      get('hero').textContent = h.name;
-      get('perk').textContent = h.desc;
-      const damage = h.name === 'Engineer' || h.name === 'Gunslinger' ? 8 : h.damage;
-      get('stats').textContent = h.name === 'Gambler' ? '75–125 HP · 63–93 speed · 7–13 dmg'
-        : h.hp + ' HP · ' + h.speed + ' speed · ' + damage + ' damage';
-      portrait.setTexture(heroTexture(hero));
-    };
-    choose(0);
-    get('prev').onclick = () => choose(-1);
-    get('next').onclick = () => choose(1);
     const best = bests();
     get('best').textContent = 'BEST   F' + best.floor + '   ' + best.kills + ' kills   ' + best.damage + ' dmg   ' + clock(best.time);
     const saved = resume();
@@ -123,11 +103,10 @@ export class MenuScene extends GameScene {
     const start = () => {
       if(saved&&!window.confirm('Replace your saved run with a new game?'))return;
       discard();
-      resetRun(hero);
-      this.scene.start('BazaarScene');
+      this.scene.start('SelectScene');
     };
     get('solo').onclick = start;
-    get('online').onclick = () => this.scene.start('CoopLobbyScene', { hero });
+    get('online').onclick = () => this.scene.start('CoopLobbyScene');
 
     const modes: ControlMode[] = ['auto', 'desktop', 'touch'];
     const refresh = () => {
@@ -190,7 +169,7 @@ export class MenuScene extends GameScene {
     get('playtest').onclick = () => {
       dialog.close();
       menu.hidden = true;
-      resetRun(hero);
+      resetRun(Math.max(0, heroes.findIndex(h => h.name === preference('hero'))));
       picker = playtest(this, back, direct => this.scene.start('TowerScene', { shopped: direct }));
     };
     const keydown = (event: KeyboardEvent) => {
