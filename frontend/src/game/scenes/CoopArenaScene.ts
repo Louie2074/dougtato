@@ -331,7 +331,7 @@ export class CoopArenaScene extends GameScene {
     const loot=state.loot?.[this.room.sessionId];
     this.status.setText(loot?'Treasure · '+loot:rescue ? (player?.down ? 'DOWN • WAIT FOR A TEAMMATE' : 'STAND IN RING TO REVIVE') : '');
     this.combatView.play(state.sounds, state.effects);
-    this.hud.refresh(state.remaining);
+    this.hud.refresh(state.waveSeconds);
     const loadout = state.players[this.room.sessionId]?.loadout;
     if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);
     this.loadout.setVisible(!!loadout);

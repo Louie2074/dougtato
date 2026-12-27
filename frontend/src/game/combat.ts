@@ -138,6 +138,7 @@ export class Combat {
   private graves: (Position & { kind: EnemyId })[] = [];
   private spawnAt = 200;
   private pending: number;
+  private cleared = false;
   private readonly plan;
   private waveKills = 0;
   private goldPaid = 0;
@@ -182,12 +183,7 @@ export class Combat {
     }
     this.mini = minibossAt(floor);
     const party = Math.max(1, players().filter((p) => p.connected).length);
-    this.plan = wavePlan(floor, party);
-    if (ambush) {
-      this.plan.size = 8 + 3 * party;
-      this.plan.interval = 480;
-      this.plan.gold = 0;
-    }
+    this.plan = wavePlan(floor, party, ambush);
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
     if (this.mini || floor === 60) {
       const mini = this.mini;
@@ -217,8 +213,21 @@ export class Combat {
   }
 
   clearWave() {
+    this.cleared = true;
     this.pending = 0;
     this.arrivals = [];
+    this.enemies = [];
+    this.shots = [];
+    this.patches = [];
+    this.zones = [];
+    this.trails = [];
+    this.wells = [];
+    this.jobs = [];
+  }
+
+  get waveSeconds() {
+    if (this.boss) return undefined;
+    return this.cleared ? 0 : Math.max(0, Math.ceil((this.plan.duration - this.time - 1e-6) / 1000));
   }
 
   get remaining() {
@@ -226,20 +235,24 @@ export class Combat {
   }
 
   step(ms: number): 'playing' | 'cleared' | 'won' | 'defeated' {
+    if (this.cleared) return 'cleared';
     this.time += ms;
-    if (this.time >= this.nextTerrain && (this.pending || this.enemies.length)) {
+    if (this.time >= this.nextTerrain && (!this.boss || this.enemies.length)) {
       const targets = this.players().filter((p) => p.connected && p.run.hp > 0);
       this.patches = terrainFor(this.floor, this.terrainWave++, this.time, targets);
       this.nextTerrain = Math.max(...this.patches.map((p) => p.ends)) + FADE + Math.random() * 650;
     }
     if (
-      this.pending &&
+      this.pending && this.time < this.plan.duration - 500 &&
       this.time >= this.spawnAt &&
       this.enemies.length + this.arrivals.length < this.plan.limit
     ) {
       this.arrivals.push({ ...this.safeEdge(), id: ++this.id, at: this.time + 420 });
       this.pending--;
-      this.spawnAt = Math.max(this.spawnAt + this.plan.interval, this.time + 100);
+      // Ease into the wave, then tighten the gaps. Never dump a backlog after a crowded spell.
+      const progress = (this.plan.size - this.pending) / (this.plan.size - 1);
+      const gap = this.plan.interval * (1.16 - 0.32 * progress);
+      this.spawnAt = Math.max(this.spawnAt + gap, this.time + this.plan.interval * 0.65);
     }
     while (this.arrivals.length && this.arrivals[0].at <= this.time) {
       const { x, y } = this.arrivals.shift()!;
@@ -327,7 +340,11 @@ export class Combat {
       .filter((t) => !t.scorch || retain(t.player, 20))
       .reverse();
     if (!this.players().some((player) => player.run.hp > 0)) return 'defeated';
-    if (this.won || (!this.pending && !this.arrivals.length && !this.enemies.length)) {
+    if (this.won || (this.boss ? !this.enemies.length : this.waveSeconds === 0)) {
+      if (!this.boss) {
+        this.clearWave();
+        if (this.plan.survivalGold) this.pay(this.plan.survivalGold);
+      }
       const allAlive = this.players().every((p) => p.connected && p.run.hp > 0);
       this.patches.length = 0;
       for (const player of this.players()) {
@@ -1399,6 +1416,20 @@ export class Combat {
       if (enemy !== point && distance(point, enemy) <= radius) this.damage(enemy, damage, owner);
   }
 
+  private pay(reward: number, boss = false) {
+    for (const player of this.players()) {
+      const run = player.run;
+      const payout = reward * (run.items.shackles ? 2 : 1);
+      const before = run.gold;
+      run.gold += payout;
+      if (boss) run.gold += 10 * stacks('bounty', run);
+      run.idolCredit += payout * (4 * stacks('idol', run) + stacks('penny', run));
+      run.gold += Math.floor(run.idolCredit / 20);
+      run.earned += run.gold - before;
+      run.idolCredit %= 20;
+    }
+  }
+
   private maxHealth(enemy: Enemy) {
     return enemy.def.id === 'boss'
         ? enemy.def.hp
@@ -1442,23 +1473,11 @@ export class Combat {
     // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
     let reward = enemy === this.boss ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
     if (enemy.wave) {
-      const earned = Math.floor((++this.waveKills * this.plan.gold) / this.plan.size);
+      const earned = Math.floor((++this.waveKills * (this.plan.gold - this.plan.survivalGold)) / this.plan.size);
       reward = earned - this.goldPaid;
       this.goldPaid = earned;
     }
-    if (reward) {
-      for (const player of this.players()) {
-        const run = player.run;
-        const payout = reward * (run.items.shackles ? 2 : 1);
-        const before = run.gold;
-        run.gold += payout;
-        if (enemy === this.boss) run.gold += 10 * stacks('bounty', run);
-        run.idolCredit += payout * (4 * stacks('idol', run) + stacks('penny', run));
-        run.gold += Math.floor(run.idolCredit / 20);
-        run.earned += run.gold - before;
-        run.idolCredit %= 20;
-      }
-    }
+    if (reward) this.pay(reward, enemy === this.boss);
     this.effect(enemy, {
       kind: 'kill',
       species: enemy.key,

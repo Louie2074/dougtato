@@ -135,9 +135,11 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 ## Elites and boss rewards
 
-Regular floors spread spawns over about 29–41 seconds, then end when the last enemy dies. Regular waves on floors 1–20 spawn 15% more enemies within the same time window, rounded to whole enemies. The counter includes enemies still due to spawn. At floor entry each extra connected player adds 55% of the solo enemy count and 20% of base enemy health. Boss HP scales directly with party size.
+Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Regular floors last 30 seconds in the first district, plus two seconds per subsequent district and two extra seconds on dungeon floors. The 54 waves take 32 minutes and 18 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional treasure ambushes last 12 seconds.
 
-Each player earns the same base amount per cleared wave, from 22 to 48 gold. Summoned enemies give no gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
+Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales directly with party size. All party sizes share the same wave times and per-player gold budget.
+
+A regular floor pays up to 22–48 base gold per player. Around 30% is reserved for surviving. Defeating scheduled enemies earns the rest. Summons and enemies left alive pay no kill gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 
 Clear a mini-boss and its summons to choose one free upgrade before automatically advancing. The three cards include two items and a mod or ability. Rare, epic and legendary weights are 50, 35 and 15. Locked shop cards carry over. Floor 60 ends the run.
 
@@ -145,7 +147,7 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. Outdoor window ledges block movement and shots. Other decorations are walkable. The room code seeds shared co-op scenery.
 
-The upper strip shows health, gold, floor and remaining enemies or boss health. The lower strip shows the area, local floor and ability cooldowns. Settings offers fullscreen on supported browsers.
+The upper strip shows health, gold, floor and the survival countdown or boss health. The lower strip shows the area, local floor and ability cooldowns. Settings offers fullscreen on supported browsers.
 
 On floors 6–10 of each region, stage hazards are active through the boss fight. Foundry fires erupt in clusters. Hive honey falls in sticky trails. The whole Frost Citadel floor is slippery. Marsh poison spreads outward, and Rift wells spiral inward before fading. The Sanctum rotates pairs of these hazards. A gold ring gives one second of warning before a local hazard activates. Leave the marked area before the inner ring reaches the edge. Hazards vanish when combat ends.
 

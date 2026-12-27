@@ -340,7 +340,6 @@ export class CoopRoom extends Room {
             this.loot = Object.fromEntries([...this.players].map(([id, p]) => [id, grant(p.run)]));
             this.progress();
           } else this.entrance = secretAt(this.roomId, this.floor);
-          combat.shots = [];
           this.publish();
         }
       }
@@ -425,7 +424,7 @@ export class CoopRoom extends Room {
         ]),
       ),
       entities: this.combat?.entities() ?? [],
-      remaining: combat?.remaining,
+      waveSeconds: combat?.waveSeconds,
       boss: boss && {
         name: (minibossAt(this.floor) ?? finalBoss).name,
         hp: boss.hp,

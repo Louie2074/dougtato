@@ -73,14 +73,19 @@ export function pickEnemy(floor: number): EnemyDef {
   return weighted[Math.floor(Math.random() * weighted.length)];
 }
 
-export function wavePlan(floor: number, party: number) {
+// 54 regular floors total 32:18. Bosses, shops and stairs use the remaining run budget.
+export function wavePlan(floor: number, party: number, ambush = false) {
   const extra = party - 1;
   const baseSize = Math.round(1.1 * (22 + floor * 0.45) * (1 + extra * 0.55));
-  const size = floor <= 20 ? Math.round(baseSize * 115 / 100) : baseSize;
-  const duration = 29000 + 200 * floor;
+  const district = Math.floor((floor - 1) / 10);
+  const duration = ambush ? 12000 : (30 + 2 * district + 2 * Number(floor % 10 >= 6)) * 1000;
+  // Keep early density and scale the spawn budget with time, never the timer with party size.
+  const size = ambush ? 8 + 3 * party :
+    Math.round(baseSize * (floor <= 20 ? 1.15 : 1) * duration / (29000 + 200 * floor));
+  const gold = ambush ? 0 : 22 + Math.floor(floor * 0.45);
   return {
-    size, interval: duration / (size - 1), hp: 1 + extra * 0.2,
-    gold: 22 + Math.floor(floor * 0.45), limit: 22 + extra * 6,
+    duration, size, interval: (duration - 1800) / (size - 1), hp: 1 + extra * 0.2,
+    gold, survivalGold: Math.round(gold * 0.3), limit: 22 + extra * 6,
   };
 }
 

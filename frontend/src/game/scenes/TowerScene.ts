@@ -46,10 +46,7 @@ export class TowerScene extends GameScene {
   private clearFloor() {
     const r = getRun();
     this.phase = 'cleared';
-    this.combat!.shots = [];
-    this.combat!.enemies = [];
     this.combat!.clearWave();
-    this.combat!.patches = [];
     if (this.ambush) {
       r.flags.push('room' + r.floor);
       label(this, 240, 106, 'Treasure · ' + grant(r), 11, '#ffda71').setDepth(41);
@@ -255,7 +252,7 @@ export class TowerScene extends GameScene {
       combat.drainEffects(),
     );
     combat.sounds.clear();
-    this.hud.refresh(combat.remaining);
+    this.hud.refresh(combat.waveSeconds);
     this.loadout.refresh(player.loadout!, player.loadout!.cooldowns);
     this.stairs.setVisible(this.phase === 'cleared');
     if (combat.boss) this.bossHud?.refresh(combat.boss.hp);

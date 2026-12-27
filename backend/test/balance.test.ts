@@ -40,7 +40,7 @@ test('fast clears still face a full wave and every player earns the same base pa
       if (fight.step(COMBAT_STEP) === 'cleared') break;
     }
     assert.equal(fight.remaining, 0);
-    assert.ok(fight.time > 29000 && fight.time < 30000);
+    assert.ok(Math.abs(fight.time - plan.duration) < 0.001);
     assert.equal(shooter.run.kills, plan.size);
     for (const p of players)
       assert.equal(p.run.gold, 100 + plan.gold + (p === shooter ? Math.floor(plan.gold / 5) : 0));
@@ -76,15 +76,77 @@ test('the midpoint and boss shops stay on the same floors', () => {
   assert.deepEqual(floors.filter(shopBefore), [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
 });
 
-test('denser waves keep their original spawn windows', () => {
-  for (const [floor, party, size, duration] of [
-    [1, 1, 29, 29200], [1, 4, 75, 29200],
-    [19, 1, 39, 32800], [19, 4, 102, 32800],
-    [21, 1, 35, 33200], [21, 4, 92, 33200], [59, 4, 142, 40800],
-  ]) {
-    const plan = wavePlan(floor, party);
-    assert.equal(plan.size, size);
-    assert.equal(Math.round(plan.interval * (size - 1)), duration);
+test('all party sizes get the same 32:18 of survival with increasing pressure', () => {
+  for (const party of [1, 2, 3, 4]) {
+    let total = 0;
+    for (let floor = 1; floor < 60; floor++) {
+      if (floorKind(floor) !== 'combat') continue;
+      const plan = wavePlan(floor, party);
+      assert.ok(plan.duration >= 30000 && plan.duration <= 42000);
+      assert.ok(Math.abs(plan.interval * (plan.size - 1) + 1800 - plan.duration) < 0.01);
+      total += plan.duration;
+    }
+    assert.equal(total, 1938000);
+  }
+  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 41, 36, 55]);
+  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 106, 94, 146]);
+});
+
+test('one survivor can clear a crowded dungeon without killing or collecting full gold', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const party = Array.from({length: size}, () => createFighter(createRun()));
+    const fight = new Combat(26, () => party);
+    const plan = wavePlan(26, size);
+    party[0].run.hp = 1;
+    party[0].invuln = Infinity;
+    for (const p of party.slice(1)) { p.run.hp = 0; p.x = 35; }
+    fight.time = plan.duration - 1200;
+    fight['spawn']('shambler', {x:30,y:100}, true);
+    assert.equal(fight.waveSeconds, 2);
+    assert.equal(fight.step(1199), 'playing');
+    assert.equal(fight.waveSeconds, 1);
+    assert.ok(fight.enemies.length && fight.patches.length);
+    assert.equal(fight.step(1), 'cleared');
+    assert.equal(fight.waveSeconds, 0);
+    assert.equal(fight.entities().length, 0);
+    assert.equal(fight.step(COMBAT_STEP), 'cleared');
+    for (const p of party) {
+      assert.equal(p.run.kills, 0);
+      assert.equal(p.run.gold, 100 + plan.survivalGold);
+    }
+    assert.ok(party[0].run.flags.includes('close'));
+  }
+});
+
+test('empty arenas cannot end early and a lethal last hit beats the timer', () => {
+  const player = createFighter(createRun());
+  const fight = new Combat(1, () => [player]);
+  fight['pending'] = 0;
+  assert.equal(fight.step(1000), 'playing');
+  fight.time = 29999;
+  player.run.hp = 1;
+  fight.shots.push({ id:999, x:player.x, y:player.y, key:'ebullet', angle:0, speed:0,
+    damage:10, pierce:1, expires:Infinity });
+  assert.equal(fight.step(1), 'defeated');
+  assert.equal(player.run.gold, 100);
+});
+
+test('secret ambushes award no wave gold, cleared saves cannot pay twice and bosses never time out', () => {
+  const p = createFighter(createRun());
+  const ambush = new Combat(48, () => [p], true);
+  assert.equal(ambush.waveSeconds, 12);
+  ambush.time = 11999;
+  assert.equal(ambush.step(1), 'cleared');
+  const restored = new Combat(1, () => [p]);
+  restored.clearWave();
+  assert.equal(restored.waveSeconds, 0);
+  assert.equal(restored.step(30000), 'cleared');
+  assert.equal(p.run.gold, 100);
+  for (const floor of [10,20,30,40,50,60]) {
+    const boss = new Combat(floor, () => [p]);
+    boss.time = 120000;
+    assert.equal(boss.waveSeconds, undefined);
+    assert.equal(boss.step(COMBAT_STEP), 'playing');
   }
 });
 
