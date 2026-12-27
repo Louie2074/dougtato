@@ -180,7 +180,6 @@ export class CoopRoom extends Room {
       bandage: 4000,
       renew: 0,
       healTicks: 0,
-      rescued: false,
     });
     this.publish();
   }
@@ -278,7 +277,6 @@ export class CoopRoom extends Room {
         shop: undefined,
         moves: undefined,
         ack: 0,
-        shotOwner: player.name,
       });
     }
     this.combat = new Combat(floor, () => [...this.players.values()], ambush);
@@ -416,7 +414,6 @@ export class CoopRoom extends Room {
                   revives: player.run.revives,
                 }
               : undefined,
-            rifle: combat?.rifleView(player),
             movement: combat && {
               top: combat.top,
               ground: player.ground,

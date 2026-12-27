@@ -7,12 +7,11 @@ import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
 import { dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
-import type { CombatEffect, EntityView, PlayerView, Position, RifleView, ShotRef } from './campaign';
+import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
 const RESCUE_MS = 1500;
 export const COMBAT_STEP = 1000 / 60;
-export const RIFLE_MUZZLE = 16;
 
 const TOP = 14, BOTTOM = 270 - TOP;
 const powers = Object.values(minibosses);
@@ -59,7 +58,7 @@ export type Fighter = Position & {
   ground?: Terrain;
   flameAt?: number;
   nextWave?: number; nextTesla?: number; hitCount?: number; rounds?: number;
-  hurtUntil?: number; firedAt?: number; shotOwner?: string;
+  hurtUntil?: number; firedAt?: number;
   dash?: { from: Position; to: Position; start: number };
 };
 export function returnTeammate(run: RunState, shop = false) {
@@ -109,7 +108,6 @@ type Enemy = Position & {
 };
 type Payload = 'missile' | 'plasma' | 'pocket' | 'scatter' | 'sidecar' | 'dart';
 type Shot = Position & {
-  ref?: ShotRef;
   payload?: Payload; struck?: Set<number>; cluster?: boolean; tracer?: boolean;
   source?: string;
   id: number; key: string; angle: number; speed: number; expires: number;
@@ -609,7 +607,7 @@ export class Combat {
     this.auxiliary(player, input.aim, volley, baseDamage);
     if (beam || bomb) this.attachments(player, input.aim, baseDamage, beam, bomb);
     if (layer) this.sounds.add(layer);
-    const shoot = (angle: number, power = 1, ref?: ShotRef) => {
+    const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       player.rounds = (player.rounds ?? 0) + 1;
       const tracer = hasMod('tracer', run) && player.rounds % 5 === 0;
@@ -620,14 +618,14 @@ export class Combat {
       if (hasMod('momentum', run) && moving) power *= 1.2;
       player.firedAt = this.time;
       this.sounds.add('rifle');
-      this.effect({ x: player.x + RIFLE_MUZZLE * Math.cos(angle), y: player.y + RIFLE_MUZZLE * Math.sin(angle) },
-        { kind: 'muzzle', to: { x: player.x, y: player.y }, shot: ref });
+      this.effect({ x: player.x + 16 * Math.cos(angle), y: player.y + 16 * Math.sin(angle) },
+        { kind: 'muzzle', to: { x: player.x, y: player.y } });
       this.shots.push({
         id: ++this.id,
         x: player.x,
         y: player.y,
         key: 'bullet',
-        ref, tracer, cluster: hasMod('cluster', run) && player.rounds % 6 === 0,
+        tracer, cluster: hasMod('cluster', run) && player.rounds % 6 === 0,
         angle,
         speed: stats.bulletSpeed,
         player,
@@ -639,7 +637,7 @@ export class Combat {
         wide: stats.wide,
       });
     };
-    shoot(input.aim, 1, player.shotOwner ? { owner: player.shotOwner, volley: volley + 1 } : undefined);
+    shoot(input.aim);
     if (hasMod('double', run) && volley % 4 === 3) {
       this.sounds.add('mod-double');
       shoot(input.aim - 0.035);
@@ -1189,7 +1187,6 @@ export class Combat {
   private fork(shot: Shot, offset: number, power: number, changes: Partial<Shot>) {
     this.shots.push({
       ...shot,
-      ref: undefined,
       id: ++this.id,
       angle: shot.angle + offset,
       power: (shot.power ?? 1) * power,
@@ -1557,12 +1554,6 @@ export class Combat {
     return stats.blackhole ? 0xe48aff : 0xffd672;
   }
 
-  rifleView(player: Fighter): RifleView {
-    const stats = this.roundStats.get(player) ?? gunStats(player.run);
-    return { volley: player.volley ?? 0, readyIn: Math.max(0, player.nextFire - this.time),
-      delay: stats.fireDelay, speed: stats.bulletSpeed, scale: stats.wide ? 2 : 1, color: this.trailColor(player) };
-  }
-
   entities(): EntityView[] {
     return [
       ...this.patches.flatMap((patch, i): EntityView[] => {
@@ -1623,7 +1614,6 @@ export class Combat {
         scale: s.player ? (s.wide ? 2 : 1) * shotScale(s) : 1.15,
         angle: s.travelAngle ?? s.angle,
         speed: s.speed,
-        shot: s.ref,
         trailColor: s.player && !s.payload ? s.tracer ? 0xff7842 : this.trailColor(s.player) : undefined,
       })),
       ...this.wells.map((w) => ({
