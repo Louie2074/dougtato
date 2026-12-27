@@ -62,19 +62,19 @@ test('Vampire drains actual damage and cannot buy healing', () => {
   assert.equal(applyShopAction(r, rollStock(r), { type: 'heal' }), undefined);
 });
 
-test('Merchant discounts cards and services, Blood Money never kills the buyer', () => {
+test('Merchant discounts cards and services, cards only spend gold', () => {
   const r = character('Merchant');
   assert.equal(r.hp, 75);
   const stock = rollStock(r);
   assert.equal(stock.refreshCost, 16);
   for (const offer of stock.offers) if (offer.kind === 'item')
     assert.equal(offer.cost, Math.round(items[offer.id][2] * 0.8));
-  r.items.bloodMoney = 1;
+  r.gold = 36;
   r.hp = 10;
   assert.ok(!buyModifier('wide', undefined, 40, r));
   assert.ok(buyModifier('wide', undefined, 36, r));
-  assert.equal(r.hp, 1);
-  assert.equal(r.gold, 100);
+  assert.equal(r.hp, 10);
+  assert.equal(r.gold, 0);
 });
 
 test('Gunslinger and curses modify firing, movement, damage and timed health drain', () => {

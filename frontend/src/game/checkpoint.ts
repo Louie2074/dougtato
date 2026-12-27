@@ -1,6 +1,6 @@
 import { attachmentCount } from './data/modifiers';
 import { heroes, type RunState } from './run';
-import { rerollCost, type Stock } from './data/stock';
+import { rollStock, rerollCost, type Stock } from './data/stock';
 import { catalog } from './collection';
 const key = 'dougtato.checkpoint.v1';
 export type Resume = { shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
@@ -35,6 +35,9 @@ export function resume() {
       r.floor > 60
     )
       return;
+    // Retire legacy HP payments without discarding the rest of a saved run.
+    delete r.items.bloodMoney;
+    r.locks = r.locks.map((o?: {id:string}) => o?.id === 'bloodMoney' ? null : o);
     const valid = (id: string) => catalog.some((o) => o.id === id);
     if (
       attachmentCount(r.modifiers) > 3 ||
@@ -56,6 +59,11 @@ export function resume() {
       return;
     const stock = stage.stock as Stock | undefined;
     if (stock) {
+      const retired = stock.offers.findIndex(o => String(o.id) === 'bloodMoney');
+      if (retired >= 0) {
+        const fresh = rollStock(r, stock.refreshes, stock.reward);
+        stock.offers[retired] = fresh.offers[retired];
+      }
       if (!Array.isArray(sold) || !stock.offers.every((o) => valid(o.id))) return;
       stock.refreshCost = rerollCost(r, stock.refreshes);
       stock.sold = new Set(stock.offers.filter((_, i) => sold[i]));

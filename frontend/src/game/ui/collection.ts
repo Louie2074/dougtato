@@ -134,7 +134,6 @@ const notes: Record<string,string>={
   dice:'Rare or better gains up to 30 percentage points, including Gambler’s 10.',
   crown:'Each stack reaches full power at 500 gold. Spending gold lowers damage.',
   idol:'Stacks additively with Lucky Penny. Fractional gold carries forward.',
-  bloodMoney:'Cards cannot spend your last HP. Services still cost gold.',
   broken:'Grants two non-cursed legendary items. A full rifle must give up a mod.',
   shackles:'Multiplies speed after flat bonuses.',
   devil:'Health drain bypasses armor.',

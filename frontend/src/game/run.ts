@@ -21,13 +21,13 @@ export const modLimit = (run: RunState) =>
   MAX_MODIFIERS + Number(heroName(run) === 'Engineer') - Number(!!run.items.broken);
 export const shopPrice = (run: RunState, cost: number) =>
   Math.round(cost * (heroName(run) === 'Merchant' ? 0.8 : 1));
-export const cardPrice = (run: RunState, cost: number) => run.items.bloodMoney ? Math.ceil(cost / 4) : cost;
 export const canBuy = (run: RunState, cost: number) =>
-  !cost || (run.items.bloodMoney ? run.hp > cardPrice(run, cost) : run.gold >= cost);
+  run.gold >= cost;
 
 export type RunState = {
   altar?:number; tempered?:ModifierId[];
   runId: string;
+  armorCredit?: number;
   xp?: number;
   level?: number;
   bonuses?: Partial<Record<'hp'|'damage'|'rate'|'speed'|'crit'|'armor'|'luck'|'regen'|'drain'|'reach'|'xp'|'gold', number>>;
@@ -208,10 +208,7 @@ export function healPlayer(amount: number, state: RunState = run): void {
 }
 
 export function payCard(cost: number, state: RunState) {
-  if (!canBuy(state, cost)) return false;
-  if (state.items.bloodMoney) state.hp -= cardPrice(state, cost);
-  else spendGold(cost, state);
-  return true;
+  return spendGold(cost, state);
 }
 
 export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFIER_BY_ID[id].cost, state: RunState = run): boolean {

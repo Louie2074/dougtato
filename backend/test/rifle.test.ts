@@ -25,9 +25,9 @@ function volley(...mods: ModifierId[]) {
 }
 
 test('all upgrades have unique IDs, stackable previews and valid prices', () => {
-  assert.equal(itemIds.length, 80);
+  assert.equal(itemIds.length, 79);
   assert.equal(MODIFIERS.length, 55);
-  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 135);
+  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 134);
   const run = createRun();
   for (const id of itemIds) {
     run.items[id] = 2;

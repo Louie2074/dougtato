@@ -2,7 +2,6 @@ export const curses = {
   devil: ["Devil's Contract", '+65% dmg, lose 1 HP every 5s', 92, 3],
   shackles: ['Golden Shackles', '+60% enemy gold, -25% speed', 76, 3],
   magazine: ['Forbidden Magazine', '2x fire rate, half shot damage', 48, 3],
-  bloodMoney: ['Blood Money', 'Pay HP for cards, 1 per 4g', 64, 3],
   broken: ['Broken Crown', '2 legendary items, lose 1 slot', 136, 4],
 } as const;
 export const isCurse = (id: string) => Object.hasOwn(curses, id);
@@ -44,7 +43,7 @@ export const items = {
   idol: ['Golden Idol', '+20% gold from enemies', 150, 4],
   tiny: ['Tiny Titan', '30% smaller hitbox', 120, 4],
   vitality: ['Hearty Stew', '+20 maximum HP', 34, 1],
-  plating: ['Scrap Plate', 'Take 2 less damage per hit', 56, 2],
+  plating: ['Scrap Plate', '+2 armor', 56, 2],
   boots: ['Worn Boots', '+18 movement speed', 30, 1],
   newboots: ['New Boots', '+22 movement speed', 52, 2],
   ultraboots: ['Ultra Boots', '+26 movement speed', 84, 3],
@@ -57,7 +56,7 @@ export const items = {
   reserve: ['Heart Stone', '+65 maximum HP', 96, 3],
   rounds: ['Heavy Rounds', '+5 rifle damage', 52, 2],
   trigger: ['Quick Trigger', '+18% firing rate', 46, 2],
-  bandage: ['Bandage', 'Recover 1 HP every 4 seconds', 78, 3],
+  bandage: ['Bandage', '+1 HP regen', 78, 3],
   charm: ['Ghost Charm', '+50 ms immunity after damage', 24, 1],
   clock: ['Hourglass', 'Recharge abilities 10% faster', 48, 2],
   core: ['Tungsten Core', '+10 rifle damage', 82, 3],
@@ -80,7 +79,7 @@ export const items = {
   reactor: ['Pocket Reactor', '+15% recharge, +12 Shockwave dmg & Fire Dash DPS', 91, 3],
   dice: ['Loaded Dice', '+5 Luck, up to +30 from dice', 92, 4],
   crown: ['Crown of Greed', '+1% dmg per 10g, max 50%', 130, 4],
-  heart: ['Dragon Heart', '+100 HP, heal 2 every 4s', 156, 4],
+  heart: ['Dragon Heart', '+100 HP, +2 regen', 156, 4],
   overclock: ['Overclock', '+50% fire rate, -15% shot dmg', 135, 4],
   titan: ["Titan's Blood", '+1 damage per 20 max HP', 138, 4],
 } as const;

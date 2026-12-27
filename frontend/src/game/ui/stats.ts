@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
 import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
-import { xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
+import { armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, label, muted, cream, gold } from './style';
 import { icon } from '../art/icons';
 import { touchControls } from '../preferences';
@@ -35,8 +35,8 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
     ]],
     ['DEFENSE', mint, [
-      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor], ['Dodge', fmt(dodge(run)) + '%'],
-      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 4s', fmt((n('bandage') + 2 * n('heart') + 0.8*regen(run)) * (1 + n('aid') * 0.15))],
+      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor+' (-'+fmt(100*armorReduction(s.armor))+'%)'], ['Dodge', fmt(dodge(run)) + '%'],
+      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 16s', fmt(regen(run) * (1 + n('aid') * 0.15))],
       ['Healing', 100 + 15 * n('aid') + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
       ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
     ]],
@@ -68,7 +68,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Contract', n('devil') ? '+65% dmg' : '—'], ['Life drain', n('devil') ? '1 / 5s' : '—'],
       ['Shackles', n('shackles') ? '+60% gold' : '—'], ['Speed penalty', n('shackles') ? '25%' : '—'],
       ['Magazine', n('magazine') ? '2x rate' : '—'], ['Shot power', n('magazine') ? '50%' : '100%'],
-      ['Card payment', n('bloodMoney') ? 'HP' : 'Gold'], ['Slots lost', n('broken')],
+      ['Slots lost', n('broken')],
     ]],
   ];
 }
@@ -84,7 +84,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     'Crit chance':['clover'],'Critical hit':['fang'],'Bullet speed':['powder'],Lifetime:['range'],
     Health:['vitality','reserve','vest','heart','skull','glass','carrot','secondHeart','tree','forbidden','serum'],
     Armor:['vest','plating'],Dodge:['rabbit'],Lifesteal:['vampire','parasite','vial','batFang'],
-    'Regen / 4s':['bandage','heart','herbs','kit','tree','secondHeart','batFang','aid'],
+    'Regen / 16s':['bandage','heart','herbs','kit','tree','secondHeart','batFang','aid'],
     Healing:['aid'], 'Hit radius':['tiny'],'Revives left':['feather'],'Hazard resist':['goggles'],
     'After-hit guard':['charm'],'Move speed':['boots','newboots','ultraboots','drink','socks','shackles'],
     'Enemy gold':['penny','idol','charmLuck','purse','shackles'],'Boss bonus':['bounty'],
@@ -103,10 +103,10 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     'Blast radius':'Distance from the impact where explosions deal damage.',
     'Est. DPS*':'Forward shots with crits and echoes. Excludes secondary effects.',
     Health:'Max HP includes level choices, gear, shrines and curses.',
-    Armor:'Subtracts flat damage per hit. Incoming hits always deal at least 1.',
+    Armor:'Each point cuts remaining damage by 4%. Minimum 1 damage per hit.',
     Dodge:'Chance to avoid a hit and gain brief immunity.',
-    Lifesteal:'Heal from damage dealt. Up to 5 HP per second before healing bonuses.',
-    'Regen / 4s':'Average over four seconds, including healing bonuses and gear.',
+    Lifesteal:'Heal from damage dealt. Up to 3 HP per second before healing bonuses.',
+    'Regen / 16s':'Average over 16 seconds, including healing bonuses and gear.',
     Healing:'Multiplies recovered HP. Fractions carry over to the next heal.',
     'Hit radius':'Smaller hitboxes make hostile projectiles easier to dodge.',
     'Revives left':'Phoenix Feathers revive you at half health.',
@@ -141,7 +141,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       text(22,89,'LEVEL '+(run.level ?? 1)+'    '+Math.floor(run.xp ?? 0)+' / '+levelCost(run)+' XP',gold);
       text(22,110,'Team XP contribution    +'+xpBonus(run)+'%');
       text(22,127,'Pickup radius    '+reach(run)+'%');
-      text(22,144,'Regen    '+regen(run)+' pts  +  ' + (stacks('bandage',run)+2*stacks('heart',run))+' HP / 4s');
+      text(22,144,'Regen    '+regen(run)+' pts  /  16s');
       text(22,166,'LUCK   '+luck(run)+' / 100',gold);
       text(22,183,'Common   '+fmt(odds[1])+'%     Rare   '+fmt(odds[2])+'%');
       text(22,200,'Epic   '+fmt(odds[3])+'%     Legendary   '+fmt(odds[4])+'%');

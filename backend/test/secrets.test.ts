@@ -56,6 +56,14 @@ test('checkpoints preserve stock identity, cleared floor, and exclude playtest',
   assert.equal(saved.run.runId, r.runId);
   assert.ok(saved.stage.stock!.sold.has(saved.stage.stock!.offers[0]));
   assert.equal(saved.stage.stock!.offers[1], saved.run.locks[1]);
+  const legacy = JSON.parse(raw);
+  legacy.run.items.bloodMoney = 1;
+  legacy.run.locks[1].id = legacy.stage.stock.offers[1].id = 'bloodMoney';
+  raw = JSON.stringify(legacy);
+  const migrated = resume()!;
+  assert.ok(!('bloodMoney' in migrated.run.items));
+  assert.equal(migrated.run.locks[1],null);
+  assert.notEqual(migrated.stage.stock!.offers[1].id,'bloodMoney');
   checkpoint(r, { cleared: true, shopped: true });
   r.testing = true;
   r.floor = 49;

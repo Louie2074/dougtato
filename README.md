@@ -101,6 +101,8 @@ The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 - **Items** (green) add passive stats. The 75 standard items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
+Each armor point reduces remaining incoming damage by 4%. Five points block about 18.5%. Fractional reductions carry over between hits, with a minimum of 1 damage.
+
 ### Cursed items
 
 Pink cards require confirmation. Each curse lasts for the run and can be taken once.
@@ -108,7 +110,6 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 - **Devil's Contract** increases damage by 65% and drains 1 HP every five seconds of combat. This can kill you.
 - **Golden Shackles** increases enemy gold by 60% and reduces movement speed by 25%.
 - **Forbidden Magazine** doubles firing rate up to the existing cap and halves shot damage.
-- **Blood Money** replaces gold costs on upgrade cards with 1 HP per 4 gold, rounded up. Purchases must leave you alive. Services still cost gold.
 - **Broken Crown** gives two distinct random non-cursed legendary items and removes one mod slot. If full, select a mod to sacrifice.
 
 ## Progression and healing
@@ -117,7 +118,7 @@ Each run starts at level 1. Survival pays 60% of each regular floor's XP budget.
 
 The blue strip fills as you earn XP and turns gold when a level is available. Spend banked levels before shopping or choosing a boss reward. The first costs 340 XP and each subsequent one costs 40 more. Pick one of four different stats and confirm, or spend 15 gold to redraw. Each Ancient Tome adds a choice up to six. Progress in the Stats menu shows your current bonuses and rarity odds.
 
-Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Each HP regen point restores 1 HP over 5 seconds, in addition to Bandage and Dragon Heart. Lifesteal restores at most 5 HP per second before healing bonuses.
+Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Each HP regen point restores 1 HP over 16 seconds, including points from Bandage and Dragon Heart. Lifesteal restores at most 3 HP per second before healing bonuses.
 
 ## Shop rolls
 
@@ -155,7 +156,7 @@ The first bazaar and floor 5 draws include a recovery item when an item slot is 
 | Tiny Titan | 30% smaller hitbox radius, minimum one pixel | 120 |
 | Loaded Dice | +5 Luck, up to 30 from dice | 92 |
 | Crown of Greed | +1% damage per 10 gold held, up to +50% | 130 |
-| Dragon Heart | +100 max HP and 2 HP every four seconds | 156 |
+| Dragon Heart | +100 max HP and 2 regen | 156 |
 | Overclock | +50% firing rate and 15% less shot damage | 135 |
 | Titan's Blood | +1 rifle damage per 20 max HP | 138 |
 
