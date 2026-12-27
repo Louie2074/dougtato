@@ -31,6 +31,7 @@ export type CombatEffect = Position & {
   to?: Position;
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  slot?: number;
   lobbyStatus?: 'ready' | 'choosing' | 'offline';
   revive?: number;
   autoReturnUsed?: boolean;
@@ -66,5 +67,5 @@ export type ShopView = {
   sold: number[];
   ready: boolean;
   waiting: number;
-  team?: { name: string; ready: boolean; purchases: number }[];
+  team?: { name: string; slot: number; ready: boolean; purchases: number }[];
 };

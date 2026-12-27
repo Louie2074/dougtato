@@ -1,3 +1,4 @@
+import { readStored, writeStored } from './playerStorage';
 import { attachmentCount } from './data/modifiers';
 import { heroes, type RunState } from './run';
 import { rollStock, rerollCost, type Stock } from './data/stock';
@@ -7,7 +8,7 @@ export type Resume = { shopped?: boolean; reward?: boolean; cleared?: boolean; a
 export function checkpoint(run: RunState, stage: Resume) {
   if (run.testing) return;
   try {
-    localStorage.setItem(
+    writeStored(
       key,
       JSON.stringify({ run, stage, sold: stage.stock?.offers.map((o) => stage.stock!.sold.has(o)) }),
     );
@@ -17,12 +18,12 @@ export function checkpoint(run: RunState, stage: Resume) {
 }
 export function discard() {
   try {
-    localStorage.removeItem(key);
+    writeStored(key, null);
   } catch {}
 }
 export function resume() {
   try {
-    const { run: r, stage, sold } = JSON.parse(localStorage.getItem(key) ?? 'null') ?? {};
+    const { run: r, stage, sold } = JSON.parse(readStored(key) ?? 'null') ?? {};
     if (
       !r ||
       !stage ||

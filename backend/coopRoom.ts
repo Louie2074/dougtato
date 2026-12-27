@@ -3,6 +3,7 @@ import {startTrial,stepTrial,finishTrial,steer} from '../frontend/src/game/trial
 import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../frontend/src/game/secrets';
 import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
+import { authorizePlayer, type PlayerIdentity } from './playerAccess';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
 import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
 import { shopBefore, MAX_FLOOR } from '../frontend/src/game/data/floors';
@@ -12,7 +13,7 @@ import { applyShopAction, type ShopAction } from '../frontend/src/game/data/shop
 import { createRun, healPlayer, heroes } from '../frontend/src/game/run';
 import type { CampaignState, ShopView } from '../frontend/src/game/campaign';
 
-type Player = Fighter & { name: string; ready: boolean; shop?: Stock; shopRevision: number; ack: number; moves?: MoveCommand[] };
+type Player = Fighter & { name: string; slot: number; accountId?: string; ready: boolean; shop?: Stock; shopRevision: number; ack: number; moves?: MoveCommand[] };
 
 function readMove(input: MoveInput | undefined): MoveInput | undefined {
   if (!input || ![input.x, input.y, input.aim].every(Number.isFinite) || typeof input.fire !== 'boolean') return;
@@ -21,6 +22,10 @@ function readMove(input: MoveInput | undefined): MoveInput | undefined {
 }
 
 export class CoopRoom extends Room {
+  static override onAuth(token: string) {
+    return authorizePlayer(token);
+  }
+
   maxClients = 4;
   seatReservationTimeout = 30;
   private host = '';
@@ -222,11 +227,19 @@ export class CoopRoom extends Room {
       client.leave(4000, 'Run already started');
       return;
     }
+    const identity = client.auth as PlayerIdentity | true | undefined;
+    const account = identity && identity !== true ? identity : undefined;
+    if (account && [...this.players.values()].some(player => player.accountId === account.user_id)) {
+      client.leave(4000, 'This account is already in the lobby.');
+      return;
+    }
     if (!this.host) this.host = client.sessionId;
-    const slots = new Set([...this.players.values()].map((player) => player.name));
-    const name = ['P1', 'P2', 'P3', 'P4'].find((slot) => !slots.has(slot))!;
+    const slots = new Set([...this.players.values()].map(player => player.slot));
+    const slot = [0, 1, 2, 3].find(index => !slots.has(index))!;
     this.players.set(client.sessionId, {
-      name,
+      name: account?.username ?? 'P' + (slot + 1),
+      slot,
+      accountId: account?.user_id,
       run: createRun(),
       x: 240,
       y: 135,
@@ -245,7 +258,7 @@ export class CoopRoom extends Room {
       renew: 0,
       healTicks: 0,
     });
-    log('player_joined', { ...this.logContext(), requestId, slot: name });
+    log('player_joined', { ...this.logContext(), requestId, slot: slot + 1 });
     this.publish();
   }
 
@@ -257,7 +270,7 @@ export class CoopRoom extends Room {
     player.input = undefined;
     if (player.moves) player.moves.length = 0;
     this.allowReconnection(client, 30);
-    log('player_dropped', { ...this.logContext(), slot: player.name, closeCode, reconnectSeconds: 30 });
+    log('player_dropped', { ...this.logContext(), slot: player.slot + 1, closeCode, reconnectSeconds: 30 });
     this.publish();
     this.publishShop();
     this.advanceShop();
@@ -269,9 +282,9 @@ export class CoopRoom extends Room {
       player.connected = true;
       if (!this.host) {
         this.host = client.sessionId;
-        log('host_transferred', { ...this.logContext(), newHost: player.name, reason: 'seat_reconnected' });
+        log('host_transferred', { ...this.logContext(), newHost: player.slot + 1, reason: 'seat_reconnected' });
       }
-      log('player_reconnected', { ...this.logContext(), slot: player.name });
+      log('player_reconnected', { ...this.logContext(), slot: player.slot + 1 });
     }
     this.publish();
     this.publishShop();
@@ -283,12 +296,12 @@ export class CoopRoom extends Room {
     if (!player || this.terminal()) return;
     const reason = closeCode === CloseCode.SERVER_SHUTDOWN ? 'server_shutdown'
       : closeCode === CloseCode.CONSENTED ? 'voluntary' : player.connected ? 'connection_closed' : 'reconnect_expired';
-    log('player_left', { ...this.logContext(), slot: player.name, closeCode, reason });
+    log('player_left', { ...this.logContext(), slot: player.slot + 1, closeCode, reason });
     if (client.sessionId === this.host) {
       // Map order is join order. If all seats are reserved, the first reconnect takes over.
       const next = [...this.players].find(([, candidate]) => candidate.connected);
       this.host = next?.[0] ?? '';
-      if (next) log('host_transferred', { ...this.logContext(), previousHost: player.name, newHost: next[1].name, reason });
+      if (next) log('host_transferred', { ...this.logContext(), previousHost: player.slot + 1, newHost: next[1].slot + 1, reason });
     }
     this.publish();
     this.publishShop();
@@ -533,6 +546,7 @@ export class CoopRoom extends Room {
           id,
           {
             ...fighterView(player, player.name, combat?.time ?? 0),
+            slot: player.slot,
             lobbyStatus: this.phase !== 'lobby' ? undefined : !player.connected ? 'offline' : player.ready ? 'ready' : 'choosing',
             score: this.terminal()
               ? {
@@ -586,6 +600,7 @@ export class CoopRoom extends Room {
       sold: stock.offers.flatMap((offer, i) => (sold.has(offer) ? [i] : [])),
       team: this.connected().map((p) => ({
         name: p.name,
+        slot: p.slot,
         ready: p.ready,
         purchases: Object.values(p.run.purchases).reduce((total, n) => total + n, 0),
       })),

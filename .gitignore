@@ -3,3 +3,6 @@ dist
 .DS_Store
 .superpowers
 .worktrees
+
+# Supabase CLI state
+/supabase/.temp/

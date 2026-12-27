@@ -1,3 +1,4 @@
+import { readStored, writeStored } from './playerStorage';
 import { heroName, heroes, gunStats, type RunState } from './run';
 import { abilities, abilityIds, isCurse, itemCount, itemIds, items } from './data/gear';
 import { MODIFIERS } from './data/modifiers';
@@ -44,7 +45,7 @@ let session: Collection | undefined;
 export function readCollection() {
   if(session) return session;
   try {
-    const data = localStorage.getItem(key);
+    const data = readStored(key);
     if (data) return parseCollection(data);
   } catch { /* Fall back to legacy maxima. */ }
   const p = empty();
@@ -53,13 +54,13 @@ export function readCollection() {
   return p;
 }
 function save(p: Collection) {
-  try { localStorage.setItem(key, JSON.stringify(p)); session = undefined; }
+  try { writeStored(key, JSON.stringify(p)); session = undefined; }
   catch { session = p; }
 }
 export function restoreCollection(raw?: string) {
-  const p = parseCollection(raw ?? localStorage.getItem(key+'.backup') ?? '');
-  localStorage.setItem(key+'.backup', JSON.stringify(readCollection()));
-  localStorage.setItem(key, JSON.stringify(p));
+  const p = parseCollection(raw ?? readStored(key+'.backup') ?? '');
+  writeStored(key+'.backup', JSON.stringify(readCollection()));
+  writeStored(key, JSON.stringify(p));
   session = undefined;
 }
 

@@ -22,9 +22,9 @@ import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
 import { button, gold, label } from '../ui/style';
 
-const markerColors: Record<string, number> = {
-  P1: 0x49ddff, P2: 0xffcb39, P3: 0xff72bd, P4: 0x77f572,
-};
+const markerColors = [0x49ddff, 0xffcb39, 0xff72bd, 0x77f572];
+const markerColor = (slot?: number) => markerColors[slot ?? 0] ?? markerColors[0];
+const markerText = (slot?: number) => '#' + markerColor(slot).toString(16).padStart(6, '0');
 
 export class CoopArenaScene extends GameScene {
   private trialScreen?: ReturnType<typeof trialView>;
@@ -33,6 +33,7 @@ export class CoopArenaScene extends GameScene {
   private room!: CoopRoom;
   private state!: CoopState;
   private markers!: Phaser.GameObjects.Graphics;
+  private names = new Map<string, Phaser.GameObjects.Text>();
   private combatView!: ReturnType<typeof createCombatView>;
   private controls!: ReturnType<typeof combatControls>;
   private escape!: Phaser.Input.Keyboard.Key;
@@ -70,6 +71,7 @@ export class CoopArenaScene extends GameScene {
     this.sent = 0;
     this.leaving = false;
     this.latest = undefined;
+    this.names.clear();
   }
 
   create() {
@@ -180,10 +182,16 @@ export class CoopArenaScene extends GameScene {
     if (players[id]) trackPlayer(this, players[id]);
     this.combatView.render(players, entities, this.state.phase === 'cleared');
     this.markers.clear();
+    for (const [session, name] of this.names) {
+      if (!players[session]) {
+        name.destroy();
+        this.names.delete(session);
+      } else name.setVisible(false);
+    }
     const arrows: { x: number; y: number }[] = [];
     for (const [session, player] of Object.entries(players)) {
       const camera = this.cameras.main;
-      const color = markerColors[player.name];
+      const color = markerColor(player.slot);
       if (session !== id && edgeArrow(this.markers, camera, player, color, arrows)) continue;
       const x = Math.round(player.x);
       const y = Math.round(player.y) + (player.y - camera.scrollY < 41 ? 13 : -26);
@@ -194,9 +202,15 @@ export class CoopArenaScene extends GameScene {
         this.markers.lineStyle(1, 0x78e4b4, 0.7).strokeCircle(x, player.y, RESCUE_RADIUS);
         this.markers.fillStyle(0x78e4b4).fillRect(x - 4, y + 16, 9, 3).fillRect(x - 1, y + 13, 3, 9);
       }
-      this.markers.fillStyle(0x110e20).fillTriangle(x - 6, y, x + 6, y, x, y + 7);
-      this.markers.fillStyle(markerColors[player.name]).fillTriangle(x - 4, y + 1, x + 4, y + 1, x, y + 6);
-      if (session === id) this.markers.fillStyle(0xffffff).fillRect(x - 2, y + 1, 4, 1);
+      let name = this.names.get(session);
+      if (!name) {
+        name = label(this, x, y, player.name, 8, markerText(player.slot))
+          .setStroke('#110e20', 3).setDepth(21);
+        this.names.set(session, name);
+      }
+      const halfWidth = name.width / 2;
+      const nameX = Phaser.Math.Clamp(x, camera.scrollX + halfWidth, camera.scrollX + 480 - halfWidth);
+      name.setPosition(nameX, y).setVisible(true);
     }
   }
 
@@ -242,6 +256,7 @@ export class CoopArenaScene extends GameScene {
     this.cameras.main.setScroll(0, 0);
     this.board.removeAll(true);
     this.markers.clear();
+    for (const name of this.names.values()) name.setVisible(false);
     this.status.setText('');
     this.combatView.clear();
     this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
@@ -272,8 +287,8 @@ export class CoopArenaScene extends GameScene {
       this.shop = this.add.container(0, 0, [
         label(this, 240, 58, 'READY', 16, gold),
         label(this, 240, 82, `WAITING FOR ${view.waiting} TEAMMATE${view.waiting === 1 ? '' : 'S'}`, 10),
-        ...(view.team ?? []).flatMap(({name, ready, purchases}, i) => [
-          label(this, 156, 116 + i * 24, name, 10, '#' + markerColors[name].toString(16).padStart(6, '0')),
+        ...(view.team ?? []).flatMap(({name, slot, ready, purchases}, i) => [
+          label(this, 142, 116 + i * 24, name, 9, markerText(slot)),
           label(this, 235, 116 + i * 24, ready ? 'READY' : 'SHOPPING', 10),
           label(this, 326, 116 + i * 24, purchases + ' bought', 10, gold),
         ]),
@@ -386,16 +401,16 @@ export class CoopResultScene extends GameScene {
     if (floor) label(this, 240, 51, 'FLOOR ' + floor, 10);
     const rows = Object.entries(players).filter(([, p]) => p.score);
     if (rows.length) {
-      const columns = [77, 167, 244, 319, 400];
+      const columns = [94, 184, 257, 330, 405];
       ['PLAYER', 'DAMAGE', 'KILLS', 'HEALING', 'REVIVES'].forEach((name, i) =>
         label(this, columns[i], 78, name, 9, gold));
       rows.forEach(([id, player], index) => {
         const y = 100 + index * 27;
         this.add.rectangle(240, y, 418, 24, id === local ? 0x403452 : 0x231e39);
-        this.add.rectangle(41, y, 4, 16, markerColors[player.name]);
+        this.add.rectangle(41, y, 4, 16, markerColor(player.slot));
         const { damage, kills, healing, revives } = player.score!;
-        [player.name + (id === local ? ' YOU' : ''), damage, kills, healing, revives].forEach((value, i) =>
-          label(this, columns[i], y, String(value), 11));
+        [player.name, damage, kills, healing, revives].forEach((value, i) =>
+          label(this, columns[i], y, String(value), i === 0 ? 9 : 11));
       });
     }
     if (run) button(this, 158, 229, 140, 'FINAL BUILD', () => showStats(this, run));

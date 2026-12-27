@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { resolve } from 'node:path';
 import { Server, WebSocketTransport } from 'colyseus';
 import { CoopRoom } from './coopRoom.js';
+import { playerAuthConfig } from './playerAccess.js';
 import { frameworkError, installBrowserReports, log, logError, logShutdown, observeMatchmaking, startMetrics } from './observability.js';
 
 const httpError: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -22,6 +23,7 @@ const game = new Server({
   logger: { debug() {}, trace() {}, info() {}, warn: frameworkError, error: frameworkError },
   express: (app) => {
     installBrowserReports(app);
+    app.get('/api/player-auth', (_req, res) => res.set('Cache-Control', 'no-store').json(playerAuthConfig));
     app.get('/healthz', (_req, res) => res.sendStatus(200));
     app.use(express.static(resolve('frontend/dist')));
     app.use(httpError);

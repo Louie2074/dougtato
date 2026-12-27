@@ -1,3 +1,4 @@
+import { playerAccessToken } from '../playerAuth';
 import { Client, type Room } from '@colyseus/sdk';
 import { observeConnection, reportClient } from './clientDiagnostics';
 
@@ -14,13 +15,16 @@ const endpoint = import.meta.env.VITE_GAME_SERVER || defaultServer;
 async function connect(action: 'create' | 'join', code = '') {
   const requestId = globalThis.crypto?.randomUUID?.();
   let response: Response | undefined;
+  const token = await playerAccessToken();
+  const headers: Record<string, string> = {};
+  if (requestId && new URL(endpoint, location.href).origin === location.origin) headers['X-Dougtato-Request-Id'] = requestId;
+  if (token) headers.Authorization = 'Bearer ' + token;
   const client = new Client(endpoint, {
     fetchFn: async (url, options) => {
       response = await fetch(url, options);
       return response;
     },
-    // Avoid adding a preflight requirement when developing against a different origin.
-    headers: requestId && new URL(endpoint, location.href).origin === location.origin ? { 'X-Dougtato-Request-Id': requestId } : {},
+    headers,
   });
   try {
     const options = { requestId };

@@ -1,9 +1,12 @@
+import { preparePlayer } from './playerAuth';
 import { reportClient } from './game/clientDiagnostics';
 
 window.addEventListener('error', () => reportClient({ stage: 'boot', reason: 'runtime' }), { once: true });
 
 function boot(): void {
-  void import('./game/main').then(({ startGame }) => startGame('game-container')).catch(error => {
+  void preparePlayer().then(async ready => {
+    if (ready) (await import('./game/main')).startGame('game-container');
+  }).catch(error => {
     reportClient({ stage: 'boot', reason: 'initialization' });
     console.error(error);
   });
