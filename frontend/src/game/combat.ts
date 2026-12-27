@@ -1152,7 +1152,7 @@ export class Combat {
     const angle = angleTo(boss, target);
     if (this.mini?.key === 'hive' && this.time >= this.hiveAt) {
       this.swarm(boss, true);
-      this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3000 : 4200);
+      this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3400 : 4700);
     }
     if ((!this.mini || this.mini.key === 'hive') && this.time >= this.stingerAt) {
       if (!this.mini) this.seals.set(1, this.time + 640);

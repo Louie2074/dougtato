@@ -66,7 +66,19 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const dice = luck(run);
   const fresh: Offer[] = [];
   for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
-  const itemCount = slots - fresh.length - powerCount;
+  let itemCount = slots - fresh.length - powerCount;
+  // Keep a sustain option in the first draw of the bazaar and first shop.
+  if (!reward && run.floor <= 5 && !refreshes && itemCount && !held.some(o =>
+      ['herbs','parasite','kit','vial'].includes(o.id))) {
+    const support = passives.filter(id => ['herbs','parasite','kit','vial'].includes(id));
+    const [id] = pick(support, id => items[id][3], run.floor, 1, false, dice);
+    if (id) {
+      const [name,desc,cost,tier] = items[id];
+      fresh.push({kind:'item',id,name,desc,cost,tier});
+      passives.splice(passives.indexOf(id),1);
+      itemCount--;
+    }
+  }
   for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, dice)) {
     const [name, desc, cost, tier] = items[id];
     fresh.push({ kind: 'item', id, name, desc, cost, tier });

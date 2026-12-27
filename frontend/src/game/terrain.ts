@@ -31,7 +31,7 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
     const origin = { x: between(LEFT + 120, RIGHT - 120), y: between(TOP + 104, BOTTOM - 104) };
     const total = mixed ? Math.ceil(count / 2) : count;
     for (let i = 0; i < total; i++) {
-      const radius = kind === 'gravity' ? 70 : kind === 'honey' ? 31 : kind === 'poison' ? 55 : between(35, 49);
+      const radius = kind === 'gravity' ? 70 : kind === 'honey' ? 31 : kind === 'poison' ? 55 : floor < 10 ? between(28, 39) : between(35, 49);
       let x = 0, y = 0;
       if (kind === 'honey') {
         const offset = (i - (total - 1) / 2) * 46;
@@ -39,7 +39,7 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
         y = origin.y + Math.sin(lane) * offset;
       } else {
         for (let attempt = 0; attempt < 12; attempt++) {
-          const aim = !attempt && !patches.some(p => p.kind !== 'ice') && target;
+          const aim = (floor >= 10 || wave % 2 === 0) && !attempt && !patches.some(p => p.kind !== 'ice') && target;
           x = aim ? Math.max(LEFT + 30, Math.min(RIGHT - 30, aim.x + between(-18, 18))) : between(LEFT + 36, RIGHT - 36);
           y = aim ? Math.max(TOP + 28, Math.min(BOTTOM - 28, aim.y + between(-18, 18))) : between(TOP + 32, BOTTOM - 32);
           if (patches.every(p => p.kind === 'ice' || Math.hypot(x - p.x, y - p.y) > (radius + p.radius) * 0.85)) break;
