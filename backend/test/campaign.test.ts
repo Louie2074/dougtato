@@ -10,6 +10,7 @@ import { attachmentFull, isAttachment } from '../../frontend/src/game/data/modif
 import { CoopRoom } from '../coopRoom';
 import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../frontend/src/game/combat';
 import { CoopMotion } from '../../frontend/src/game/coopMotion';
+import { CoopShots } from '../../frontend/src/game/coopShots';
 
 type MatchInternals = {
   entrance:number;
@@ -89,25 +90,43 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     await assert.rejects(sdk.joinById(host.roomId));
     // Delay the input and snapshot paths independently over the live Colyseus connection.
     const motion = new CoopMotion();
+    const shots = new CoopShots();
     const initial = view(guest);
     assert.equal(initial.waveSeconds, 30);
     assert.equal(view(host).waveSeconds, initial.waveSeconds);
     const start = initial.players[guest.sessionId];
-    assert.ok(start.movement);
+    assert.ok(start.movement && start.rifle);
+    shots.reconcile(start, undefined, [], new Map(), 0);
+    const started = performance.now();
+    let matchedBullet = false;
     let confirmed = start;
     let sent: MoveCommand | undefined;
     const inFlight: Promise<unknown>[] = [];
     const stopSnapshots = guest.onMessage('snapshot', (state: CampaignState) => {
       if (state.revision !== initial.revision) return;
       inFlight.push(delay(75).then(() => {
+        const previousVolley = confirmed.rifle?.volley;
         confirmed = state.players[guest.sessionId];
         motion.reconcile(confirmed);
+        const from = new Map();
+        shots.reconcile(confirmed, previousVolley, state.entities, from, performance.now() - started);
+        if (from.size) {
+          matchedBullet = true;
+          assert.equal(shots.visible(performance.now() - started).length, 0);
+        }
       }));
     });
     const tick = setInterval(() => match.step(COMBAT_STEP), COMBAT_STEP);
     try {
       for (let frame = 0; frame < 24; frame++) {
-        const commands = motion.advance(confirmed, { x: frame < 14 ? 1 : -1, y: -1, aim: 1.25, fire: false }, COMBAT_STEP);
+        const now = frame * COMBAT_STEP;
+        const commands = motion.advance(confirmed,
+          { x: frame < 14 ? 1 : -1, y: -1, aim: 1.25, fire: frame === 19 }, COMBAT_STEP,
+          (command, pose) => shots.predict(confirmed.rifle!, command, pose, now));
+        if (frame === 19) {
+          assert.equal(shots.visible(now).length, 1);
+          assert.equal(match.combat!.shots.some(shot => shot.player === match.players.get(guest.sessionId)), false);
+        }
         if (commands) {
           sent = commands.at(-1);
           inFlight.push(delay(75).then(() => guest.send('moves', { revision: initial.revision, commands })));
@@ -121,6 +140,8 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       }
       assert.ok(sent);
       await waitFor(() => confirmed.movement?.ack === sent!.seq);
+      assert.equal(confirmed.rifle?.volley, 1);
+      assert.ok(matchedBullet);
       assert.ok(confirmed.x > start.x);
       assert.ok(confirmed.y < start.y);
       assert.equal(confirmed.aim, 1.25);
@@ -131,6 +152,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       assert.equal(confirmed.movement?.ack, sent.seq);
       assert.deepEqual({ x: confirmed.x, y: confirmed.y }, stopped);
       assert.ok(Math.hypot(motion.pose(confirmed).x - stopped.x, motion.pose(confirmed).y - stopped.y) < 1);
+      const now = performance.now() - started + 300;
+      const rejected = { ...sent, seq: sent.seq + 1, fire: true };
+      assert.ok(shots.predict(confirmed.rifle!, rejected, stopped, now));
+      shots.reconcile({ ...confirmed, movement: { ...confirmed.movement!, ack: rejected.seq } },
+        confirmed.rifle?.volley, [], new Map(), now + 20);
+      assert.equal(shots.visible(now + 40).length, 1);
+      assert.equal(shots.visible(now + 100).length, 0);
     } finally {
       clearInterval(tick);
       stopSnapshots();

@@ -9,6 +9,7 @@ import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
 import type { CoopRoom, CoopState } from '../coop';
 import { CoopMotion, interpolatePosition } from '../coopMotion';
+import { CoopShots } from '../coopShots';
 import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
 import { playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
@@ -43,6 +44,7 @@ export class CoopArenaScene extends GameScene {
   private stairs!: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
   private motion = new CoopMotion();
+  private shots = new CoopShots();
   private previous?: CoopState;
   private previousEntities = new Map<number, CoopState['entities'][number]>();
   private received = 0;
@@ -62,6 +64,7 @@ export class CoopArenaScene extends GameScene {
     this.shopView = undefined;
     this.leavePanel = undefined;
     this.motion.reset();
+    this.shots.reset();
     this.previous = undefined;
     this.previousEntities.clear();
     this.sent = 0;
@@ -96,11 +99,13 @@ export class CoopArenaScene extends GameScene {
     });
     const blur = () => {
       this.motion.reset();
+      this.shots.reset();
       if (this.room.connection.isOpen) this.room.send('blur', this.state.revision);
     };
     window.addEventListener('blur', blur);
     const drop = () => {
       this.motion.reset();
+      this.shots.reset();
       this.previous = undefined;
       this.previousEntities.clear();
       this.status.setText('RECONNECTING…');
@@ -133,6 +138,7 @@ export class CoopArenaScene extends GameScene {
     if(this.state.shrine||this.state.introMs)return;
     if (Phaser.Input.Keyboard.JustDown(this.escape) && !closeStats(this)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
+    const now = performance.now();
     const id = this.room.sessionId;
     const player = this.state.players[id];
     const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 });
@@ -152,7 +158,13 @@ export class CoopArenaScene extends GameScene {
         if (pressed) this.room.send('ability', { slot, aim: input.aim, revision, target: { x, y } });
       });
       if (player.movement) {
-        const commands = this.motion.advance(player, input, delta);
+        const rifle = this.state.phase === 'playing' ? player.rifle : undefined;
+        const commands = this.motion.advance(player, input, delta, rifle && ((command, pose) => {
+          const bullet = this.shots.predict(rifle, command, pose, now);
+          if (!bullet) return;
+          this.combatView.flash(bullet.x, bullet.y, bullet.angle);
+          this.combatView.play(['rifle']);
+        }));
         if (commands) this.room.send('moves', { revision, commands });
       } else if (time - this.sent >= 50) {
         this.sent = time;
@@ -160,7 +172,7 @@ export class CoopArenaScene extends GameScene {
       }
     }
 
-    const blend = Math.min(1, (performance.now() - this.received) / 50);
+    const blend = Math.min(1, (now - this.received) / 50);
     const players = Object.fromEntries(Object.entries(this.state.players).map(([session, current]) => {
       if (session === id && active) {
         const pose = this.motion.pose(current);
@@ -173,6 +185,7 @@ export class CoopArenaScene extends GameScene {
       return [session, { ...view, aim: from.aim + Math.atan2(Math.sin(turn), Math.cos(turn)) * blend }];
     }));
     const entities = this.state.entities.map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
+    for (const bullet of this.shots.visible(now)) entities.push(bullet);
     this.combatView.render(players, entities, this.state.phase === 'cleared');
     this.markers.clear();
     for (const [session, player] of Object.entries(players)) {
@@ -296,11 +309,13 @@ export class CoopArenaScene extends GameScene {
       return this.finish(state.phase === 'won' ? 'THE CONVERGENCE DEFEATED' : 'TEAM DOWN');
     if (changed) {
       this.motion.reset();
+      this.shots.reset();
       this.setPhase();
     }
     if (state.phase === 'shop') return;
     if ((state.entrance ?? -1) >= 0 && !this.door) this.door = portal(this);
     if (state.shrine) {
+      this.shots.reset();
       const room = state.shrine,
         id = this.room.sessionId;
       const answer = room.answers[id],
@@ -341,7 +356,18 @@ export class CoopArenaScene extends GameScene {
       }
     }
     this.status.setText(loot ? 'Treasure · ' + loot : message);
-    this.combatView.play(state.sounds, state.effects);
+    let sounds = state.sounds;
+    let effects = state.effects;
+    if (player?.rifle && state.phase === 'playing' && !state.introMs) {
+      effects = effects?.filter(effect =>
+        !(effect.shot?.owner === player.name && this.shots.has(effect.shot.volley)));
+      const confirmedMuzzle = state.effects?.some(effect => effect.kind === 'muzzle');
+      if (confirmedMuzzle && !effects?.some(effect => effect.kind === 'muzzle'))
+        sounds = sounds?.filter(sound => sound !== 'rifle');
+      this.shots.reconcile(player, this.previous?.players[this.room.sessionId]?.rifle?.volley,
+        state.entities, this.previousEntities, this.received);
+    } else this.shots.reset();
+    this.combatView.play(sounds, effects);
     this.hud.refresh(state.waveSeconds);
     const loadout = state.players[this.room.sessionId]?.loadout;
     if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);

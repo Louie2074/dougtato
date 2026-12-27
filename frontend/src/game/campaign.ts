@@ -2,6 +2,9 @@ import type { Terrain } from './terrain';
 import type { RunState } from './run';
 import type { Stock } from './data/stock';
 
+export type ShotRef = { owner: string; volley: number };
+export type RifleView = { volley: number; readyIn: number; delay: number; speed: number; scale: number; color: number };
+
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
   tell?: string; facing?: number;
@@ -18,11 +21,13 @@ export type EntityView = Position & {
   phase?: number;
   state?: 'idle' | 'warning' | 'active';
   trailColor?: number;
+  shot?: ShotRef;
 };
 export type CombatEffect = Position & {
   id: number;
   kind: 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
   species?: string;
+  shot?: ShotRef;
   radius?: number;
   color?: number;
   text?: string;
@@ -34,6 +39,7 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   flaming?: boolean;
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean; firing?: boolean;
+  rifle?: RifleView;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
   loadout?: Pick<RunState, 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };

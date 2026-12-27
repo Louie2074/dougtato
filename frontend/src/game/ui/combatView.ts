@@ -126,6 +126,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   }).setDepth(15);
   let lastEffect = -1;
 
+  function flash(x: number, y: number, angle: number) {
+    if (minimal()) return;
+    const image = scene.add.image(x, y, 'flash').setDepth(12).setRotation(angle);
+    scene.tweens.add({ targets: image, scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72,
+      onComplete: () => image.destroy() });
+  }
+
   function animate(effect: CombatEffect) {
     if (effect.id <= lastEffect) return;
     lastEffect = effect.id;
@@ -170,11 +177,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         onUpdate: tween => draw(tween.getValue() ?? 0),
         onComplete: () => { shell.destroy(); mark.destroy(); } });
     }
-    if (!calm && kind === 'muzzle' && to) {
-      const flash = scene.add.image(x, y, 'flash').setDepth(12).setRotation(Math.atan2(y - to.y, x - to.x));
-      scene.tweens.add({ targets: flash, scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72,
-        onComplete: () => flash.destroy() });
-    }
+    if (kind === 'muzzle' && to) flash(x, y, Math.atan2(y - to.y, x - to.x));
     if (!calm && (kind === 'spark' || (kind === 'damage' && color !== 0xff5484))) {
       chips.explode(kind === 'spark' || color === 0xff667a ? 6 : 3, x, y);
     }
@@ -364,13 +367,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const g = hostile ? warning : trail;
       const dx = Math.cos(angle), dy = Math.sin(angle);
       const length = hostile ? 13 : Math.min(30, (entity.speed ?? 0) * 0.066);
+      const opacity = entity.alpha ?? 1;
       if (hostile) g.fillStyle(color, 0.25 + pulse * 0.06).fillCircle(x, y, 7);
       if (!lowFX) {
-        g.lineStyle(hostile ? 5 : 3, color, 0.26).lineBetween(x, y, x - dx * length, y - dy * length);
+        g.lineStyle(hostile ? 5 : 3, color, 0.26 * opacity).lineBetween(x, y, x - dx * length, y - dy * length);
         const tail = length + 2 + (Number(id.slice(1)) + 3 * pulse) % 5;
-        g.fillStyle(color, 0.58).fillRect(Math.round(x - dx * tail), Math.round(y - dy * tail), 2, 2);
+        g.fillStyle(color, 0.58 * opacity).fillRect(Math.round(x - dx * tail), Math.round(y - dy * tail), 2, 2);
       }
-      g.lineStyle(hostile ? 2 : 1, color, 0.95).lineBetween(x, y, x - dx * length * 0.72, y - dy * length * 0.72);
+      g.lineStyle(hostile ? 2 : 1, color, 0.95 * opacity).lineBetween(x, y, x - dx * length * 0.72, y - dy * length * 0.72);
     }
   }
 
@@ -381,6 +385,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   }
 
   return {
+    flash,
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
