@@ -1,3 +1,4 @@
+import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import type { CombatEffect, EntityView, PlayerView } from '../campaign';
@@ -5,7 +6,7 @@ import { heroes } from '../run';
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
-export function createCombatView(scene: Phaser.Scene) {
+export function createCombatView(scene: Phaser.Scene, floor: () => number) {
   const views = new Map<string, Shape>();
   const trail = scene.add.graphics().setDepth(6);
   const sparks = scene.add.particles(0, 0, 'bullet', {
@@ -59,7 +60,7 @@ export function createCombatView(scene: Phaser.Scene) {
     if (!view) {
       view = entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
         : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
-          : scene.add.image(0, 0, entity.key).setDepth(id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+          : scene.add.image(0, 0, enemyTexture(scene, floor(), entity.key)).setDepth(id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       views.set(id, view);
     }
     view.setPosition(entity.x, entity.y);
