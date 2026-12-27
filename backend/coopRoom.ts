@@ -1,7 +1,7 @@
 import { shopCue } from '../frontend/src/game/audio/mix';
 import { choices, deal, grant, inDoor, secretAt } from '../frontend/src/game/secrets';
 import { Room, type Client } from 'colyseus';
-import { COMBAT_STEP, Combat, createFighter, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
+import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
 import { shopBefore, MAX_FLOOR } from '../frontend/src/game/data/floors';
 import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
 import { rollStock, type Stock } from '../frontend/src/game/data/stock';
@@ -236,6 +236,7 @@ export class CoopRoom extends Room {
       player.ready = false;
       player.shopRevision = 0;
       if (this.floor && !reward && player.run.hp > 0) healPlayer(25, player.run);
+      returnTeammate(player.run, true);
       player.shop = rollStock(player.run, 0, reward);
     }
     this.publish();
@@ -265,9 +266,10 @@ export class CoopRoom extends Room {
     this.revision++;
     let i = 0;
     for (const player of this.players.values()) {
-      if (player.run.hp === 0) player.run.hp = player.run.maxHp;
+      returnTeammate(player.run);
       player.run.floor = floor;
-      Object.assign(player, createFighter(player.run, 240 + 16 * (i++ - (this.players.size - 1) / 2)), {
+      const x = 240 + 16 * (i++ - (this.players.size - 1) / 2);
+      Object.assign(player, createFighter(player.run, player.run.hp > 0 ? x : 240), {
         connected: player.connected,
         input: undefined,
         dash: undefined,

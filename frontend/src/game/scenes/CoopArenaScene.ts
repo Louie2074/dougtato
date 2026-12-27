@@ -1,3 +1,4 @@
+import { shopBefore } from '../data/floors';
 import { finale, portal, shrine, intro } from '../ui/secrets';
 import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
 import { track, see } from '../collection';
@@ -327,9 +328,19 @@ export class CoopArenaScene extends GameScene {
     }
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
-    const rescue = state.phase === 'playing' && Object.values(state.players).some(p => p.down && p.revive !== undefined);
-    const loot=state.loot?.[this.room.sessionId];
-    this.status.setText(loot?'Treasure · '+loot:rescue ? (player?.down ? 'DOWN • WAIT FOR A TEAMMATE' : 'STAND IN RING TO REVIVE') : '');
+    const loot = state.loot?.[this.room.sessionId];
+    let message = '';
+    if (state.phase === 'playing') {
+      if (player?.down) {
+        if (player.revive !== undefined) message = 'DOWN • WAIT FOR A TEAMMATE';
+        else if (state.boss) message = 'RESCUE USED • BOSS CLEAR HEALS ALL';
+        else if (player.autoReturnUsed && !shopBefore(state.floor + 1)) message = 'DOWN • RESCUE AGAIN NEXT FIGHT';
+        else message = 'RESCUE USED • RETURN AT 20% HP';
+      } else if (Object.values(state.players).some(p => p.down && p.revive !== undefined)) {
+        message = 'STAND IN RING 1.5s • REVIVE AT 40% HP';
+      }
+    }
+    this.status.setText(loot ? 'Treasure · ' + loot : message);
     this.combatView.play(state.sounds, state.effects);
     this.hud.refresh(state.waveSeconds);
     const loadout = state.players[this.room.sessionId]?.loadout;

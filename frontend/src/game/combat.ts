@@ -53,7 +53,7 @@ export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   bandage: number; renew: number; healTicks: number;
-  reviveMs?: number;
+  reviveMs?: number; rescued: boolean;
   drift?: Position;
   ground?: Terrain;
   flameAt?: number;
@@ -61,16 +61,23 @@ export type Fighter = Position & {
   hurtUntil?: number; firedAt?: number;
   dash?: { from: Position; to: Position; start: number };
 };
+export function returnTeammate(run: RunState, shop = false) {
+  if (shop) run.autoReturnUsed = false;
+  if (run.hp > 0 || run.autoReturnUsed) return;
+  run.hp = Math.ceil(run.maxHp * 0.2);
+  run.autoReturnUsed = !shop;
+}
+
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
   return { run, x, y, volley:0, rounds:0, hitCount:0, nextTesla:0, nextWave:0, firedAt:undefined, flameAt:undefined,
-    drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
+    drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, rescued: false, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
     invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0 };
 }
 
 export function fighterView(player: Fighter, name: string, time: number): PlayerView {
   const { x, y, aim, run } = player;
-  return { x, y, aim, name, revive: player.connected && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
-    hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
+  return { x, y, aim, name, revive: player.connected && !player.rescued && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
+    hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0, autoReturnUsed: run.autoReturnUsed,
     flaming: player.flameAt !== undefined && time >= player.flameAt && time - player.flameAt < 100,
     firing: player.firedAt !== undefined && time >= player.firedAt && time - player.firedAt < 65,
     hurt: (player.hurtUntil ?? 0) > time,
@@ -459,7 +466,7 @@ export class Combat {
     if (!players.some((p) => p.run.hp <= 0)) return;
     const helpers = players.filter((p) => p.connected && p.run.hp > 0);
     for (const ally of players) {
-      if (ally.run.hp > 0) continue;
+      if (ally.run.hp > 0 || ally.rescued) continue;
       const helper = nearest(ally, helpers);
       if (!ally.connected || !helper || distance(ally, helper) > RESCUE_RADIUS) {
         ally.reviveMs = 0;
@@ -468,6 +475,7 @@ export class Combat {
       ally.reviveMs = (ally.reviveMs ?? 0) + ms;
       if (ally.reviveMs + 1e-6 < RESCUE_MS) continue;
       ally.reviveMs = 0;
+      ally.rescued = true;
       ally.run.hp = Math.ceil(ally.run.maxHp * 0.4);
       ally.invuln = this.time + 1800;
       helper.run.revives++;
