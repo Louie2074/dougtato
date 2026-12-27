@@ -1,4 +1,4 @@
-import { TOP, HEIGHT, ART_HEIGHT } from '../field';
+import { TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
@@ -317,6 +317,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           view.fillStyle(active ? bright : dark, active ? 0.84 : 0.52).fillCircle(0, 0, r)
             .lineStyle(3, dark).strokeCircle(0, 0, r)
             .lineStyle(1.5, bright).strokeCircle(0, 0, r);
+          if (entity.key === 'iceGate' && !active) {
+            // The top wall may be outside the camera. Carry each lane into view.
+            const length = BOTTOM - entity.y;
+            view.lineStyle(2, bright, 0.32).lineBetween(r, 0, length, 0);
+            for (let x = 32; x < length; x += 56)
+              view.lineStyle(2, dark, 0.75).lineBetween(x - 4, -4, x, 0).lineBetween(x, 0, x - 4, 4);
+          }
           if (entity.key === 'frost') {
             for (let i = 0; i < 6; i++) {
               const a = i * Math.PI / 3;
