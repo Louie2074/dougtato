@@ -1,5 +1,5 @@
-import { getRun, gunStats, maxHealth, stacks } from './run';
-import type { Item } from './data/gear';
+import { abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, gunStats, maxHealth, stacks } from './run';
+import { abilities, type Ability, type Item } from './data/gear';
 export function preview(id: Item, run = getRun()) {
   const s = gunStats(run), n = stacks(id, run);
   const delta = (label: string, before: number, after: number) =>
@@ -14,12 +14,15 @@ export function preview(id: Item, run = getRun()) {
       return delta('Speed', s.moveSpeed, gunStats(next).moveSpeed);
     case 'titan': case 'rounds': case 'core': case 'gloves':
       return delta('Base dmg', s.damage, gunStats(next).damage);
+    case 'battery': case 'reactor':
+      return delta('Power', abilityPower(run), abilityPower(next));
     case 'spring': case 'trigger': case 'overclock':
+      if (s.fireDelay === gunStats(next).fireDelay) return 'Fire rate capped';
       return delta('Shots/s', 1000 / s.fireDelay, 1000 / gunStats(next).fireDelay);
     case 'rabbit':
       return delta('Dodge %', 100 * (1 - 0.96 ** n), 100 * (1 - 0.96 ** (n + 1)));
     case 'vampire':
-      return delta('Drain %', 10 * (1 - 0.8 ** n), 10 * (1 - 0.8 ** (n + 1)));
+      return delta('Lifesteal %', lifestealPercent(run), lifestealPercent(next));
     case 'dice':
       return delta('Luck pts', Math.min(30, n * 5), Math.min(30, n * 5 + 5));
     case 'clover':
@@ -36,7 +39,7 @@ export function preview(id: Item, run = getRun()) {
           boxing: ['Close +', 0, 4], lens: ['Far +', 0, 4], penny: ['Gold %', 100 + 20 * stacks('idol', run), 5],
           goggles: ['Resist', 0, 1], aid: ['Healing %', 100, 15], stone: ['Elite +', 0, 8],
           adrenaline: ['Rush %', 0, 15], bounty: ['Boss gold', 0, 10], axe: ['Finish %', 0, 25],
-          reactor: ['Power', 8 * stacks('battery', run), 12], crown: ['Cap %', 0, 50],
+          crown: ['Cap %', 0, 50],
           feather: ['Lives', 0, 1],
           idol: ['Gold x', 1 + stacks('penny', run) * 0.05, 0.2],
           blood: ['Bonus %', 0, 100],
@@ -45,11 +48,18 @@ export function preview(id: Item, run = getRun()) {
           medal: ['Boss dmg +', 0, 6],
           bandage: ['HP/4s', 2 * stacks('heart', run), 1],
           charm: ['Guard ms', 500, 50],
-          battery: ['Power', 12 * stacks('reactor', run), 8],
           range: ['Life s', 1.8, 0.6],
         } as const
       )[id];
       return delta(label, base + n * step, base + (n + 1) * step);
     }
   }
+}
+
+export function abilityPreview(id: Ability, run: RunState) {
+  const cooldown = Number(abilitySeconds(id, run).toFixed(2)) + 's cooldown';
+  const desc = id === 'pulse' ? `Base ${pulseDamage(run)} dmg within ${pulseRadius(run)}px`
+    : id === 'dash' ? `Dash, burn trail ${4 * dashTickDamage(run)} base DPS for 3s`
+    : abilities[id][1];
+  return { cooldown, desc };
 }

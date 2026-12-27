@@ -183,3 +183,25 @@ test('the HUD bands stay outside the player and ricochet bounds', () => {
     assert.ok(Math.sin(shot.angle) * direction < 0);
   }
 });
+
+test('held fire preserves fractional ticks across fire rate upgrades without banking idle time', () => {
+  for (const spring of [0, 1, 7, 8, 9, 10, 40]) {
+    const player = createFighter(createRun());
+    player.run.items.spring = spring;
+    const fight = new Combat(10, () => [player]);
+    fight.boss!.frozen = Infinity;
+    const delay = gunStats(player.run).fireDelay;
+    let shots = 0;
+    for (let i = 0; i < 600; i++) {
+      player.input = { x: 0, y: 0, aim: 0, fire: true, at: fight.time };
+      const before = player.nextFire;
+      fight.step(COMBAT_STEP);
+      if (player.nextFire !== before) shots++;
+    }
+    assert.ok(Math.abs(shots - (fight.time - 280) / delay) <= 1);
+    fight.time += 3000;
+    player.input!.at = fight.time;
+    fight.step(COMBAT_STEP);
+    assert.equal(player.nextFire, fight.time + delay);
+  }
+});

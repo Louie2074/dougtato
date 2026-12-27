@@ -2,7 +2,7 @@
 export const minibosses = {
   10: {
     key: 'butcher', name: 'The Butcher', color: '#ff5349', shade: '#922936', light: '#ffab61',
-    hp: 1350, cooldown: 2700,
+    hp: 1350, cooldown: 2150,
     art: [
       '..k.......',
       '..kwk..kkk',

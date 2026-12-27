@@ -1,3 +1,4 @@
+import { abilityPreview, preview } from '../../frontend/src/game/preview';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
@@ -121,4 +122,36 @@ test('character bonuses stack with matching items', () => {
   assert.equal(gunStats(doug).rechargePercent, 120);
   assert.equal(gunStats(scout).critPercent, 21);
   assert.equal(gunStats(tank).armor, 4);
+});
+
+test('ability and lifesteal previews include hero perks and item stacks', () => {
+  const vampire = character('Vampire');
+  assert.equal(preview('vampire', vampire), 'Lifesteal % 3 > 5');
+  vampire.items.vampire = 1;
+  assert.equal(preview('vampire', vampire), 'Lifesteal % 5 > 6.6');
+  const doug = character('Doug');
+  assert.equal(abilityPreview('sprint', doug).cooldown, '9.09s cooldown');
+  doug.items.clock = doug.items.reactor = 1;
+  doug.equipped[0] = 'sprint';
+  const player = createFighter(doug);
+  new Combat(1, () => [player]).cast(player, 0, 0);
+  assert.equal(abilityPreview('sprint', doug).cooldown, (player.cooldown[0] / 1000).toFixed(2) + 's cooldown');
+  const demo = character('Demolitionist');
+  demo.items.battery = demo.items.reactor = 1;
+  assert.match(abilityPreview('pulse', demo).desc, /65 dmg within 120px/);
+  assert.match(abilityPreview('dash', demo).desc, /44 base DPS/);
+});
+
+test('Fire Dash applies three full seconds of the displayed base DPS', () => {
+  const run = character('Doug');
+  run.equipped[0] = 'dash';
+  run.items.battery = 1;
+  const p = createFighter(run);
+  const fight = new Combat(10, () => [p]);
+  fight.boss!.frozen = Infinity;
+  const hp = fight.boss!.hp;
+  fight.cast(p, 0, -Math.PI / 2);
+  for (let i = 0; i < 182; i++) fight.step(COMBAT_STEP);
+  assert.match(abilityPreview('dash', run).desc, /32 base DPS/);
+  assert.equal(hp - fight.boss!.hp, 32 * 3);
 });

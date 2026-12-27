@@ -65,7 +65,7 @@ Use the arrows on the main menu to choose a character. New Run keeps the same ch
 | Scout | 106 speed and 18% critical chance | 75 starting HP |
 | Tank | 130 HP and 2 armor | 58 speed |
 | Engineer | Seven mod slots | 20% less damage |
-| Vampire | Steal 3% of actual damage as HP | Cannot buy shop healing |
+| Vampire | Steal 3% of actual damage as HP | Cannot buy healing, still receives free shop-entry healing |
 | Merchant | 20% off cards, rerolls and healing | 75 starting HP |
 | Gunslinger | +35% fire rate | 20% less damage |
 | Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
@@ -133,7 +133,7 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 ## Mini-boss floors
 
-Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. Decorations are walkable. The room code seeds shared co-op scenery.
+Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. Outdoor window ledges block movement and shots. Other decorations are walkable. The room code seeds shared co-op scenery.
 
 The upper strip shows health, gold, floor and remaining enemies or boss health. The lower strip shows the area, local floor and ability cooldowns. Settings offers fullscreen on supported browsers.
 
@@ -141,7 +141,7 @@ On floors 6–10 of each region, stage hazards are active through the boss fight
 
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |
-| 10 | The Butcher | Dodge the marked charge and stay away from the landing slam. |
+| 10 | The Butcher | Dodge the marked charge. At half health or below, each landing also fires six shots. |
 | 20 | Hive Mother | Dodge seven-stinger fans and clear the summoned swarms to claim the reward. |
 | 30 | The Warden | Shop first, then weave between rotating volleys. Choose a reward to enter floor 31. |
 | 40 | Plague King | Move out of the green circles before the poison pools form. |

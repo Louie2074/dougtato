@@ -1,7 +1,7 @@
 import { touchControls } from '../preferences';
 import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
-import { preview } from '../preview';
+import { abilityPreview, preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
 import Phaser from 'phaser';
 import { floorKind } from '../data/floors';
@@ -189,12 +189,8 @@ export function drawShop(
     const category = offer.kind === 'mod' ? 0 : offer.kind === 'item' ? 1 : 2;
     const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
     const affordable = canBuy(run, offer.cost);
-    const detail =
-      offer.kind === 'ability'
-        ? offer.seconds + 's cooldown'
-        : offer.kind === 'item'
-          ? preview(offer.id, run)
-          : '';
+    const ability = offer.kind === 'ability' ? abilityPreview(offer.id, run) : undefined;
+    const detail = ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run) : '');
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
@@ -209,7 +205,7 @@ export function drawShop(
       ).setFontStyle('bold'),
       label(scene, x + 10, 69, ['', 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
       label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
-      label(scene, x, 107, offer.desc, 9, muted).setWordWrapWidth(98),
+      label(scene, x, 107, ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
       label(scene, x, 130, detail, detail.length > 20 ? 7 : 8, muted),
       label(
         scene,
@@ -304,7 +300,7 @@ export function drawShop(
       218,
       243,
       136,
-      vampire ? 'No shop healing' : run.hp >= run.maxHp ? 'Full health' : 'Heal +20  ' + healCost + 'g',
+      vampire ? 'No paid heals' : run.hp >= run.maxHp ? 'Full health' : 'Heal +20  ' + healCost + 'g',
       () => {
         act({ type: 'heal' });
       },

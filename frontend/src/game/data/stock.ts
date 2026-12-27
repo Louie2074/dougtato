@@ -31,7 +31,7 @@ type Details = { name: string; desc: string; cost: number; tier: Tier };
 export type Offer =
   | (Modifier & { kind: 'mod' })
   | (Details & { kind: 'item'; id: Item })
-  | (Details & { kind: 'ability'; id: Ability; seconds: number });
+  | (Details & { kind: 'ability'; id: Ability });
 
 export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const locks = reward ? [null, null, null] : run.locks;
@@ -64,8 +64,8 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     fresh.push({ kind: 'item', id, name, desc, cost, tier });
   }
   for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, luck)) {
-    const [name, desc, seconds, cost, tier] = abilities[id];
-    fresh.push({ kind: 'ability', id, name, desc, cost, tier, seconds });
+    const [name, desc, , cost, tier] = abilities[id];
+    fresh.push({ kind: 'ability', id, name, desc, cost, tier });
   }
   // Locked offers keep the price shown when locked.
   const district = Math.floor(Math.max(0, run.floor - 1) / 10);

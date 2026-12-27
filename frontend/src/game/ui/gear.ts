@@ -1,3 +1,4 @@
+import { abilityPreview } from '../preview';
 import Phaser from 'phaser';
 import type { ShopAction } from '../data/shopActions';
 import { isCurse, abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
@@ -104,10 +105,11 @@ export function gearPanel(
         );
     } else {
       const id = powerList[index];
-      const [name, desc, seconds] = abilities[id];
+      const [name] = abilities[id];
+      const { desc, cooldown } = abilityPreview(id, run);
       const owned = run.abilities.includes(id);
       panel.add([
-        label(scene, 240, 110, name + '   /   ' + seconds + 's base cooldown', 11, color),
+        label(scene, 240, 110, name + '   /   ' + cooldown, 11, color),
         label(scene, 240, 131, desc, 10),
         label(
           scene,
