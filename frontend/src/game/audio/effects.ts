@@ -1,0 +1,224 @@
+import type { ModifierId } from '../data/modifiers';
+import type { Ability } from '../data/gear';
+import type { EnemyId } from '../data/enemies';
+
+// Milliseconds, start/end Hz, gain, oscillator, delay, vibrato depth in Hz.
+type Layer = [number, number, number, number, ('pulse' | 'dust' | 'sine' | 'triangle')?, number?, number?];
+type Patch = Layer[];
+const snap: Layer = [22, 5200, 1200, 0.21, 'dust'];
+const bolt: Layer = [36, 620, 145, 0.16, 'pulse', 38];
+const rifle: Patch = [[96, 228, 47, 0.47], [43, 3100, 360, 0.33, 'dust'], snap, bolt];
+const ice: Patch = [[140, 1730, 1360, 0.21, 'sine'], [118, 2290, 2170, 0.12, 'sine', 28], snap];
+const acid: Patch = [
+  [110, 170, 640, 0.27, 'sine'],
+  [88, 315, 95, 0.26, 'triangle', 57],
+  [144, 900, 340, 0.1, 'dust'],
+];
+const zap: Patch = [
+  [86, 1260, 114, 0.19, 'pulse', 0, 220],
+  [54, 3200, 720, 0.2, 'dust'],
+];
+const voidPull: Patch = [
+  [246, 484, 45, 0.27, 'triangle', 0, 58],
+  [196, 119, 47, 0.26, 'sine', 20],
+];
+const smash: Patch = [
+  [230, 135, 37, 0.48, 'sine'],
+  [193, 2300, 115, 0.31, 'dust'],
+  [89, 181, 43, 0.19, 'pulse'],
+];
+const coin: Patch = [
+  [99, 1170, 1180, 0.22, 'sine'],
+  [143, 1730, 1760, 0.2, 'triangle', 46],
+];
+const metal: Patch = [[84, 810, 310, 0.23], [104, 1670, 1460, 0.15, 'sine'], snap];
+const wing: Patch = [
+  [132, 289, 154, 0.16, 'pulse', 0, 66],
+  [106, 498, 238, 0.14, 'triangle', 23, 84],
+];
+const wind: Patch = [
+  [176, 420, 3600, 0.21, 'dust'],
+  [140, 135, 710, 0.14, 'triangle'],
+];
+const lock: Patch = [snap, [43, 432, 117, 0.23, 'pulse', 12]];
+const click: Patch = [
+  [46, 730, 377, 0.2],
+  [13, 4600, 600, 0.09, 'dust'],
+];
+const heal: Patch = [
+  [155, 375, 945, 0.23, 'sine'],
+  [145, 777, 1260, 0.17, 'triangle', 50],
+];
+const gun: Record<ModifierId, Patch> = {
+  side: [snap, [46, 770, 245, 0.19]],
+  accelerate: [[90, 188, 910, 0.2]],
+  return: [
+    [83, 709, 198, 0.19],
+    [68, 213, 700, 0.15, 'triangle', 68],
+  ],
+  shrapnel: [snap, [95, 4200, 160, 0.23, 'dust', 20]],
+  spiral: [[117, 455, 701, 0.18, 'triangle', 0, 204]],
+  redirect: [[46, 413, 1120, 0.16, 'pulse']],
+  drill: [[126, 235, 115, 0.18, 'pulse', 0, 120]],
+  orbit: [[166, 540, 273, 0.22, 'sine', 0, 98]],
+  scorch: [
+    [122, 850, 110, 0.29, 'dust'],
+    [76, 300, 80, 0.16],
+  ],
+  grow: [[126, 214, 83, 0.29, 'sine']],
+  rail: [
+    [172, 1630, 71, 0.25, 'triangle'],
+    [74, 3800, 250, 0.15, 'dust'],
+  ],
+  replicate: [
+    [46, 576, 322, 0.18],
+    [55, 769, 466, 0.15, 'triangle', 42],
+  ],
+  storm: [...zap, [92, 280, 70, 0.19, 'triangle', 39]],
+  singularity: [...voidPull, [196, 114, 52, 0.2, 'sine']],
+  fractal: [[94, 1120, 326, 0.15, 'triangle', 0, 212], snap],
+  rear: [bolt, snap],
+  burst: [bolt, [40, 431, 109, 0.19, 'pulse']],
+  wide: [[93, 149, 58, 0.31], snap],
+  bounce: [[81, 661, 1370, 0.19]],
+  explode: smash,
+  poison: acid,
+  pierce: [[69, 1470, 421, 0.18, 'triangle'], snap],
+  split: [
+    [70, 560, 88, 0.21],
+    [65, 692, 130, 0.18, 'triangle', 16],
+  ],
+  knockback: [[105, 180, 49, 0.31], bolt],
+  freeze: ice,
+  chain: zap,
+  blackhole: voidPull,
+};
+const powers: Record<Ability, Patch> = {
+  blink: [...zap, [93, 125, 1110, 0.2, 'sine', 50]],
+  shield: [...metal, [250, 272, 534, 0.22, 'sine']],
+  heal,
+  pulse: [...smash, [178, 263, 855, 0.18]],
+  frost: ice,
+  dash: [...wind, [224, 1300, 112, 0.26, 'dust', 44]],
+  guard: [...lock, bolt],
+  purge: [...wind, ...metal],
+  sprint: wind,
+  renew: [...heal, [236, 1000, 1372, 0.1, 'sine', 110]],
+};
+export const deaths: Record<EnemyId, string> = {
+  shambler: 'crumble',
+  runner: 'squeak',
+  brute: 'thud',
+  spitter: 'splat',
+  bomber: 'blast',
+  nest: 'crumble',
+  plated: 'clang',
+  splitter: 'splat',
+  charger: 'thud',
+  mender: 'spirit',
+  bulwark: 'clang',
+  blinker: 'vanish',
+  swarmling: 'squeak',
+  bloater: 'blast',
+  warlord: 'thud',
+  shield: 'clang',
+  digger: 'crumble',
+  sniper: 'shortout',
+  mimic: 'clatter',
+  caller: 'spirit',
+  shade: 'vanish',
+  lich: 'spirit',
+};
+const regional: Record<string, Patch> = {
+  butcher: metal,
+  hive: wing,
+  warden: ice,
+  plague: acid,
+  void: voidPull,
+  boss: zap,
+};
+const patches: Record<string, Patch> = {
+  click,
+  hover: [[28, 708, 803, 0.12, 'sine']],
+  confirm: [...click, [84, 560, 973, 0.18, 'triangle', 23]],
+  buy: coin,
+  lock,
+  undo: [[98, 969, 392, 0.19]],
+  reroll: [snap, bolt, [35, 520, 340, 0.14, 'pulse', 88]],
+  equip: [...lock, [54, 910, 218, 0.17, 'triangle', 44]],
+  deny: [[110, 140, 94, 0.18, 'pulse']],
+  secret: [...voidPull, ...coin],
+  reward: [...coin, [205, 2100, 1780, 0.12, 'sine', 96]],
+  rifle,
+  hit: [[34, 860, 175, 0.16], snap],
+  crit: [...metal, [76, 1608, 950, 0.11, 'pulse']],
+  revive: heal,
+  enemyShot: [[82, 375, 97, 0.24, 'triangle', 0, 40]],
+  block: metal,
+  laser: [
+    [180, 720, 1460, 0.18, 'sine'],
+    [130, 946, 1650, 0.12, 'pulse', 160],
+  ],
+  veil: [
+    [170, 2100, 133, 0.21, 'dust'],
+    [175, 716, 106, 0.18],
+  ],
+  buried: [[284, 341, 93, 0.34, 'dust', 0, 88]],
+  summon: [[221, 176, 382, 0.23, 'triangle', 0, 49]],
+  pounce: [...lock, ...wing],
+  crumble: [[99, 1350, 99, 0.28, 'dust']],
+  squeak: [[65, 646, 94, 0.18]],
+  thud: [[122, 148, 38, 0.36], snap],
+  splat: acid,
+  blast: smash,
+  clang: metal,
+  spirit: [[213, 749, 171, 0.21, 'sine', 0, 55]],
+  vanish: voidPull,
+  shortout: zap,
+  clatter: [...lock, ...coin],
+};
+for (const [id, p] of Object.entries(gun)) patches['mod-' + id] = p;
+for (const [id, p] of Object.entries(powers)) patches['cast-' + id] = p;
+for (const [id, p] of Object.entries(regional)) {
+  patches['boss-' + id] = [...smash, ...p, [500, 124, 46, 0.28, 'triangle', 85, 12]];
+  patches['attack-' + id] = p;
+}
+
+// Independent noise generator so loading effects never changes gameplay randomness.
+export function effects(rate: number) {
+  let seed = 173;
+  return Object.fromEntries(
+    Object.entries(patches).map(([key, layers]) => {
+      const frames = (ms: number) => Math.ceil((ms * rate) / 1000);
+      const out = new Float32Array(frames(Math.max(...layers.map((l) => l[0] + (l[5] ?? 0))) + 1));
+      for (const [ms, start, end, gain, wave = 'triangle', delay = 0, vibrato = 0] of layers) {
+        const offset = frames(delay),
+          length = frames(ms);
+        let phase = 0,
+          noise = 0;
+        for (let i = 0; i < length; i++) {
+          const t = i / length;
+          const hz = Math.max(30, start * (end / start) ** t + vibrato * Math.sin((2 * Math.PI * i * 31) / rate));
+          phase = (phase + hz / rate) % 1;
+          noise +=
+            (2 * ((seed = (seed * 16807) % 2147483647) / 2147483647) - 1 - noise) * Math.min(1, (6 * hz) / rate);
+          const sample =
+            wave === 'dust'
+              ? noise
+              : wave === 'pulse'
+                ? phase < 0.3
+                  ? 0.7
+                  : -0.3
+                : wave === 'sine'
+                  ? Math.sin(phase * 2 * Math.PI)
+                  : 1 - 4 * Math.abs(phase - 0.5);
+          out[offset + i] += sample * gain * Math.min(1, (i * 900) / rate) * (1 - t) ** 1.6;
+        }
+      }
+      if (key.startsWith('boss-')) {
+        for (let i = 0; i < out.length; i++) out[i] *= 0.8;
+      }
+      return [key, out];
+    }),
+  );
+}

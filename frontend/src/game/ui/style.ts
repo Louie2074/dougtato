@@ -1,3 +1,4 @@
+import { playSfx } from '../audio/sfx';
 import { textStyle } from '../display';
 import Phaser from 'phaser';
 
@@ -39,8 +40,14 @@ export function button(
   const events = Phaser.Input.Events;
   box
     .setInteractive({ useHandCursor: true })
-    .on(events.GAMEOBJECT_POINTER_OVER, () => box.setFillStyle(primary ? 0xffeb9d : 0x59446d))
+    .on(events.GAMEOBJECT_POINTER_OVER, (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch) playSfx(scene, 'hover', 0.22);
+      box.setFillStyle(primary ? 0xffeb9d : 0x59446d);
+    })
     .on(events.GAMEOBJECT_POINTER_OUT, () => box.setFillStyle(base))
-    .on(events.GAMEOBJECT_POINTER_UP, action);
+    .on(events.GAMEOBJECT_POINTER_UP, () => {
+      playSfx(scene, primary ? 'confirm' : 'click');
+      action();
+    });
   return root;
 }

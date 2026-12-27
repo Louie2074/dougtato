@@ -1,3 +1,5 @@
+import { playSfx } from '../audio/sfx';
+import { shopCue } from '../audio/mix';
 import { touchControls } from '../preferences';
 import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
@@ -68,16 +70,19 @@ export function drawShop(
     }
     const updated = applyShopAction(run, stock, action);
     if (!updated) {
+      playSfx(scene,'deny');
       submitted = false;
       return;
     }
+    playSfx(scene, shopCue(action.type,stock.reward));
     if (stock.reward && action.type === 'buy') leave();
     else if (action.type === 'reroll') onRefresh(updated);
     else onRedraw();
   }
   function buy(offer: Offer) {
     const index = offers.indexOf(offer);
-    if (stock.sold.has(offer) || !canBuy(run, offer.cost)) return;
+    if (stock.sold.has(offer)) return;
+    if (!canBuy(run, offer.cost)) return playSfx(scene, 'deny');
     if (offer.kind === 'item') {
       if (offer.id === 'broken' && run.modifiers.length >= limit) return wheel(0, index);
       if (!isCurse(offer.id)) return act({ type: 'buy', index });

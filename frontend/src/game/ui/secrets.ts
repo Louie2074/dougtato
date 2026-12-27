@@ -1,3 +1,4 @@
+import { playSfx } from '../audio/sfx';
 import type Phaser from 'phaser';
 import { rooms, descriptions } from '../secrets';
 import { button, label, gold } from './style';
@@ -17,6 +18,7 @@ const icons = [
   '....*..../.*..+..*./..+...+../===...===/#**===**#/#=**#**=#/#**=#=**#/#===#===#/...###...',
 ];
 export function portal(s: Phaser.Scene) {
+  playSfx(s,'secret');
   const door = s.add.container(327, 155).setDepth(22);
   const glow = s.add.circle(0, 0, 18, 0xaa50ff, 0.25);
   door.add(glow);
@@ -132,6 +134,7 @@ export function intro(s: Phaser.Scene, floor: number) {
   const i = floor / 10 - 1,
     b = [...guardians, finalBoss][i],
     c = parseInt(b.color.slice(1), 16);
+  playSfx(s,'boss-'+b.key,0.46);
   const banner = s.add.container(240, 76).setDepth(65);
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
@@ -201,6 +204,7 @@ export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
   }
   guardians.forEach((b, i) =>
     after(420 + i * 740, () => {
+      playSfx(s,'attack-'+b.key);
       const { dx, dy } = muralPoint(i),
         x = 240 + 2 * dx,
         y = 135 + 2 * dy,
@@ -216,6 +220,7 @@ export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
     }),
   );
   after(4300, () => {
+    playSfx(s,'boss-boss',0.48);
     core.setVisible(false);
     for (let i = 0; i < (reducedEffects() ? 6 : 38); i++) {
       const shard = s.add.rectangle(240, 135, 5, 8, colors[i % 5]);

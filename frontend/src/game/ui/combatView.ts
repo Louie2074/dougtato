@@ -1,3 +1,4 @@
+import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
 import { minibosses } from '../data/minibosses';
@@ -271,8 +272,9 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
   }
 
+  const mix = mixer();
   function play(sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
-    for (const sound of sounds) playSfx(scene, sound, 0.24);
+    mix(sounds, scene.time.now, (key, gain) => playSfx(scene, key, gain));
     for (const effect of effects) animate(effect);
   }
 

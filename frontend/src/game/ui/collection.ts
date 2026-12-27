@@ -6,7 +6,7 @@ import { enemyTexture } from '../art/enemies';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { abilities } from '../data/gear';
 import { mapForFloor } from '../data/maps';
-import { playSfx } from '../audio/sfx';
+import { bindButtonSounds, playSfx } from '../audio/sfx';
 import { reducedEffects } from '../preferences';
 import './collection.css';
 
@@ -371,6 +371,7 @@ function showStats(body:HTMLElement,p:Collection,refresh:()=>void){
 }
 export function openCollection(scene:Phaser.Scene){
   const dialog=el('dialog');
+  bindButtonSounds(scene, dialog);
   dialog.id='field-book';
   dialog.setAttribute('aria-label','Collection');
   dialog.onclose=()=>dialog.remove();

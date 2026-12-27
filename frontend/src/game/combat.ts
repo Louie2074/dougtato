@@ -1,3 +1,5 @@
+import { accent } from './audio/mix';
+import { deaths } from './audio/effects';
 import { blastRadius, dodge, hitbox, lifetime } from './stats';
 import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
@@ -46,7 +48,7 @@ export function moveSpeed(player: Fighter, time: number) {
 }
 export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
-  nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
+  volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   bandage: number; renew: number; healTicks: number;
   reviveMs?: number;
   drift?: Position;
@@ -417,6 +419,7 @@ export class Combat {
       ally.run.hp = Math.ceil(ally.run.maxHp * 0.4);
       ally.invuln = this.time + 1800;
       helper.run.revives++;
+      this.sounds.add('revive');
       this.effect(ally, { kind: 'revive', radius: RESCUE_RADIUS, color: 0x78e4b4, text: 'REVIVED' });
     }
   }
@@ -495,7 +498,10 @@ export class Combat {
     const late = this.time - player.nextFire;
     player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
     player.firedAt = this.time;
-    this.sounds.add(stats.split ? 'split' : 'shot');
+    this.sounds.add('rifle');
+    const layer = accent(run.modifiers, player.volley ?? 0);
+    player.volley = (player.volley ?? 0) + 1;
+    if (layer) this.sounds.add(layer);
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       this.shots.push({
@@ -599,7 +605,7 @@ export class Combat {
       radius: effectRadius,
       color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff,
     });
-    this.sounds.add('nova');
+    this.sounds.add('cast-' + id);
   }
 
   private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard') {
@@ -628,6 +634,7 @@ export class Combat {
       run.items.feather = stacks('feather', run) - 1;
       run.hp = Math.ceil(run.maxHp / 2);
       player.invuln = this.time + 2000;
+      this.sounds.add('revive');
       this.effect(player, { kind: 'revive', radius: 40, color: 0xffcd60, text: 'PHOENIX / REVIVED' });
     }
   }
@@ -660,6 +667,7 @@ export class Combat {
         if (id === 'mimic' && !enemy.awake) {
           enemy.awake = distance(enemy, target) < 86 || this.time > enemy.eliteNext + 1700;
           if (!enemy.awake) return;
+          this.sounds.add('pounce');
         }
         if (enemy.tell && this.time >= enemy.until!) {
           if (enemy.tell === 'laser') {
@@ -684,12 +692,14 @@ export class Combat {
               enemy.facing = aim;
               enemy.tell =
                 id === 'shield' ? 'guard' : id === 'sniper' ? 'laser' : id === 'shade' ? 'veil' : 'buried';
+              if (id !== 'shield') this.sounds.add(enemy.tell);
               enemy.until = this.time + (id === 'shield' ? 1600 : 900);
               enemy.next = this.time + 3400;
               if (id === 'digger') teleport(enemy, target.x, target.y, this.top);
               if (id !== 'shield') return;
               break;
             case 'caller':
+              this.sounds.add('summon');
               enemy.next = this.time + 5100;
               for (const dx of [-10, 10])
                 if (this.enemies.length < this.plan.limit)
@@ -851,6 +861,7 @@ export class Combat {
     boss.next = this.time + (this.mini ? attack.cooldown : 1400 + (600 * boss.hp) / boss.def.hp);
     if (!this.mini) this.seals.set(powers.indexOf(attack), boss.next);
     if (this.overgrown) boss.next -= 550;
+    this.sounds.add('attack-' + attack.key);
     switch (attack.key) {
       case 'butcher':
         this.charge = { angle, start: this.time + 650 };
@@ -884,6 +895,7 @@ export class Combat {
   }
 
   private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet') {
+    if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
     this.shots.push({
       id: ++this.id,
       x: enemy.x,
@@ -978,11 +990,13 @@ export class Combat {
     shot.y += dy * travel + dx * lateral;
     if (!rail && stats?.bounce) {
       if (shot.x < 2 || shot.x > 478) {
+        this.sounds.add('mod-bounce');
         shot.angle = Math.PI - shot.angle;
         shot.mirrored = !shot.mirrored;
         shot.x = shot.x < 2 ? 4 - shot.x : 956 - shot.x;
       }
       if (shot.y < this.top + 2 || shot.y > BOTTOM - 2) {
+        this.sounds.add('mod-bounce');
         shot.angle = -shot.angle;
         shot.mirrored = !shot.mirrored;
         shot.y = shot.y < this.top + 2 ? 2 * (this.top + 2) - shot.y : 2 * (BOTTOM - 2) - shot.y;
@@ -1033,6 +1047,7 @@ export class Combat {
       )
         continue;
       if (enemy.tell === 'guard' && Math.cos(shot.angle - enemy.facing!) < -0.45) {
+        this.sounds.add('block');
         shot.expires = 0;
         this.effect(enemy, { kind: 'aura', color: 0xffcd61, radius: 10 });
         break;
@@ -1075,21 +1090,24 @@ export class Combat {
         enemy.drillUntil = this.time + 450;
         for (const delay of [150, 300, 450]) this.later(delay, () => this.damage(enemy, damage * 0.23, player));
       }
-      if (stats.pierce > 1) this.sounds.add('pierce');
+      if (stats.pierce > 1) this.sounds.add('mod-pierce');
+      if (stats.knockback) this.sounds.add('mod-knockback');
+      if (stats.blackhole) this.sounds.add('mod-blackhole');
+      if (hasMod('drill',run)) this.sounds.add('mod-drill');
       if (stats.poison) {
         enemy.poison = { player, until: this.time + 2500 };
-        this.sounds.add('poison');
+        this.sounds.add('mod-poison');
       }
       if (stats.freeze && enemy.def.id !== 'boss') {
         enemy.frozen = Math.max(enemy.frozen, this.time + 1500);
-        this.sounds.add('freeze');
+        this.sounds.add('mod-freeze');
       }
       if (stats.knockback) enemy.knockback = { angle: angleTo(player, enemy), until: this.time + 100 };
       if (stats.explode) {
         const radius = blastRadius(run);
         this.splash(enemy, radius, Math.ceil(damage / 2), player);
         this.effect(enemy, { kind: 'blast', radius });
-        this.sounds.add('explode');
+        this.sounds.add('mod-explode');
       }
       if (stats.chain) {
         const other = nearest(
@@ -1099,7 +1117,7 @@ export class Combat {
         if (other) {
           this.effect(enemy, { kind: 'chain', to: { x: other.x, y: other.y } });
           this.damage(other, Math.ceil(damage / 2), player);
-          this.sounds.add('chain');
+          this.sounds.add('mod-chain');
         }
       }
       if (stats.blackhole)
@@ -1153,7 +1171,10 @@ export class Combat {
     if (run.hp > 0 && drain) healPlayer(dealt * drain, run);
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
-    if (enemy.hp > 0) return;
+    if (enemy.hp > 0) {
+      if (round) this.sounds.add(critical ? 'crit' : 'hit');
+      return;
+    }
     if (enemy.key === 'pod') {
       this.effect(enemy, { kind: 'kill' });
       return;
@@ -1192,7 +1213,7 @@ export class Combat {
       text: reward ? '+' + reward + 'g' : undefined,
       to: reward ? { x: owner.x, y: owner.y } : undefined,
     });
-    this.sounds.add('kill');
+    this.sounds.add(enemy.def.id === 'boss' ? 'blast' : deaths[enemy.def.id]);
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
       this.effect(enemy, { kind: 'blast', radius: 24 });
       const blast = enemy.def.id === 'bomber' ? 12 : 6;

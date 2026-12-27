@@ -1,0 +1,55 @@
+import type { ShopAction } from '../data/shopActions';
+import type { ModifierId } from '../data/modifiers';
+
+export function shopCue(action: ShopAction['type'], reward: boolean) {
+  if (reward && action === 'buy') return 'reward';
+  if (action === 'heal') return 'revive';
+  if (action === 'sell') return 'buy';
+  return action === 'ready' ? 'confirm' : action;
+}
+
+// Impact-only mods stay silent until they actually connect.
+const onImpact = new Set<ModifierId>([
+  'bounce',
+  'explode',
+  'poison',
+  'freeze',
+  'knockback',
+  'chain',
+  'blackhole',
+  'pierce',
+  'drill',
+]);
+export function accent(mods: readonly ModifierId[], volley: number) {
+  const voices = mods.filter((id) => !onImpact.has(id));
+  return voices.length ? 'mod-' + voices[volley % voices.length] : undefined;
+}
+
+// One voice per family per cooldown across all four players. Telegraphs
+// have their own lanes and can't be crowded out by projectiles.
+export function channel(key: string): [string, number, number] {
+  if (key === 'rifle') return ['rifle', 52, 0.32];
+  if (key.startsWith('mod-')) return [onImpact.has(key.slice(4) as ModifierId) ? 'contact' : 'mod', 90, 0.25];
+  if (key.startsWith('cast-')) return ['ability', 90, 0.39];
+  if (key.startsWith('attack-')) return ['attack', 170, 0.36];
+  if (['laser', 'buried', 'veil', 'hurt', 'revive', 'block'].includes(key)) return [key, 120, 0.42];
+  if (key === 'crit' || key === 'hit') return ['impact', 77, key === 'crit' ? 0.26 : 0.15];
+  if (['enemyShot', 'pounce', 'summon'].includes(key)) return ['foe', 155, 0.23];
+  if (key === 'phase') return [key, 300, 0.38];
+  return ['death', 88, 0.23];
+}
+export function mixer() {
+  const last = new Map<string, number>();
+  let rotation = 0;
+  return (keys: readonly string[], now: number, play: (key: string, volume: number) => void) => {
+    if (!keys.length) return;
+    const start = rotation++ % keys.length;
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[(start + i) % keys.length];
+      const [lane, ms, gain] = channel(key);
+      if (now - (last.get(lane) ?? -Infinity) < ms) continue;
+      last.set(lane, now);
+      play(key, gain);
+    }
+  };
+}
