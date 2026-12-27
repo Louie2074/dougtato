@@ -2,7 +2,8 @@ import express, { type ErrorRequestHandler } from 'express';
 import { resolve } from 'node:path';
 import { Server, WebSocketTransport } from 'colyseus';
 import { CoopRoom } from './coopRoom.js';
-import { playerAuthConfig } from './playerAccess.js';
+import type { CoopSocial, Friend } from '../frontend/src/game/coopFriends.js';
+import { playerAuthConfig, playerDatabase } from './playerAccess.js';
 import { frameworkError, installBrowserReports, log, logError, logShutdown, observeMatchmaking, startMetrics } from './observability.js';
 
 const httpError: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -25,6 +26,17 @@ const game = new Server({
     installBrowserReports(app);
     app.get('/api/player-auth', (_req, res) => res.set('Cache-Control', 'no-store').json(playerAuthConfig));
     app.get('/healthz', (_req, res) => res.sendStatus(200));
+    app.get('/api/coop/friends', async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      const token = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '')?.[1];
+      if (!token || !playerAuthConfig) return res.sendStatus(401);
+      const { data, error } = await playerDatabase(token).rpc('list_coop_friends');
+      if (error) return res.sendStatus(error.code === 'PGRST301' || error.code === 'PGRST303' ? 401 : 503);
+      const friends = data as Friend[];
+      const accepted = new Set(friends.filter(friend => friend.status === 'friend').map(friend => friend.user_id));
+      const result: CoopSocial = { friends, lobbies: CoopRoom.friendLobbies(accepted) };
+      return res.json(result);
+    });
     app.use(express.static(resolve('frontend/dist')));
     app.use(httpError);
   },

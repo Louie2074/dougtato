@@ -6,7 +6,7 @@ import { Client } from '@colyseus/sdk';
 import { Server, WebSocketTransport } from 'colyseus';
 import type { CampaignState } from '../../frontend/src/game/campaign';
 
-test('matchmaking requires an approved profile and uses the server-resolved username', async t => {
+test('matchmaking validates identity and lists a friend’s lobby only before the run starts', async t => {
   const profiles = new Map([
     ['host-token', { user_id: 'host-account', username: 'TowerHero' }],
     ['guest-token', { user_id: 'guest-account', username: 'GuestHero' }],
@@ -37,6 +37,11 @@ test('matchmaking requires an approved profile and uses the server-resolved user
   host.onMessage('snapshot', () => {});
   try {
     await assert.rejects(client('unapproved-token').joinById(host.roomId), /approved account/i);
+    assert.deepEqual(CoopRoom.friendLobbies(new Set()), []);
+    assert.deepEqual(CoopRoom.friendLobbies(new Set(['guest-account'])), []);
+    assert.deepEqual(CoopRoom.friendLobbies(new Set(['host-account'])), [
+      { host: 'TowerHero', code: host.roomId, players: 1, capacity: 4 },
+    ]);
     const guest = await client('guest-token').joinById<CampaignState>(host.roomId, { username: 'AlsoSpoofed' });
     try {
       const snapshot = new Promise<CampaignState>(resolve => { guest.onMessage('snapshot', resolve); });
@@ -46,6 +51,27 @@ test('matchmaking requires an approved profile and uses the server-resolved user
         ['TowerHero', 0], ['GuestHero', 1],
       ]);
       assert.ok(!JSON.stringify(state).includes('host-account'));
+      assert.equal(CoopRoom.friendLobbies(new Set(['host-account']))[0].players, 2);
+
+      const shop = new Promise<void>(resolve => {
+        guest.onMessage('snapshot', next => { if (next.phase === 'shop') resolve(); });
+      });
+      guest.onMessage('shop', () => {});
+      host.onMessage('shop', () => {});
+      host.send('lobbyReady', true);
+      guest.send('lobbyReady', true);
+      await new Promise<void>(resolve => {
+        const off = host.onMessage('snapshot', next => {
+          if (Object.values(next.players).every(player => player.lobbyStatus === 'ready')) {
+            off();
+            resolve();
+          }
+        });
+      });
+      host.send('start');
+      await shop;
+      assert.deepEqual(CoopRoom.friendLobbies(new Set(['host-account'])), []);
+
     } finally {
       await guest.leave();
     }

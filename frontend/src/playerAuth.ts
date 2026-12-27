@@ -4,6 +4,7 @@ import { flushPlayerStorage, usePlayerStorage } from './game/playerStorage';
 type AuthConfig = { url: string; publishableKey: string };
 
 let auth: SupabaseClient | undefined;
+export const playerSupabase = () => auth;
 export const playerSignedIn = () => Boolean(auth);
 export async function playerAccessToken() {
   const { data } = await auth?.auth.getSession() ?? {};

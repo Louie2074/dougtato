@@ -3,6 +3,7 @@ import {startTrial,stepTrial,finishTrial,steer} from '../frontend/src/game/trial
 import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../frontend/src/game/secrets';
 import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
+import type { FriendLobby } from '../frontend/src/game/coopFriends';
 import { authorizePlayer, type PlayerIdentity } from './playerAccess';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
 import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
@@ -22,6 +23,19 @@ function readMove(input: MoveInput | undefined): MoveInput | undefined {
 }
 
 export class CoopRoom extends Room {
+  private static readonly rooms = new Set<CoopRoom>();
+
+  static friendLobbies(friendIds: ReadonlySet<string>): FriendLobby[] {
+    const lobbies: FriendLobby[] = [];
+    for (const room of CoopRoom.rooms) {
+      if (room.phase !== 'lobby' || room.locked || room.players.size >= room.maxClients) continue;
+      const host = room.players.get(room.host);
+      if (!host?.connected || !host.accountId || !friendIds.has(host.accountId)) continue;
+      lobbies.push({ code: room.roomId, host: host.name, players: room.players.size, capacity: room.maxClients });
+    }
+    return lobbies;
+  }
+
   static override onAuth(token: string) {
     return authorizePlayer(token);
   }
@@ -63,6 +77,7 @@ export class CoopRoom extends Room {
 
   onCreate(options?: { requestId?: unknown }) {
     const requestId = diagnosticId(options?.requestId);
+    CoopRoom.rooms.add(this);
     registerRoom(this.roomId, this.diagnosticsId, () => this.phase !== 'lobby' && !this.terminal(), requestId);
     log('room_created', { ...this.logContext(), requestId });
     this.onMessage('trial',(client,msg)=>{
@@ -314,6 +329,7 @@ export class CoopRoom extends Room {
   }
 
   onDispose() {
+    CoopRoom.rooms.delete(this);
     unregisterRoom(this.roomId);
     const outcome = this.terminal() ? this.phase : this.shuttingDown ? 'server_shutdown' : 'empty';
     log('room_disposed', { ...this.logContext(), outcome });
