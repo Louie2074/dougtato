@@ -90,6 +90,7 @@ type Shot = Position & {
   player?: Fighter; damage: number; pierce: number; lastHit?: number; wide?: boolean;
   age?: number; power?: number; size?: number; copied?: boolean; generation?: number;
   fragment?: boolean; redirected?: boolean; shattered?: boolean; returned?: boolean;
+  spiralPhase?: number; mirrored?: boolean; travelAngle?: number;
   trailStart?: Position; nextTrail?: number;
 };
 function shotScale(shot: Shot) {
@@ -565,17 +566,10 @@ export class Combat {
       }
       if (mods.includes('accelerate')) shot.speed = stats!.bulletSpeed * (1 + Math.min(1, flight / 650));
       if (mods.includes('grow')) shot.size = 1 + Math.min(2, flight / 350);
-      if (mods.includes('spiral') && !rail) {
-        const t = flight / 65;
-        const before = t - ms / 65;
-        const heading = (phase: number) => Math.atan2(1.25 * Math.sin(phase), 1 + 1.25 * Math.cos(phase));
-        shot.angle += heading(t) - heading(before);
-        const base = mods.includes('accelerate') ? shot.speed : stats!.bulletSpeed;
-        shot.speed = base * Math.hypot(1 + 1.25 * Math.cos(t), 1.25 * Math.sin(t));
-      }
       if (mods.includes('return') && flight >= 500 && !shot.returned) {
         shot.returned = true;
         shot.angle = angleTo(shot, player);
+        shot.spiralPhase = 0;
       }
       if (mods.includes('replicate') && !shot.copied && (rail || flight >= 400)) {
         shot.copied = true;
@@ -584,8 +578,9 @@ export class Combat {
       while (mods.includes('fractal') && (shot.generation ?? 0) < 2 &&
           (rail || flight >= ((shot.generation ?? 0) + 1) * 220)) {
         shot.generation = (shot.generation ?? 0) + 1;
-        this.fork(shot, 0.32, 0.68, {});
-        shot.angle -= 0.16;
+        const spread = shot.generation === 1 ? 0.16 : 0.08;
+        this.fork(shot, spread, 0.68, {});
+        shot.angle -= spread;
         shot.power = (shot.power ?? 1) * 0.68;
       }
     }
@@ -593,8 +588,29 @@ export class Combat {
     const dx = Math.cos(shot.angle), dy = Math.sin(shot.angle);
     const travel = rail ? Math.min((dx > 0 ? 480 - shot.x : shot.x) / Math.abs(dx || 1e-9),
       (dy > 0 ? 270 - shot.y : shot.y) / Math.abs(dy || 1e-9)) : shot.speed * ms / 1000;
-    shot.x += dx * travel;
-    shot.y += dy * travel;
+    // Keep aim independent from the wave. Integrating sideways velocity into
+    // the heading would also rotate later splits, returns and wall reflections.
+    let lateral = 0;
+    if (!rail && !shot.fragment && mods?.includes('spiral')) {
+      const phase = shot.spiralPhase ?? 0;
+      shot.spiralPhase = phase + ms * Math.PI / 200;
+      lateral = (shot.mirrored ? -6 : 6) * (Math.sin(shot.spiralPhase) - Math.sin(phase));
+    }
+    shot.x += dx * travel - dy * lateral;
+    shot.y += dy * travel + dx * lateral;
+    if (!rail && stats?.bounce) {
+      if (shot.x < 2 || shot.x > 478) {
+        shot.angle = Math.PI - shot.angle;
+        shot.mirrored = !shot.mirrored;
+        shot.x = shot.x < 2 ? 4 - shot.x : 956 - shot.x;
+      }
+      if (shot.y < 2 || shot.y > 268) {
+        shot.angle = -shot.angle;
+        shot.mirrored = !shot.mirrored;
+        shot.y = shot.y < 2 ? 4 - shot.y : 536 - shot.y;
+      }
+    }
+    if (shot.spiralPhase !== undefined) shot.travelAngle = angleTo(from, shot);
     if (rail) {
       shot.expires = 0;
       this.effect(from, { kind: 'chain', to: { x: shot.x, y: shot.y }, color: 0x73ffff });
@@ -607,10 +623,6 @@ export class Combat {
         shot.trailStart = undefined;
         shot.nextTrail = this.time + 160;
       }
-    }
-    if (!rail && stats && stats.bounce) {
-      if (shot.x < 2 || shot.x > 478) { shot.angle = Math.PI - shot.angle; shot.x = Math.max(2, Math.min(478, shot.x)); }
-      if (shot.y < 2 || shot.y > 268) { shot.angle = -shot.angle; shot.y = Math.max(2, Math.min(268, shot.y)); }
     }
     if (shot.x < -8 || shot.x > 488 || shot.y < -8 || shot.y > 278) {
       shot.expires = 0;
@@ -677,6 +689,7 @@ export class Combat {
         if (target) {
           shot.redirected = true;
           shot.angle = angleTo(shot, target);
+          shot.spiralPhase = 0;
           shot.power = (shot.power ?? 1) * 0.8;
           break;
         }
@@ -768,7 +781,7 @@ export class Combat {
         tint: e.frozen > this.time ? 0x88ccee : e.elite === 'rush' ? 0xffb12d : e.elite === 'volley' ? 0xff62ee : undefined })),
       ...this.enemies.filter(e => (e.drillUntil ?? 0) > this.time).map(e => ({
         id: -100 - e.id, x: e.x, y: e.y, key: 'bullet', scale: 1.3, angle: this.time / 40, tint: 0xff8822 })),
-      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.player ? (s.wide ? 2 : 1) * shotScale(s) : 1.15, angle: s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player) })),
+      ...this.shots.map(s => ({ id: s.id, x: s.x, y: s.y, key: s.key, scale: s.player ? (s.wide ? 2 : 1) * shotScale(s) : 1.15, angle: s.travelAngle ?? s.angle, speed: s.speed, trailColor: s.player && this.trailColor(s.player) })),
       ...this.wells.map(w => ({ id: w.id, x: w.x, y: w.y, key: 'terrain', terrain: 'gravity' as const,
         radius: 50, tint: 0x59ffd5, scale: 1, state: 'active' as const, phase: (this.time - w.ends + 800) / 1000,
         alpha: Math.min(0.85, (w.ends - this.time) / 350) })),
