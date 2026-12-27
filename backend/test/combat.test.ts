@@ -313,6 +313,7 @@ test('Warden locks a slide intercept and fires only ice through all three casts'
   p.drift = { x: 1, y: 0 };
   fight['warden'](fight.boss!, p);
   const mark = () => fight.entities().find(e => e.key === 'frost')!;
+  assert.equal(fight['zones'].find(z => z.kind === 'frost')!.begins, 1100);
   const locked = mark().x;
   assert.ok(locked > p.x);
   p.drift.x = -1;
@@ -344,4 +345,29 @@ test('Void Walker warns before crossfire and cancels queued volleys on death', (
   assert.equal(fight['jobs'].length, 0);
   assert.equal(fight.shots.length, 0);
   assert.ok(!fight.entities().some(e => e.key === 'rift'));
+});
+
+test('Void Walker aims extra portals only at active teammates and slows solo spirals', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const party = Array.from({ length: size }, (_, i) => createFighter(createRun(), 240 + 36 * i, 140));
+    const fight = new Combat(50, () => party);
+    const boss = fight.boss!;
+    if (size === 4) {
+      party[2].run.hp = 0;
+      party[3].connected = false;
+    }
+    fight['voidWalker'](boss, party[0]);
+    const portals = fight.entities().filter(e => e.key === 'rift');
+    const active = size === 4 ? 2 : size;
+    assert.equal(portals.length, 4 + 2 * (active - 1));
+    for (const [i, gate] of portals.slice(4).entries()) {
+      const ally = party[1 + Math.floor(i / 2)];
+      assert.equal(gate.angle, Math.atan2(ally.y - gate.y, ally.x - gate.x));
+    }
+    boss.shot = 2;
+    fight['voidWalker'](boss, party[0]);
+    fight.step(COMBAT_STEP);
+    assert.equal(fight.shots.length, 3);
+    assert.ok(fight.shots.every(s => s.speed === (size === 1 ? 122 : 136)));
+  }
 });
