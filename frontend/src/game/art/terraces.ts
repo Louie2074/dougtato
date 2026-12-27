@@ -21,7 +21,7 @@ const colors = [
   ['346867 c6d87b 557453 17382e 2b4933 46933c bbdf4d ffc975',
    '274059 8fd7aa 32605c 132e38 1b4646 3c7c51 9fd466 ff92c9',
    '41556a b1d78d 4b6957 1d3334 2b5048 56733f b2d263 fce98b',
-   '49335b c585b6 60456c 242343 353351 95478d fc86bc 89f9bd',
+   '398e84 e7ffa4 358069 0c3029 21533d 368e46 91d94a ff8357',
    '344934 c3d65e 4e5d3d 182b2d 2d4434 58772c b2dc38 ffe991'],
   ['372454 ee86ad 603964 211f3c 392951 693d8a d279de ffa595',
    '443381 fbc0e1 735395 222449 333d67 8862b0 d8a9ff 81fbea',
@@ -41,7 +41,8 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
   const { index: region, stage } = theme;
   const [sky, dawn, ridge, dark, turf, leaf, light, petal] =
     colors[region][stage - 1].split(' ').map(hex => '#' + hex);
-  const ink = '#151627', stone = '#514859', bevel = '#958087';
+  const jungle = region === 3 && stage === 4;
+  const [ink, stone, bevel] = jungle ? ['#08221f', '#395c4d', '#94a864'] : ['#151627', '#514859', '#958087'];
   const roll = (n: number) => rng.between(0, n - 1);
   function box(x: number, y: number, w: number, h: number, c: string) {
     ctx.fillStyle = c;
@@ -160,6 +161,32 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
       box(x + 3, y - 3, 1, 1, '#ffffff3a');
     }
   }
+  if (jungle) {
+    // Water spills through the arcade into a stepped, moss-covered basin.
+    for (const x of [71, 169]) {
+      box(x - 6, 10, 13, 18, dark);
+      box(x - 5, 10, 11, 20, '#2eaca1');
+      for (const j of [-4, -3, 0, 4]) box(x + j, 11, 1, 21, '#98edbe');
+      oval(x, 32, 16, 4, dark);
+      oval(x, 31, 13, 3, '#268b7c');
+      oval(x, 30, 8, 2, '#bdffda');
+    }
+    for (let x = 0; x < 245; x += 7) {
+      const h = 6 + roll(13);
+      for (let y = 0; y < h; y++) {
+        const dx = x + 2 * Math.sin(y / 4);
+        box(dx, y, 1, 1, dark);
+        if (y % 4 === 0) box(dx - (y % 8 ? 2 : 0), y, 3, 2, leaf);
+      }
+      bush(x, -1, 3 + roll(4));
+    }
+    for (let i = 0; i < 36; i++) {
+      const x = roll(220) + 10, y = roll(84) + 40;
+      oval(x, y, 5, 2, '#0e3e31');
+      box(x - 4, y - 1, 8, 1, '#42775c');
+      box(x - 2, y - 1, 3, 1, '#55834b');
+    }
+  }
   if (water) {
     for (const x of [71, 169]) {
       box(x - 5, 13, 10, 20, '#5898ab');
@@ -237,15 +264,22 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
         }
         box(x - 2, y - 6, 5, 7, ink);
         for (const dx of [-5, 4]) box(x + dx, y - 6, 2, 3, petal);
-      } else if (region === 3 && stage === 4) {
-        for (const dx of [-4, 4]) {
-          const h = dx < 0 ? 12 : 6;
-          box(x + dx - 1, y - h, 3, h, bevel);
-          oval(x + dx, y - h, 5, 3, ink);
-          oval(x + dx, y - h - 1, 5, 2, leaf);
-          box(x + dx - 2, y - h - 2, 2, 2, light);
-          box(x + dx + 2, y - h, 1, 1, petal);
+      } else if (jungle) {
+        // Buttress roots and two rows of broad fern fronds.
+        for (let j = 0; j < 20; j++) {
+          const rootX = x + (side ? -j : j);
+          box(rootX, y - 5 + Math.sqrt(j * 4), 2, 5 - Math.floor(j / 5), ink);
+          box(rootX, y - 5 + Math.sqrt(j * 4), 2, 1, '#6c6339');
         }
+        for (const dir of [-1, 1]) for (let k = 0; k < 3; k++) {
+          for (let j = 0; j < 13; j++) {
+            const xx = x + dir * j, yy = y - 6 - k * 4 - 5 * Math.sin(j / 5);
+            box(xx, yy, 1, Math.min(j + 1, 13 - j, 6), k === 1 ? '#1e6839' : leaf);
+            if (j % 3) box(xx, yy, 1, 1, light);
+          }
+        }
+        for (const d of [-2, 2]) oval(x + d, y - 10, 2, 2, petal);
+        box(x - 1, y - 12, 3, 3, '#ffdb66');
       } else if (water && region === 3) {
         for (let j = 0; j < 4; j++) {
           const a = x + (side ? -1 : 1) * (24 + roll(28)), b = y + roll(9);

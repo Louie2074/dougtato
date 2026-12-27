@@ -162,6 +162,12 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
 
 export function createPixelTextures(scene: Phaser.Scene): void {
   paintExplosionSheet(scene);
+  paint(scene, 'spore', ['..kkk..', '.kyyyk.', 'kywwwyk', 'kywGwyk', 'kywwwyk', '.kyyyk.', '..kkk..']);
+  paint(scene, 'pod', [
+    '.....kk.....', '..k.klyk.k..', '..kklllykk..', '.kclwwwllck.',
+    '.klwyrryylk.', 'kclwyrorylck', 'ksclwyyylcsk', 'kcsccyllcsck',
+    '.klscsccslk.', '..kccsscck..', '.kskksskksk.', 'kk..kkkk..kk',
+  ], { ...PAL, c: '#96db3a', s: '#246241', l: '#d2ff60' });
   for (const boss of Object.values(minibosses)) {
     paint(scene, boss.key, boss.art.map(row => row + [...row].reverse().join("")), {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,

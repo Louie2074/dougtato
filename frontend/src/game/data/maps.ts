@@ -13,7 +13,7 @@ const terraces = [
   ['Moss Garden', 'Oldwood', 'Flooded Ruins', 'Copper Town', 'Ember Gates'],
   ['Daisy Downs', 'Rose Arbor', 'Nectar Falls', 'Sun Orchard', 'Amber Gates'],
   ['Snow Pines', 'Glacier Lake', 'Frost Falls', 'Silent Peaks', 'Crystal Gates'],
-  ['Fern Basin', 'Lily Pools', 'Lost Aqueduct', 'Spore Grove', 'Mire Gates'],
+  ['Fern Basin', 'Lily Pools', 'Lost Aqueduct', 'Emerald Jungle', 'Mire Gates'],
   ['Duskwood', 'Sky Isles', 'Star Falls', 'Moon Shards', 'Astral Gates'],
   ['Ash Garden', 'Broken Hive', 'Inverted Ice', 'Split Sky', 'Prism Gates'],
 ];

@@ -74,6 +74,13 @@ const fixtures = {
   ],
 };
 
+// Canvas coordinates shared with the combat overlay. Leave room for each
+// 17px diamond and its lit outline inside the 101 x 56 inner ellipse.
+export function muralPoint(i: number, final = true) {
+  const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+  return { dx: (final ? 71 : 83) * Math.cos(angle), dy: (final ? 35 : 46) * Math.sin(angle) };
+}
+
 export function paintArena(
   ctx: CanvasRenderingContext2D,
   theme: ReturnType<typeof mapForFloor>,
@@ -130,9 +137,7 @@ export function paintArena(
     if (key === 'boss') {
       // Each pair of floors lights another seal of the five conquered bosses.
       Object.values(minibosses).forEach((mini, i) => {
-        const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
-        const dx = 83 * Math.cos(angle),
-          dy = 46 * Math.sin(angle);
+        const { dx, dy } = muralPoint(i, stage === 10);
         const lit = stage > 2 * i;
         ctx.globalAlpha = lit ? 0.22 : 0.08;
         for (let step = 0; step < 80; step++) {
@@ -219,23 +224,40 @@ export function paintArena(
       );
     }
   }
+  if (key === 'plague') {
+    // The roots eat through more of the masonry on each floor of the marsh.
+    for (let i = 0; i < stage; i++) {
+      let x = 21 + i * 22;
+      for (let j = 0; j < (stage - 5) * 6; j++) {
+        const y = i % 2 ? 131 - j : 4 + j;
+        x += rand(2) - 1;
+        rect(x - 1, y, 4, 1, '#0b241d');
+        rect(x, y, 1, 1, '#49632e');
+        if (!(j % 6)) {
+          rect(x - 4, y, 5, 2, '#487338');
+          rect(x - 5, y - 1, 2, 1, '#8dad44');
+        }
+      }
+    }
+  }
   // The boss chamber has a recessed dais, lit seals and paired shrines.
   if (stage === 10) {
     const stone = '#171325';
-    for (const radius of [86, 82, 57]) {
-      ctx.globalAlpha = radius === 82 ? 0.34 : 0.16;
+    const final = key === 'boss';
+    for (const radius of final ? [105, 101] : [86, 82, 57]) {
+      ctx.globalAlpha = radius === (final ? 101 : 82) ? 0.34 : 0.16;
       for (let i = 0; i < 720; i++) {
         const a = i * Math.PI / 360;
-        rect(120 + radius * Math.cos(a), 68 + radius * 0.66 * Math.sin(a), 1, 1, color);
+        rect(120 + radius * Math.cos(a), (final ? 67 : 68) + radius * (final ? 0.56 : 0.66) * Math.sin(a), 1, 1, color);
       }
     }
     ctx.globalAlpha = 1;
     for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5, x = 120 + 84 * Math.cos(a), y = 68 + 55 * Math.sin(a);
+      const a = i * Math.PI / 5, x = 120 + (final ? 103 : 84) * Math.cos(a), y = (final ? 67 : 68) + (final ? 58 : 55) * Math.sin(a);
       gem(x, y, 4, stone);
       gem(x, y, 2, key === 'boss' ? spectrum[i % 5] : edge);
     }
-    for (const x of [25, 215]) for (const y of [29, 105]) {
+    for (const x of final ? [22, 218] : [25, 215]) for (const y of final ? [19, 115] : [29, 105]) {
       rect(x - 9, y - 8, 19, 20, stone);
       rect(x - 8, y - 8, 17, 16, edge);
       rect(x - 7, y - 8, 15, 15, base);
