@@ -77,7 +77,11 @@ test('shop countdown skips the current shop and the final boss', () => {
 });
 
 test('denser waves keep their original spawn windows', () => {
-  for (const [floor, party, size, duration] of [[1, 1, 25, 29200], [59, 4, 142, 40800]]) {
+  for (const [floor, party, size, duration] of [
+    [1, 1, 29, 29200], [1, 4, 75, 29200],
+    [19, 1, 39, 32800], [19, 4, 102, 32800],
+    [21, 1, 35, 33200], [21, 4, 92, 33200], [59, 4, 142, 40800],
+  ]) {
     const plan = wavePlan(floor, party);
     assert.equal(plan.size, size);
     assert.equal(Math.round(plan.interval * (size - 1)), duration);

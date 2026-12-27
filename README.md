@@ -101,7 +101,7 @@ Railgun hits every enemy in a straight line instantly, so flight effects like Bo
 
 ## Elites and boss rewards
 
-Regular floors spread spawns over about 29–41 seconds, then end when the last enemy dies. The counter includes enemies still due to spawn. At floor entry each extra connected player adds 55% of the solo enemy count and 20% of base enemy health. Boss HP scales directly with party size.
+Regular floors spread spawns over about 29–41 seconds, then end when the last enemy dies. Regular waves on floors 1–20 spawn 15% more enemies within the same time window, rounded to whole enemies. The counter includes enemies still due to spawn. At floor entry each extra connected player adds 55% of the solo enemy count and 20% of base enemy health. Boss HP scales directly with party size.
 
 Each player earns the same base amount per cleared wave, from 22 to 48 gold. Summoned enemies give no gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 
