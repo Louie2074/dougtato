@@ -73,7 +73,7 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   }
   // Locked offers keep the price shown when locked.
   const district = districtIndex(run);
-  for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1));
+  for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
   const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
   return { offers, reward, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: rerollCost(run, refreshes) };
 }

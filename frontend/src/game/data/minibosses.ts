@@ -127,5 +127,5 @@ export function minibossAt(floor: number) {
 
 export const finalBoss = {
   key: 'boss', name: 'The Convergence', color: '#ffcf62',
-  hp: Object.values(minibosses).reduce((total, boss) => total + boss.hp, 0),
+  hp: 2 * Object.values(minibosses).reduce((total, boss) => total + boss.hp, 0),
 } as const;

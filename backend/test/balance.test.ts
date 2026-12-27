@@ -59,7 +59,7 @@ test('locked prices survive district changes and mod charges match the card', t 
   const index = stock.offers.findIndex(o => o.kind === 'mod');
   const offer = stock.offers[index];
   assert.ok(offer.kind === 'mod');
-  assert.equal(offer.cost, Math.round(MODIFIER_BY_ID[offer.id].cost * 1.5));
+  assert.equal(offer.cost, Math.round(MODIFIER_BY_ID[offer.id].cost * 1.74));
   assert.ok(applyShopAction(run, stock, { type: 'buy', index }));
   assert.equal(run.gold, 1000 - offer.cost);
   assert.equal(stock.refreshCost, 35);
@@ -76,17 +76,17 @@ test('the midpoint and boss shops stay on the same floors', () => {
   assert.deepEqual(floors.filter(shopBefore), [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
 });
 
-test('all party sizes get the same 32:18 of survival with increasing pressure', () => {
+test('all party sizes get the same 29:27 of survival with increasing pressure', () => {
   for (const party of [1, 2, 3, 4]) {
     let total = 0;
     for (let floor = 1; floor < 60; floor++) {
       if (floorKind(floor) !== 'combat') continue;
       const plan = wavePlan(floor, party);
-      assert.ok(plan.duration >= 30000 && plan.duration <= 42000);
+      assert.ok(plan.duration >= 30000 && plan.duration <= 36000);
       assert.ok(Math.abs(plan.interval * (plan.size - 1) + 1800 - plan.duration) < 0.01);
       total += plan.duration;
     }
-    assert.equal(total, 1938000);
+    assert.equal(total, 1767000);
   }
   assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 41, 40, 63]);
   assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 106, 103, 168]);
@@ -198,4 +198,78 @@ test('Golden Shackles carries fractional payouts across small kills and stacks w
   assert.equal(run.gold, start + 50);
   assert.equal(run.earned, 50);
   assert.equal(run.idolCredit, 0);
+});
+
+test('pressure preserves the opening district, boss damage rules and optional ambushes', () => {
+  assert.equal(wavePlan(9, 4).pressure, 0);
+  assert.equal(wavePlan(9, 4).flank, false);
+  assert.equal(wavePlan(11, 4).flank, true);
+  assert.equal(wavePlan(59, 1).flank, false);
+  assert.equal(wavePlan(59, 4, true).pressure, 0);
+  assert.equal(finalBoss.hp, 41700);
+  const player = createFighter(createRun());
+  const fight = new Combat(60, () => [player]);
+  fight['enemyShot'](fight.boss!, 0, 108);
+  assert.equal(fight.shots[0].speed, 108);
+});
+
+test('co-op warnings come from opposite sides in pairs and elites alternate within a pair', t => {
+  const party = [createFighter(createRun()), createFighter(createRun())];
+  const fight = new Combat(31, () => party);
+  t.mock.method(Math, 'random', () => 0);
+  const first = fight['safeEdge']();
+  const second = fight['safeEdge']();
+  assert.ok(first.y < second.y);
+  fight['spawn']('spitter', first, true);
+  fight['spawn']('runner', second, true);
+  assert.deepEqual(fight.enemies.map(e => e.elite), ['volley', 'rush']);
+  fight['enemyShot'](fight.enemies[0], 0, 90);
+  assert.ok(fight.shots[0].speed > 90);
+});
+
+test('the final core exposes after 90 seconds without a free clear or amplified lifesteal', () => {
+  const player = createFighter(createRun());
+  const fight = new Combat(60, () => [player]);
+  const boss = fight.boss!;
+  player.run.hp = 40;
+  player.run.items.vampire = 1;
+  fight.time = 89998;
+  fight.step(1);
+  fight['damage'](boss, 100, player);
+  assert.equal(boss.hp, boss.def.hp - 100);
+  assert.equal(fight.step(1), 'playing');
+  fight['damage'](boss, 100, player);
+  assert.equal(boss.hp, boss.def.hp - 500);
+  assert.equal(player.run.hp, 43);
+  fight['enemyShot'](boss, 0, 108);
+  assert.equal(fight.shots.at(-1)?.damage, 21);
+});
+
+test('only later mini-bosses expose their core at 55 seconds', () => {
+  for (const floor of [10, 20, 30, 40, 50, 60]) {
+    const player = createFighter(createRun());
+    const fight = new Combat(floor, () => [player]);
+    const boss = fight.boss!;
+    fight.time = 54999;
+    assert.equal(fight.step(1), 'playing');
+    fight['damage'](boss, 10, player);
+    const exposed = floor >= 20 && floor <= 50;
+    assert.equal(boss.def.hp - boss.hp, exposed ? 40 : 10);
+    fight['enemyShot'](boss, 0, 90);
+    assert.equal(fight.shots.at(-1)?.damage, 8 + floor / 10 + (exposed ? 7 : 0));
+  }
+});
+
+test('meltdown requires a hit to finish the fight and only affects the final boss', () => {
+  for (const floor of [50, 60]) {
+    const player = createFighter(createRun());
+    const fight = new Combat(floor, () => [player]);
+    const boss = fight.boss!;
+    fight.time = 119999;
+    assert.equal(fight.step(1), 'playing');
+    fight['damage'](boss, 10, player);
+    assert.equal(boss.def.hp - boss.hp, floor === 60 ? 240 : 40);
+    fight['enemyShot'](boss, 0, 108);
+    assert.equal(fight.shots.at(-1)?.damage, floor === 60 ? 42 : 20);
+  }
 });
