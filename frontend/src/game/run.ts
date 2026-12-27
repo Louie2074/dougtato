@@ -1,6 +1,6 @@
 import { abilities, type Ability, type Inventory, type Item } from './data/gear';
 import { MAX_MODIFIERS, START_GOLD, START_HP } from './data/floors';
-import { MODIFIER_BY_ID, type ModifierId } from './data/modifiers';
+import { attachmentFull, isAttachment, MODIFIER_BY_ID, type ModifierId } from './data/modifiers';
 
 import type { Offer } from './data/stock';
 export const heroes = [
@@ -134,10 +134,10 @@ export function gunStats(state: RunState = run): GunStats {
     stacks('drink', state) * 0.04 + stacks('overclock', state) * 0.5 +
     (state.hp < state.maxHp / 2 ? stacks('adrenaline', state) * 0.15 : 0);
   return {
-    damage: state.base.damage + stacks('gloves', state) * 2 + stacks('rounds', state) * 5 + stacks('core', state) * 10 +
-      stacks('titan', state) * Math.floor(state.maxHp / 20),
+    damage: (state.base.damage + stacks('gloves', state) * 2 + stacks('rounds', state) * 5 + stacks('core', state) * 10 +
+      stacks('titan', state) * Math.floor(state.maxHp / 20)) * (hasMod('lead', state) ? 1.2 : 1),
     fireDelay: Math.max(75, 280 / rate / (state.items.magazine ? 2 : 1)),
-    bulletSpeed: 180 + stacks('powder', state) * 20,
+    bulletSpeed: (180 + stacks('powder', state) * 20) * (hasMod('lead', state) ? 0.85 : 1),
     moveSpeed:
       (state.base.speed + stacks('drink', state) * 6 + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26) * (state.items.shackles ? 0.75 : 1),
     rear: hasMod('rear', state),
@@ -216,8 +216,10 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
   if (state.modifiers.includes(id)) {
     return false;
   }
-  if (state.modifiers.length >= modLimit(state)) {
-    if (replaceIndex === undefined || replaceIndex < 0 || replaceIndex >= state.modifiers.length) {
+  const capped = attachmentFull(state.modifiers, id);
+  if (state.modifiers.length >= modLimit(state) || capped) {
+    if (replaceIndex === undefined || !Number.isInteger(replaceIndex) || replaceIndex < 0 ||
+        replaceIndex >= state.modifiers.length || (capped && !isAttachment(state.modifiers[replaceIndex]))) {
       return false;
     }
     state.modifiers[replaceIndex] = id;

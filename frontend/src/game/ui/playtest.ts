@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { MAX_FLOOR } from '../data/floors';
 import { minibosses, finalBoss } from '../data/minibosses';
-import { MODIFIERS } from '../data/modifiers';
+import { MODIFIERS, attachmentCount, attachmentFull, isAttachment } from '../data/modifiers';
 import { gearColors, itemCount } from '../data/gear';
 import { gearPanel } from './gear';
 import { grantLegendaries } from '../data/shopActions';
@@ -29,6 +29,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
   };
 
   let page = 0;
+  const pages = Math.ceil(MODIFIERS.length / 16);
   function show(tab: string) {
     root.removeAll(true);
     root.add(scene.add.rectangle(240, 135, 480, 270, 0x151226).setInteractive());
@@ -75,7 +76,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
       });
     } else {
       root.add([
-        label(scene, 82, 54, 'RIFLE MODS', 10, gearColors[0]),
+        label(scene, 82, 54, 'WEAPON MODS', 10, gearColors[0]),
         button(
           scene,
           240,
@@ -116,10 +117,10 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
           true,
           gearColors[2],
         ),
-        label(scene, 240, 81, 'Select up to ' + modLimit(draft) + ' rifle modifiers', 9),
+        label(scene, 240, 81, 'Weapon mods ' + mods.length + '/' + modLimit(draft) + '    Attachments ' + attachmentCount(mods) + '/3', 9),
       ]);
-      root.add(button(scene, 100, 208, 176, page ? '< Mods   2 / 2' : 'Mods   1 / 2 >', () => {
-        page = 1 - page;
+      root.add(button(scene, 100, 208, 176, 'Mods   ' + (page + 1) + ' / ' + pages + '  >', () => {
+        page = (page + 1) % pages;
         show(tab);
       }));
       MODIFIERS.slice(page * 16, page * 16 + 16).forEach(({ id, name }, i) => {
@@ -137,7 +138,8 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
               show(tab);
             },
             owned,
-            owned || mods.length < modLimit(draft),
+            owned || (mods.length < modLimit(draft) && !attachmentFull(mods, id)),
+            isAttachment(id) ? '#ff975b' : gold,
           ),
         );
       });

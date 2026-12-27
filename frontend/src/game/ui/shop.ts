@@ -9,7 +9,7 @@ import { abilityPreview, modPreview, preview } from '../preview';
 import type { Stock, Offer } from '../data/stock';
 import Phaser from 'phaser';
 import { floorKind } from '../data/floors';
-import { MODIFIER_BY_ID } from '../data/modifiers';
+import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
 import { gearPanel } from './gear';
 import { isCurse, abilities, gearColors, itemCount } from '../data/gear';
 import { heroName, shopPrice, cardPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
@@ -126,6 +126,7 @@ export function drawShop(
       });
       return;
     }
+    if (attachmentFull(run.modifiers, offer.id)) return wheel(run.modifiers.findIndex(isAttachment), index);
     if (run.modifiers.length < limit) return act({ type: 'buy', index });
     wheel(0, index);
   }
@@ -138,6 +139,7 @@ export function drawShop(
       : limit === 5 ? [[240, 50], [398, 95], [345, 184], [135, 184], [82, 95]]
       : [[240, 50], [398, 84], [398, 161], [240, 195], [82, 161], [82, 84]];
     const incoming = purchase === undefined ? null : offers[purchase];
+    const swapOnly = incoming?.kind === 'mod' && attachmentFull(run.modifiers, incoming.id);
     const draw = (slot: number) => {
       panel.removeAll(true);
       const current = MODIFIER_BY_ID[run.modifiers[slot]];
@@ -146,7 +148,7 @@ export function drawShop(
         scene.add.rectangle(240, 135, 480, 270, 0x121021).setInteractive(),
         scene.add.rectangle(240, 14, 480, 28, 0x28233e),
         label(scene, 240, 14, incoming ? (incoming.id === 'broken' ? 'Broken Crown / Lose a slot for 2 legendaries' : 'Swap in ' + incoming.name) + '  /  ' + price(incoming)
-          : 'RIFLE   /   ' + run.modifiers.length + ' OF ' + limit + ' ATTACHMENTS', 12, gold).setFontStyle('bold'),
+          : 'WEAPON MODS  ' + run.modifiers.length + '/' + limit + '     ATTACHMENTS  ' + attachmentCount(run.modifiers) + '/3', 12, gold).setFontStyle('bold'),
         lines,
         scene.add.image(233, 120, 'gun').setScale(6),
       ]);
@@ -155,22 +157,30 @@ export function drawShop(
       lines.closePath().strokePath();
       points.forEach(([x, y], i) => {
         const mod = MODIFIER_BY_ID[run.modifiers[i]];
-        const color = mod ? tiers[mod.tier] : muted;
+        const color = mod ? isAttachment(mod.id) ? '#ff9554' : gold : muted;
         const tint = parseInt(color.slice(1), 16);
         const [ax, ay] = [[230, 102], [276, 113], [296, 125], [242, 139], [209, 133], [184, 117], [210, 111]][i];
         if (mod) {
           lines.lineStyle(1, tint, i === slot ? 1 : 0.42).lineBetween(x, y, ax, ay);
-          panel.add(scene.add.rectangle(ax, ay, 12, 6, tint).setStrokeStyle(1, 0x151226));
+          if (isAttachment(mod.id)) {
+            // Stepped housings around the rifle use the equipped attachment's emblem.
+            panel.add(scene.add.rectangle(ax, ay, 28, 14, 0x171525).setStrokeStyle(2, 0x0e0d18));
+            panel.add(scene.add.rectangle(ax + 10, ay, 4, 10, tint));
+            panel.add(scene.add.rectangle(ax - 4, ay - 7, 16, 3, 0x9b877d));
+          }
+          panel.add(scene.add.rectangle(ax, ay, 15, 12, 0x241f32).setStrokeStyle(1, tint));
+          panel.add(icon(scene, mod.id, ax, ay, color).setScale(0.6));
         }
         const box = scene.add.rectangle(x, y, 138, 34, i === slot ? 0x443559 : 0x242037)
           .setStrokeStyle(i === slot ? 2 : 1, i === slot ? 0xffcf62 : mod ? tint : 0x534968)
           .setInteractive({ useHandCursor: true }).on('pointerup', () => draw(i));
-        panel.add([box, label(scene, x + 11, y, mod?.name ?? 'Empty slot ' + (i + 1), 10, color)]);
+        panel.add([box, label(scene, x + 11, y, mod?.name ?? 'Empty slot ' + (i + 1), (mod?.name.length ?? 0) > 15 ? 8 : 10, color)]);
+        if (swapOnly && (!mod || !isAttachment(mod.id))) box.setAlpha(0.25).disableInteractive();
         if (mod) panel.add(icon(scene, mod.id, x - 54, y, color));
         else panel.add(label(scene, x - 54, y, '+', 14, muted));
       });
       panel.add([
-        label(scene, 240, 226, current?.desc ?? 'Buy a rifle mod in the shop to fill this slot.', 10, muted),
+        label(scene, 240, 226, swapOnly ? 'Attachment limit reached. Select an orange attachment to replace.' : current ? (isAttachment(current.id) ? 'Attachment' : 'Bullet mod') + '  /  ' + current.desc : 'Buy a weapon mod to fill this slot.', 10, muted),
         button(scene, 126, 249, 144, incoming ? 'Cancel' : '< Shop', () => panel.destroy()),
       ]);
       if (current) panel.add(button(scene, 340, 249, 192,
@@ -197,6 +207,7 @@ export function drawShop(
     const color = cursed ? '#ff7097' : tiers[offer.tier];
 
     const sold = stock.sold.has(offer);
+    const attachment = offer.kind === 'mod' && isAttachment(offer.id);
     const category = offer.kind === 'mod' ? 0 : offer.kind === 'item' ? 1 : 2;
     const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
     const affordable = canBuy(run, offer.cost);
@@ -207,16 +218,16 @@ export function drawShop(
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
-      icon(scene, offer.id, x - 38, 62, cursed ? color : gearColors[category]),
+      icon(scene, offer.id, x - 38, 62, cursed ? color : attachment ? '#ff9554' : gearColors[category]),
       label(
         scene,
         x + 10,
         56,
-        cursed ? 'CURSED' : ['RIFLE MOD', 'ITEM', 'ABILITY'][category],
+        cursed ? 'CURSED' : [attachment ? 'ATTACHMENT' : 'BULLET MOD', 'ITEM', 'ABILITY'][category],
         9,
-        cursed ? color : gearColors[category],
+        cursed ? color : attachment ? '#ff9554' : gearColors[category],
       ).setFontStyle('bold'),
-      label(scene, x + 10, 69, ['', 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
+      label(scene, x + 10, 69, ['', offer.kind === 'mod' ? 'COMMON' : 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
       label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
       label(scene, x, 107, ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
       detailLabel,
@@ -293,7 +304,7 @@ export function drawShop(
     const mod = MODIFIER_BY_ID[run.modifiers[i]];
     const slot = scene.add.rectangle(x, y, 268 / limit - 3, 22, 0x241e36);
     slot.setInteractive({ useHandCursor: true }).on('pointerup', () => wheel(i));
-    root.add([slot, mod ? icon(scene, mod.id, x, y, tiers[mod.tier]) : label(scene, x, y, '+', 10, muted)]);
+    root.add([slot, mod ? icon(scene, mod.id, x, y, isAttachment(mod.id) ? '#ff9554' : gold) : label(scene, x, y, '+', 10, muted)]);
   }
   root.add([
     button(

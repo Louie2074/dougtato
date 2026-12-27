@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
-import { MODIFIER_BY_ID } from '../data/modifiers';
+import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
 import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
 import { blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, label, muted, cream, gold } from './style';
@@ -30,7 +30,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Hit damage', s.hit], ['Shots / sec', fmt(s.rate), cap(s.fireDelay === 75)],
       ['Crit chance', s.critPercent + '%', cap(s.critPercent === 100)], ['Critical hit', s.critical],
       ['Rounds / volley', bullets(run)], ['Targets / round', targets(run)],
-      ['Bullet speed', s.bulletSpeed], ['Lifetime', fmt(lifetime(run) / 1000) + 's'],
+      ['Bullet speed', fmt(s.bulletSpeed)], ['Lifetime', fmt(lifetime(run) / 1000) + 's'],
       ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
     ]],
     ['DEFENSE', mint, [
@@ -92,7 +92,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       root.add(button(scene, 86 + i * 154, 53, 147, name, () => { tab = i; draw(); }, tab === i)));
     if (tab === 2) {
       const entries = [
-        ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name+(run.tempered?.includes(id)? " +":" "), color: gearColors[0] })),
+        ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name+(run.tempered?.includes(id)? " +":" "), color: isAttachment(id) ? '#ff9554' : gearColors[0] })),
         ...run.abilities.map(id => ({ id, title: abilities[id][0] + (run.equipped.includes(id) ? '  ' + (run.equipped[0] === id ? 'Q' : 'E') : ''), color: gearColors[2] })),
         ...itemIds.filter(id => run.items[id]).map(id => ({ id, title: items[id][0] + ' ×' + run.items[id], color: isCurse(id) ? pink : gearColors[1] })),
       ];

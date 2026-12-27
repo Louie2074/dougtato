@@ -1,6 +1,32 @@
 export type Tier = 1 | 2 | 3 | 4;
 
 export type ModifierId =
+  | 'sidecar'
+  | 'spark'
+  | 'dart'
+  | 'pocket'
+  | 'scatter'
+  | 'acid'
+  | 'wavegun'
+  | 'cryo'
+  | 'tesla'
+  | 'missile'
+  | 'mortar'
+  | 'plasma'
+  | 'tracer'
+  | 'lead'
+  | 'hollow'
+  | 'tips'
+  | 'serrated'
+  | 'barrel'
+  | 'double'
+  | 'wobble'
+  | 'execution'
+  | 'shred'
+  | 'cluster'
+  | 'leech'
+  | 'volatile'
+  | 'momentum'
   | 'side'
   | 'accelerate'
   | 'return'
@@ -46,6 +72,18 @@ export const TIER_COLOR: Record<Tier, string> = {
   4: '#ffbb48',
 };
 
+const attachments = new Set<ModifierId>(['sidecar', 'spark', 'dart', 'pocket', 'scatter', 'acid', 'wavegun', 'cryo', 'tesla', 'missile', 'mortar', 'plasma', 'flamethrower', 'grenade', 'rail']);
+export const isAttachment = (id: ModifierId) => attachments.has(id);
+export const attachmentCount = (mods: readonly ModifierId[]) => mods.filter(isAttachment).length;
+export const attachmentFull = (mods: readonly ModifierId[], id: ModifierId) =>
+  isAttachment(id) && attachmentCount(mods) >= 3;
+
+export function modWeights(floor: number): Record<Tier, number> {
+  if (floor <= 20) return { 1: 65, 2: 27, 3: 7, 4: 1 };
+  if (floor <= 40) return { 1: 45, 2: 35, 3: 16, 4: 4 };
+  return { 1: 30, 2: 35, 3: 25, 4: 10 };
+}
+
 export const MODIFIERS: Modifier[] = [
   { id: 'rear', name: 'Backfire', tier: 1, cost: 32, desc: 'Also shoot behind you' },
   { id: 'burst', name: 'Echo Chamber', tier: 1, cost: 34, desc: 'Repeat shot after 120ms' },
@@ -76,6 +114,32 @@ export const MODIFIERS: Modifier[] = [
   { id: 'storm', name: 'Storm Core', tier: 4, cost: 142, desc: 'Arc between nearby rounds' },
   { id: 'singularity', name: 'Singularity', tier: 4, cost: 138, desc: 'Dying rounds form gravity wells' },
   { id: 'fractal', name: 'Fractal Rounds', tier: 4, cost: 164, desc: 'Split twice into smaller rounds' },
+  { id: 'sidecar', name: 'Sidecar', tier: 1, cost: 30, desc: 'Extra half shot every 2 volleys' },
+  { id: 'spark', name: 'Spark Plug', tier: 1, cost: 34, desc: 'Zap nearby foe every 5 volleys' },
+  { id: 'dart', name: 'Underbarrel Dart', tier: 1, cost: 36, desc: 'Armor bypass every 4 volleys' },
+  { id: 'pocket', name: 'Pocket Cannon', tier: 1, cost: 38, desc: 'Push shot every 6 volleys' },
+  { id: 'scatter', name: 'Scatter Barrel', tier: 2, cost: 62, desc: '5 pellets every 5 volleys' },
+  { id: 'acid', name: 'Acid Sprayer', tier: 2, cost: 70, desc: '3s pool every 6 volleys' },
+  { id: 'wavegun', name: 'Shockwave Generator', tier: 2, cost: 74, desc: 'Repel foes every 4s firing' },
+  { id: 'cryo', name: 'Cryo Cannon', tier: 2, cost: 78, desc: 'Chill cone every 5 volleys' },
+  { id: 'tesla', name: 'Tesla Coil', tier: 3, cost: 120, desc: 'Zap up to 4 foes every 1.5s' },
+  { id: 'missile', name: 'Missile Pod', tier: 3, cost: 125, desc: '2 rockets every 7 volleys' },
+  { id: 'mortar', name: 'Mortar Tube', tier: 4, cost: 155, desc: '3 blasts every 10 volleys' },
+  { id: 'plasma', name: 'Plasma Cannon', tier: 4, cost: 165, desc: 'Orb every 8 volleys' },
+  { id: 'tracer', name: 'Tracer Rounds', tier: 1, cost: 32, desc: 'Every 5th shot +50%' },
+  { id: 'lead', name: 'Heavy Lead', tier: 1, cost: 36, desc: '+20% dmg, -15% speed' },
+  { id: 'hollow', name: 'Hollow Point', tier: 1, cost: 35, desc: '+25% vs foes above 75% HP' },
+  { id: 'tips', name: 'Ricochet Tips', tier: 1, cost: 35, desc: '20% chance to redirect' },
+  { id: 'serrated', name: 'Serrated Rounds', tier: 1, cost: 37, desc: 'Bleed foes for 2s' },
+  { id: 'barrel', name: 'Long Barrel', tier: 1, cost: 30, desc: '+30% bullet range' },
+  { id: 'double', name: 'Double Tap', tier: 1, cost: 38, desc: 'Double every 4th volley' },
+  { id: 'wobble', name: 'Wobble Rounds', tier: 1, cost: 30, desc: 'Light weaving shots' },
+  { id: 'execution', name: 'Executioner Rounds', tier: 2, cost: 68, desc: '+40% vs foes below 25% HP' },
+  { id: 'shred', name: 'Armor Shredder', tier: 2, cost: 74, desc: 'Foes take +15% for 2s' },
+  { id: 'cluster', name: 'Cluster Rounds', tier: 2, cost: 75, desc: 'Every 6th shot splits on hit' },
+  { id: 'leech', name: 'Leech Rounds', tier: 2, cost: 70, desc: 'Heal 1 per 20 hits' },
+  { id: 'volatile', name: 'Volatile Rounds', tier: 2, cost: 72, desc: '20% blast on bullet kill' },
+  { id: 'momentum', name: 'Momentum Rounds', tier: 2, cost: 65, desc: '+20% dmg while moving' },
 ];
 
 export const MODIFIER_BY_ID: Record<ModifierId, Modifier> = Object.fromEntries(

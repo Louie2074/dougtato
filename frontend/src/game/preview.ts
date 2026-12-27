@@ -1,6 +1,6 @@
 import { abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, gunStats, modLimit, payCard, refreshMaxHp, stacks } from './run';
 import { blastRadius, bullets, dodge, goldPercent, hitbox, luck, rifle, targets } from './stats';
-import type { ModifierId } from './data/modifiers';
+import { attachmentFull, type ModifierId } from './data/modifiers';
 import { abilities, type Ability, type Item } from './data/gear';
 export function preview(id: Item, run = getRun(), price = 0) {
   const s = gunStats(run), n = stacks(id, run);
@@ -81,6 +81,7 @@ export function abilityPreview(id: Ability, run: RunState) {
 }
 
 export function modPreview(id: ModifierId, run: RunState) {
+  if (attachmentFull(run.modifiers, id)) return 'Swap attachment';
   const next = { ...run, modifiers: [...run.modifiers, id] };
   if (bullets(next) > bullets(run)) return 'Volley ' + bullets(run) + ' > ' + bullets(next);
   if (id === 'rail') return 'Piercing beam x1.5';

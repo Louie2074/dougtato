@@ -1,3 +1,4 @@
+import { attachmentCount } from './data/modifiers';
 import { heroes, type RunState } from './run';
 import type { Stock } from './data/stock';
 import { catalog } from './collection';
@@ -36,6 +37,7 @@ export function resume() {
       return;
     const valid = (id: string) => catalog.some((o) => o.id === id);
     if (
+      attachmentCount(r.modifiers) > 3 ||
       ![...r.modifiers, ...r.abilities, ...Object.keys(r.items)].every(valid) ||
       !Array.isArray(r.flags) ||
       r.locks.length !== 4

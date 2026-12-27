@@ -1,12 +1,12 @@
 import { luck } from '../stats';
 import { modLimit, shopPrice } from '../run';
 import { isCurse, items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
-import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
+import { MODIFIERS, modWeights, type Modifier, shopWeights, type Tier } from './modifiers';
 import type { RunState } from '../run';
 
 // Redistribute the odds across remaining tiers when a tier sells out.
-function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false, dice = 0) {
-  const weights = reward ? { 1: 0, 2: 50, 3: 35, 4: 15 } : shopWeights(floor);
+function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false, dice = 0, odds = shopWeights(floor)) {
+  const weights = reward ? { 1: 0, 2: 50, 3: 35, 4: 15 } : odds;
   if (!reward && dice) {
     const shift = Math.min(30, dice * 5) * (weights[1] + weights[2] + weights[3] + weights[4]) / 100;
     weights[1] -= shift;
@@ -59,7 +59,7 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const itemCount = locks.length - held.length - modCount - powerCount;
   const dice = luck(run) / 5;
   const fresh: Offer[] = [];
-  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
+  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice, modWeights(run.floor))) fresh.push({ ...m, kind: 'mod' });
   for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, dice)) {
     const [name, desc, cost, tier] = items[id];
     fresh.push({ kind: 'item', id, name, desc, cost, tier });

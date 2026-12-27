@@ -55,11 +55,13 @@ export type Fighter = Position & {
   drift?: Position;
   ground?: Terrain;
   flameAt?: number;
+  nextWave?: number; nextTesla?: number; hitCount?: number; rounds?: number;
   hurtUntil?: number; firedAt?: number;
   dash?: { from: Position; to: Position; start: number };
 };
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
-  return { run, x, y, drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
+  return { run, x, y, volley:0, rounds:0, hitCount:0, nextTesla:0, nextWave:0, firedAt:undefined, flameAt:undefined,
+    drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
     invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0 };
 }
 
@@ -87,6 +89,7 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 type Enemy = Position & {
+  chilled?: number; shred?: number; bleed?: {player:Fighter; until:number; dps:number};
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'scale'> & { id: EnemyId | 'boss' };
   key: string; hp: number; frozen: number; next: number; shot: number; elite?: 'volley' | 'rush';
   tell?: string; facing?: number; until?: number; awake?: boolean;
@@ -94,7 +97,9 @@ type Enemy = Position & {
   drillUntil?: number;
   pull?: Position & { until: number }; knockback?: { angle: number; until: number };
 };
+type Payload = 'missile' | 'plasma' | 'pocket' | 'scatter' | 'sidecar' | 'dart';
 type Shot = Position & {
+  payload?: Payload; struck?: Set<number>; cluster?: boolean; tracer?: boolean;
   source?: string;
   id: number; key: string; angle: number; speed: number; expires: number;
   player?: Fighter; damage: number; pierce: number; lastHit?: number; wide?: boolean;
@@ -257,7 +262,7 @@ export class Combat {
       this.nextStorm = this.time + 220;
       for (const player of this.players()) {
         if (!hasMod('storm', player.run)) continue;
-        const rounds = this.shots.filter((s) => s.player === player && s.expires > this.time && !s.fragment);
+        const rounds = this.shots.filter((s) => s.player === player && s.expires > this.time && !s.fragment && !s.payload);
         const struck = new Set<Enemy>();
         for (let i = 1; i < Math.min(13, rounds.length); i++) {
           const a = rounds[i - 1],
@@ -275,7 +280,7 @@ export class Combat {
     }
     this.wells = this.wells.filter((w) => w.ends > this.time);
     for (const shot of this.shots) {
-      if (shot.expires > this.time || !shot.player || shot.fragment || !hasMod('singularity', shot.player.run))
+      if (shot.expires > this.time || !shot.player || shot.fragment || shot.payload || !hasMod('singularity', shot.player.run))
         continue;
       if (this.wells.length >= 24 || this.wells.some((w) => distance(w, shot) < 24)) continue;
       this.sounds.add('mod-singularity');
@@ -497,7 +502,9 @@ export class Combat {
     }
     const input = player.input;
     if (!input || this.time - input.at > 250 || !player.connected) return;
+    const startX = player.x, startY = player.y;
     if (!dash) this.movePlayer(player, input, ms);
+    const moving = !!dash || player.x !== startX || player.y !== startY;
     if (!input.fire) return;
     // One stream per trigger, independent of projectile count and delayed bursts.
     if (hasMod('flamethrower', run) && (player.firedAt !== undefined || this.time >= player.nextFire)
@@ -523,6 +530,21 @@ export class Combat {
         this.damage(enemy, heat, player, false);
       }
     }
+    const baseDamage = stats.damage * (run.items.magazine ? 0.5 : 1) * 0.85 ** stacks('overclock', run);
+    if (player.firedAt === undefined && this.time < player.nextFire) return;
+    if (hasMod('tesla', run) && this.time >= (player.nextTesla ?? 0)) {
+      this.arc(player, baseDamage * 0.95, 4);
+      player.nextTesla = this.time + 1500;
+    }
+    if (hasMod('wavegun', run) && this.time >= (player.nextWave ?? 0)) {
+      this.sounds.add('mod-wavegun');
+      this.effect(player, {kind:'aura', radius:74, color:0x8cdbff});
+      for(const e of [...this.enemies]) if(e.hp>0 && e.tell!=='buried' && distance(e, player)<=74) {
+        if(e.def.id!=='boss') e.knockback = {angle:angleTo(player,e), until:this.time+340};
+        this.damage(e, baseDamage*1.65, player);
+      }
+      player.nextWave = this.time + 4000;
+    }
     if (this.time < player.nextFire) return;
     // Preserve sub-frame time during held fire, but never bank shots while idle.
     const late = this.time - player.nextFire;
@@ -532,13 +554,18 @@ export class Combat {
     const layer = accent(run.modifiers, volley);
     const beam = volley % 3 === 0 && hasMod('rail', run);
     const bomb = volley % 5 === 0 && hasMod('grenade', run);
-    if (beam || bomb) {
-      const damage = stats.damage * (run.items.magazine ? 0.5 : 1) * 0.85 ** stacks('overclock', run);
-      this.attachments(player, input.aim, damage, beam, bomb);
-    }
+    this.auxiliary(player, input.aim, volley, baseDamage);
+    if (beam || bomb) this.attachments(player, input.aim, baseDamage, beam, bomb);
     if (layer) this.sounds.add(layer);
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
+      player.rounds = (player.rounds ?? 0) + 1;
+      const tracer = hasMod('tracer', run) && player.rounds % 5 === 0;
+      if (tracer) {
+        power *= 1.5;
+        this.sounds.add('mod-tracer');
+      }
+      if (hasMod('momentum', run) && moving) power *= 1.2;
       player.firedAt = this.time;
       this.sounds.add('rifle');
       this.effect({ x: player.x + 16 * Math.cos(angle), y: player.y + 16 * Math.sin(angle) },
@@ -548,6 +575,7 @@ export class Combat {
         x: player.x,
         y: player.y,
         key: 'bullet',
+        tracer, cluster: hasMod('cluster', run) && player.rounds % 6 === 0,
         angle,
         speed: stats.bulletSpeed,
         player,
@@ -560,6 +588,10 @@ export class Combat {
       });
     };
     shoot(input.aim);
+    if (hasMod('double', run) && volley % 4 === 3) {
+      this.sounds.add('mod-double');
+      shoot(input.aim - 0.035);
+    }
     if (hasMod('side', run)) {
       shoot(input.aim - Math.PI / 2, 0.5);
       shoot(input.aim + Math.PI / 2, 0.5);
@@ -567,6 +599,113 @@ export class Combat {
     if (stats.rear) shoot(input.aim + Math.PI);
     if (stats.split) shoot(input.aim + 0.22);
     if (stats.burst) this.later(120, () => shoot(input.aim));
+  }
+
+  private arc(player: Fighter, damage: number, count: number) {
+    const pool = this.enemies.filter(e => e.hp > 0 && e.tell !== 'buried');
+    let from: Position = player;
+    for (let i = 0; i < count; i++) {
+      const target = nearest(from, pool);
+      if (!target || distance(from, target) > (i ? 74 : 112)) break;
+      pool.splice(pool.indexOf(target), 1);
+      this.sounds.add(count === 1 ? 'mod-spark' : 'mod-tesla');
+      this.effect(from, { kind: 'chain', to: { x: target.x, y: target.y }, color: 0x89ebff });
+      this.damage(target, damage, player);
+      from = target;
+    }
+  }
+
+  private auxiliary(player: Fighter, aim: number, volley: number, damage: number) {
+    const run = player.run;
+    const launch = (payload: Payload, angle: number, speed: number, power: number, life = 1600) => {
+      if (payload !== 'plasma') this.sounds.add('mod-' + payload);
+      this.shots.push({ id: ++this.id, x: player.x, y: player.y, player, payload, key: payload,
+        speed, angle, pierce: 1, damage: damage * power, expires: this.time + life });
+    };
+    if (hasMod('sidecar', run) && volley % 2 === 0) launch('sidecar', aim + 0.06, 210, 0.5);
+    if (hasMod('spark', run) && volley % 5 === 0) this.arc(player, damage * 0.85, 1);
+    if (hasMod('dart', run) && volley % 4 === 0) launch('dart', aim, 385, 1.2);
+    if (hasMod('pocket', run) && volley % 6 === 0) launch('pocket', aim, 145, 1.6);
+    if (hasMod('scatter', run) && volley % 5 === 0)
+      for (let i = -2; i <= 2; i++) launch('scatter', aim + i * 0.16, 235, 0.55, 420);
+    if (hasMod('cryo', run) && volley % 5 === 0) {
+      this.sounds.add('mod-cryo');
+      this.effect(player, { kind: 'cryo', to: {x: player.x + 92 * Math.cos(aim), y: player.y + 92 * Math.sin(aim)} });
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0 || e.tell === 'buried' || distance(e, player) > 92 || Math.cos(angleTo(player,e)-aim) < 0.88) continue;
+        e.chilled = this.time + 1400;
+        this.damage(e, damage * 0.65, player);
+      }
+    }
+    if (hasMod('missile', run) && volley % 7 === 0)
+      for (const sign of [-1, 1]) launch('missile', aim + sign * 0.12, 225, 1.55, 1100);
+    if (hasMod('plasma', run) && volley % 8 === 0) {
+      this.effect(player, {kind:'aura', radius:13, color:0xe48aff});
+      this.sounds.add('mod-plasma');
+      this.later(250, () => {
+        if (run.hp > 0 && this.players().includes(player)) launch('plasma', aim, 105, 3.6, 3000);
+      });
+    }
+    const mortar = hasMod('mortar', run) && volley % 10 === 0;
+    const acid = hasMod('acid', run) && volley % 6 === 0;
+    if (!mortar && !acid) return;
+    const targets = this.enemies.filter(e => e.hp > 0 && e.tell !== 'buried');
+    const end = { x: player.x, y: player.y };
+    move(end, aim, 145, this.top);
+    if (acid) {
+      const target = nearest(end, targets.filter(e => Math.cos(angleTo(player,e)-aim) > 0.93 && distance(e,player)<170)) ?? end;
+      const to = {x:target.x, y:target.y};
+      this.sounds.add('mod-acid');
+      this.effect(player, {kind:'grenade', to, color:0x95ff54});
+      this.later(GRENADE_MS, () => {
+        this.effect(to, {kind:'pool', color:0x95ff54});
+        for (let i=0; i<6; i++) this.later(i*500, () => this.splash(to, 25, damage*0.32, player));
+      });
+    }
+    if (mortar) {
+      const groups = targets.map(e => ({e, size:targets.filter(t => distance(e,t)<52).length}))
+        .sort((a,b) => b.size-a.size);
+      for(let i=0;i<3;i++) {
+        const target = groups.length ? groups[i % groups.length].e : end;
+        const to = {x:target.x,y:target.y};
+        this.later(i*170, () => {
+          this.sounds.add('mod-mortar');
+          this.effect(player,{kind:'grenade',to,color:0xffaf48});
+          this.later(GRENADE_MS, () => this.detonate(to, player, damage*1.6));
+        });
+      }
+    }
+  }
+
+  private detonate(at: Position, player: Fighter, damage: number) {
+    const radius = blastRadius(player.run) * 1.25;
+    this.effect(at, {kind:'blast', radius});
+    this.sounds.add('detonate');
+    this.splash(at, radius, damage, player);
+  }
+
+  private stepPayload(shot: Shot, player: Fighter, ms: number) {
+    const from = {x:shot.x, y:shot.y};
+    const plasma = shot.payload === 'plasma';
+    const missile = shot.payload === 'missile';
+    shot.x += Math.cos(shot.angle) * shot.speed * ms / 1000;
+    shot.y += Math.sin(shot.angle) * shot.speed * ms / 1000;
+    let spent = shot.x < 0 || shot.x > 480 || shot.y < this.top || shot.y > BOTTOM;
+    for(const e of [...this.enemies]) {
+      if (e.hp <= 0 || e.tell === 'buried' || shot.struck?.has(e.id) ||
+          !hitAlongPath(from,shot,e,this.enemyRadius(e)+(plasma?8:3))) continue;
+      e.awake = true;
+      if (!missile) {
+        if (shot.payload === 'pocket' && e.def.id !== 'boss') e.knockback = {angle:shot.angle, until:this.time+280};
+        this.damage(e,shot.damage,player);
+      }
+      if (!plasma) { spent=true; break; }
+      (shot.struck ??= new Set()).add(e.id);
+    }
+    if (spent || shot.expires <= this.time) {
+      if (missile) this.detonate(shot, player, shot.damage);
+      shot.expires = 0;
+    }
   }
 
   // One auxiliary shot per attachment, independent of splits, bursts and fragments.
@@ -716,6 +855,10 @@ export class Combat {
   }
 
   private stepEnemy(enemy: Enemy, ms: number) {
+    if (enemy.bleed && enemy.bleed.until >= this.time) {
+      this.damage(enemy, enemy.bleed.dps * ms / 1000, enemy.bleed.player, false);
+      if (enemy.hp <= 0) return;
+    }
     if (enemy.poison && enemy.poison.until > this.time) {
       this.damage(enemy, (2.4 * ms) / 1000, enemy.poison.player, false);
       if (enemy.hp <= 0) return;
@@ -731,7 +874,7 @@ export class Combat {
     const alive = this.players().filter((player) => player.run.hp > 0);
     const target = nearest(enemy, alive);
     if (!target) return;
-    const seconds = ms / 1000;
+    const seconds = ms / 1000 * ((enemy.chilled ?? 0) > this.time ? (enemy.def.id === 'boss' ? 0.8 : 0.5) : 1);
     if (enemy.pull && enemy.pull.until > this.time) {
       move(enemy, angleTo(enemy, enemy.pull), distance(enemy, enemy.pull) * 9 * seconds, this.top);
     } else if (enemy.knockback && enemy.knockback.until > this.time) {
@@ -994,6 +1137,7 @@ export class Combat {
       id: ++this.id,
       angle: shot.angle + offset,
       power: (shot.power ?? 1) * power,
+      cluster: false,
       copied: true,
       shattered: true,
       trailStart: undefined,
@@ -1002,6 +1146,7 @@ export class Combat {
   }
 
   private stepShot(shot: Shot, ms: number) {
+    if (shot.payload && shot.player) return this.stepPayload(shot, shot.player, ms);
     if (shot.expires <= this.time) return;
     const player = shot.player;
     const stats = player && this.roundStats.get(player)!;
@@ -1057,6 +1202,10 @@ export class Combat {
       shot.spiralPhase = phase + (ms * Math.PI) / 200;
       lateral = (shot.mirrored ? -6 : 6) * (Math.sin(shot.spiralPhase) - Math.sin(phase));
     }
+    if (!shot.fragment && mods?.includes('wobble')) {
+      const age = shot.age ?? 0;
+      lateral += 3 * (Math.sin(age / 41) - Math.sin((age - ms) / 41));
+    }
     shot.x += dx * travel - dy * lateral;
     shot.y += dy * travel + dx * lateral;
     if (stats?.bounce) {
@@ -1075,7 +1224,7 @@ export class Combat {
         shot.y = shot.y < this.top + 2 ? 2 * (this.top + 2) - shot.y : 2 * (BOTTOM - 2) - shot.y;
       }
     }
-    if (shot.spiralPhase !== undefined) shot.travelAngle = angleTo(from, shot);
+    if (shot.spiralPhase !== undefined || mods?.includes('wobble')) shot.travelAngle = angleTo(from, shot);
     if (player && !shot.fragment && mods?.includes('scorch')) {
       shot.trailStart ??= from;
       if (this.time >= (shot.nextTrail ?? 0)) {
@@ -1130,6 +1279,9 @@ export class Combat {
       if (enemy.elite) damage += 8 * stacks('stone', run);
       if (enemy.def.id === 'plated' || enemy.def.id === 'bulwark') damage = Math.max(1, damage - 3);
       if (enemy.def.id === 'boss') damage += stacks('medal', run) * 6;
+      const fraction = enemy.hp / this.maxHealth(enemy);
+      if (fraction > 0.75 && hasMod('hollow',run)) damage *= 1.25;
+      if (fraction < 0.25 && hasMod('execution',run)) damage *= 1.4;
       const critical = Math.random() < stats.critPercent / 100;
       const power = (shot.power ?? 1) * 0.85 ** stacks('overclock', run);
       this.damage(
@@ -1140,6 +1292,34 @@ export class Combat {
         critical,
       );
       damage *= power;
+      if (hasMod('leech',run) && run.hp > 0) {
+        player.hitCount = (player.hitCount ?? 0) + 1;
+        if (player.hitCount % 20 === 0) {
+          healPlayer(1,run);
+          this.sounds.add('mod-leech');
+        }
+      }
+      if (enemy.hp > 0) {
+        if (hasMod('serrated', run)) {
+          enemy.bleed = {player, until:this.time+2000, dps:damage*0.15};
+          this.sounds.add('mod-serrated');
+        }
+        if (hasMod('shred',run)) {
+          enemy.shred = this.time+2000;
+          this.sounds.add('mod-shred');
+        }
+      } else if (hasMod('volatile',run) && Math.random() < 0.2) {
+        this.sounds.add('mod-volatile');
+        this.effect(enemy,{kind:'blast',radius:blastRadius(run)});
+        this.splash(enemy,blastRadius(run),damage*0.7,player);
+      }
+      if (shot.cluster) {
+        shot.cluster = false;
+        this.sounds.add('mod-cluster');
+        for (let i=0;i<5;i++) this.fork(shot, i*Math.PI*2/5, 0.4, {
+          x:enemy.x,y:enemy.y,fragment:true,pierce:1,expires:this.time+500,
+        });
+      }
       if (shot.fragment) {
         shot.expires = 0;
         break;
@@ -1193,12 +1373,13 @@ export class Combat {
         for (const other of this.enemies)
           if (other !== enemy && distance(other, enemy) <= 56)
             other.pull = { x: enemy.x, y: enemy.y, until: this.time + 240 };
-      if (!shot.redirected && hasMod('redirect', run)) {
+      if (!shot.redirected && (hasMod('redirect', run) || (hasMod('tips',run) && Math.random()<0.2))) {
         const target = nearest(
           enemy,
           this.enemies.filter((e) => e.hp > 0 && e !== enemy),
         );
         if (target) {
+          if (!hasMod('redirect',run)) this.sounds.add('mod-tips');
           shot.redirected = true;
           shot.angle = angleTo(shot, target);
           shot.spiralPhase = 0;
@@ -1218,15 +1399,18 @@ export class Combat {
       if (enemy !== point && distance(point, enemy) <= radius) this.damage(enemy, damage, owner);
   }
 
+  private maxHealth(enemy: Enemy) {
+    return enemy.def.id === 'boss'
+        ? enemy.def.hp
+        : Math.ceil(scaledHp(enemy.def.hp, this.floor) * this.plan.hp * (enemy.elite ? 1.75 : 1));
+  }
+
   private damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false) {
     if (enemy.hp <= 0) return;
     const run = owner.run;
-    const max =
-      enemy.def.id === 'boss'
-        ? enemy.def.hp
-        : Math.ceil(scaledHp(enemy.def.hp, this.floor) * this.plan.hp * (enemy.elite ? 1.75 : 1));
+    const max = this.maxHealth(enemy);
     const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
-    const effective = amount * damageFactor(run) * (1 + execute);
+    const effective = amount * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const damage = round ? Math.round(effective) : effective;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
@@ -1348,7 +1532,7 @@ export class Combat {
           alpha: e.tell === 'buried' ? 0 : e.tell === 'veil' ? 0.16 : 1,
           scale: e.def.id === 'boss' ? e.def.scale : e.def.scale * 1.45,
           tint:
-            e.frozen > this.time
+            e.frozen > this.time || (e.chilled ?? 0) > this.time
               ? 0x88ccee
               : e.elite === 'rush'
                 ? 0xffb12d
@@ -1375,7 +1559,7 @@ export class Combat {
         scale: s.player ? (s.wide ? 2 : 1) * shotScale(s) : 1.15,
         angle: s.travelAngle ?? s.angle,
         speed: s.speed,
-        trailColor: s.player && this.trailColor(s.player),
+        trailColor: s.player && !s.payload ? s.tracer ? 0xff7842 : this.trailColor(s.player) : undefined,
       })),
       ...this.wells.map((w) => ({
         id: w.id,

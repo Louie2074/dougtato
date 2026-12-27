@@ -1,3 +1,4 @@
+import { isAttachment } from '../data/modifiers';
 import Phaser from 'phaser';
 import { achievements, catalog, foes, parseCollection, readCollection, regions, restoreCollection, type Badge, type Collection } from '../collection';
 import { clock } from '../records';
@@ -143,12 +144,19 @@ const notes: Record<string,string>={
   heal:'First Aid Kit improves healing. Cannot cast at full health.',
   freeze:'Bosses resist freezing.',
   pierce:'Spiral Barrel adds another target.',
+  acid:'Acid pools last 3 seconds and damage foes every half second.',
+  mortar:'Targets the densest group of enemies. Demolitionist increases blast size.',
+  plasma:'Charges for 0.25 seconds and pierces each enemy once.',
+  missile:'Two straight rockets. Demolitionist increases blast size.',
+  cryo:'Slows foes for 1.4 seconds. Bosses resist chilling.',
+  shred:'Your hits expose the enemy to 15% more damage for two seconds. Hits refresh the timer.',
+  serrated:'Bleeds for 15% of the hit per second. A fresh hit renews the bleed.',
   rail:'Adds a piercing beam for 150% damage on the first volley and every 3 volleys after.',
   grenade:'Lobs a 200% damage grenade on the first volley and every 5 after. Demolitionist increases blast size.',
 };
 function rule(g:typeof catalog[number]){
   const base=g.kind==='ability'?abilities[g.id][2]+'s base cooldown. Equip on Q or E. Recharge shortens cooldowns.':
-    g.kind==='mod'?'One rifle slot. Cannot stack duplicates.':
+    g.kind==='mod'?(isAttachment(g.id)?'Attachment. Uses one weapon slot. Max 3 attachments.':'Bullet mod. Uses one weapon slot.'):
     g.category==='Curses'?'Once per run.': 'Stackable without a purchase limit.';
   const extra=['spring','trigger','adrenaline','drink','magazine','overclock'].includes(g.id)?
     'Rifle delay bottoms out at 75ms.':'';
@@ -186,7 +194,7 @@ function atlas(scene:Phaser.Scene,p:Collection) {
     const seen=!!t['seen:'+g.id],done=!!t['found:'+g.id];
     return {
       name:seen?g.name:'Unknown '+g.category.slice(0,-1).replace('Abilitie','Ability'),
-      category:g.category, image:pixel(masks[g.id],g.category==='Curses'?'#ff7097':colors[g.kind==='mod'?0:g.kind==='item'?1:2]),
+      category:g.category, image:pixel(masks[g.id],g.category==='Curses'?'#ff7097':g.kind==='mod'&&isAttachment(g.id)?'#ff9554':colors[g.kind==='mod'?0:g.kind==='item'?1:2]),
       seen,done, tier:seen?g.tier:0, subtitle:seen?rarity[g.tier]+' · '+g.cost+'g base':'Undiscovered',
       lines:seen?[g.desc,done?rule(g):'Acquire this upgrade to reveal its interactions.',
         ...(done?['Purchased '+(t['buy:'+g.id]??0)+' times · Highest stack '+(t['stack:'+g.id]??1)]:[])]:

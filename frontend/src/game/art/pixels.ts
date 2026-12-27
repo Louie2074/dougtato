@@ -163,6 +163,12 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
 
 export function createPixelTextures(scene: Phaser.Scene): void {
   paintExplosionSheet(scene);
+  paint(scene, 'missile', ['.kk......', '.Rkkkkkk.', 'oywwwwRRk', '.Rkkkkkk.', '.kk......']);
+  paint(scene, 'plasma', ['...PPPP...', '.PPppppPP.', '.PpPwwPpP.', 'PpPwwwwPpP', 'PpwwwwwwpP', 'PpwwwwwwpP', 'PpPwwwwPpP', '.PpPwwPpP.', '.PPppppPP.', '...PPPP...']);
+  paint(scene, 'pocket', ['..kkk..','.kwwUuk','kUuuuuk','kuuuukk','kkuukkk','.kkUkk.','..kkk..']);
+  paint(scene, 'dart', ['....U..','UwwwwwU','....U..']);
+  paint(scene, 'sidecar', ['.oyo.', 'oywwy', '.oyo.']);
+  paint(scene, 'scatter', ['.o.', 'oyo', '.o.']);
   paint(scene, 'spore', ['..kkk..', '.kyyyk.', 'kywwwyk', 'kywGwyk', 'kywwwyk', '.kyyyk.', '..kkk..']);
   paint(scene, 'pod', [
     '.....kk.....', '..k.klyk.k..', '..kklllykk..', '.kclwwwllck.',
