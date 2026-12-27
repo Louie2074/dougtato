@@ -1,8 +1,18 @@
 import { damageFactor, gunStats, hasMod, heroName, stacks, type RunState } from './run';
 
-export const luck = (run: RunState) => Math.min(30, stacks('dice', run) * 5 + (heroName(run) === 'Gambler' ? 10 : 0));
+export function luck(r: RunState) {
+  const i = r.items;
+  return Math.min(100, (r.bonuses?.luck ?? 0) + (heroName(r) === 'Gambler' ? 10 : 0) +
+    Math.min(30, 5 * (i.dice ?? 0)) + 3*(i.coin ?? 0) + (i.carrot ?? 0) + 7*(i.foot ?? 0) +
+    5*(i.charmLuck ?? 0) + 15*(i.orbLuck ?? 0) + 10*(i.fortune ?? 0) + 25*(i.royal ?? 0));
+}
+export const xpBonus = (r: RunState) => (r.bonuses?.xp ?? 0) + 5*(r.items.guide ?? 0) +
+  12*(r.items.notes ?? 0) + 30*(r.items.forbidden ?? 0) + 10*(r.items.fortune ?? 0);
+export const reach = (r: RunState) => 100 + (r.bonuses?.reach ?? 0) + 20*(r.items.magnet ?? 0) + 50*(r.items.horse ?? 0);
+export const regen = (r: RunState) => Math.max(0, (r.bonuses?.regen ?? 0) + (r.items.herbs ?? 0) +
+  3*(r.items.kit ?? 0) + 5*(r.items.secondHeart ?? 0) + 8*(r.items.tree ?? 0) - 2*(r.items.batFang ?? 0));
 export const goldPercent = (run: RunState) =>
-  (20 + stacks('penny', run) + stacks('idol', run) * 4) * (run.items.shackles ? 8 : 5);
+  (run.bonuses?.gold ?? 0) + 4*(run.items.purse ?? 0) + 5*(run.items.charmLuck ?? 0) + (20 + stacks('penny', run) + stacks('idol', run) * 4) * (run.items.shackles ? 8 : 5);
 export const hitbox = (run: RunState) => Math.max(1, 6 * 0.7 ** stacks('tiny', run)) * 1.6;
 export const dodge = (run: RunState) => 100 * (1 - 0.96 ** stacks('rabbit', run));
 export const blastRadius = (run: RunState) => heroName(run) === 'Demolitionist' ? 33 : 22;

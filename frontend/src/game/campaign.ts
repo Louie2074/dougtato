@@ -4,6 +4,7 @@ import type { Stock } from './data/stock';
 
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
+  owner?: string; food?: number;
   tell?: string; facing?: number;
   id: number;
   key: string;
@@ -36,7 +37,7 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
-  loadout?: Pick<RunState, 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
+  loadout?: Pick<RunState, 'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
   diagnosticsId?: string;

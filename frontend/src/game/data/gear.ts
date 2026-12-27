@@ -78,7 +78,7 @@ export const items = {
   axe: ["Executioner's Axe", '+25% damage vs last 25% HP', 80, 3],
   skull: ['Berserker Skull', '+30% damage, -10 max HP', 98, 3],
   reactor: ['Pocket Reactor', '+15% recharge, +12 Shockwave dmg & Fire Dash DPS', 91, 3],
-  dice: ['Loaded Dice', '+5 pts rare+ odds, cap 30', 92, 4],
+  dice: ['Loaded Dice', '+5 Luck, up to +30 from dice', 92, 4],
   crown: ['Crown of Greed', '+1% dmg per 10g, max 50%', 130, 4],
   heart: ['Dragon Heart', '+100 HP, heal 2 every 4s', 156, 4],
   overclock: ['Overclock', '+50% fire rate, -15% shot dmg', 135, 4],

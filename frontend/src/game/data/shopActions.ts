@@ -1,9 +1,11 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
-import { rollStock, type Stock, type Offer } from './stock';
+import { upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, shopPrice, payCard, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 export type ShopAction =
+  | { type: 'level'; index: number }
+  | { type: 'redraw' }
   | { type: 'buy'; index: number; slot?: number }
   | { type: 'sell'; index: number }
   | { type: 'lock'; index: number }
@@ -25,6 +27,24 @@ export function grantLegendaries(run: RunState, offer?: Offer) {
 }
 
 export function applyShopAction(run: RunState, stock: Stock, action: ShopAction): Stock | undefined {
+  if (run.choices) {
+    if (action.type === 'redraw' && spendGold(15, run)) {
+      run.choices = upgrades(run);
+      return stock;
+    }
+    if (action.type !== 'level' || !Number.isInteger(action.index)) return;
+    const card = run.choices[action.index];
+    if (!card || (run.xp ?? 0) < levelCost(run)) return;
+    run.xp = run.xp! - levelCost(run);
+    run.level = (run.level ?? 1) + 1;
+    const b = run.bonuses ??= {};
+    b[card.stat] = (b[card.stat] ?? 0) + card.amount;
+    b.hp = (b.hp ?? 0) + 2*(run.items.serum ?? 0);
+    run.choices = undefined;
+    refreshMaxHp(run);
+    return rollStock(run, 0, stock.reward);
+  }
+  if (action.type === 'level' || action.type === 'redraw') return;
   if (stock.reward && (action.type !== 'buy' || stock.sold.size)) return;
   const history = undoHistory.get(stock) ?? [];
   if (action.type === 'undo') {

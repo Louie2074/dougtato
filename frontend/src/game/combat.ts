@@ -2,7 +2,7 @@ import { LEFT, RIGHT, TOP, BOTTOM, WIDTH, WINDOW_HEIGHT } from './field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
-import { blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
+import { luck, reach, regen, xpBonus, blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
 import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
@@ -53,6 +53,7 @@ export function moveSpeed(player: Fighter, time: number) {
 export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
+  drainStart?: number; drained?: number;
   bandage: number; renew: number; healTicks: number;
   reviveMs?: number; rescued: boolean;
   drift?: Position;
@@ -82,7 +83,7 @@ export function fighterView(player: Fighter, name: string, time: number): Player
     flaming: player.flameAt !== undefined && time >= player.flameAt && time - player.flameAt < 100,
     firing: player.firedAt !== undefined && time >= player.firedAt && time - player.firedAt < 65,
     hurt: (player.hurtUntil ?? 0) > time,
-    loadout: { tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
+    loadout: { level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
   };
 }
@@ -152,6 +153,7 @@ export class Combat {
   private pending: number;
   private cleared = false;
   private readonly plan;
+  private drops: (Position & {owner: Fighter; id:number; food:number; ends:number})[] = [];
   private waveKills = 0;
   private goldPaid = 0;
   private charge?: { angle: number; start: number; from: Position; to: Position };
@@ -228,6 +230,7 @@ export class Combat {
   }
 
   clearWave() {
+    this.drops = [];
     this.cleared = true;
     this.pending = 0;
     this.arrivals = [];
@@ -287,6 +290,16 @@ export class Combat {
         this.arrivals.push({ ...this.safeEdge(), id: ++this.id, at: this.time + 420 });
       } else this.spawn(pickEnemy(this.floor).id, { x, y }, true);
     }
+    if (this.drops.length) this.drops = this.drops.filter(drop => {
+      const p = drop.owner, r = p.run;
+      if (drop.ends <= this.time) return false;
+      if (r.hp <= 0 || r.hp >= r.maxHp || !p.connected || distance(drop,p) > 22*reach(r)/100) return true;
+      const base = [5,10,20,r.maxHp*0.15][drop.food];
+      healPlayer((base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), r);
+      this.sounds.add('revive');
+      this.effect(p, {kind:'aura', text:'+HP',color:0x78e4b4});
+      return false;
+    });
     const jobs = this.jobs.filter((job) => job.at <= this.time);
     this.jobs = this.jobs.filter((job) => job.at > this.time);
     for (const job of jobs) job.run();
@@ -372,6 +385,8 @@ export class Combat {
         this.clearWave();
         if (this.plan.survivalGold) this.pay(this.plan.survivalGold);
       }
+      if (this.floor < 60 && this.plan.duration !== 12000)
+        this.gainXp((100 + this.floor*3) * (this.boss ? 1.6 : 0.6));
       const allAlive = this.players().every((p) => p.connected && p.run.hp > 0);
       this.patches.length = 0;
       for (const player of this.players()) {
@@ -526,6 +541,7 @@ export class Combat {
       }
     }
     if (run.hp <= 0) return;
+    if (regen(run) && Math.floor(previous/1000) < Math.floor(run.time/1000)) healPlayer(regen(run)/5,run);
     if (this.time >= player.bandage) {
       healPlayer(stacks('bandage', run) + 2 * stacks('heart', run), run);
       player.bandage += 4000;
@@ -1562,6 +1578,12 @@ export class Combat {
       if (enemy !== point && distance(point, enemy) <= radius + (enemy === this.boss ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner);
   }
 
+  private gainXp(amount: number) {
+    const team = this.players();
+    const boost = team.reduce((s,p) => s + xpBonus(p.run),0) / Math.max(1,team.length);
+    for (const {run} of team) run.xp = (run.xp ?? 0) + amount*(1 + boost/100);
+  }
+
   private pay(reward: number, boss = false) {
     for (const player of this.players()) {
       const run = player.run;
@@ -1597,7 +1619,15 @@ export class Combat {
     }
     run.maxHit = Math.max(run.maxHit, dealt);
     const drain = lifestealPercent(run) / 100;
-    if (run.hp > 0 && drain) healPlayer(dealt * drain / exposure, run);
+    if (run.hp > 0 && drain) {
+      if (owner.drainStart === undefined || this.time - owner.drainStart >= 1000 || this.time < owner.drainStart) {
+        owner.drainStart = this.time;
+        owner.drained = 0;
+      }
+      const amount = Math.min(dealt * drain / exposure, Math.max(0,5-(owner.drained ?? 0)));
+      owner.drained = (owner.drained ?? 0) + amount;
+      if (amount) healPlayer(amount,run);
+    }
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) {
@@ -1619,6 +1649,17 @@ export class Combat {
     // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
     let reward = enemy === this.boss ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
     if (enemy.wave) {
+      if (this.plan.duration !== 12000) {
+        this.gainXp((100 + 3*this.floor)*0.4*(enemy.elite ? 2 : 1)/this.plan.size);
+        for (const p of this.players()) {
+          const r = p.run, quality = luck(r)/100;
+          const chance = Math.min(0.08,0.02*(1+quality)*(1+0.25*(r.items.fertilizer ?? 0))*Math.min(1,50/this.plan.size));
+          if (!p.connected || Math.random() >= chance) continue;
+          const roll = Math.random();
+          const food = roll < 0.02+quality*0.04 ? 3 : roll < 0.12+quality*0.1 ? 2 : roll < 0.4+quality*0.2 ? 1 : 0;
+          this.drops.push({id:++this.id,x:enemy.x,y:enemy.y,food,owner:p,ends:this.time+10000});
+        }
+      }
       const earned = Math.floor((++this.waveKills * (this.plan.gold - this.plan.survivalGold)) / this.plan.size);
       reward = earned - this.goldPaid;
       this.goldPaid = earned;
@@ -1667,6 +1708,8 @@ export class Combat {
 
   entities(): EntityView[] {
     return [
+      ...this.drops.map(d => ({id:d.id,x:d.x,y:d.y,key:'food',scale:1,food:d.food,owner:d.owner.run.runId,
+        alpha:d.ends-this.time < 2000 && Math.floor(this.time/160)%2 ? 0.35 : 1})),
       ...this.patches.flatMap((patch, i): EntityView[] => {
         const age = this.time - patch.begins;
         const left = patch.ends - this.time;
