@@ -35,7 +35,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
     ]],
     ['DEFENSE', mint, [
-      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor+' (-'+fmt(100*armorReduction(s.armor))+'%)'], ['Dodge', fmt(dodge(run)) + '%'],
+      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor+' ('+(s.armor<0?'+':'-')+fmt(Math.abs(100*armorReduction(s.armor)))+'%)'], ['Dodge', fmt(dodge(run)) + '%'],
       ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 16s', fmt(regen(run) * (1 + n('aid') * 0.15))],
       ['Healing', 100 + 15 * n('aid') + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
       ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
@@ -43,7 +43,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
     ['UTILITY', violet, [
       ['Move speed', fmt(s.moveSpeed)], ['Enemy gold', goldPercent(run) + '%'], ['Boss bonus', '+' + 10 * n('bounty') + 'g'],
       ['Shop discount', has('Merchant') ? '20%' : '0%'], ['Luck', '+' + luck(run) + ' pts', cap(luck(run) === 100)],
-      ['Ability power', abilityPower(run)], ['Recharge', s.rechargePercent + '%'],
+      ['Ability power', abilityPower(run)], ['Recharge', fmt(s.rechargePercent) + '%'],
       ...run.equipped.map((id, i): Row => [(i ? 'E   ' : 'Q   ') + (id ? abilities[id][0] : 'Empty'),
         id ? fmt(abilitySeconds(id, run)) + 's' : '—']),
       ['Wallet', run.gold + 'g', gold],

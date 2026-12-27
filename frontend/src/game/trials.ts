@@ -1,0 +1,210 @@
+import { isAttachment } from './data/modifiers';
+import type { Position } from './campaign';
+import { gunStats, type RunState } from './run';
+
+type Token = Position & {
+  type: 'coin' | 'blast' | 'chest' | 'bug' | 'shot' | 'bolt';
+  dx: number;
+  dy: number;
+  age: number;
+  hp: number;
+};
+export type Trial = ReturnType<typeof startTrial>;
+export function startTrial(k: number, r: RunState) {
+  const seconds = k === 8 || k === 28 || k === 31 ? 10 : k === 14 ? 12 : 15;
+  const stats = gunStats(r);
+  return {
+    k,
+    hero: r.hero,
+    tick: -60,
+    duration: seconds * 20,
+    score: 0,
+    misses: 0,
+    hits: 0,
+    immune: 0,
+    player: { x: 240, y: 164 },
+    aim: { x: 240, y: 164 },
+    target: { x: 240, y: 75 },
+    hp: k === 8 ? 5 : 18,
+    tokens: [] as Token[],
+    shot: false,
+    next: 0,
+    mods: r.modifiers,
+    speed: Math.min(10, stats.bulletSpeed / 24),
+    rate: Math.max(3, Math.min(7, Math.round(stats.fireDelay / 50))),
+    inset: 0,
+  };
+}
+const dist = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
+export function steer(t: Trial, x: number, y: number, fire: boolean) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  t.aim = { x: Math.max(10, Math.min(470, x)), y: Math.max(40, Math.min(232, y)) };
+  if (fire && t.tick >= 0) t.shot = true;
+}
+export function stepTrial(t: Trial) {
+  const n = ++t.tick;
+  if (n < 0) return false;
+  const { player: p, k, target: q, aim: a, tokens, mods } = t;
+  const add = (type: Token['type'], x: number, y: number, dx = 0, dy = 0, hp = 1) =>
+    tokens.push({ type, x, y, dx, dy, age: 0, hp });
+  const hit = () => {
+    if (n >= t.immune && t.hits < 5) {
+      t.immune = n + 18;
+      t.hits++;
+    }
+  };
+  if (k === 30 || k === 31 || k === 8) {
+    if (k === 30) {
+      const i = t.score + Math.floor(n / 42);
+      q.x = 45 + ((i * 137) % 385) + 20 * Math.sin(n / 10);
+      q.y = 65 + ((i * 67) % 132);
+    } else {
+      q.x = 240 + 181 * Math.sin(n / 34);
+      q.y = 133 + 67 * Math.sin(n / 15);
+    }
+    if (t.shot && n >= t.next && t.hp > 0) {
+      t.next = n + (k === 30 ? 4 : 7);
+      if (dist(a, q) <= 23) {
+        t.score++;
+        if (k === 8) t.hp--;
+      } else t.misses++;
+    }
+    t.shot = false;
+    return !t.hp || n >= t.duration;
+  }
+  const d = Math.max(7, dist(p, a));
+  p.x += ((a.x - p.x) * 7) / d;
+  p.y += ((a.y - p.y) * 7) / d;
+  if (k === 17) t.inset = Math.floor((72 * n) / t.duration);
+  if (k === 28 && n % 6 === 0) add('coin', 24 + ((n * 31) % 431), 35, 0, 3);
+  if (k === 14 && n % (n < 80 ? 15 : n < 160 ? 10 : 6) === 0) {
+    add('blast', p.x, p.y);
+    add('blast', 40 + ((n * 97) % 400), 65 + ((n * 67) % 142));
+  }
+  if (k === 16) {
+    q.x = 240 + 164 * Math.sin(n / 42);
+    q.y = 87 + 25 * Math.cos(n / 12);
+    if (n % Math.max(14, t.rate * 4) === 0) {
+      const angle = Math.atan2(p.y - q.y, p.x - q.x);
+      const spread = [0];
+      if (mods.includes('split')) spread.push(0.25);
+      if (mods.includes('burst') || mods.includes('double')) spread.push(-0.18);
+      if (mods.includes('rear')) spread.push(Math.PI);
+      if (mods.includes('side')) spread.push(-Math.PI / 2, Math.PI / 2);
+      if (mods.some(isAttachment)) add('blast', p.x, p.y);
+      for (const offset of spread)
+        add('bolt', q.x, q.y, Math.cos(angle + offset) * t.speed * 0.65, Math.sin(angle + offset) * t.speed * 0.65);
+    }
+  }
+  if ((k === 9 || k === 13 || k === 17) && n % (k === 13 ? 3 : 16) === 0) {
+    const count = k === 13 ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const edge = (n + i + Math.floor(n / 16)) % 4;
+      add(
+        k === 9 ? 'chest' : 'bug',
+        edge < 2 ? 12 + 456 * edge : 20 + ((n * 47) % 436),
+        edge < 2 ? 42 + ((n * 31) % 180) : 40 + (edge - 2) * 190,
+        0,
+        0,
+        k === 9 ? 2 : 1,
+      );
+    }
+  }
+  const foes = tokens.filter((e) => e.type === 'chest' || e.type === 'bug');
+  if (n % t.rate === 0) {
+    const target = k === 16 ? q : foes.sort((a, b) => dist(a, p) - dist(b, p))[0];
+    if (target) {
+      const angle = Math.atan2(target.y - p.y, target.x - p.x);
+      for (const offset of mods.includes('split') ? [0, 0.22] : [0])
+        add('shot', p.x, p.y, 12 * Math.cos(angle + offset), 12 * Math.sin(angle + offset));
+    }
+  }
+  if (k === 17 && (Math.abs(p.x - 240) > 230 - 2 * t.inset || Math.abs(p.y - 136) > 96 - t.inset)) hit();
+  for (const e of tokens) {
+    e.age++;
+    e.x += e.dx;
+    e.y += e.dy;
+    const range = dist(p, e);
+    if (e.type === 'blast') {
+      if (e.age === 22 && range < 37) hit();
+      if (e.age > 26) e.hp = 0;
+    } else if (e.type === 'coin') {
+      if (range < 22) {
+        t.score++;
+        e.hp = 0;
+      }
+    } else if (e.type === 'shot') {
+      if (k === 16 && dist(e, q) < 16) {
+        t.hp = Math.max(0, t.hp - 1);
+        e.hp = 0;
+      }
+      for (const foe of foes)
+        if (e.hp && foe.hp && dist(e, foe) < 13) {
+          foe.hp--;
+          e.hp = 0;
+          if (!foe.hp) t.score++;
+        }
+    } else {
+      if (e.type === 'bolt') {
+        if (mods.includes('accelerate') && e.age < 30) {
+          e.dx *= 1.02;
+          e.dy *= 1.02;
+        }
+        if (mods.includes('return') && e.age === 22) {
+          e.dx *= -1;
+          e.dy *= -1;
+        }
+        if (mods.includes('spiral') || mods.includes('wobble')) {
+          const turn = Math.sin(e.age * 0.42) * 0.18;
+          const x = e.dx;
+          e.dx = x * Math.cos(turn) - e.dy * Math.sin(turn);
+          e.dy = e.dy * Math.cos(turn) + x * Math.sin(turn);
+        }
+        if (mods.includes('replicate') && e.age === 9 && e.hp === 1 && tokens.length < 32)
+          add('bolt', e.x, e.y, e.dx - e.dy * 0.25, e.dy + e.dx * 0.25, 2);
+      }
+      if (e.type !== 'bolt') {
+        const speed = e.type === 'bug' ? 2.55 : 2;
+        e.x += ((p.x - e.x) * speed) / Math.max(1, range);
+        e.y += ((p.y - e.y) * speed) / Math.max(1, range);
+      } else if (mods.includes('bounce') && e.age < 70) {
+        if (e.x < 10 || e.x > 470) e.dx *= -1;
+        if (e.y < 38 || e.y > 233) e.dy *= -1;
+      }
+      if (range < (e.type === 'bolt' ? (mods.includes('wide') ? 13 : 9) : 14)) {
+        hit();
+        e.hp = 0;
+      }
+    }
+  }
+  t.tokens = tokens.filter((e) => e.hp > 0 && e.x >= 0 && e.x <= 480 && e.y >= 30 && e.y <= 242 && e.age < 190);
+  return n >= t.duration || t.hits >= 5 || t.hp <= 0;
+}
+export function finishTrial(r: RunState, t: Trial) {
+  const { k, score, hits } = t;
+  if (k === 8 && t.hp > 0) {
+    const lost = Math.floor(r.gold * 0.15);
+    r.gold -= lost;
+    return 'Thief escaped · Lost ' + lost + ' gold';
+  }
+  const damage = Math.max(0, Math.min(r.hp - 1, Math.ceil(r.maxHp * hits * 0.04)));
+  r.hp -= damage;
+  r.taken += damage;
+  const gold =
+    k === 28
+      ? score * 4
+      : k === 30
+        ? Math.min(72, score * 3 + Math.floor((15 * score) / Math.max(1, score + t.misses)))
+        : k === 31
+          ? score * 2
+          : k === 8
+            ? 12
+            : hits >= 5
+              ? 0
+              : k === 16 && t.hp <= 0
+                ? 35
+                : 15;
+  r.gold += gold;
+  r.earned += gold;
+  return (k === 8 ? 'Gold recovered · ' : damage ? '-' + damage + ' HP · ' : '') + '+' + gold + ' gold';
+}

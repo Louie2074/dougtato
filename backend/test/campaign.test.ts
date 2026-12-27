@@ -221,7 +221,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       assert.notEqual(match.phase, 'playing', `floor ${combat.floor} did not resolve`);
       if (match.phase === 'cleared') {
         // Force both room types so socket coverage is independent of the room ID.
-        match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : -1;
+        match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : combat.floor===7 ? 30 : combat.floor===8 ? 27 : -1;
         // Exercise a downed guest entering both a normal floor and a shop.
         if (combat.floor === 1 || combat.floor === 9) {
           const ally = match.players.get(guest.sessionId)!;
@@ -236,17 +236,26 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         if (kind >= 0) {
           visits++;
           await waitFor(() => rooms.every(r => view(r).shrine?.kind === kind));
+          if(kind===30){
+            match.step(3050);
+            await waitFor(()=>rooms.every(r=>view(r).shrine?.trials?.[r.sessionId]));
+            for(const r of rooms)r.send('trial',{revision:match.revision,x:100,y:105,fire:true});
+            match.step(18100);
+            assert.equal(Object.keys(match.shrine!.answers).length,2);
+            match.step(1900);
+            continue;
+          }
           for (const room of rooms) {
             const shrine = view(room).shrine!;
-            assert.equal(shrine.voting,kind===2);
+            assert.equal(shrine.voting,kind===2 || kind===27);
             const options=shrine.options[room.sessionId];
             assert.equal(options.filter(Boolean).length,1);
             room.send('shrine',{revision:match.revision,voting:shrine.voting,
-              index:kind===2 ? 0 : room===host ? options.findIndex(Boolean) : -1});
+              index:shrine.voting ? 0 : room===host ? options.findIndex(Boolean) : -1});
           }
           await waitFor(()=>Object.keys(match.shrine!.answers).length===2);
           match.step(COMBAT_STEP);
-          if(kind===5) match.step(1900);
+          if(kind===5 || kind===27) match.step(2600);
         }
       }
       await delay(5);
@@ -260,7 +269,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         healing: player.run.healing, revives: player.run.revives,
       });
     }
-    assert.equal(visits,2);
+    assert.equal(visits,4);
     assert.equal(rewards, 5);
     assert.deepEqual(stops, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
     assert.deepEqual([...bosses], ['butcher', 'hive', 'warden', 'plague', 'void', 'boss']);

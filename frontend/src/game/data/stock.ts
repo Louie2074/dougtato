@@ -37,7 +37,7 @@ export type Offer =
   | (Details & { kind: 'ability'; id: Ability });
 
 const districtIndex = (run: RunState) => Math.floor(Math.max(0, run.floor - 1) / 10);
-export const rerollCost = (run: RunState, refreshes: number) => refreshes < (run.items.jackpot ?? 0) ? 0 : shopPrice(run, 20 + 3 * districtIndex(run) + 8 * refreshes);
+export const rerollCost = (run: RunState, refreshes: number) => run.freeRolls || refreshes < (run.items.jackpot ?? 0) ? 0 : shopPrice(run, 20 + 3 * districtIndex(run) + 8 * refreshes);
 
 export function rollStock(run: RunState, refreshes = 0, reward = false) {
   if (!run.choices && (run.xp ?? 0) >= levelCost(run)) run.choices = upgrades(run);

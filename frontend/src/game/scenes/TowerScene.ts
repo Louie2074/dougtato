@@ -1,7 +1,9 @@
 import { health, trackPlayer } from '../ui/tracking';
 import { checkpoint, discard, type Resume } from '../checkpoint';
 import { shrine, intro } from '../ui/secrets';
-import { choices, deal, grant, secretAt } from '../secrets';
+import { trialView } from '../ui/trials';
+import {startTrial,stepTrial,steer,finishTrial} from '../trials';
+import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../secrets';
 import { bindStats, statsOpen } from '../ui/stats';
 import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
@@ -40,6 +42,7 @@ export class TowerScene extends GameScene {
     super('TowerScene');
   }
 
+  private challenge?: (delta:number)=>void;
   private room?: Phaser.GameObjects.Container;
   private ambush = false;
   private delay = 0;
@@ -64,11 +67,19 @@ export class TowerScene extends GameScene {
 
   private enter() {
     const r = getRun(),
-      k = secretAt(r.runId, r.floor);
+      k = secretAt(r.runId, r.floor,[r]);
     this.controls.show(false);
+    remember(r,k);
+    const finish=(result:string)=>{
+      this.challenge=undefined;
+      r.flags.push('room'+r.floor);
+      checkpoint(r,{cleared:true,shopped:true});
+      saveProgress(r);
+      show(result,true);
+    };
     const show = (note: string, done = false) => {
       this.room?.destroy();
-      const list = done ? [] : choices(r, k);
+      const list = done || trial(k) || category(k)===2 ? [] : choices(r, k);
       this.room = shrine(
         this,
         k,
@@ -85,14 +96,29 @@ export class TowerScene extends GameScene {
             this.scene.restart({ ambush: true, shopped: true });
             return;
           }
-          r.flags.push('room' + r.floor);
-          checkpoint(r, { cleared: true, shopped: true });
-          saveProgress(r);
-          show(result, true);
+          finish(result);
         },
-        note, false, done,
+        note, false, done,false,done?"":offering(r,k),
       );
     };
+    if(trial(k) || category(k)===2){
+      this.time.delayedCall(3000,()=>{
+        if(!trial(k))return finish(deal(r,k,0));
+        this.room?.destroy();
+        const t=startTrial(k,r);
+        const screen=trialView(this,t,(x,y,fire)=>steer(t,x,y,fire));
+        this.room=screen.root;
+        let elapsed=0;
+        this.challenge=delta=>{
+          elapsed+=Math.min(150,delta);
+          while(elapsed>=50){
+            elapsed-=50;
+            if(stepTrial(t))return finish(finishTrial(r,t));
+          }
+          screen.draw(t);
+        };
+      });
+    }
     show(r.gold + ' gold  ·  ' + r.hp + '/' + r.maxHp + ' HP');
   }
 
@@ -177,7 +203,7 @@ export class TowerScene extends GameScene {
   }
 
   update(_time: number, delta: number) {
-    if (this.room) return;
+    if (this.room) return this.challenge?.(delta);
     if (this.delay > 0) {
       this.delay -= Math.min(delta, 100);
       return;
@@ -207,7 +233,7 @@ export class TowerScene extends GameScene {
         combat.movePlayer(player, input, COMBAT_STEP);
         if (touchesStairs(player)) {
           const r = player.run;
-          if (!this.ambush && !r.flags.includes('room' + r.floor) && secretAt(r.runId,r.floor) >= 0) this.enter();
+          if (!this.ambush && !r.flags.includes('room' + r.floor) && secretAt(r.runId,r.floor,[r]) >= 0) this.enter();
           else this.advance();
           return;
         }

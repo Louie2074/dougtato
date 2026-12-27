@@ -1,5 +1,6 @@
 import { shopCue } from '../frontend/src/game/audio/mix';
-import { choices, deal, grant, secretAt } from '../frontend/src/game/secrets';
+import {startTrial,stepTrial,finishTrial,steer} from '../frontend/src/game/trials';
+import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../frontend/src/game/secrets';
 import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
@@ -34,6 +35,7 @@ export class CoopRoom extends Room {
 
   private loot?: Record<string, string>;
   private entrance = -1;
+  private trialMs=0;
   private shrine?: CampaignState['shrine'];
   private deadline = 0;
   private ambush = false;
@@ -58,11 +60,16 @@ export class CoopRoom extends Room {
     const requestId = diagnosticId(options?.requestId);
     registerRoom(this.roomId, this.diagnosticsId, () => this.phase !== 'lobby' && !this.terminal(), requestId);
     log('room_created', { ...this.logContext(), requestId });
+    this.onMessage('trial',(client,msg)=>{
+      const t=this.shrine?.trials?.[client.sessionId];
+      if(t && msg?.revision===this.revision && !this.shrine?.answers[client.sessionId])
+        steer(t,msg.x,msg.y,msg.fire===true);
+    });
     this.onMessage('shrine', (client, msg) => {
       const room = this.shrine,
         p = this.players.get(client.sessionId);
       if (
-        !room || room.resolved ||
+        !room || room.resolved || trial(room.kind) || category(room.kind)===2 ||
         !p?.connected ||
         msg?.revision !== this.revision ||
         msg.voting !== room.voting ||
@@ -399,9 +406,32 @@ export class CoopRoom extends Room {
       const room = this.shrine;
       this.deadline -= dt;
       const ids = [...this.players].filter(([, p]) => p.connected).map(([id]) => id);
+      if(!room.resolved && trial(room.kind)){
+        this.trialMs+=dt;
+        if(!room.trials && this.trialMs>=3000){
+          this.trialMs-=3000;
+          room.trials=Object.fromEntries([...this.players].map(([id,p])=>[id,startTrial(room.kind,p.run)]));
+        }
+        if(room.trials) while(this.trialMs>=50){
+          this.trialMs-=50;
+          for(const [id,p] of this.players){
+            const t=room.trials[id];
+            if(t && !room.answers[id] && stepTrial(t))room.answers[id]=finishTrial(p.run,t);
+          }
+        }
+      }
+      if(!room.resolved && category(room.kind)===2 && !trial(room.kind) && this.deadline<=0)
+        for(const [id,p] of this.players)room.answers[id]=deal(p.run,room.kind,0);
       if (this.deadline <= 0 || (!room.resolved && ids.every((id) => room.answers[id]))) {
         const enter = ids.filter((id) => room.answers[id] === 'Enter').length > ids.length / 2;
-        if (room.voting && enter) {
+        if(room.kind===27 && !room.resolved){
+          for(const [id,p] of this.players) room.answers[id]=enter?deal(p.run,27,0):'Vote declined';
+          room.resolved=true;
+          this.deadline=2500;
+          this.publish();
+          return;
+        }
+        if (room.kind===2 && enter) {
           this.openFloor(this.floor, true, true);
           return;
         }
@@ -433,7 +463,7 @@ export class CoopRoom extends Room {
           if (this.ambush) {
             this.loot = Object.fromEntries([...this.players].map(([id, p]) => [id, grant(p.run)]));
             this.progress();
-          } else this.entrance = secretAt(this.roomId, this.floor);
+          } else this.entrance = secretAt(this.roomId, this.floor,[...this.players.values()].map(p=>p.run));
           this.publish();
         }
       }
@@ -446,13 +476,16 @@ export class CoopRoom extends Room {
         if (this.entrance >= 0 && touchesStairs(p)) {
           const kind = this.entrance;
           this.entrance = -1;
+          this.trialMs=0;
+          for(const p of this.players.values()) remember(p.run,kind);
           this.shrine = {
+            costs:Object.fromEntries([...this.players].map(([id,p])=>[id,offering(p.run,kind)])),
             kind,
-            voting: kind === 2,
+            voting: kind === 2 || kind===27,
             answers: {},
             options: Object.fromEntries([...this.players].map(([id, player]) => [id, choices(player.run, kind)])),
           };
-          this.deadline = kind === 2 ? 12000 : 30000;
+          this.deadline = this.shrine.voting ? 12000 : category(kind)===2 && !trial(kind)?3000:30000;
           this.transition('shrine_opened', { kind });
           this.publish();
           return;

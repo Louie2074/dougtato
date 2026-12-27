@@ -81,6 +81,7 @@ type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObje
 
 export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo', ambush = () => false) {
   // Shade only the scenery, beneath terrain warnings, players and shots.
+  const dark=scene.add.graphics().setDepth(12);
   const dusk = scene.add.rectangle(0, 0, 480, 270, 0x150525, 0.46)
     .setOrigin(0).setScrollFactor(0).setDepth(0).setVisible(false);
   const walks = new Map<string, { x: number; y: number; distance: number; lastMove: number }>();
@@ -463,6 +464,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
+      dark.clear();
+      const me=players[localId];
+      if(!cleared && me?.loadout?.hexes?.some(h=>h.k===12 && floor()===h.start)){
+        for(let dy=-300;dy<300;dy+=4){
+          const w=Math.sqrt(Math.max(0,10000-dy*dy));
+          dark.fillStyle(0x09051c,.88).fillRect(me.x-520,me.y+dy,520-w,4).fillRect(me.x+w,me.y+dy,520-w,4);
+        }
+      }
       dusk.setVisible(!cleared && ambush());
       lowFX = minimal();
       pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
@@ -499,6 +508,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     },
     clear() {
       for (const view of views.values()) view.destroy();
+      dark.clear();
       dusk.setVisible(false);
       views.clear();
       walks.clear();

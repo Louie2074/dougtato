@@ -80,8 +80,13 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
   switch (action.type) {
     case 'ready': return stock;
     case 'reroll':
-      if (!stock.reward && !run.locks.every(Boolean) && spendGold(stock.refreshCost, run))
+      if (!stock.reward && !run.locks.every(Boolean) && spendGold(stock.refreshCost, run)) {
+        if (run.freeRolls) {
+          run.freeRolls--;
+          return rollStock(run,stock.refreshes);
+        }
         return rollStock(run, stock.refreshes + 1);
+      }
       return;
     case 'heal':
       if (stock.reward || heroName(run) === 'Vampire' || run.hp >= run.maxHp || !spendGold(shopPrice(run, 15), run)) return;
