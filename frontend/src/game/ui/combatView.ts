@@ -84,7 +84,13 @@ export function createCombatView(scene: Phaser.Scene) {
     }
   }
 
+  function play(sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
+    for (const sound of sounds) playSfx(scene, sound, 0.24);
+    for (const effect of effects) animate(effect);
+  }
+
   return {
+    play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
@@ -99,8 +105,7 @@ export function createCombatView(scene: Phaser.Scene) {
       for (const [id, view] of views) if (!present.has(id)) { view.destroy(); views.delete(id); }
       trail.clear();
       for (const [id, entry] of entries) renderEntity(id, entry);
-      for (const sound of sounds) playSfx(scene, sound, 0.24);
-      for (const effect of effects) animate(effect);
+      play(sounds, effects);
     },
     clear() {
       for (const view of views.values()) view.destroy();

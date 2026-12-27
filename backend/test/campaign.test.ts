@@ -7,7 +7,8 @@ import type { AddressInfo } from 'node:net';
 import type { CampaignState, ShopView } from '../../frontend/src/game/campaign';
 import type { ShopAction } from '../../frontend/src/game/data/shopActions';
 import { CoopRoom } from '../coopRoom';
-import type { Combat, Fighter } from '../../frontend/src/game/combat';
+import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../frontend/src/game/combat';
+import { CoopMotion } from '../../frontend/src/game/coopMotion';
 
 type MatchInternals = {
   combat?: Combat;
@@ -71,6 +72,54 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     send(guest, { type: 'ready' });
     await waitFor(() => view(host).floor === 1 && view(host).phase === 'playing');
     await assert.rejects(sdk.joinById(host.roomId));
+    // Delay the input and snapshot paths independently over the live Colyseus connection.
+    const motion = new CoopMotion();
+    const initial = view(guest);
+    const start = initial.players[guest.sessionId];
+    assert.ok(start.movement);
+    let confirmed = start;
+    let sent: MoveCommand | undefined;
+    const inFlight: Promise<unknown>[] = [];
+    const stopSnapshots = guest.onMessage('snapshot', (state: CampaignState) => {
+      if (state.revision !== initial.revision) return;
+      inFlight.push(delay(75).then(() => {
+        confirmed = state.players[guest.sessionId];
+        motion.reconcile(confirmed);
+      }));
+    });
+    const tick = setInterval(() => match.step(COMBAT_STEP), COMBAT_STEP);
+    try {
+      for (let frame = 0; frame < 24; frame++) {
+        const commands = motion.advance(confirmed, { x: frame < 14 ? 1 : -1, y: -1, aim: 1.25, fire: false }, COMBAT_STEP);
+        if (commands) {
+          sent = commands.at(-1);
+          inFlight.push(delay(75).then(() => guest.send('moves', { revision: initial.revision, commands })));
+        }
+        if (frame === 3) {
+          assert.ok(motion.pose(confirmed).x > start.x);
+          assert.equal(confirmed.x, start.x);
+          assert.equal(match.players.get(guest.sessionId)!.x, start.x);
+        }
+        await delay(16);
+      }
+      assert.ok(sent);
+      await waitFor(() => confirmed.movement?.ack === sent!.seq);
+      assert.ok(confirmed.x > start.x);
+      assert.ok(confirmed.y < start.y);
+      assert.equal(confirmed.aim, 1.25);
+      const stopped = { x: confirmed.x, y: confirmed.y };
+      guest.send('moves', { revision: initial.revision, commands: [sent] });
+      guest.send('moves', { revision: initial.revision - 1, commands: [{ ...sent, seq: sent.seq + 1 }] });
+      await delay(180);
+      assert.equal(confirmed.movement?.ack, sent.seq);
+      assert.deepEqual({ x: confirmed.x, y: confirmed.y }, stopped);
+      assert.ok(Math.hypot(motion.pose(confirmed).x - stopped.x, motion.pose(confirmed).y - stopped.y) < 1);
+    } finally {
+      clearInterval(tick);
+      stopSnapshots();
+      await Promise.all(inFlight);
+    }
+
     const visited = new Set<number>();
     const bosses = new Set<string>();
     let rewards = 0;

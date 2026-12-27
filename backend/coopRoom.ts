@@ -1,5 +1,5 @@
 import { Room, type Client } from 'colyseus';
-import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../frontend/src/game/combat';
+import { COMBAT_STEP, Combat, createFighter, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
 import { floorKind, MAX_FLOOR } from '../frontend/src/game/data/floors';
 import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
 import { rollStock, type Stock } from '../frontend/src/game/data/stock';
@@ -7,7 +7,13 @@ import { applyShopAction, type ShopAction } from '../frontend/src/game/data/shop
 import { createRun, healPlayer, heroes } from '../frontend/src/game/run';
 import type { CampaignState, ShopView } from '../frontend/src/game/campaign';
 
-type Player = Fighter & { name: string; ready: boolean; shop?: Stock; shopRevision: number };
+type Player = Fighter & { name: string; ready: boolean; shop?: Stock; shopRevision: number; ack: number; moves?: MoveCommand[] };
+
+function readMove(input: MoveInput | undefined): MoveInput | undefined {
+  if (!input || ![input.x, input.y, input.aim].every(Number.isFinite) || typeof input.fire !== 'boolean') return;
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+  return { x: clamp(input.x), y: clamp(input.y), aim: input.aim % (2 * Math.PI), fire: input.fire };
+}
 
 export class CoopRoom extends Room {
   maxClients = 4;
@@ -40,12 +46,25 @@ export class CoopRoom extends Room {
     });
     this.onMessage('input', (client, input) => {
       const player = this.players.get(client.sessionId);
-      if (!player?.connected || this.phase !== 'playing' && this.phase !== 'cleared' || !input) return;
-      const at = this.combat?.time ?? 0;
-      if (input.revision !== this.revision || player.input && at - player.input.at < 30 ||
-          ![input.x, input.y, input.aim].every(Number.isFinite) || typeof input.fire !== 'boolean') return;
-      const clamp = (v: number) => Math.max(-1, Math.min(1, v));
-      player.input = { x: clamp(input.x), y: clamp(input.y), aim: input.aim % (2 * Math.PI), fire: input.fire, at };
+      if (!player?.connected || player.moves || !this.acceptsMovement(input?.revision)) return;
+      const at = this.combat!.time;
+      if (player.input && at - player.input.at < 30) return;
+      const move = readMove(input);
+      if (move) player.input = { ...move, at };
+    });
+    this.onMessage('moves', (client, packet) => {
+      const player = this.players.get(client.sessionId);
+      if (!player?.connected || !this.acceptsMovement(packet?.revision) ||
+          !Array.isArray(packet.commands) || !packet.commands.length || packet.commands.length > 6) return;
+      for (const command of packet.commands) {
+        const move = readMove(command);
+        const last = player.moves?.at(-1)?.seq ?? player.ack;
+        if (!move || !Number.isSafeInteger(command.seq) || command.seq <= last) continue;
+        const queue = player.moves ??= [];
+        // A delayed burst may lose old input, but it cannot buy extra server ticks.
+        if (queue.length === 12) queue.shift();
+        queue.push({ ...move, seq: command.seq });
+      }
     });
     this.onMessage('ability', (client, action) => {
       const player = this.players.get(client.sessionId);
@@ -87,7 +106,7 @@ export class CoopRoom extends Room {
     const slots = new Set([...this.players.values()].map(player => player.name));
     const name = ['P1', 'P2', 'P3', 'P4'].find(slot => !slots.has(slot))!;
     this.players.set(client.sessionId, {
-      name, run: createRun(), x: 240, y: 135, aim: 0, connected: true, ready: false, shopRevision: 0,
+      name, run: createRun(), x: 240, y: 135, aim: 0, connected: true, ready: false, shopRevision: 0, ack: 0,
       nextFire: 0, cooldown: [0, 0], dash: undefined, invuln: 0, guard: 0, sprint: 0, bandage: 4000, renew: 0, healTicks: 0,
     });
     this.publish();
@@ -98,6 +117,7 @@ export class CoopRoom extends Room {
     if (!player || this.terminal()) return;
     player.connected = false;
     player.input = undefined;
+    if (player.moves) player.moves.length = 0;
     this.allowReconnection(client, 30);
     this.publish();
     this.publishShop();
@@ -125,6 +145,10 @@ export class CoopRoom extends Room {
   }
 
   private connected() { return [...this.players.values()].filter(player => player.connected); }
+  private acceptsMovement(revision: unknown) {
+    return revision === this.revision && (this.phase === 'playing' || this.phase === 'cleared');
+  }
+
   private terminal() { return ['won', 'defeated', 'closed'].includes(this.phase); }
 
   private openShop(reward = false) {
@@ -164,7 +188,8 @@ export class CoopRoom extends Room {
       if (player.run.hp === 0) player.run.hp = player.run.maxHp;
       player.run.floor = floor;
       Object.assign(player, createFighter(player.run, 240 + 16 * (i++ - (this.players.size - 1) / 2)),
-        { connected: player.connected, input: undefined, dash: undefined, hurtUntil: undefined, shop: undefined });
+        { connected: player.connected, input: undefined, dash: undefined, hurtUntil: undefined, shop: undefined,
+          moves: undefined, ack: 0 });
     }
     this.combat = new Combat(floor, () => [...this.players.values()]);
     this.publish();
@@ -173,6 +198,12 @@ export class CoopRoom extends Room {
   private step(dt: number) {
     const combat = this.combat;
     if (!combat || this.terminal()) return;
+    for (const player of this.connected()) {
+      if (!player.moves) continue;
+      const command = player.moves.shift();
+      player.input = command && { ...command, at: combat.time };
+      if (command) player.ack = command.seq;
+    }
     if (this.phase === 'playing') {
       const next = combat.step(dt);
       if (next === 'defeated' || next === 'won') this.finish(next);
@@ -220,7 +251,9 @@ export class CoopRoom extends Room {
     return {
       phase: this.phase, host: this.host, floor: this.floor, revision: this.revision,
       players: Object.fromEntries([...this.players].map(([id, player]) => [id,
-        fighterView(player, player.name, combat?.time ?? 0)])),
+        { ...fighterView(player, player.name, combat?.time ?? 0), movement: combat && {
+          ack: player.ack, speed: moveSpeed(player, combat.time), dashing: this.phase === 'playing' && !!player.dash,
+        } }])),
       entities: this.combat?.entities() ?? [],
       boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,
         hp: boss.hp, maxHp: boss.def.hp, color: (minibossAt(this.floor) ?? finalBoss).color },

@@ -19,7 +19,18 @@ const nearest = <T extends Position>(point: Position, targets: T[]): T | undefin
   targets.reduce<T | undefined>((best, target) =>
     !best || distance(point, target) < distance(point, best) ? target : best, undefined);
 
-export type Input = { x: number; y: number; aim: number; fire: boolean; at: number };
+export type MoveInput = { x: number; y: number; aim: number; fire: boolean };
+export type Input = MoveInput & { at: number };
+export type MoveCommand = MoveInput & { seq: number };
+
+export function movePosition(player: Position, input: Position, speed: number, ms: number) {
+  const step = speed * ms / (1000 * Math.max(1, Math.hypot(input.x, input.y)));
+  teleport(player, player.x + input.x * step, player.y + input.y * step);
+}
+
+export function moveSpeed(player: Fighter, time: number) {
+  return gunStats(player.run).moveSpeed * (player.sprint > time ? 2 : 1);
+}
 export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
@@ -210,11 +221,8 @@ export class Combat {
   }
 
   movePlayer(player: Fighter, input: Input, ms: number) {
-    const stats = gunStats(player.run);
     player.aim = input.aim;
-    const magnitude = Math.max(1, Math.hypot(input.x, input.y));
-    const speed = stats.moveSpeed * (player.sprint > this.time ? 2 : 1) * ms / 1000;
-    teleport(player, player.x + input.x * speed / magnitude, player.y + input.y * speed / magnitude);
+    movePosition(player, input, moveSpeed(player, this.time), ms);
   }
 
   cast(player: Fighter, slot: number, aim: number, target?: Position) {
