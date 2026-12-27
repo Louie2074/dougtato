@@ -1,5 +1,5 @@
-import { MAX_MODIFIERS } from './floors';
-import { items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
+import { heroName, modLimit, shopPrice } from '../run';
+import { isCurse, items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
 import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
 import type { RunState } from '../run';
 
@@ -43,10 +43,10 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const mods = MODIFIERS.filter(
     (m) => eligible(m.id) && !run.modifiers.includes(m.id) && (!reward || m.tier > 1),
   );
-  const passives = itemIds.filter((id) => eligible(id) && (!reward || items[id][3] > 1));
+  const passives = itemIds.filter((id) => eligible(id) && !(isCurse(id) && run.items[id]) && (!reward || items[id][3] > 1));
   const count = (kind: Offer['kind']) => held.filter((o) => o.kind === kind).length;
   const slots = locks.length - held.length;
-  const modChance = run.modifiers.length < MAX_MODIFIERS ? 0.75 : 0.4;
+  const modChance = run.modifiers.length < modLimit(run) ? 0.75 : 0.4;
   const room = slots - Number(!count('item'));
   const powerCount = Number(
     (reward || room > 0) && powers.length > 0 && !count('ability') &&
@@ -56,20 +56,21 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     ? 1 - powerCount
     : Number(room > powerCount && !count('mod') && Math.random() < modChance);
   const itemCount = locks.length - held.length - modCount - powerCount;
+  const luck = (run.items.dice ?? 0) + (heroName(run) === 'Gambler' ? 2 : 0);
   const fresh: Offer[] = [];
-  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, run.items.dice)) fresh.push({ ...m, kind: 'mod' });
-  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, run.items.dice)) {
+  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, luck)) fresh.push({ ...m, kind: 'mod' });
+  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, luck)) {
     const [name, desc, cost, tier] = items[id];
     fresh.push({ kind: 'item', id, name, desc, cost, tier });
   }
-  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, run.items.dice)) {
+  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, luck)) {
     const [name, desc, seconds, cost, tier] = abilities[id];
     fresh.push({ kind: 'ability', id, name, desc, cost, tier, seconds });
   }
   // Locked offers keep the price shown when locked.
   const district = Math.floor(Math.max(0, run.floor - 1) / 10);
-  for (const offer of fresh) offer.cost = reward ? 0 : Math.round(offer.cost * (1 + district * 0.1));
+  for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1));
   const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
-  return { offers, reward, sold: new Set<Offer>(), refreshes, refreshCost: 15 + 3 * district + 8 * refreshes };
+  return { offers, reward, sold: new Set<Offer>(), refreshes, refreshCost: shopPrice(run, 15 + 3 * district + 8 * refreshes) };
 }
 export type Stock = ReturnType<typeof rollStock>;

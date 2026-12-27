@@ -57,7 +57,16 @@ fly tokens create deploy -a dougtato --expiry 8760h | gh secret set FLY_DOUGTATO
 
 ## Characters and records
 
-Use the arrows on the main menu to choose Doug (100 HP, 78 speed, 10 damage), Scout (75 HP, 106 speed, 10 damage) or Tank (140 HP, 58 speed, 11 damage). New Run keeps the same character. All three start with a rifle.
+Use the arrows on the main menu to choose Doug (100 HP, 78 speed, 10 damage), Scout (75 HP, 106 speed, 10 damage) or Tank (140 HP, 58 speed, 11 damage). New Run keeps the same character. All nine characters start with the same rifle. Your selection carries into the co-op lobby, where you can change it before the host starts.
+
+| Character | Perk | Tradeoff |
+| --- | --- | --- |
+| Engineer | Seven mod slots | 20% less damage |
+| Vampire | Steal 3% of actual damage as HP | Cannot buy shop healing |
+| Merchant | 20% off cards, rerolls and healing | 75 starting HP |
+| Gunslinger | +35% fire rate | 20% less damage |
+| Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
+| Gambler | +10 percentage points toward rare or better regular rolls | Roll 75–125 HP, 63–93 speed and 7–13 damage once per run |
 
 The end screen shows floor, kills, damage dealt and survival time. The timer counts active tower play, excluding shops, rewards and pauses. Damage excludes overkill. The browser saves each personal best locally at the end of a run or on Leave Game. Playtest runs do not update records.
 
@@ -65,13 +74,23 @@ The end screen shows floor, kills, damage dealt and survival time. The timer cou
 
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
-- **Rifle mods** (gold) change bullet behavior. Choose up to six different mods from 27. Open **Inspect rifle** or select an attachment icon to see the six-slot wheel. Buying a seventh mod opens a replacement picker.
-- **Items** (green) add passive stats. All 45 items stack without a copy limit or slot cost, including health, armor and boots.
+- **Rifle mods** (gold) change bullet behavior. Choose from 27 mods. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
+- **Items** (green) add passive stats. The 45 standard items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
+
+### Cursed items
+
+Pink cards require confirmation. Each curse lasts for the run and can be taken once.
+
+- **Devil's Contract** doubles damage and drains 1 HP every five seconds of combat. This can kill you.
+- **Golden Shackles** doubles enemy gold and reduces movement speed by 25%.
+- **Forbidden Magazine** doubles firing rate up to the existing cap and halves shot damage.
+- **Blood Money** replaces gold costs on upgrade cards with 1 HP per 4 gold, rounded up. Purchases must leave you alive. Services still cost gold.
+- **Broken Crown** gives two distinct random non-cursed legendary items and removes one mod slot. If full, select a mod to sacrifice.
 
 ## Shop rolls
 
-Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all six slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
+Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
 - **Reroll** costs 15 gold plus 3 per district after the first and 8 per previous reroll at this shop.

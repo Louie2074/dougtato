@@ -4,13 +4,14 @@ import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import type { CombatEffect, EntityView, PlayerView } from '../campaign';
-import { heroes } from '../run';
+import { heroes, heroTexture } from '../run';
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
 export function createCombatView(scene: Phaser.Scene, floor: () => number) {
   const views = new Map<string, Shape>();
   const trail = scene.add.graphics().setDepth(6);
+  const warning = scene.add.graphics().setDepth(17);
   const sparks = scene.add.particles(0, 0, 'bullet', {
     emitting: false, maxAliveParticles: 120, speed: { min: 28, max: 85 },
     lifespan: 320, scale: { start: 0.9, end: 0 }, gravityY: 110, tint: [0xff7445, 0xffce51, 0xfff2bf],
@@ -58,12 +59,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
   }
 
   function renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
+    const hostile = entity.key === 'ebullet' || entity.key === 'stinger';
     let view = views.get(id);
     if (!view) {
       view = entity.terrain ? scene.add.graphics().setDepth(1)
         : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
         : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
-          : scene.add.image(0, 0, enemyTexture(scene, floor(), entity.key)).setDepth(id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+          : scene.add.image(0, 0, enemyTexture(scene, floor(), entity.key)).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       views.set(id, view);
     }
     view.setPosition(entity.x, entity.y);
@@ -89,6 +91,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
     } else {
       view.setAlpha(entity.alpha ?? 1);
     }
+    if (hostile) {
+      const { x, y, angle = 0 } = entity;
+      const color = entity.key === 'stinger' ? 0xffbf33 : 0xff305d;
+      warning.fillStyle(color, 0.28).fillCircle(x, y, 7);
+      for (const [width, alpha, length] of [[5, 0.45, 14], [2, 1, 10]]) {
+        warning.lineStyle(width, color, alpha).lineBetween(x, y, x - Math.cos(angle) * length, y - Math.sin(angle) * length);
+      }
+    }
     if (entity.key === 'bullet' && entity.speed) {
       const angle = entity.angle ?? 0, color = entity.trailColor ?? 0xffd672;
       for (const [width, alpha, length] of [[2, 0.38, 0.065], [1, 0.95, 0.035]]) {
@@ -109,7 +119,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       for (const [id, player] of Object.entries(players)) {
-        entries.push(['p' + id, { ...player, key: 'player', scale: 1.6, flip: Math.cos(player.aim) < 0,
+        entries.push(['p' + id, { ...player, key: heroTexture(player.hero), scale: 1.6, flip: Math.cos(player.aim) < 0,
           tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : heroes[player.hero].tint,
           alpha: player.down ? 0.55 : 1 }]);
         if (!player.down) entries.push(['g' + id, { ...player, key: 'gun', angle: player.aim, scale: 1 }]);
@@ -118,6 +128,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       const present = new Set(entries.map(([id]) => id));
       for (const [id, view] of views) if (!present.has(id)) { view.destroy(); views.delete(id); }
       trail.clear();
+      warning.clear();
       for (const [id, entry] of entries) renderEntity(id, entry);
       play(sounds, effects);
     },
@@ -125,6 +136,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
       for (const view of views.values()) view.destroy();
       views.clear();
       trail.clear();
+      warning.clear();
       sparks.killAll();
       lastEffect = -1;
     },

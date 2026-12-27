@@ -1,7 +1,7 @@
 import { MODIFIER_BY_ID } from './modifiers';
-import type { Ability } from './gear';
+import { items, itemIds, isCurse, type Ability } from './gear';
 import { rollStock, type Stock } from './stock';
-import { buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
+import { heroName, modLimit, shopPrice, payCard, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 export type ShopAction =
   | { type: 'buy'; index: number; slot?: number }
@@ -9,6 +9,14 @@ export type ShopAction =
   | { type: 'lock'; index: number }
   | { type: 'equip'; id: Ability; slot: number }
   | { type: 'reroll' | 'heal' | 'ready' };
+
+export function grantLegendaries(run: RunState) {
+  const pool = itemIds.filter(id => items[id][3] === 4 && !isCurse(id));
+  for (let i = 0; i < 2; i++) {
+    const [id] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+    run.items[id] = (run.items[id] ?? 0) + 1;
+  }
+}
 
 export function applyShopAction(run: RunState, stock: Stock, action: ShopAction): Stock | undefined {
   switch (action.type) {
@@ -18,7 +26,7 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
         return rollStock(run, stock.refreshes + 1);
       return;
     case 'heal':
-      if (stock.reward || run.hp >= run.maxHp || !spendGold(15, run)) return;
+      if (stock.reward || heroName(run) === 'Vampire' || run.hp >= run.maxHp || !spendGold(shopPrice(run, 15), run)) return;
       healPlayer(20, run);
       return stock;
     case 'sell': {
@@ -51,11 +59,16 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
         if (!buyModifier(offer.id, action.slot, offer.cost, run)) return;
       } else if (offer.kind === 'ability') {
         if ((action.slot !== 0 && action.slot !== 1) || run.abilities.includes(offer.id) ||
-            !spendGold(offer.cost, run)) return;
+            !payCard(offer.cost, run)) return;
         run.abilities.push(offer.id);
         run.equipped[action.slot] = offer.id;
       } else {
-        if (!spendGold(offer.cost, run)) return;
+        if (isCurse(offer.id) && run.items[offer.id]) return;
+        const sacrifice = offer.id === 'broken' && run.modifiers.length >= modLimit(run);
+        if (sacrifice && (action.slot === undefined || !run.modifiers[action.slot])) return;
+        if (!payCard(offer.cost, run)) return;
+        if (sacrifice) run.modifiers.splice(action.slot!, 1);
+        if (offer.id === 'broken') grantLegendaries(run);
         run.items[offer.id] = (run.items[offer.id] ?? 0) + 1;
         refreshMaxHp(run);
       }

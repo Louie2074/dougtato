@@ -50,6 +50,8 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     const authority = matchMaker.getLocalRoomById(host.roomId) as CoopRoom;
     const match = authority as unknown as MatchInternals;
     authority.setSimulationInterval();
+    guest.send('hero', 8);
+    await waitFor(() => view(host)?.players[guest.sessionId]?.hero === 8);
     guest.send('hero', 2);
     await waitFor(() => view(host)?.players[guest.sessionId]?.hero === 2);
     guest.send('start');

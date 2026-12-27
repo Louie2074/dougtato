@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ShopAction } from '../data/shopActions';
-import { abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
+import { isCurse, abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
 import { type RunState } from '../run';
 import { button, gold, label, muted } from './style';
 
@@ -55,7 +55,7 @@ export function gearPanel(
         y,
         name + (passive && owned ? ' x' + owned : ''),
         9,
-        owned || selected ? color : muted,
+        passive && isCurse(itemList[i + page * 25]) ? '#ff829c' : owned || selected ? color : muted,
       );
       caption.setScale(Math.min(1, 82 / caption.width));
       panel.add([bg, caption]);
@@ -64,10 +64,11 @@ export function gearPanel(
       const id = itemList[index];
       const [name, desc] = items[id];
       const count = run.items[id] ?? 0;
+      const cursed = isCurse(id);
       panel.add([
         label(scene, 240, 175, name + '   /   x' + count, 11, color),
-        label(scene, 240, 193, desc + ' per copy', 10),
-        label(scene, 240, 212, 'Passive   /   Unlimited stacks   /   No rifle slots used', 9, muted),
+        label(scene, 240, 193, cursed ? desc : desc + ' per copy', 10),
+        label(scene, 240, 212, cursed ? 'CURSED   /   Once per run' : 'Passive   /   Unlimited stacks   /   No rifle slots used', 9, cursed ? '#ff829c' : muted),
       ]);
       if (free)
         panel.add(
@@ -76,13 +77,13 @@ export function gearPanel(
             349,
             243,
             220,
-            'Add copy',
+            cursed ? 'Take curse' : 'Add copy',
             () => {
               run.items[id] = count + 1;
               changed();
               render(index);
             },
-            true,
+            true, !cursed || !count,
           ),
         );
       if (free)

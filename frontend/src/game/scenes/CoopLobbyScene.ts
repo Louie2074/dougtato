@@ -1,13 +1,13 @@
 import { GameScene } from '../display';
 import Phaser from 'phaser';
-import { heroes } from '../run';
+import { heroes, heroTexture } from '../run';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
 import { button, gold, label } from '../ui/style';
 
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
-  create() {
+  create(data: { hero?: number } = {}) {
     label(this, 240, 42, 'ONLINE CO-OP', 16, gold);
     const code = label(this, 190, 80, '', 13, gold);
     const roster = label(this, 240, 119, '', 9);
@@ -46,6 +46,7 @@ export class CoopLobbyScene extends GameScene {
       roster.setText('');
       copy.setVisible(false);
       heroLabel.setVisible(false);
+      portrait.setVisible(false);
       previous.setVisible(false);
       next.setVisible(false);
       create.setVisible(true);
@@ -54,16 +55,18 @@ export class CoopLobbyScene extends GameScene {
       status.setText('CONNECTION LOST. CREATE OR JOIN A LOBBY AGAIN.');
     };
 
-    let hero = 0;
+    let hero = data.hero ?? 0;
+    const portrait = this.add.image(123, 151, heroTexture(hero)).setScale(2).setVisible(false);
     const heroLabel = label(this, 240, 151, heroes[hero].name, 10, gold).setVisible(false);
     const chooseHero = (delta: number) => {
       if (!room?.connection.isOpen) return;
       hero = (hero + delta + heroes.length) % heroes.length;
-      heroLabel.setText(heroes[hero].name);
+      portrait.setTexture(heroTexture(hero)).setTint(heroes[hero].tint).setVisible(true);
+      heroLabel.setText(heroes[hero].name + '\n' + heroes[hero].desc).setVisible(true);
       room.send('hero', hero);
     };
-    const previous = button(this, 145, 151, 28, '<', () => chooseHero(-1)).setVisible(false);
-    const next = button(this, 335, 151, 28, '>', () => chooseHero(1)).setVisible(false);
+    const previous = button(this, 89, 151, 28, '<', () => chooseHero(-1)).setVisible(false);
+    const next = button(this, 391, 151, 28, '>', () => chooseHero(1)).setVisible(false);
 
     const connect = async (make: boolean) => {
       if (pending || room) return;
@@ -78,8 +81,7 @@ export class CoopLobbyScene extends GameScene {
           return;
         }
         room = joined;
-        hero = 0;
-        heroLabel.setText(heroes[hero].name).setVisible(true);
+        chooseHero(0);
         previous.setVisible(true);
         next.setVisible(true);
         create.setVisible(false);

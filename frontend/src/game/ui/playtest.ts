@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { MAX_FLOOR, MAX_MODIFIERS } from '../data/floors';
+import { MAX_FLOOR } from '../data/floors';
 import { minibosses, finalBoss } from '../data/minibosses';
 import { MODIFIERS } from '../data/modifiers';
 import { gearColors, itemCount } from '../data/gear';
 import { gearPanel } from './gear';
-import { getRun, refreshMaxHp } from '../run';
+import { grantLegendaries } from '../data/shopActions';
+import { modLimit, getRun, refreshMaxHp } from '../run';
 import { button, gold, label } from './style';
 
 export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: boolean) => void) {
@@ -15,6 +16,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
   const start = (floor: number, direct: boolean) => {
     run.testing = true;
     run.locks.fill(null);
+    if (draft.items.broken && !run.items.broken) grantLegendaries(draft);
     run.items = draft.items;
     run.equipped = draft.equipped;
     run.abilities = draft.abilities;
@@ -37,7 +39,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
     const summary =
       'Rifle ' +
       mods.length +
-      '/6   Items x' +
+      '/' + modLimit(draft) + '   Items x' +
       itemCount(draft.items) +
       '   Abilities ' +
       draft.equipped.filter(Boolean).length +
@@ -88,7 +90,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
               'items',
               true,
               () => show(tab),
-              () => {},
+              () => { mods.splice(modLimit(draft)); },
             ),
           false,
           true,
@@ -114,7 +116,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
           true,
           gearColors[2],
         ),
-        label(scene, 240, 81, 'Select up to six rifle modifiers', 9),
+        label(scene, 240, 81, 'Select up to ' + modLimit(draft) + ' rifle modifiers', 9),
       ]);
       root.add(button(scene, 100, 208, 176, page ? '< Mods   2 / 2' : 'Mods   1 / 2 >', () => {
         page = 1 - page;
@@ -135,7 +137,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
               show(tab);
             },
             owned,
-            owned || mods.length < MAX_MODIFIERS,
+            owned || mods.length < modLimit(draft),
           ),
         );
       });
