@@ -1,7 +1,7 @@
 import { playSfx } from '../audio/sfx';
 import type Phaser from 'phaser';
 import { abilityIds, abilities } from '../data/gear';
-import { rooms, descriptions } from '../secrets';
+import { category, trial, rooms, descriptions } from '../secrets';
 import { button, label, gold } from './style';
 import { reducedEffects } from '../preferences';
 import { minibosses, finalBoss } from '../data/minibosses';
@@ -19,6 +19,36 @@ const icons = [
   '....*..../.*..+..*./..+...+../===...===/#**===**#/#=**#**=#/#**=#=**#/#===#===#/...###...',
   '....#++../...+#++../....#..../...+++.../..+*+++../.+*+++++./.+*+++++./..+++++../...===...',
   '....*..../...+*+.../...+*+.../.++***++./*********/.++***++./...+*+.../...+*+.../....*....',
+  '..==.==../...===.../..#####../..+++++../.++===++./.++=++++./.+++==++./.++===++./..#####..',
+  '.=======./==#####==/#+*+++*+#/=========/.*.*.*.*./.#######./..*.*.*../=+++++++=/.=======.',
+  '...###.../...*+*.../...#+#.../..#...#../.#..+..#./#..+++..#/#++*++++#/#+++++*+#/.#######.',
+  '++.....++/+++...+++/+*+++++*+/.+++++++./..##=##../.##===##./..#===#../..#...#../.##...##.',
+  '....+..../...++*.../...+==+../...#++.../..=====../..#...#../..#.*.#../..#...#../.=======.',
+  '.+.....+./..+...+../...+++.../.++#*#++./+*++=++*+/..++=++../.+++=+++./+..+=+..+/....+....',
+  '...===.../.==.#.==./.=++#++=./=..+#+..=/=##.*.##=/=..+#+..=/.=++#++=./.==.#.==./...===...',
+  '..##.##../.#+++++#./#+++++++#/#+**+**+#/#+##+##+#/.+++#+++./..#+++#../..+.+.+../..#.#.#..',
+  '....#..../...#+#.../..#+++#../.#+***+#./.#*#+#*#./.#+++++#./..#####../.#+###+#./##.....##',
+  '===...===/=##...##=/=..+.+..=/..+.=.+../...=*=.../..+.=.+../=..+.+..=/=##...##=/===...===',
+  '..==.==../.=++=++=./=+*+++++=/=+++++++=/.=+++++=./..=+++=../...=+=.../....=..../....+....',
+  '...***.../...*+*.../..*+++*../..*+*+*../..*++*+../..*++*+../..====.../..####.../..====...',
+  '.##...##./#==###==#/#+++=+++#/#+++=+++#/.#++=++#./.#++=++#./..#+=+#../..#===#../...###...',
+  '=...*...=/==.===.==/=#=====#=/=**===**=/==#####==/.=======./..=###=../.==###==./=========',
+  '++.....++/+++...+++/+**+++**+/.*#+++#*./.*#...#*./.*.....*./...+.+.../....+..../....+....',
+  '..+...+../..*...*../..=...=../..=...=../..#...#../.#######./.+=+=+=+./.#######./...###...',
+  '....*..../...+++.../..++*++../...+++.../=========/.###+###./..##+##../.###+###./=========',
+  '.=======./.=+++++#./.=+#*#+#./.=+***+#./.=+#*#+#./.=+++++#./.=======./.*******./.=======.',
+  '..=====../...#.#.../...#.#.../..#...#../.#++*++#./#+++*+++#/#++***++#/#+++*+++#/.#######.',
+  '=========/.*####*../..*==*.../...**..../....=..../...**..../..*==*.../.*====*../=========',
+  '..=====../.=#####=./=##===##=/=#=+*+=#=/=#=*#*=#=/=#=+*+=#=/=##===##=/.=#####=./..=====..',
+  '...===.../..=+**=../.=+**++=./.=**+++=./.=*++++=./..=+++=../...===.../....=..../...===...',
+  '...+++.../.++***++./.+*+++*+./+*+***+*+/+*+*+*+*+/+*+***+*+/.+*+++*+./.++***++./...+++...',
+  '...+++.../+..+=+..+/+++++++++/++**+**++/.+##+##+./.+++=+++./..+===+../..+*+*+../...+++...',
+  '.++...++./+**+.+**+/+**+.+**+/.+++=+++./...===.../.+++=+++./+**+.+**+/+**+.+**+/.++.+.++.',
+  '..=...=../..=+++=../..#####../...###.../..#===#../.#.=*=.#./#..===..#/....+..../...+++...',
+  '....*..../..+.*.+../.+.+++.+./+...+...+/=========/..#+++#../...#+#.../...#+#.../.=======.',
+  '...===.../..=...=../.#######./#+++++++#/#+=====+#/#+=***=+#/#+++=+++#/#+=====+#/.#######.',
+  '*...*...*/=..===..=/==.===.==/=+=====+=/=++===++=/=========/.#*#*#*#./.=======./..#####..',
+  '......*../.....+*+./...++***+/..++=+*+./.++==.+../.+=*++.../+=*++..../=*++...../++.......',
 ];
 export function shrine(
   s: Phaser.Scene,
@@ -29,10 +59,12 @@ export function shrine(
   voting = false,
   done = false,
   online = false,
+  cost = '',
 ) {
-  if (!done) playSfx(s,'secret');
+  if (!done) playSfx(s, 'secret');
   const root = s.add.container(0, 0).setDepth(90).setScrollFactor(0);
-  const tint = colors[k];
+  const group = category(k);
+  const tint = colors[k] ?? [0x56ffc2, 0xffc65a, 0xff5569][group];
   root.add(s.add.rectangle(240, 135, 480, 270, 0x100d20).setScrollFactor(0).setInteractive());
   const g = s.add.graphics();
   root.add(g);
@@ -52,9 +84,20 @@ export function shrine(
   }
   for (const side of [-1, 1]) {
     const x = 240 + side * 102;
-    if (k === 0) {
-      for (let i = 0; i < 10; i++)
-        g.lineStyle(2, 0x8e5360).strokeRect(x - (i % 2 ? 3 : 1), i * 8, i % 2 ? 6 : 2, 10);
+    if (k >= 8) {
+      const height = 32 + (k % 5) * 6;
+      g.fillStyle(tint, 0.32)
+        .fillRect(x - 18, 36, 36, height)
+        .fillTriangle(x - 18, 36 + height, x + 18, 36 + height, x, 50 + height);
+      g.fillStyle(0xffcc67).fillRect(x - 22, 32, 44, 4);
+      icons[k].split('/').forEach((row, j) =>
+        [...row].forEach((c, i) => {
+          if (c !== '.')
+            g.fillStyle(c === '*' ? 0xffffff : c === '#' ? 0x24182e : tint).fillRect(x - 9 + i * 2, 45 + j * 2, 2, 2);
+        }),
+      );
+    } else if (k === 0) {
+      for (let i = 0; i < 10; i++) g.lineStyle(2, 0x8e5360).strokeRect(x - (i % 2 ? 3 : 1), i * 8, i % 2 ? 6 : 2, 10);
       g.fillStyle(0xff5757).fillTriangle(x, 99, x - 8, 80, x + 8, 80);
     } else if (k === 1) {
       for (let i = 0; i < 6; i++)
@@ -75,22 +118,33 @@ export function shrine(
       for (const d of [-8, 0, 8]) g.fillStyle(0x631d40).fillCircle(x + d, 75 + d, 3);
       if (side > 0) for (const d of [-8, 8]) g.fillCircle(x - d, 75 + d, 3);
     } else if (k === 6) {
-      g.fillStyle(0x754644).fillRect(x-5,56,10,49);
+      g.fillStyle(0x754644).fillRect(x - 5, 56, 10, 49);
       for (const dx of [-13, 13, 0]) {
         const y = dx ? 60 : 43;
-        g.fillStyle(0x245441).fillRect(x+dx-15,y-9,30,26)
-          .fillStyle(0x4f994b).fillRect(x+dx-12,y-14,24,20)
-          .fillStyle(tint).fillRect(x+dx-6,y-14,12,4)
-          .fillStyle(0xffcd52).fillRect(x+dx-3,y+5,6,7);
+        g.fillStyle(0x245441)
+          .fillRect(x + dx - 15, y - 9, 30, 26)
+          .fillStyle(0x4f994b)
+          .fillRect(x + dx - 12, y - 14, 24, 20)
+          .fillStyle(tint)
+          .fillRect(x + dx - 6, y - 14, 12, 4)
+          .fillStyle(0xffcd52)
+          .fillRect(x + dx - 3, y + 5, 6, 7);
       }
     } else if (k === 7) {
-      g.lineStyle(1,tint,0.5).strokeCircle(x,65,28).strokeCircle(x,65,19);
-      for (let i=0;i<6;i++) {
-        const a = i*1.05, d = i%2 ? 19 : 28;
-        const px=x+Math.round(Math.cos(a)*d), py=65+Math.round(Math.sin(a)*d);
-        g.fillStyle(0xffeda4).fillRect(px-1,py-4,2,8).fillRect(px-4,py-1,8,2);
+      g.lineStyle(1, tint, 0.5).strokeCircle(x, 65, 28).strokeCircle(x, 65, 19);
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05,
+          d = i % 2 ? 19 : 28;
+        const px = x + Math.round(Math.cos(a) * d),
+          py = 65 + Math.round(Math.sin(a) * d);
+        g.fillStyle(0xffeda4)
+          .fillRect(px - 1, py - 4, 2, 8)
+          .fillRect(px - 4, py - 1, 8, 2);
       }
-      g.fillStyle(tint).fillCircle(x,65,10).fillStyle(0x201b32).fillCircle(x-4,62,9);
+      g.fillStyle(tint)
+        .fillCircle(x, 65, 10)
+        .fillStyle(0x201b32)
+        .fillCircle(x - 4, 62, 9);
     } else {
       for (let j = 0; j < 4; j++) {
         const y = 29 + j * 20;
@@ -115,27 +169,69 @@ export function shrine(
         );
     }),
   );
-  const list = options.map((name, i) => ({ name, i })).filter(o => o.name);
+  const list = options.map((name, i) => ({ name, i })).filter((o) => o.name);
   const ability = k === 5 && list.length ? abilities[abilityIds[list[0].i]] : undefined;
-  const detail = ability ? ability[0] + '  •  ' + ability[1] + '  •  ' + ability[2] + 's base cooldown'
-    : !done && !list.length ? ['Need more max HP','Need 35 gold','','Need 45 gold and an unupgraded mod','Need 25 gold','All abilities learned'][k]
-    : k === 3 && !done ? 'Removing the mod suspends its bonus. Each mod can be upgraded once.' : '';
-  const line = (y:number, message:string, color:string, size=10) => {
-    const t = label(s,240,y,message,size,color);
-    t.setScale(Math.min(1,445/Math.max(1,t.width)));
+  const automatic = group === 2 || trial(k);
+  const detail =
+    cost ||
+    (automatic && !done
+      ? 'Starts automatically'
+      : ability
+        ? ability[0] + '  •  ' + ability[1] + '  •  ' + ability[2] + 's base cooldown'
+        : !done && !list.length
+          ? ([
+              'Need more max HP',
+              'Need 35 gold',
+              '',
+              'Need 45 gold and an unupgraded mod',
+              'Need 25 gold',
+              'All abilities learned',
+            ][k] ?? 'Required equipment unavailable')
+          : k === 3 && !done
+            ? 'Removing the mod suspends its bonus. Each mod can be upgraded once.'
+            : '');
+  const line = (y: number, message: string, color: string, size = 10) => {
+    const t = label(s, 240, y, message, size, color);
+    t.setScale(Math.min(1, 445 / Math.max(1, t.width)));
     root.add(t);
   };
-  line(23,rooms[k].toUpperCase(),gold,15);
-  line(125,descriptions[k],'#fff0d5');
-  line(144,detail,gold);
-  line(164,note,'#97eacc',done ? 12 : 10);
-  const cols = Math.min(4,list.length);
-  list.forEach(({name,i},j)=>{
-    const rowSize = Math.min(cols,list.length-Math.floor(j/cols)*cols);
+  line(23, rooms[k].toUpperCase(), gold, 15);
+  line(125, descriptions[k], '#fff0d5');
+  line(144, detail, gold);
+  line(164, note, '#97eacc', done ? 12 : 10);
+  const cols = Math.min(4, list.length);
+  list.forEach(({ name, i }, j) => {
+    const rowSize = Math.min(cols, list.length - Math.floor(j / cols) * cols);
     const w = cols <= 2 ? 155 : 111;
-    root.add(button(s,240+(j%cols-(rowSize-1)/2)*w,189+Math.floor(j/cols)*28,w-6,name,()=>choose(i),true));
+    root.add(
+      button(
+        s,
+        240 + ((j % cols) - (rowSize - 1) / 2) * w,
+        189 + Math.floor(j / cols) * 28,
+        w - 6,
+        name,
+        () => choose(i),
+        true,
+      ),
+    );
   });
-  if (!done || !online) root.add(button(s,240,250,145,voting ? 'Vote to skip' : done ? 'Continue' : 'Skip room',()=>choose(-1)));
+  if ((!automatic && !done) || (done && !online))
+    root.add(button(s, 240, 250, 145, voting ? 'Vote to skip' : done ? 'Continue' : 'Skip room', () => choose(-1)));
+  if (!done) {
+    const mask = s.add.rectangle(240, 135, 480, 270, 0x090611).setInteractive();
+    const mark = label(s, 240, 135, '?', 44, ['#62ffbc', '#ffca66', '#ff5278'][group]);
+    root.add([mask, mark]);
+    s.tweens.add({
+      targets: [mask, mark],
+      alpha: 0,
+      delay: 260,
+      duration: 240,
+      onComplete: () => {
+        mask.destroy();
+        mark.destroy();
+      },
+    });
+  }
   return root;
 }
 
@@ -144,7 +240,7 @@ export function intro(s: Phaser.Scene, floor: number) {
   const i = floor / 10 - 1,
     b = [...guardians, finalBoss][i],
     c = parseInt(b.color.slice(1), 16);
-  playSfx(s,'boss-'+b.key,0.46);
+  playSfx(s, 'boss-' + b.key, 0.46);
   const banner = s.add.container(240, 76).setDepth(65).setScrollFactor(0);
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
@@ -214,7 +310,7 @@ export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
   }
   guardians.forEach((b, i) =>
     after(420 + i * 740, () => {
-      playSfx(s,'attack-'+b.key);
+      playSfx(s, 'attack-' + b.key);
       const { dx, dy } = muralPoint(i),
         x = 240 + 2 * dx,
         y = 135 + 2 * dy,
@@ -230,7 +326,7 @@ export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
     }),
   );
   after(4300, () => {
-    playSfx(s,'boss-boss',0.48);
+    playSfx(s, 'boss-boss', 0.48);
     core.setVisible(false);
     for (let i = 0; i < (reducedEffects() ? 6 : 38); i++) {
       const shard = s.add.rectangle(240, 135, 5, 8, colors[i % 5]);

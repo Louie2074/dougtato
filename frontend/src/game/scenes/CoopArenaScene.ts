@@ -1,5 +1,7 @@
 import { edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
+import { trialView } from '../ui/trials';
+import { trial,category } from '../secrets';
 import { finale, shrine, intro } from '../ui/secrets';
 import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
 import { track, see } from '../collection';
@@ -25,6 +27,7 @@ const markerColors: Record<string, number> = {
 };
 
 export class CoopArenaScene extends GameScene {
+  private trialScreen?: ReturnType<typeof trialView>;
   private roomPanel?:Phaser.GameObjects.Container;
   private roomKey="";
   private room!: CoopRoom;
@@ -305,6 +308,18 @@ export class CoopArenaScene extends GameScene {
         id = this.room.sessionId;
       const answer = room.answers[id] ?? (room.resolved ? "Skipped" : undefined),
         key = String(room.voting) + answer;
+      const t=room.trials?.[id];
+      if(t && !answer){
+        if(this.roomKey!=='trial'){
+          this.roomPanel?.destroy();
+          this.controls.show(false);
+          this.roomKey='trial';
+          this.trialScreen=trialView(this,t,(x,y,fire)=>this.room.send('trial',{revision:state.revision,x,y,fire}));
+          this.roomPanel=this.trialScreen.root;
+        }
+        this.trialScreen?.draw(t);
+        return;
+      }
       if (key !== this.roomKey) {
         closeStats(this);
         this.controls.show(false);
@@ -314,14 +329,14 @@ export class CoopArenaScene extends GameScene {
         this.roomPanel = shrine(
           this,
           room.kind,
-          answer ? [] : room.voting ? ['Vote to open chest'] : (room.options[id] ?? []),
+          answer || trial(room.kind) || category(room.kind)===2 ? [] : room.voting ? [room.kind===2?'Vote to open chest':'Vote to extend'] : (room.options[id] ?? []),
           (index) => this.room.send('shrine', { index, voting: room.voting, revision: state.revision }),
           answer
             ? answer + ' · Waiting for team'
-            : room.voting
+            : trial(room.kind) || category(room.kind)===2 ? 'Get ready' : room.voting
               ? 'Majority vote · 12 seconds'
               : wallet + ' gold · ' + state.players[id]?.hp + '/' + state.players[id]?.maxHp + ' HP · 30 seconds',
-          room.voting, !!answer, true,
+          room.voting, !!answer, true,answer?"":room.costs?.[id],
         );
       }
       return;

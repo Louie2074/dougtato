@@ -1,3 +1,8 @@
+import { category, remember, trial, rooms, descriptions } from '../../frontend/src/game/secrets';
+import { finishTrial, startTrial, stepTrial, steer } from '../../frontend/src/game/trials';
+import { gunStats, hasMod, pact, hex } from '../../frontend/src/game/run';
+import { itemIds, items, isCurse } from '../../frontend/src/game/data/gear';
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityIds } from "../../frontend/src/game/data/gear";
@@ -19,8 +24,8 @@ test('regular exits roll stable rooms before both shops and ordinary floors', ()
     if ((f+1)%5===0) beforeShop++;
     seen.add(k);
   }
-  assert.equal(seen.size,8);
-  assert.ok(visits>500 && visits<800 && beforeShop>0 && beforeShop<visits);
+  assert.equal(seen.size,38);
+  assert.ok(visits>875 && visits<1075 && beforeShop>0 && beforeShop<visits);
 });
 
 test('library rolls one unknown ability and keeps both equipped slots intact', () => {
@@ -153,4 +158,77 @@ test('cursed waves alternate guaranteed elites and end at 20 seconds for every p
     assert.ok(seen.rush >= 2 && seen.volley >= 2);
     assert.equal(fight.step(1000 / 60), 'cleared');
   }
+});
+
+test('new rooms have valid trades, challenges resolve and danger cannot kill',()=>{
+  assert.equal(rooms.length,38);
+  assert.equal(descriptions.length,rooms.length);
+  for(let k=8;k<38;k++){
+    const r=createRun();
+    r.modifiers=['split','bounce','rail'];
+    r.bonuses={luck:20};
+    for(const id of itemIds) if(!isCurse(id))r.items[id]=1;
+    if(trial(k)){
+      const t=startTrial(k,r);
+      for(let i=0;i<400;i++){
+        steer(t,240,135,true);
+        if(stepTrial(t)) break;
+      }
+      assert.ok(t.tick>=t.duration || t.hp<=0 || t.hits===5);
+      assert.ok(finishTrial(r,t));
+      assert.ok(r.hp>0);
+    }else{
+      const options=choices(r,k);
+      assert.ok(options.length,rooms[k]);
+      for(const [index,name] of options.entries())if(name)assert.ok(deal(structuredClone(r),k,index),rooms[k]);
+      assert.equal(deal(r,k,-1),'');
+    }
+  }
+});
+
+test('Luck shifts danger rolls to benefits and respects protected floors',()=>{
+  const r=createRun();
+  const counts=[[0,0,0],[0,0,0]];
+  for(let i=0;i<5000;i++){
+    for(const high of [0,1]){
+      r.bonuses={luck:high*75};
+      const k=secretAt(String(i),7,[r]);
+      if(k>=0) counts[high][category(k)]++;
+      assert.notEqual(category(secretAt(String(i),5,[r])),2);
+    }
+  }
+  assert.ok(counts[1][0]>counts[0][0]+70);
+  assert.ok(counts[1][2]<counts[0][2]-70);
+  remember(r,9);
+  for(let i=0;i<300;i++)assert.notEqual(category(secretAt(String(i),8,[r])),2);
+});
+
+test('hex expiry, permanent armor and Timekeeper skip bosses',()=>{
+  const r=createRun();r.floor=8;r.modifiers=['split'];
+  deal(r,11,0);deal(r,20,0);deal(r,27,0);
+  assert.deepEqual(r.clock,[9,11,12]);
+  assert.equal(pact(r,20),1);
+  assert.equal(gunStats(r).armor,8);
+  r.floor=9;
+  assert.ok(hex(r,11));assert.ok(!hasMod('split',r));
+  const p=createFighter(r);
+  assert.equal(new Combat(9,()=>[p]).waveSeconds,42);
+  r.floor=10;
+  assert.ok(hasMod('split',r));
+});
+
+test('all 38 rooms can roll with a real inventory and fresh offers avoid repeats',()=>{
+  const r=createRun();
+  r.modifiers=['split'];
+  r.gold=100;
+  r.bonuses={luck:20};
+  for(const id of itemIds) if(!isCurse(id))r.items[id]=3;
+  const seen=new Set<number>();
+  for(let i=0;i<5000;i++){
+    const k=secretAt('exit'+i,7,[r]);
+    if(k>=0)seen.add(k);
+  }
+  assert.equal(seen.size,38);
+  remember(r,30);
+  for(let i=0;i<500;i++)assert.notEqual(secretAt('exit'+i,7,[r]),30);
 });

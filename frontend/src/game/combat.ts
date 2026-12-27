@@ -7,7 +7,7 @@ import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
-import { dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
+import { hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -83,7 +83,7 @@ export function fighterView(player: Fighter, name: string, time: number): Player
     flaming: player.flameAt !== undefined && time >= player.flameAt && time - player.flameAt < 100,
     firing: player.firedAt !== undefined && time >= player.firedAt && time - player.firedAt < 65,
     hurt: (player.hurtUntil ?? 0) > time,
-    loadout: { level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
+    loadout: { hexes:run.hexes, pacts:run.pacts, clock:run.clock, freeRolls:run.freeRolls, level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
   };
 }
@@ -201,6 +201,12 @@ export class Combat {
     this.mini = minibossAt(floor);
     const party = Math.max(1, players().filter((p) => p.connected).length);
     this.plan = wavePlan(floor, party, ambush);
+    if (!ambush && floor%10) {
+      const run = players()[0]?.run;
+      if (run?.clock?.includes(floor)) this.plan.duration += 10000;
+      if (run && hex(run,15)) this.plan.size = Math.round(1.25*this.plan.size);
+      this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
+    }
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
     if (this.mini || floor === 60) {
       const mini = this.mini;
@@ -630,7 +636,7 @@ export class Combat {
     player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
     const volley = player.volley ?? 0;
     player.volley = volley + 1;
-    const layer = accent(run.modifiers, volley);
+    const layer = accent(run.modifiers.filter(id=>hasMod(id,run)), volley);
     const beam = volley % 3 === 0 && hasMod('rail', run);
     const bomb = volley % 5 === 0 && hasMod('grenade', run);
     this.auxiliary(player, input.aim, volley, baseDamage);
@@ -658,7 +664,7 @@ export class Combat {
         angle,
         speed: stats.bulletSpeed,
         player,
-        power: run.items.magazine ? power / 2 : power,
+        power: power * bulletPower(run) * (run.items.magazine ? 0.5 : 1),
         age: 0,
         damage: stats.damage,
         pierce: stats.pierce + Number(hasMod('spiral', run)),
@@ -676,6 +682,7 @@ export class Combat {
       shoot(input.aim + Math.PI / 2, 0.5);
     }
     if (stats.rear) shoot(input.aim + Math.PI);
+    for(let i=0;i<pact(run,23);i++) shoot(input.aim-0.14*(1+i));
     if (stats.split) shoot(input.aim + 0.22);
     if (stats.burst) this.later(120, () => shoot(input.aim));
   }
@@ -1340,7 +1347,8 @@ export class Combat {
     if (shot.expires <= this.time) return;
     const player = shot.player;
     const stats = player && this.roundStats.get(player)!;
-    const mods = player?.run.modifiers;
+    const jam = player && hex(player.run,11)?.mod;
+    const mods = jam ? player?.run.modifiers.filter(id=>id!==jam) : player?.run.modifiers;
     if (player && mods && !shot.fragment) {
       const age = (shot.age = (shot.age ?? 0) + ms);
       if (mods.includes('orbit') && age < 360) {
@@ -1592,7 +1600,7 @@ export class Combat {
   private gainXp(amount: number) {
     const team = this.players();
     const boost = team.reduce((s,p) => s + xpBonus(p.run),0) / Math.max(1,team.length);
-    for (const {run} of team) run.xp = (run.xp ?? 0) + amount*(1 + boost/100);
+    for (const {run} of team) run.xp = (run.xp ?? 0) + amount*(run.clock?.includes(this.floor)?1.35:1)*(1 + boost/100);
   }
 
   private pay(reward: number, boss = false) {
@@ -1600,7 +1608,7 @@ export class Combat {
       const run = player.run;
       // Existing saves store fractional gold in twentieths. Pay in integer
       // hundredths so Shackles also stacks exactly with Penny and Idol.
-      const credit = Math.round(run.idolCredit * 5) + reward * goldPercent(run);
+      const credit = Math.round(run.idolCredit * 5) + reward * Math.round(goldPercent(run)*(run.clock?.includes(this.floor)?1.35:1));
       run.idolCredit = (credit % 100) / 5;
       const payout = Math.floor(credit / 100) + (boss ? 10 * stacks('bounty', run) : 0);
       run.gold += payout;

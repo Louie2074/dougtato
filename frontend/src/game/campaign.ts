@@ -38,13 +38,13 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
-  loadout?: Pick<RunState, 'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
+  loadout?: Pick<RunState, 'hexes'|'pacts'|'clock'|'freeRolls'|'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
   diagnosticsId?: string;
   loot?:Record<string,string>;
   introMs?:number;
-  shrine?:{resolved?:boolean; kind:number; voting:boolean; answers:Record<string,string>; options:Record<string,string[]>};
+  shrine?:{trials?:Record<string,import('./trials').Trial>; costs?:Record<string,string>; resolved?:boolean; kind:number; voting:boolean; answers:Record<string,string>; options:Record<string,string[]>};
   phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won' | 'closed';
   host: string;
   floor: number;
