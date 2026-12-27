@@ -1,23 +1,57 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { secretAt, deal } from '../../frontend/src/game/secrets';
+import { abilityIds } from "../../frontend/src/game/data/gear";
+import { choices, secretAt, deal } from '../../frontend/src/game/secrets';
 import { createRun, damageFactor } from '../../frontend/src/game/run';
 import { rollStock } from '../../frontend/src/game/data/stock';
 import { checkpoint, resume, discard } from '../../frontend/src/game/checkpoint';
 import { Combat, createFighter } from '../../frontend/src/game/combat';
 
-test('five unique secrets on optional floors with stable locations', () => {
-  for (let i = 0; i < 100; i++) {
-    const found = new Set<number>();
-    for (let f = 1; f <= 60; f++) {
-      const k = secretAt(String(i), f);
-      if (k < 0) continue;
-      assert.ok(f % 10 >= 2 && f % 10 <= 8);
-      assert.ok(!found.has(k));
-      found.add(k);
-    }
-    assert.equal(found.size, 5);
+test('regular exits roll stable rooms before both shops and ordinary floors', () => {
+  const seen = new Set<number>();
+  let visits = 0, beforeShop = 0;
+  for (let i=0;i<100;i++) for (let f=1;f<=60;f++) {
+    const k = secretAt(String(i),f);
+    assert.equal(k,secretAt(String(i),f));
+    if (f%10 === 0) assert.equal(k,-1);
+    if (k < 0) continue;
+    visits++;
+    if ((f+1)%5===0) beforeShop++;
+    seen.add(k);
   }
+  assert.equal(seen.size,8);
+  assert.ok(visits>500 && visits<800 && beforeShop>0 && beforeShop<visits);
+});
+
+test('library rolls one unknown ability and keeps both equipped slots intact', () => {
+  const r = createRun();
+  r.abilities = ['heal','blink'];
+  r.equipped = ['heal','blink'];
+  const opts = choices(r,5);
+  assert.equal(opts.filter(Boolean).length,1);
+  assert.deepEqual(choices(structuredClone(r),5),opts);
+  const i = opts.findIndex(Boolean);
+  assert.equal(deal(r,5,(i+1)%abilityIds.length),'');
+  assert.ok(deal(r,5,i));
+  assert.ok(r.abilities.includes(abilityIds[i]));
+  assert.deepEqual(r.equipped,['heal','blink']);
+  r.abilities = [...abilityIds];
+  assert.ok(!choices(r,5).some(Boolean));
+});
+
+test('orchard and observatory offer independent, bounded choices',()=>{
+  const r=createRun();
+  r.hp=50;
+  deal(r,6,0);
+  assert.equal(r.hp,80);
+  deal(r,6,1);
+  assert.equal(r.maxHp,108);
+  r.bonuses={luck:99};
+  deal(r,7,0);
+  assert.equal(r.bonuses.luck,100);
+  assert.equal(deal(r,7,0),'');
+  deal(r,7,1);
+  assert.equal(r.gold,130);
 });
 test('room prices and duplicate grants are enforced', () => {
   const r = createRun();
@@ -32,8 +66,9 @@ test('room prices and duplicate grants are enforced', () => {
   assert.ok(Math.abs(damageFactor(r) - before * 1.1) < 1e-7);
   assert.equal(deal(r, 3, 0), '');
   assert.equal(deal(r, 4, 0), '');
-  assert.ok(deal(r, 5, 0));
-  assert.equal(deal(r, 5, 0), '');
+  const pick = choices(r,5).findIndex(Boolean);
+  assert.ok(deal(r,5,pick));
+  assert.equal(deal(r,5,pick),'');
   assert.equal(r.gold, 20);
   assert.equal(r.spent, 80);
 });

@@ -44,8 +44,7 @@ export type CampaignState = {
   diagnosticsId?: string;
   loot?:Record<string,string>;
   introMs?:number;
-  entrance?:number;
-  shrine?:{kind:number; voting:boolean; answers:Record<string,string>; options:Record<string,string[]>};
+  shrine?:{resolved?:boolean; kind:number; voting:boolean; answers:Record<string,string>; options:Record<string,string[]>};
   phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won' | 'closed';
   host: string;
   floor: number;

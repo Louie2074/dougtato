@@ -1,5 +1,6 @@
 import { playSfx } from '../audio/sfx';
 import type Phaser from 'phaser';
+import { abilityIds, abilities } from '../data/gear';
 import { rooms, descriptions } from '../secrets';
 import { button, label, gold } from './style';
 import { reducedEffects } from '../preferences';
@@ -8,7 +9,7 @@ import { muralPoint } from '../art/arena';
 import { heroTexture } from '../run';
 import { skyline } from '../art/skyline';
 
-const colors = [0xff4159, 0x44d6ff, 0xad68ff, 0xff8e42, 0xffce49, 0x64ffbd];
+const colors = [0xff4159, 0x44d6ff, 0xad68ff, 0xff8e42, 0xffce49, 0x64ffbd, 0xaff45e, 0x96adff];
 const icons = [
   '....+..../...+++.../..+++++../.++*++++./.++*++++./..+++++../...+++.../=========/#..###..#',
   '....+..../..=====../.#.....#./.#..*..#./.#..#..#./=========/#+++++++#/.#=#=#=#./.=======.',
@@ -16,21 +17,9 @@ const icons = [
   '....##.../...####../..####.../...=...../..=....../=========/..#####../...###.../..=====..',
   '..=====../.=+++++=./=++*++++=/=+++++++=/=+++*+++=/=+++++++=/=+++++*+=/.=+++++=./..=====..',
   '....*..../.*..+..*./..+...+../===...===/#**===**#/#=**#**=#/#**=#=**#/#===#===#/...###...',
+  '....#++../...+#++../....#..../...+++.../..+*+++../.+*+++++./.+*+++++./..+++++../...===...',
+  '....*..../...+*+.../...+*+.../.++***++./*********/.++***++./...+*+.../...+*+.../....*....',
 ];
-export function portal(s: Phaser.Scene) {
-  playSfx(s,'secret');
-  const door = s.add.container(327, 155).setDepth(22);
-  const glow = s.add.circle(0, 0, 18, 0xaa50ff, 0.25);
-  door.add(glow);
-  if (!reducedEffects()) {
-    const tween = s.tweens.add({ targets: glow, alpha: 0.6, scale: 1.3, yoyo: true, repeat: -1, duration: 700 });
-    glow.once('destroy', () => tween.remove());
-  }
-  for (let i = 0; i < 4; i++)
-    door.add(s.add.rectangle(0, 7 - i * 5, 32 - i * 4, 5, 0x53287b).setStrokeStyle(1, 0xd496ff));
-  door.add(label(s, 0, 20, 'Secret room', 8, '#edbaff'));
-  return door;
-}
 export function shrine(
   s: Phaser.Scene,
   k: number,
@@ -38,7 +27,10 @@ export function shrine(
   choose: (i: number) => void,
   note = '',
   voting = false,
+  done = false,
+  online = false,
 ) {
+  if (!done) playSfx(s,'secret');
   const root = s.add.container(0, 0).setDepth(90).setScrollFactor(0);
   const tint = colors[k];
   root.add(s.add.rectangle(240, 135, 480, 270, 0x100d20).setScrollFactor(0).setInteractive());
@@ -82,6 +74,23 @@ export function shrine(
       g.fillStyle(0xfde6b1).fillRoundedRect(x - 15, 60, 30, 30, 4);
       for (const d of [-8, 0, 8]) g.fillStyle(0x631d40).fillCircle(x + d, 75 + d, 3);
       if (side > 0) for (const d of [-8, 8]) g.fillCircle(x - d, 75 + d, 3);
+    } else if (k === 6) {
+      g.fillStyle(0x754644).fillRect(x-5,56,10,49);
+      for (const dx of [-13, 13, 0]) {
+        const y = dx ? 60 : 43;
+        g.fillStyle(0x245441).fillRect(x+dx-15,y-9,30,26)
+          .fillStyle(0x4f994b).fillRect(x+dx-12,y-14,24,20)
+          .fillStyle(tint).fillRect(x+dx-6,y-14,12,4)
+          .fillStyle(0xffcd52).fillRect(x+dx-3,y+5,6,7);
+      }
+    } else if (k === 7) {
+      g.lineStyle(1,tint,0.5).strokeCircle(x,65,28).strokeCircle(x,65,19);
+      for (let i=0;i<6;i++) {
+        const a = i*1.05, d = i%2 ? 19 : 28;
+        const px=x+Math.round(Math.cos(a)*d), py=65+Math.round(Math.sin(a)*d);
+        g.fillStyle(0xffeda4).fillRect(px-1,py-4,2,8).fillRect(px-4,py-1,8,2);
+      }
+      g.fillStyle(tint).fillCircle(x,65,10).fillStyle(0x201b32).fillCircle(x-4,62,9);
     } else {
       for (let j = 0; j < 4; j++) {
         const y = 29 + j * 20;
@@ -106,26 +115,27 @@ export function shrine(
         );
     }),
   );
-  root.add([
-    label(s, 240, 23, rooms[k].toUpperCase(), 15, gold),
-    label(s, 240, 126, descriptions[k], 9),
-    label(s, 240, 145, note, 9, '#97eacc'),
-  ]);
-  const list = options.map((name, i) => ({ name, i })).filter((o) => o.name);
-  list.forEach(({ name, i }, j) =>
-    root.add(
-      button(
-        s,
-        list.length === 1 ? 240 : 69 + (j % 4) * 114,
-        167 + Math.floor(j / 4) * 28,
-        list.length === 1 ? 142 : 107,
-        name,
-        () => choose(i),
-        list.length === 1,
-      ),
-    ),
-  );
-  root.add(button(s, 240, 251, 134, voting ? 'Vote to skip' : 'Leave', () => choose(-1)));
+  const list = options.map((name, i) => ({ name, i })).filter(o => o.name);
+  const ability = k === 5 && list.length ? abilities[abilityIds[list[0].i]] : undefined;
+  const detail = ability ? ability[0] + '  •  ' + ability[1] + '  •  ' + ability[2] + 's base cooldown'
+    : !done && !list.length ? ['Need more max HP','Need 35 gold','','Need 45 gold and an unupgraded mod','Need 25 gold','All abilities learned'][k]
+    : k === 3 && !done ? 'Removing the mod suspends its bonus. Each mod can be upgraded once.' : '';
+  const line = (y:number, message:string, color:string, size=10) => {
+    const t = label(s,240,y,message,size,color);
+    t.setScale(Math.min(1,445/Math.max(1,t.width)));
+    root.add(t);
+  };
+  line(23,rooms[k].toUpperCase(),gold,15);
+  line(125,descriptions[k],'#fff0d5');
+  line(144,detail,gold);
+  line(164,note,'#97eacc',done ? 12 : 10);
+  const cols = Math.min(4,list.length);
+  list.forEach(({name,i},j)=>{
+    const rowSize = Math.min(cols,list.length-Math.floor(j/cols)*cols);
+    const w = cols <= 2 ? 155 : 111;
+    root.add(button(s,240+(j%cols-(rowSize-1)/2)*w,189+Math.floor(j/cols)*28,w-6,name,()=>choose(i),true));
+  });
+  if (!done || !online) root.add(button(s,240,250,145,voting ? 'Vote to skip' : done ? 'Continue' : 'Skip room',()=>choose(-1)));
   return root;
 }
 
