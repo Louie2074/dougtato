@@ -93,9 +93,9 @@ test('stats include damage modifiers, curses, caps and character-specific luck',
   const r = createRun(heroes.findIndex(h => h.name === 'Gunslinger'));
   r.items = { magazine: 1, devil: 1, fang: 1, clover: 40, trigger: 20 };
   r.modifiers = ['burst'];
-  assert.equal(rifle(r).hit, 8);
-  assert.equal(rifle(r).critical, 20);
-  assert.equal(rifle(r).dps, 20 * (1000 / 75) * 2);
+  assert.equal(rifle(r).hit, 7);
+  assert.equal(rifle(r).critical, 17);
+  assert.equal(rifle(r).dps, 17 * (1000 / 75) * 2);
   assert.equal(preview('spring', r), 'Fire rate capped');
   assert.equal(preview('clover', r), 'Crit capped');
   r.modifiers.push('rail');

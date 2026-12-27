@@ -1,6 +1,6 @@
 export const curses = {
-  devil: ["Devil's Contract", '2x damage, lose 1 HP every 5s', 92, 3],
-  shackles: ['Golden Shackles', '2x enemy gold, -25% speed', 76, 3],
+  devil: ["Devil's Contract", '+65% dmg, lose 1 HP every 5s', 92, 3],
+  shackles: ['Golden Shackles', '+60% enemy gold, -25% speed', 76, 3],
   magazine: ['Forbidden Magazine', '2x fire rate, half shot damage', 48, 3],
   bloodMoney: ['Blood Money', 'Pay HP for cards, 1 per 4g', 64, 3],
   broken: ['Broken Crown', '2 legendary items, lose 1 slot', 136, 4],
@@ -43,7 +43,7 @@ export const items = {
   rabbit: ['Rabbit Foot', '4% dodge per roll', 54, 2],
   adrenaline: ['Adrenaline', '+15% fire rate below half HP', 36, 2],
   vest: ['Reinforced Vest', '+25 max HP and +1 armor', 64, 2],
-  vampire: ['Vampire Teeth', '2% life steal, diminishing', 108, 3],
+  vampire: ['Vampire Teeth', '1.5% life steal, diminishing', 108, 3],
   bounty: ['Bounty Contract', '+10 gold per boss kill', 24, 3],
   axe: ["Executioner's Axe", '+25% damage vs last 25% HP', 80, 3],
   skull: ['Berserker Skull', '+30% damage, -10 max HP', 98, 3],

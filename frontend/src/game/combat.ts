@@ -1,7 +1,7 @@
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
-import { blastRadius, dodge, hitbox, lifetime } from './stats';
+import { blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
 import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
@@ -187,7 +187,8 @@ export class Combat {
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
     if (this.mini || floor === 60) {
       const mini = this.mini;
-      const hp = (mini?.hp ?? finalBoss.hp) * party;
+      const multiplier = [1, 2.15, 3.6, 5][party - 1];
+      const hp = Math.round((mini?.hp ?? finalBoss.hp) * multiplier);
       const boss: Enemy = {
         id: ++this.id,
         key: mini?.key ?? finalBoss.key,
@@ -1419,14 +1420,13 @@ export class Combat {
   private pay(reward: number, boss = false) {
     for (const player of this.players()) {
       const run = player.run;
-      const payout = reward * (run.items.shackles ? 2 : 1);
-      const before = run.gold;
+      // Existing saves store fractional gold in twentieths. Pay in integer
+      // hundredths so Shackles also stacks exactly with Penny and Idol.
+      const credit = Math.round(run.idolCredit * 5) + reward * goldPercent(run);
+      run.idolCredit = (credit % 100) / 5;
+      const payout = Math.floor(credit / 100) + (boss ? 10 * stacks('bounty', run) : 0);
       run.gold += payout;
-      if (boss) run.gold += 10 * stacks('bounty', run);
-      run.idolCredit += payout * (4 * stacks('idol', run) + stacks('penny', run));
-      run.gold += Math.floor(run.idolCredit / 20);
-      run.earned += run.gold - before;
-      run.idolCredit %= 20;
+      run.earned += payout;
     }
   }
 

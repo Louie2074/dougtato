@@ -170,7 +170,7 @@ export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
 }
 export function damageFactor(state: RunState = run) {
   const penalty = heroName(state) === 'Engineer' || heroName(state) === 'Gunslinger' ? 0.8 : 1;
-  return penalty * (1 + 0.1 * (state.tempered?.filter(id => state.modifiers.includes(id)).length ?? 0)) * (state.items.devil ? 2 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
+  return penalty * (1 + 0.1 * (state.tempered?.filter(id => state.modifiers.includes(id)).length ?? 0)) * (state.items.devil ? 1.65 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
     stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp));
 }
 export function refreshMaxHp(state: RunState = run): void {
@@ -232,7 +232,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
 }
 
 export const lifestealPercent = (state: RunState) =>
-  (heroName(state) === 'Vampire' ? 1.5 : 0) + 10 * (1 - 0.8 ** stacks('vampire', state));
+  (heroName(state) === 'Vampire' ? 1.5 : 0) + 10 * (1 - 0.85 ** stacks('vampire', state));
 
 export const abilitySeconds = (id: Ability, state: RunState) =>
   abilities[id][2] * 100 / gunStats(state).rechargePercent;

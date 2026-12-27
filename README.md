@@ -95,8 +95,8 @@ The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 Pink cards require confirmation. Each curse lasts for the run and can be taken once.
 
-- **Devil's Contract** doubles damage and drains 1 HP every five seconds of combat. This can kill you.
-- **Golden Shackles** doubles enemy gold and reduces movement speed by 25%.
+- **Devil's Contract** increases damage by 65% and drains 1 HP every five seconds of combat. This can kill you.
+- **Golden Shackles** increases enemy gold by 60% and reduces movement speed by 25%.
 - **Forbidden Magazine** doubles firing rate up to the existing cap and halves shot damage.
 - **Blood Money** replaces gold costs on upgrade cards with 1 HP per 4 gold, rounded up. Purchases must leave you alive. Services still cost gold.
 - **Broken Crown** gives two distinct random non-cursed legendary items and removes one mod slot. If full, select a mod to sacrifice.
@@ -108,7 +108,7 @@ Start in the bazaar, then shop before the fifth and tenth fights of each distric
 Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a stackable item and has a 65% chance of an available ability. A rifle mod appears on 75% of fresh rolls, dropping to 40% with all slots equipped. A locked mod fills the one mod slot. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
-- **Reroll** costs 15 gold plus 3 per district after the first and 8 per previous reroll at this shop.
+- **Reroll** costs 20 gold plus 3 per district after the first and 8 per previous reroll at this shop.
 - Select an equipped mod on the wheel and press Sell to sell it for half its base price, rounded down.
 - Playtest keeps the full catalog.
 
@@ -129,7 +129,7 @@ The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 a
 
 ### Rifle builds
 
-Boxing Gloves boost hits within 60 pixels. Binoculars boost hits at 140 pixels or more. Rabbit Foot rolls 4% dodge per copy. Vampire Teeth starts at 2% of actual damage dealt and approaches 10% with repeated copies. Fractional healing carries over. Bounty Contract pays each owner 10 extra gold per copy on boss kills.
+Boxing Gloves boost hits within 60 pixels. Binoculars boost hits at 140 pixels or more. Rabbit Foot rolls 4% dodge per copy. Vampire Teeth starts at 1.5% of actual damage dealt and approaches 10% with repeated copies. Fractional healing carries over. Bounty Contract pays each owner 10 extra gold per copy on boss kills.
 
 Railgun adds a piercing beam on the first volley and every third volley afterward. Grenade Launcher lobs a grenade on the first volley and every fifth volley afterward. Flamethrower adds a close-range cone. All three work together alongside normal rifle shots, including Boomerang and Accelerator. Replicator copies a round once. Fractal Rounds split for two generations. Shrapnel fragments cannot trigger more fragments. Storm Core links nearby rounds. Singularity creates teal wells that pull regular enemies, while purple wells threaten players. Combat retains the newest 64 live rounds and 20 fire trail segments per player.
 
@@ -137,7 +137,7 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Regular floors last 30 seconds in the first district, plus two seconds per subsequent district and two extra seconds on dungeon floors. The 54 waves take 32 minutes and 18 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional treasure ambushes last 12 seconds.
 
-Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales directly with party size. All party sizes share the same wave times and per-player gold budget.
+Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales to 1×, 2.15×, 3.6× and 5× for one through four players. All party sizes share the same wave times and per-player gold budget.
 
 A regular floor pays up to 22–48 base gold per player. Around 30% is reserved for surviving. Defeating scheduled enemies earns the rest. Summons and enemies left alive pay no kill gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 

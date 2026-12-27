@@ -2,7 +2,7 @@ import { damageFactor, gunStats, hasMod, heroName, stacks, type RunState } from 
 
 export const luck = (run: RunState) => Math.min(30, stacks('dice', run) * 5 + (heroName(run) === 'Gambler' ? 10 : 0));
 export const goldPercent = (run: RunState) =>
-  (100 + stacks('penny', run) * 5 + stacks('idol', run) * 20) * (run.items.shackles ? 2 : 1);
+  (20 + stacks('penny', run) + stacks('idol', run) * 4) * (run.items.shackles ? 8 : 5);
 export const hitbox = (run: RunState) => Math.max(1, 6 * 0.7 ** stacks('tiny', run)) * 1.6;
 export const dodge = (run: RunState) => 100 * (1 - 0.96 ** stacks('rabbit', run));
 export const blastRadius = (run: RunState) => heroName(run) === 'Demolitionist' ? 33 : 22;
