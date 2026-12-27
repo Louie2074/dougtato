@@ -182,6 +182,7 @@ export function createPixelTextures(scene: Phaser.Scene): void {
   }
   for (const [name, rows] of Object.entries(portraits)) {
     paint(scene, name, rows, heroPalette);
+    paint(scene, name + '-head', rows.slice(0, 9), heroPalette);
     paint(scene, name + '-left', walkingFrame(rows, false), heroPalette);
     paint(scene, name + '-right', walkingFrame(rows, true), heroPalette);
   }
