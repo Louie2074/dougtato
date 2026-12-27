@@ -26,7 +26,8 @@ test('room prices and duplicate grants are enforced', () => {
   assert.ok(deal(r, 1, 0));
   assert.equal(r.gold, 65);
   r.modifiers = ['wide'];
-  const before = damageFactor(r);
+  // The altar can grant Crown of Greed. Compare at the same post-purchase gold.
+  const before = damageFactor({ ...r, gold: r.gold - 45 });
   assert.ok(deal(r, 3, 0));
   assert.ok(Math.abs(damageFactor(r) - before * 1.1) < 1e-7);
   assert.equal(deal(r, 3, 0), '');
@@ -78,4 +79,22 @@ test('special enemies telegraph before they attack and ambush has a finite budge
   assert.equal(fight.shots.length, 0);
   for (let i = 0; i < 58; i++) fight.step(16);
   assert.ok(fight.shots.some((s) => s.damage === 18));
+});
+
+test('interrupted enemy warnings never deal early contact damage', () => {
+  for (const kind of ['digger', 'shade', 'sniper'] as const) {
+    for (const interrupt of ['freeze', 'pull', 'knockback']) {
+      const player = createFighter(createRun());
+      const combat = new Combat(43, () => [player]);
+      combat['spawn'](kind, { x: player.x, y: player.y });
+      combat.step(16);
+      const enemy = combat.enemies[0];
+      assert.ok(enemy.tell);
+      if (interrupt === 'freeze') enemy.frozen = 600;
+      if (interrupt === 'pull') enemy.pull = { x: player.x, y: player.y, until: 600 };
+      if (interrupt === 'knockback') enemy.knockback = { angle: 0, until: 600 };
+      combat.step(16);
+      assert.equal(player.run.hp, player.run.maxHp, kind + ' during ' + interrupt);
+    }
+  }
 });

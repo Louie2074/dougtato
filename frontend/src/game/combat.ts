@@ -736,6 +736,8 @@ export class Combat {
         else move(enemy, angleTo(enemy, target), speed * seconds, this.top);
       }
     }
+    // Forced movement and freeze skip the AI above, but warnings still protect the player.
+    if (enemy.tell === 'buried' || enemy.tell === 'veil' || enemy.tell === 'laser') return;
     for (const player of alive)
       if (distance(enemy, player) < this.enemyRadius(enemy) + this.playerRadius(player))
         this.hurt(player, enemy.def.damage, this.species(enemy.def.id));
