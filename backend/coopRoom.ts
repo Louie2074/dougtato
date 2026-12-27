@@ -258,6 +258,7 @@ export class CoopRoom extends Room {
             ack: player.ack, speed: moveSpeed(player, combat.time), dashing: this.phase === 'playing' && !!player.dash,
           } }])),
       entities: this.combat?.entities() ?? [],
+      remaining: combat?.remaining,
       boss: boss && { name: (minibossAt(this.floor) ?? finalBoss).name,
         hp: boss.hp, maxHp: boss.def.hp, color: (minibossAt(this.floor) ?? finalBoss).color },
       reason: this.reason,

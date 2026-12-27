@@ -144,7 +144,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       shooter.run.items.core = 900;
       shooter.run.items.plating = 100;
       shooter.run.hp = shooter.run.maxHp = 10000;
-      for (let tick = 0; tick < 2500 && match.phase === 'playing'; tick++) {
+      for (let tick = 0; tick < 3000 && match.phase === 'playing'; tick++) {
         const target = combat.enemies.find(enemy => enemy.hp > 0);
         if (target) shooter.input = {
           x: 0, y: 0, aim: Math.atan2(target.y - shooter.y, target.x - shooter.x), fire: true, at: combat.time,

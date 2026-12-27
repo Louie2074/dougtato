@@ -1,6 +1,6 @@
 import { terrainFor, patchState, type Terrain, type Patch } from './terrain';
 import { abilities } from './data/gear';
-import { ENEMIES, pickEnemy, scaledHp, waveSize, type EnemyDef, type EnemyId } from './data/enemies';
+import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
 import { damageFactor, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
@@ -79,9 +79,9 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 type Enemy = Position & {
-  id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'gold' | 'scale'> & { id: EnemyId | 'boss' };
+  id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'scale'> & { id: EnemyId | 'boss' };
   key: string; hp: number; frozen: number; next: number; shot: number; elite?: 'volley' | 'rush';
-  eliteNext: number; poison?: { player: Fighter; until: number };
+  wave?: boolean; eliteNext: number; poison?: { player: Fighter; until: number };
   pull?: Position & { until: number }; knockback?: { angle: number; until: number };
 };
 type Shot = Position & {
@@ -103,6 +103,9 @@ export class Combat {
   private id = 0;
   private spawnAt = 200;
   private pending: number;
+  private readonly plan;
+  private waveKills = 0;
+  private goldPaid = 0;
   private charge?: { angle: number; start: number };
   private stingerAt = 900;
   private attackIndex = 0;
@@ -114,14 +117,16 @@ export class Combat {
   constructor(readonly floor: number, readonly players: () => Fighter[]) {
     this.patches = terrainFor(floor);
     this.mini = minibossAt(floor);
-    this.pending = this.mini || floor === 60 ? 0 : waveSize(floor);
+    const party = Math.max(1, players().filter(p => p.connected).length);
+    this.plan = wavePlan(floor, party);
+    this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
     if (this.mini || floor === 60) {
       const mini = this.mini;
-      const hp = mini?.hp ?? finalBoss.hp;
+      const hp = (mini?.hp ?? finalBoss.hp) * party;
       const boss: Enemy = {
         id: ++this.id, key: mini?.key ?? finalBoss.key, x: 240, y: mini ? 65 : 74, hp,
         def: { id: 'boss', hp, speed: mini ? 24 : 22, damage: mini ? 10 + floor / 5 : 18,
-          gold: mini ? 30 + floor : 80, scale: mini ? 1.8 : 1.6 },
+          scale: mini ? 1.8 : 1.6 },
         next: 1100, shot: 0, frozen: 0, eliteNext: 0,
       };
       this.enemies.push(boss);
@@ -129,12 +134,16 @@ export class Combat {
     }
   }
 
+  get remaining() {
+    return this.boss ? undefined : this.pending + this.enemies.length;
+  }
+
   step(ms: number): 'playing' | 'cleared' | 'won' | 'defeated' {
     this.time += ms;
-    if (this.pending && this.time >= this.spawnAt) {
+    if (this.pending && this.time >= this.spawnAt && this.enemies.length < this.plan.limit) {
       this.spawn(pickEnemy(this.floor).id, undefined, true);
       this.pending--;
-      this.spawnAt += 180;
+      this.spawnAt = Math.max(this.spawnAt + this.plan.interval, this.time + 100);
     }
     const jobs = this.jobs.filter(job => job.at <= this.time);
     this.jobs = this.jobs.filter(job => job.at > this.time);
@@ -193,7 +202,7 @@ export class Combat {
     const elite = wave && this.floor >= 3 && Math.random() < 0.035 + this.floor * 0.0015
       ? Math.random() < 0.5 ? 'volley' : 'rush' : undefined;
     this.enemies.push({
-      ...position, id: ++this.id, key: id, def, hp: Math.ceil(scaledHp(def.hp, this.floor) * (elite ? 1.75 : 1)),
+      ...position, id: ++this.id, key: id, def, wave, hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1)),
       frozen: 0, next: 0, shot: 0, elite, eliteNext: this.time + 1400,
     });
   }
@@ -374,7 +383,10 @@ export class Combat {
             case 'spitter': enemy.next = this.time + 1400; this.enemyShot(enemy, aim, 90); break;
             case 'warlord': enemy.next = this.time + 1600; this.enemyShot(enemy, aim, 100); break;
             case 'charger': enemy.next = this.time + 1800; speed = 120; break;
-            case 'nest': enemy.next = this.time + 3200; this.spawn('swarmling', { x: enemy.x + 8, y: enemy.y }); break;
+            case 'nest':
+              enemy.next = this.time + 3200;
+              if (this.enemies.length < this.plan.limit) this.spawn('swarmling', { x: enemy.x + 8, y: enemy.y });
+              break;
             case 'mender':
               enemy.next = this.time + 1600;
               for (const ally of this.enemies) if (ally.hp > 0 && distance(enemy, ally) < 40) ally.hp += 4;
@@ -534,9 +546,24 @@ export class Combat {
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) return;
     owner.run.kills++;
-    for (const player of this.players()) player.run.gold += enemy.def.gold * (enemy.elite ? 3 : 1) * (1 + stacks('idol', player.run));
-    const reward = enemy.def.gold * (enemy.elite ? 3 : 1) * (1 + stacks('idol', owner.run));
-    this.effect(enemy, { kind: 'kill', text: '+' + reward + 'g', to: { x: owner.x, y: owner.y } });
+    // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
+    let reward = enemy === this.boss ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
+    if (enemy.wave) {
+      const earned = Math.floor(++this.waveKills * this.plan.gold / this.plan.size);
+      reward = earned - this.goldPaid;
+      this.goldPaid = earned;
+    }
+    if (reward) {
+      for (const player of this.players()) {
+        const run = player.run;
+        run.gold += reward;
+        run.idolCredit += reward * stacks('idol', run);
+        run.gold += Math.floor(run.idolCredit / 5);
+        run.idolCredit %= 5;
+      }
+    }
+    this.effect(enemy, { kind: 'kill', text: reward ? '+' + reward + 'g' : undefined,
+      to: reward ? { x: owner.x, y: owner.y } : undefined });
     this.sounds.add('kill');
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
       this.effect(enemy, { kind: 'blast', radius: 24 });

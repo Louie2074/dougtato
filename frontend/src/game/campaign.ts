@@ -39,6 +39,7 @@ export type CampaignState = {
   revision: number;
   players: Record<string, PlayerView>;
   entities: EntityView[];
+  remaining?: number;
   boss?: { name: string; hp: number; maxHp: number; color: string };
   reason?: string;
   sounds?: string[];

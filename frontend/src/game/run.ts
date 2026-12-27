@@ -21,6 +21,7 @@ export type RunState = {
   abilities: Ability[];
   equipped: (Ability | null)[];
   gold: number;
+  idolCredit: number;
   hp: number;
   maxHp: number;
   floor: number;
@@ -62,7 +63,7 @@ export function createRun(hero = 0): RunState {
     items: {},
     abilities: [],
     equipped: [null, null],
-    gold: START_GOLD,
+    gold: START_GOLD, idolCredit: 0,
     hp: heroes[hero].hp,
     maxHp: heroes[hero].hp,
     floor: 0,
@@ -148,9 +149,8 @@ export function healPlayer(amount: number, state: RunState = run): void {
   state.healing += restored;
 }
 
-export function buyModifier(id: ModifierId, replaceIndex?: number, free = false, state: RunState = run): boolean {
-  const mod = MODIFIER_BY_ID[id];
-  if (!free && state.gold < mod.cost) {
+export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFIER_BY_ID[id].cost, state: RunState = run): boolean {
+  if (state.gold < cost) {
     return false;
   }
   if (state.modifiers.includes(id)) {
@@ -164,7 +164,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, free = false,
   } else {
     state.modifiers.push(id);
   }
-  if (!free) state.gold -= mod.cost;
+  state.gold -= cost;
   refreshMaxHp(state);
   return true;
 }

@@ -257,14 +257,14 @@ export class CoopArenaScene extends Phaser.Scene {
     const rescue = state.phase === 'playing' && Object.values(state.players).some(p => p.down && p.revive !== undefined);
     this.status.setText(rescue ? (player?.down ? 'DOWN • WAIT FOR A TEAMMATE' : 'STAND IN RING TO REVIVE') : '');
     this.combatView.play(state.sounds, state.effects);
-    this.hud.refresh();
+    this.hud.refresh(state.remaining);
     const loadout = state.players[this.room.sessionId]?.loadout;
     if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);
     this.loadout.setVisible(!!loadout);
     this.stairs.setVisible(state.phase === 'cleared');
     if (state.boss && state.phase === 'playing') {
       this.bossHud ??= createBossHud(this, state.floor);
-      this.bossHud.refresh(state.boss.hp);
+      this.bossHud.refresh(state.boss.hp, state.boss.maxHp);
     } else {
       this.bossHud?.destroy();
       this.bossHud = undefined;
