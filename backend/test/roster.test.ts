@@ -66,7 +66,7 @@ test('Merchant discounts cards and services, Blood Money never kills the buyer',
   const r = character('Merchant');
   assert.equal(r.hp, 75);
   const stock = rollStock(r);
-  assert.equal(stock.refreshCost, 12);
+  assert.equal(stock.refreshCost, 16);
   for (const offer of stock.offers) if (offer.kind === 'item')
     assert.equal(offer.cost, Math.round(items[offer.id][2] * 0.8));
   r.items.bloodMoney = 1;
@@ -84,7 +84,7 @@ test('Gunslinger and curses modify firing, movement, damage and timed health dra
   r.items = { devil: 1, shackles: 1, magazine: 1 };
   assert.equal(gunStats(r).fireDelay, 140 / 1.35);
   assert.equal(gunStats(r).moveSpeed, 78 * 0.75);
-  assert.equal(damageFactor(r), 1.6);
+  assert.equal(damageFactor(r), 1.32);
   r.time = 4999;
   const p = createFighter(r);
   p.nextFire = 0;
@@ -96,7 +96,7 @@ test('Gunslinger and curses modify firing, movement, damage and timed health dra
   c.boss!.hp = 1;
   r.equipped[0] = 'pulse';
   c.cast(p, 0, 0);
-  assert.equal(r.gold, 150);
+  assert.equal(r.gold, 140);
 });
 
 test('Demolitionist shockwave reaches beyond 80 pixels', () => {
@@ -132,9 +132,9 @@ test('character bonuses stack with matching items', () => {
 
 test('ability and lifesteal previews include hero perks and item stacks', () => {
   const vampire = character('Vampire');
-  assert.equal(preview('vampire', vampire), 'Lifesteal % 1.5 > 3.5');
+  assert.equal(preview('vampire', vampire), 'Lifesteal % 1.5 > 3');
   vampire.items.vampire = 1;
-  assert.equal(preview('vampire', vampire), 'Lifesteal % 3.5 > 5.1');
+  assert.equal(preview('vampire', vampire), 'Lifesteal % 3 > 4.3');
   const doug = character('Doug');
   assert.equal(abilityPreview('sprint', doug).cooldown, '9.09s cooldown');
   doug.items.clock = doug.items.reactor = 1;

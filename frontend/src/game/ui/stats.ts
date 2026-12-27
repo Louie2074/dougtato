@@ -64,8 +64,8 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Hero damage', has('Gunslinger') || has('Engineer') ? '80%' : '100%'],
     ]],
     ['CURSES', pink, [
-      ['Contract', n('devil') ? '2x dmg' : '—'], ['Life drain', n('devil') ? '1 / 5s' : '—'],
-      ['Shackles', n('shackles') ? '2x gold' : '—'], ['Speed penalty', n('shackles') ? '25%' : '—'],
+      ['Contract', n('devil') ? '+65% dmg' : '—'], ['Life drain', n('devil') ? '1 / 5s' : '—'],
+      ['Shackles', n('shackles') ? '+60% gold' : '—'], ['Speed penalty', n('shackles') ? '25%' : '—'],
       ['Magazine', n('magazine') ? '2x rate' : '—'], ['Shot power', n('magazine') ? '50%' : '100%'],
       ['Card payment', n('bloodMoney') ? 'HP' : 'Gold'], ['Slots lost', n('broken')],
     ]],

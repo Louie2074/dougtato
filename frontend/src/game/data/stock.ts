@@ -34,6 +34,9 @@ export type Offer =
   | (Details & { kind: 'item'; id: Item })
   | (Details & { kind: 'ability'; id: Ability });
 
+const districtIndex = (run: RunState) => Math.floor(Math.max(0, run.floor - 1) / 10);
+export const rerollCost = (run: RunState, refreshes: number) => shopPrice(run, 20 + 3 * districtIndex(run) + 8 * refreshes);
+
 export function rollStock(run: RunState, refreshes = 0, reward = false) {
   const locks = reward ? [null, null, null] : run.locks;
   const held = locks.filter((o): o is Offer => !!o);
@@ -69,9 +72,9 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     fresh.push({ kind: 'ability', id, name, desc, cost, tier });
   }
   // Locked offers keep the price shown when locked.
-  const district = Math.floor(Math.max(0, run.floor - 1) / 10);
+  const district = districtIndex(run);
   for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1));
   const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
-  return { offers, reward, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: shopPrice(run, 15 + 3 * district + 8 * refreshes) };
+  return { offers, reward, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: rerollCost(run, refreshes) };
 }
 export type Stock = ReturnType<typeof rollStock>;

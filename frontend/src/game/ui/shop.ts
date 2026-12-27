@@ -11,7 +11,7 @@ import Phaser from 'phaser';
 import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
 import { gearPanel } from './gear';
-import { isCurse, abilities, gearColors, itemCount } from '../data/gear';
+import { isCurse, abilities, items, gearColors, itemCount } from '../data/gear';
 import { heroName, shopPrice, cardPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
 import { button, gold, label, muted } from './style';
 
@@ -229,7 +229,7 @@ export function drawShop(
       ).setFontStyle('bold'),
       label(scene, x + 10, 69, ['', offer.kind === 'mod' ? 'COMMON' : 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
       label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
-      label(scene, x, 107, ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
+      label(scene, x, 107, offer.kind === 'item' ? items[offer.id][1] : ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
       detailLabel,
       label(
         scene,

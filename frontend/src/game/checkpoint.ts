@@ -1,6 +1,6 @@
 import { attachmentCount } from './data/modifiers';
 import { heroes, type RunState } from './run';
-import type { Stock } from './data/stock';
+import { rerollCost, type Stock } from './data/stock';
 import { catalog } from './collection';
 const key = 'dougtato.checkpoint.v1';
 export type Resume = { shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
@@ -57,6 +57,7 @@ export function resume() {
     const stock = stage.stock as Stock | undefined;
     if (stock) {
       if (!Array.isArray(sold) || !stock.offers.every((o) => valid(o.id))) return;
+      stock.refreshCost = rerollCost(r, stock.refreshes);
       stock.sold = new Set(stock.offers.filter((_, i) => sold[i]));
       stock.canUndo = false;
       if (!stock.reward) r.locks = r.locks.map((o: unknown, i: number) => (o ? stock.offers[i] : null));

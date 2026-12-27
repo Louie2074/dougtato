@@ -45,7 +45,7 @@ test('fast clears still face a full wave and every player earns the same base pa
     for (const p of players)
       assert.equal(p.run.gold, 100 + plan.gold + (p === shooter ? Math.floor(plan.gold / 5) : 0));
     const boss = new Combat(60, () => players).boss!;
-    assert.equal(boss.hp, size * finalBoss.hp);
+    assert.equal(boss.hp, Math.round(finalBoss.hp * [1, 2.15, 3.6, 5][size - 1]));
     assert.equal(boss.def.hp, boss.hp);
   }
 });
@@ -62,7 +62,7 @@ test('locked prices survive district changes and mod charges match the card', t 
   assert.equal(offer.cost, Math.round(MODIFIER_BY_ID[offer.id].cost * 1.5));
   assert.ok(applyShopAction(run, stock, { type: 'buy', index }));
   assert.equal(run.gold, 1000 - offer.cost);
-  assert.equal(stock.refreshCost, 30);
+  assert.equal(stock.refreshCost, 35);
   assert.ok(rollStock(run, 0, true).offers.every(o => o.cost === 0));
   const early = createRun();
   const held = rollStock(early);
@@ -88,8 +88,8 @@ test('all party sizes get the same 32:18 of survival with increasing pressure', 
     }
     assert.equal(total, 1938000);
   }
-  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 41, 36, 55]);
-  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 106, 94, 146]);
+  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 41, 40, 63]);
+  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 106, 103, 168]);
 });
 
 test('one survivor can clear a crowded dungeon without killing or collecting full gold', () => {
@@ -183,4 +183,19 @@ test('boss clears fully heal solo players and downed teammates before rewards or
     assert.equal(combat.step(COMBAT_STEP), floor === 60 ? 'won' : 'cleared');
     for (const player of party) assert.equal(player.run.hp, player.run.maxHp);
   }
+});
+
+test('Golden Shackles carries fractional payouts across small kills and stacks with Penny', () => {
+  const player = createFighter(createRun());
+  const run = player.run;
+  const start = run.gold;
+  const fight = new Combat(1, () => [player]);
+  run.items.shackles = 1;
+  for (let i = 0; i < 5; i++) fight['pay'](1);
+  assert.equal(run.gold, start + 8);
+  run.items.penny = 1;
+  for (let i = 0; i < 25; i++) fight['pay'](1);
+  assert.equal(run.gold, start + 50);
+  assert.equal(run.earned, 50);
+  assert.equal(run.idolCredit, 0);
 });
