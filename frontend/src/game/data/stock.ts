@@ -60,8 +60,10 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     const [name, desc, seconds, cost, tier] = abilities[id];
     fresh.push({ kind: 'ability', id, name, desc, cost, tier, seconds });
   }
-  if (reward) for (const offer of fresh) offer.cost = 0;
+  // Locked offers keep the price shown when locked.
+  const district = Math.floor(Math.max(0, run.floor - 1) / 10);
+  for (const offer of fresh) offer.cost = reward ? 0 : Math.round(offer.cost * (1 + district * 0.1));
   const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
-  return { offers, reward, sold: new Set<Offer>(), refreshes, refreshCost: 15 + 5 * refreshes };
+  return { offers, reward, sold: new Set<Offer>(), refreshes, refreshCost: 15 + 3 * district + 8 * refreshes };
 }
 export type Stock = ReturnType<typeof rollStock>;

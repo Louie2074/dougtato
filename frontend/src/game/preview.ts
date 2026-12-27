@@ -40,7 +40,7 @@ export function preview(id: Item, run = getRun()) {
       const [label, base, step] = (
         {
           feather: ['Lives', 0, 1],
-          idol: ['Gold x', 1, 1],
+          idol: ['Gold x', 1, 0.2],
           blood: ['Bonus %', 0, 100],
           plating: ['Armor', 0, 2],
           powder: ['Velocity', 180, 20],

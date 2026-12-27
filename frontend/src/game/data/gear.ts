@@ -2,7 +2,7 @@ export const items = {
   feather: ['Phoenix Feather', 'Revive once at half health', 145, 4],
   glass: ['Glass Cannon', '+100% damage, -40% max HP', 125, 4],
   blood: ['Blood Pact', 'Up to +100% damage as HP drops', 135, 4],
-  idol: ['Golden Idol', '+100% gold from enemies', 150, 4],
+  idol: ['Golden Idol', '+20% gold from enemies', 150, 4],
   tiny: ['Tiny Titan', '30% smaller hitbox', 120, 4],
   vitality: ['Hearty Stew', '+20 maximum HP', 34, 1],
   plating: ['Scrap Plate', 'Take 2 less damage per hit', 56, 2],

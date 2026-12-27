@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
+import { wavePlan } from '../../frontend/src/game/data/enemies';
+import { floorKind } from '../../frontend/src/game/data/floors';
+import { finalBoss } from '../../frontend/src/game/data/minibosses';
+import { MODIFIER_BY_ID } from '../../frontend/src/game/data/modifiers';
+import { applyShopAction } from '../../frontend/src/game/data/shopActions';
+import { rollStock } from '../../frontend/src/game/data/stock';
+import { createRun } from '../../frontend/src/game/run';
+
+test('party size increases pressure while keeping spawn duration and income stable', () => {
+  for (let floor = 1; floor < 60; floor++) {
+    if (floorKind(floor) !== 'combat') continue;
+    const solo = wavePlan(floor, 1);
+    for (const count of [2, 3, 4]) {
+      const plan = wavePlan(floor, count);
+      assert.equal(plan.gold, solo.gold);
+      assert.ok(plan.size * plan.hp >= solo.size * count * 0.89);
+      assert.ok(Math.abs(plan.interval * (plan.size - 1) - solo.interval * (solo.size - 1)) < 1e-6);
+    }
+  }
+});
+
+test('fast clears still face a full wave and every player earns the same base payout', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const players = Array.from({ length: size }, () => createFighter(createRun()));
+    const fight = new Combat(1, () => players);
+    const plan = wavePlan(1, size);
+    const shooter = players[0];
+    shooter.run.items.idol = 1;
+    assert.equal(fight.remaining, plan.size);
+    while (fight.time < 31000) {
+      for (const enemy of fight.enemies) {
+        fight.shots.push({ id: 999, key: 'bullet', x: enemy.x, y: enemy.y, angle: 0, speed: 0,
+          damage: 999, player: shooter, pierce: 1, expires: Infinity });
+      }
+      if (fight.step(COMBAT_STEP) === 'cleared') break;
+    }
+    assert.equal(fight.remaining, 0);
+    assert.ok(fight.time > 29000 && fight.time < 30000);
+    assert.equal(shooter.run.kills, plan.size);
+    for (const p of players)
+      assert.equal(p.run.gold, 100 + plan.gold + (p === shooter ? Math.floor(plan.gold / 5) : 0));
+    const boss = new Combat(60, () => players).boss!;
+    assert.equal(boss.hp, size * finalBoss.hp);
+    assert.equal(boss.def.hp, boss.hp);
+  }
+});
+
+test('locked prices survive district changes and mod charges match the card', () => {
+  const run = createRun();
+  run.gold = 1000;
+  run.floor = 54;
+  const stock = rollStock(run);
+  const index = stock.offers.findIndex(o => o.kind === 'mod');
+  const offer = stock.offers[index];
+  assert.ok(offer.kind === 'mod');
+  assert.equal(offer.cost, Math.round(MODIFIER_BY_ID[offer.id].cost * 1.5));
+  assert.ok(applyShopAction(run, stock, { type: 'buy', index }));
+  assert.equal(run.gold, 1000 - offer.cost);
+  assert.equal(stock.refreshCost, 30);
+  assert.ok(rollStock(run, 0, true).offers.every(o => o.cost === 0));
+  const early = createRun();
+  const held = rollStock(early);
+  applyShopAction(early, held, { type: 'lock', index: 0 });
+  early.floor = 54;
+  assert.equal(rollStock(early).offers[0].cost, held.offers[0].cost);
+});

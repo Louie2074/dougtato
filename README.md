@@ -69,26 +69,28 @@ The pistol is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 ## Shop rolls
 
-Buy from one row of four cards. Each fresh roll includes a pistol mod and a stackable item, with a 65% chance of an ability if one is available. Item cards preview the stat change. Pick Q or E when buying an ability.
+Shop cards cost 10% more per district after the first, up to 50% above base price. Locked cards keep their original price. Buy from one row of four cards. Each fresh roll includes a pistol mod and a stackable item, with a 65% chance of an ability if one is available. Item cards preview the stat change. Pick Q or E when buying an ability.
 
 - **Lock** holds a card in its slot across rerolls and future shops until purchased or unlocked.
-- **Reroll** costs 15 gold plus 5 per previous reroll at this shop.
-- Click an equipped pistol mod to sell it for half its price, rounded down.
+- **Reroll** costs 15 gold plus 3 per district after the first and 8 per previous reroll at this shop.
+- Click an equipped pistol mod to sell it for half its base price, rounded down.
 - Playtest keeps the full catalog.
 
 The basic, rare and epic weights start at 82, 16 and 2 and reach 40, 40 and 20 at floor 60. Item rolls also include a legendary weight that grows from 1 to 6. Each draw uses the relative weights of tiers with eligible stock.
 
-| Legendary item | Effect per copy | Gold |
+| Legendary item | Effect per copy | Base gold |
 | --- | --- | --- |
 | Phoenix Feather | Consumed to revive at half health with two seconds of protection | 145 |
 | Glass Cannon | +100% damage and 40% less maximum HP | 125 |
 | Blood Pact | +1% damage per 1% missing HP | 135 |
-| Golden Idol | +100% enemy gold | 150 |
+| Golden Idol | +20% enemy gold | 150 |
 | Tiny Titan | 30% smaller hitbox radius, minimum one pixel | 120 |
 
 ## Elites and boss rewards
 
-From floor 3, regular waves can include elites with 75% more health and triple gold. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
+Regular floors spread spawns over about 29–41 seconds, then end when the last enemy dies. The counter includes enemies still due to spawn. At floor entry each extra connected player adds 55% of the solo enemy count and 20% of base enemy health. Boss HP scales directly with party size.
+
+Each player earns the same base amount per cleared wave, from 22 to 48 gold. Summoned enemies give no gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 
 Clear a mini-boss and its summons to choose one free upgrade before automatically advancing. The three cards include two items and a mod or ability. Rare, epic and legendary weights are 50, 35 and 15. Locked shop cards carry over. Floor 60 ends the run.
 

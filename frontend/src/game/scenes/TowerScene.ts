@@ -133,7 +133,7 @@ export class TowerScene extends Phaser.Scene {
     this.view.render(showPlayer ? { solo: player } : {}, combat.entities(), this.phase === 'cleared',
       [...combat.sounds], combat.drainEffects());
     combat.sounds.clear();
-    this.hud.refresh();
+    this.hud.refresh(combat.remaining);
     this.loadout.refresh(player.loadout!, player.loadout!.cooldowns);
     this.stairs.setVisible(this.phase === 'cleared');
     if (combat.boss) this.bossHud?.refresh(combat.boss.hp);

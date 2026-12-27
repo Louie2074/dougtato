@@ -48,7 +48,7 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
       }
       if (action.slot !== undefined && !Number.isInteger(action.slot)) return;
       if (offer.kind === 'mod') {
-        if (!buyModifier(offer.id, action.slot, stock.reward, run)) return;
+        if (!buyModifier(offer.id, action.slot, offer.cost, run)) return;
       } else if (offer.kind === 'ability') {
         if ((action.slot !== 0 && action.slot !== 1) || run.abilities.includes(offer.id) ||
             !spendGold(offer.cost, run)) return;

@@ -13,7 +13,7 @@ const ROW_H = 12;
 const PAD = 4;
 
 export type HudPanel = {
-  refresh: () => void;
+  refresh: (remaining?: number) => void;
   setVisible: (visible: boolean) => void;
 };
 
@@ -96,7 +96,13 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     statsW = Math.max(220, floorText.x + floorText.width + PAD);
   };
 
-  const refresh = (): void => {
+  const wave = scene.add.text(252, 2, '', {
+    fontFamily: 'monospace', fontSize: '9px', color: '#ffcf62', backgroundColor: '#141222', padding: { x: 3, y: 1 },
+  });
+  root.add(wave);
+  const refresh = (remaining?: number): void => {
+    wave.setVisible(!!remaining);
+    if (remaining) wave.setText(remaining + ' LEFT');
     const run = read();
     const hp = Math.max(0, Math.ceil(run.hp));
     const ratio = run.maxHp > 0 ? Phaser.Math.Clamp(run.hp / run.maxHp, 0, 1) : 0;
@@ -214,10 +220,10 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
     return bar;
   });
   return {
-    refresh(health: number) {
+    refresh(health: number, total = max) {
       const hp = Math.max(0, Math.ceil(health));
-      title.setText(`${name}   ${hp}/${max}`);
-      let remaining = 210 * hp / max;
+      title.setText(`${name}   ${hp}/${total}`);
+      let remaining = 210 * hp / total;
       for (const bar of bars) {
         bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);
         remaining -= bar.width;
