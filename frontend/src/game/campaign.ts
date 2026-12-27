@@ -31,7 +31,7 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
   hurt?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
-  loadout?: Pick<RunState, 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
+  loadout?: Pick<RunState, 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
 };
 export type CampaignState = {
   phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won' | 'closed';
@@ -54,4 +54,5 @@ export type ShopView = {
   sold: number[];
   ready: boolean;
   waiting: number;
+  team?: { name: string; ready: boolean; purchases: number }[];
 };

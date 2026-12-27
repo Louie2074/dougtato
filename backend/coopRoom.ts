@@ -44,6 +44,12 @@ export class CoopRoom extends Room {
       void this.lock();
       this.openShop();
     });
+    this.onMessage('blur', (client, revision) => {
+      const player = this.players.get(client.sessionId);
+      if (!player || !this.acceptsMovement(revision)) return;
+      player.input = undefined;
+      player.moves = undefined;
+    });
     this.onMessage('input', (client, input) => {
       const player = this.players.get(client.sessionId);
       if (!player?.connected || player.moves || !this.acceptsMovement(input?.revision)) return;
@@ -290,6 +296,8 @@ export class CoopRoom extends Room {
     const view: ShopView = {
       revision: player.shopRevision, floor: this.floor, run: player.run, stock,
       sold: stock.offers.flatMap((offer, i) => sold.has(offer) ? [i] : []),
+      team: this.connected().map(p => ({ name: p.name, ready: p.ready,
+        purchases: Object.values(p.run.purchases).reduce((total, n) => total + n, 0) })),
       ready: player.ready, waiting: this.connected().filter(p => !p.ready).length,
     };
     client.send('shop', view);

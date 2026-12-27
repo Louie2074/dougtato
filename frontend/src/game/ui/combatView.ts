@@ -1,3 +1,6 @@
+import { muralPoint } from '../art/arena';
+import { minibosses } from '../data/minibosses';
+import { preference, reducedEffects as minimal } from '../preferences';
 import { textStyle } from '../display';
 import { drawPatch } from './terrain';
 import { enemyTexture } from '../art/enemies';
@@ -5,6 +8,48 @@ import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import type { CombatEffect, EntityView, PlayerView } from '../campaign';
 import { heroTexture } from '../run';
+
+const bossSeals = Object.values(minibosses);
+const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal']);
+
+function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, 'id'>, pulse: number) {
+  g.clear();
+  const { key, radius = 0, angle = 0, phase = 0 } = entity;
+  const active = entity.state === 'active';
+  const color = active ? 0xc5ff40 : 0xffbe4a;
+  if (key === 'arrival') {
+    g.lineStyle(1, 0xff864a).strokeCircle(0, 0, 6 + 8 * phase);
+    g.fillStyle(0xffcd71).fillRect(-1, -5, 2, 6).fillRect(-1, 3, 2, 2);
+  } else if (key === 'seal') {
+    const { dx, dy } = muralPoint(phase);
+    const ink = parseInt(bossSeals[phase].color.slice(1), 16);
+    g.setPosition(2 * (120 + dx), 14 + 242 * (67 + dy) / 135);
+    g.lineStyle(2, ink, 0.7 + pulse * 0.2).fillStyle(ink, 0.12 + pulse * 0.06)
+      .beginPath().moveTo(0, -30).lineTo(34, 0).lineTo(0, 30).lineTo(-34, 0).closePath().fillPath().strokePath();
+  } else if (key === 'breath') {
+    const wedge = (start: number, end: number, opacity: number) => {
+      g.fillStyle(color, opacity).lineStyle(1, color, 0.85).beginPath().moveTo(0, 0)
+        .arc(0, 0, radius, start, end).closePath().fillPath().strokePath();
+    };
+    if (!active) wedge(angle - 0.23, angle + 1.73, 0.09);
+    wedge(angle - 0.23, angle + 0.23, active ? 0.44 : 0.17);
+  } else {
+    g.lineStyle(1, color).strokeCircle(0, 0, radius);
+    g.fillStyle(color, active ? 0.38 : 0.14).fillCircle(0, 0, radius);
+    if (key === 'root' && active) {
+      for (const x of [-9, 0, 9]) {
+        const tip = x ? -10 : -19;
+        g.fillStyle(0x236a37).fillTriangle(x - 5, 9, x + 5, 9, x + 2, tip);
+        g.fillStyle(0xdeff81).fillTriangle(x - 4, 8, x, 8, x + 2, tip);
+      }
+    } else if (key === 'bloom') {
+      for (let j = 0; j < 4; j++) {
+        const a = angle + j * Math.PI / 2;
+        g.lineStyle(3, 0x78ffff).lineBetween(23 * Math.cos(a), 23 * Math.sin(a), 36 * Math.cos(a), 36 * Math.sin(a));
+      }
+    }
+  }
+}
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
@@ -54,12 +99,15 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if (effect.id <= lastEffect) return;
     lastEffect = effect.id;
     const { x, y, kind, color, radius, text, to } = effect;
-    if (kind === 'kill') sparks.explode(9, x, y);
-    if (kind === 'blast') {
+    const calm = minimal();
+    if (kind === 'damage' && text?.startsWith('-') && !calm && preference('shake') !== 'off')
+      scene.cameras.main.shake(75, 0.003, false);
+    if (kind === 'kill') sparks.explode(calm ? 2 : 9, x, y);
+    if (!calm && kind === 'blast') {
       const blast = scene.add.sprite(x, y, 'boom').setDepth(15).setScale(1.5);
       blast.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => blast.destroy()).play('boom');
     }
-    if (to && kind === 'kill') {
+    if (!calm && to && kind === 'kill') {
       const coin = scene.add.circle(x, y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
       scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, duration: 350,
         ease: 'Quad.in', onComplete: () => coin.destroy() });
@@ -74,9 +122,9 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       scene.tweens.add({ targets: ring, alpha: 0, duration: kind === 'revive' ? 700 : 240,
         onComplete: () => ring.destroy() });
     }
-    if (text) {
+    if (text && (kind !== 'damage' || preference('numbers') !== 'off')) {
       const caption = scene.add.text(x, y + (kind === 'kill' ? 11 : -8), text, {
-        ...textStyle, fontSize: kind === 'revive' ? '12px' : '8px',
+        ...textStyle, fontSize: kind === 'revive' ? '12px' : color === 0xff667a ? '10px' : '8px',
         color: '#' + (color ?? 0xffdb86).toString(16).padStart(6, '0'),
       }).setOrigin(0.5).setDepth(17);
       scene.tweens.add({ targets: caption, y: caption.y - 17, alpha: 0, duration: 620,
@@ -84,11 +132,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
   }
 
+  let pulse = 0;
   function renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
-    const hostile = entity.key === 'ebullet' || entity.key === 'stinger';
+    const hostile = entity.key === 'spore' || entity.key === 'ebullet' || entity.key === 'stinger';
     let view = views.get(id);
     if (!view) {
-      view = entity.terrain ? scene.add.graphics().setDepth(1)
+      view = warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
+        : entity.terrain ? scene.add.graphics().setDepth(1)
         : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
         : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
           : scene.add.image(0, 0, enemyTexture(scene, floor(), entity.key)).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
@@ -96,6 +146,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     view.setPosition(entity.x, entity.y);
     if (view instanceof Phaser.GameObjects.Graphics) {
+      if (warnings.has(entity.key)) return paintWarning(view, entity, pulse);
       const angle = entity.angle ?? 0;
       if (entity.terrain) {
         const frame = entity.terrain === 'ice' ? 'ice' : entity.state + String(Math.floor(entity.phase! * 20));
@@ -118,9 +169,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     } else {
       view.setAlpha(entity.alpha ?? 1);
     }
+    if (entity.key === 'plague' || entity.key === 'pod') {
+      view.setScale(entity.scale * (1 - 0.03 * pulse), entity.scale * (1 + 0.05 * pulse));
+      warning.fillStyle(0xd5ff67, 0.14 + 0.09 * pulse).fillCircle(entity.x, entity.y, 7 + pulse);
+    }
     if (hostile) {
       const { x, y, angle = 0 } = entity;
-      const color = entity.key === 'stinger' ? 0xffbf33 : 0xff305d;
+      const color = entity.key === 'spore' ? 0xeeff54 : entity.key === 'stinger' ? 0xffbf33 : 0xff305d;
       warning.fillStyle(color, 0.28).fillCircle(x, y, 7);
       for (const [width, alpha, length] of [[5, 0.45, 14], [2, 1, 10]]) {
         warning.lineStyle(width, color, alpha).lineBetween(x, y, x - Math.cos(angle) * length, y - Math.sin(angle) * length);
@@ -144,6 +199,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
+      pulse = minimal() ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       for (const [id, player] of Object.entries(players)) {
         const pose = stride(id, player);

@@ -1,8 +1,9 @@
+import { blastRadius, dodge, hitbox, lifetime } from './stats';
 import { outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { finalBoss, minibossAt, minibosses } from './data/minibosses';
-import { dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, heroName, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
+import { dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -63,7 +64,7 @@ export function fighterView(player: Fighter, name: string, time: number): Player
   return { x, y, aim, name, revive: player.connected && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
     hero: run.hero, hp: run.hp, maxHp: run.maxHp, down: run.hp <= 0,
     hurt: (player.hurtUntil ?? 0) > time,
-    loadout: { gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
+    loadout: { base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
   };
 }
@@ -87,6 +88,7 @@ type Enemy = Position & {
   pull?: Position & { until: number }; knockback?: { angle: number; until: number };
 };
 type Shot = Position & {
+  source?: string;
   id: number; key: string; angle: number; speed: number; expires: number;
   player?: Fighter; damage: number; pierce: number; lastHit?: number; wide?: boolean;
   age?: number; power?: number; size?: number; copied?: boolean; generation?: number;
@@ -97,7 +99,15 @@ type Shot = Position & {
 function shotScale(shot: Shot) {
   return shot.fragment ? 0.6 : (shot.size ?? 1) * 0.78 ** (shot.generation ?? 0);
 }
-type Zone = Position & { id: number; begins: number; ends: number; gravity: boolean };
+type Zone = Position & {
+  id: number; begins: number; ends: number; radius: number;
+  kind: 'gravity' | 'root' | 'breath' | 'blight' | 'bloom'; angle: number;
+};
+function direction(z: Zone, time: number) {
+  if (z.kind !== 'breath') return z.angle;
+  // Show the entire sweep during windup. Lock the origin until the cast ends.
+  return z.angle + Math.max(0, (time - z.begins) / (z.ends - z.begins)) * 1.5;
+}
 type Trail = Position & { scorch?: boolean; id: number; to: Position; ends: number; next: number; player: Fighter; damage: number };
 
 export class Combat {
@@ -121,6 +131,10 @@ export class Combat {
   private charge?: { angle: number; start: number };
   private stingerAt = 900;
   private attackIndex = 0;
+  private plagueIndex = 0;
+  private overgrown = false;
+  private seals = new Map<number, number>();
+  private arrivals: (Position & { id: number; at: number })[] = [];
   private won = false;
   patches: Patch[] = [];
   private nextTerrain = 2200;
@@ -129,6 +143,17 @@ export class Combat {
   boss?: Enemy;
 
   readonly top: number;
+
+  private damaged = new Set<Fighter>();
+
+  private species(id: string) {
+    return id === 'boss' ? 'boss' + this.floor : id + ':' + Math.floor((this.floor - 1) / 10);
+  }
+
+  private encounter(id: string) {
+    const key = this.species(id);
+    for (const { run } of this.players()) run.encounters[key] = (run.encounters[key] ?? 0) + 1;
+  }
 
   constructor(readonly floor: number, readonly players: () => Fighter[]) {
     // The terrace parapet ends at row 29 of the 135px background.
@@ -153,11 +178,12 @@ export class Combat {
       };
       this.enemies.push(boss);
       this.boss = boss;
+      this.encounter('boss');
     }
   }
 
   get remaining() {
-    return this.boss ? undefined : this.pending + this.enemies.length;
+    return this.boss ? undefined : this.pending + this.arrivals.length + this.enemies.length;
   }
 
   step(ms: number): 'playing' | 'cleared' | 'won' | 'defeated' {
@@ -167,10 +193,16 @@ export class Combat {
       this.patches = terrainFor(this.floor, this.terrainWave++, this.time, targets);
       this.nextTerrain = Math.max(...this.patches.map(p => p.ends)) + FADE + Math.random() * 650;
     }
-    if (this.pending && this.time >= this.spawnAt && this.enemies.length < this.plan.limit) {
-      this.spawn(pickEnemy(this.floor).id, undefined, true);
+    if (this.pending && this.time >= this.spawnAt && this.enemies.length + this.arrivals.length < this.plan.limit) {
+      this.arrivals.push({ ...this.safeEdge(), id: ++this.id, at: this.time + 420 });
       this.pending--;
       this.spawnAt = Math.max(this.spawnAt + this.plan.interval, this.time + 100);
+    }
+    while (this.arrivals.length && this.arrivals[0].at <= this.time) {
+      const { x, y } = this.arrivals.shift()!;
+      if (this.players().some(p => p.run.hp > 0 && distance(p, { x, y }) < 38)) {
+        this.arrivals.push({ ...this.safeEdge(), id: ++this.id, at: this.time + 420 });
+      } else this.spawn(pickEnemy(this.floor).id, { x, y }, true);
     }
     const jobs = this.jobs.filter(job => job.at <= this.time);
     this.jobs = this.jobs.filter(job => job.at > this.time);
@@ -238,10 +270,22 @@ export class Combat {
     counts.clear();
     this.trails = this.trails.reverse().filter(t => !t.scorch || retain(t.player, 20)).reverse();
     if (!this.players().some(player => player.run.hp > 0)) return 'defeated';
-    if (this.won || (!this.pending && !this.enemies.length)) {
+    if (this.won || (!this.pending && !this.arrivals.length && !this.enemies.length)) {
+      const allAlive = this.players().every(p => p.connected && p.run.hp > 0);
       this.patches.length = 0;
       for (const player of this.players()) {
-        if (this.boss) healPlayer(player.run.maxHp, player.run);
+        const { run } = player;
+        const flag = (name: string) => { if (!run.flags.includes(name)) run.flags.push(name); };
+        if (this.floor === 1) flag('first');
+        if (run.hp > 0 && run.hp <= 5) flag('close');
+        if (!this.damaged.has(player) && run.hp > 0) flag(this.boss ? 'cleanBoss' : 'clean');
+        if (this.boss) {
+          flag('boss' + this.floor);
+          if (this.players().length === 4) flag('four');
+          if (allAlive && this.players().length > 1) flag('alive');
+          run.bosses++;
+          healPlayer(run.maxHp, run);
+        }
         player.ground = undefined;
         player.reviveMs = 0;
       }
@@ -263,15 +307,26 @@ export class Combat {
     this.jobs.push({ at: this.time + ms, run });
   }
 
-  private spawn(id: EnemyId, position?: Position, wave = false) {
-    if (!position) {
+  private safeEdge() {
+    const players = this.players().filter(p => p.run.hp > 0);
+    const start = Math.floor(Math.random() * 4);
+    // Rotate around the perimeter in case multiple players camp the same edge.
+    for (let i = 0; i < 4; i++) {
       const x = 12 + Math.random() * 456;
       const y = this.top + 13 + Math.random() * (BOTTOM - this.top - 26);
-      position = [{ x, y: this.top + 13 }, { x, y: BOTTOM - 13 }, { x: 12, y }, { x: 468, y }][Math.floor(Math.random() * 4)];
+      const pos = [{ x, y: this.top + 13 }, { x, y: BOTTOM - 13 }, { x: 12, y }, { x: 468, y }][(start + i) % 4];
+      if (players.every(p => distance(p, pos) >= 72)) return pos;
     }
+    const gaps = Array.from({ length: 5 }, (_, i) => ({ x: 40 + 100 * i, y: this.top + 13 }));
+    return gaps.find(pos => players.every(p => distance(p, pos) >= 45)) ?? gaps[0];
+  }
+
+  private spawn(id: EnemyId, position: Position, wave = false, pod = false) {
     const def = ENEMIES[id];
     const elite = wave && this.floor >= 3 && Math.random() < 0.035 + this.floor * 0.0015
       ? Math.random() < 0.5 ? 'volley' : 'rush' : undefined;
+    if (elite) for (const { run } of this.players()) run.encounters[elite] = (run.encounters[elite] ?? 0) + 1;
+    if (!pod) this.encounter(id);
     this.enemies.push({
       ...position, y: Math.max(position.y, this.top + 13), id: ++this.id, key: id, def, wave, hp: Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1)),
       frozen: 0, next: 0, shot: 0, elite, eliteNext: this.time + 1400,
@@ -305,6 +360,9 @@ export class Combat {
     const previous = run.time;
     run.time += ms;
     if (run.items.devil && Math.floor(run.time / 5000) > Math.floor(previous / 5000)) {
+      run.taken++;
+      this.damaged.add(player);
+      run.cause = 'Devil curse';
       run.hp = Math.max(0, run.hp - 1);
       this.effect(player, { kind: 'damage', color: 0xff5484, text: '-1' });
       this.reviveFeather(player);
@@ -336,11 +394,13 @@ export class Combat {
       player.renew += 1000;
     }
     for (const zone of this.zones) {
-      if (zone.begins > this.time || distance(zone, player) > (zone.gravity ? 65 : 28)) continue;
-      if (zone.gravity) {
+      if (zone.begins > this.time || zone.ends <= this.time || distance(zone, player) > zone.radius) continue;
+      if (zone.kind === 'gravity') {
         if (distance(zone, player) < 12) this.hurt(player, 12);
         move(player, angleTo(player, zone), 46 * ms / 1000, this.top);
-      } else this.hurt(player, 6);
+      } else if (zone.kind === 'breath') {
+        if (Math.cos(angleTo(zone, player) - direction(zone, this.time)) >= Math.cos(0.23)) this.hurt(player, 10);
+      } else if (zone.kind !== 'bloom') this.hurt(player, zone.kind === 'root' ? 12 : 6);
     }
     const dash = player.dash;
     if (dash) {
@@ -362,7 +422,7 @@ export class Combat {
       this.shots.push({
         id: ++this.id, x: player.x, y: player.y, key: 'bullet', angle, speed: stats.bulletSpeed,
         player, power: run.items.magazine ? power / 2 : power, age: 0, damage: stats.damage, pierce: stats.pierce + Number(hasMod('spiral', run)),
-        expires: this.time + 1800 + 600 * stacks('range', run), wide: stats.wide,
+        expires: this.time + lifetime(run), wide: stats.wide,
       });
     };
     shoot(input.aim);
@@ -419,21 +479,26 @@ export class Combat {
       case 'sprint': player.sprint = this.time + 4000; break;
       case 'renew': player.healTicks = 5; player.renew = this.time + 1000; break;
     }
+    run.casts[id] = (run.casts[id] ?? 0) + 1;
     player.cooldown[slot] = this.time + abilitySeconds(id, run) * 1000;
     const effectRadius = id === 'pulse' ? radius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
     this.effect(player, { kind: 'aura', radius: effectRadius, color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff });
     this.sounds.add('nova');
   }
 
-  private hurt(player: Fighter, damage: number) {
+  private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard') {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
-    if (stacks('rabbit', run) && Math.random() >= 0.96 ** stacks('rabbit', run)) {
+    if (stacks('rabbit', run) && Math.random() * 100 >= 100 - dodge(run)) {
       player.invuln = this.time + 500;
       this.effect(player, { kind: 'aura', text: 'DODGE', color: 0x78e4b4 });
       return;
     }
+    const healthBefore = run.hp;
     run.hp = Math.max(0, run.hp - Math.max(1, damage - gunStats(run).armor - (player.guard > this.time ? 8 : 0)));
+    run.taken += healthBefore - run.hp;
+    run.cause = cause;
+    this.damaged.add(player);
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
     this.sounds.add('hurt');
     player.hurtUntil = this.time + 120;
@@ -454,6 +519,14 @@ export class Combat {
     if (enemy.poison && enemy.poison.until > this.time) {
       this.damage(enemy, 2.4 * ms / 1000, enemy.poison.player, false);
       if (enemy.hp <= 0) return;
+    }
+    if (enemy.key === 'pod') {
+      if (this.time >= enemy.next) {
+        enemy.hp = 0;
+        this.spawn('swarmling', { x: enemy.x, y: enemy.y });
+        this.effect(enemy, { kind: 'aura', color: 0x91ec50, radius: 15 });
+      }
+      return;
     }
     const alive = this.players().filter(player => player.run.hp > 0);
     const target = nearest(enemy, alive);
@@ -496,7 +569,7 @@ export class Combat {
       }
     }
     for (const player of alive)
-      if (distance(enemy, player) < this.enemyRadius(enemy) + this.playerRadius(player)) this.hurt(player, enemy.def.damage);
+      if (distance(enemy, player) < this.enemyRadius(enemy) + this.playerRadius(player)) this.hurt(player, enemy.def.damage, this.species(enemy.def.id));
   }
 
   private enemyRadius(enemy: Enemy) {
@@ -504,12 +577,77 @@ export class Combat {
   }
 
   private playerRadius(player: Fighter) {
-    return Math.max(1, 6 * 0.7 ** stacks('tiny', player.run)) * 1.6;
+    return hitbox(player.run);
+  }
+
+  private zone(kind: Zone['kind'], pos: Position, radius: number, delay: number, duration: number, angle = 0) {
+    this.zones.push({ id: ++this.id, kind, x: pos.x, y: pos.y, angle, radius,
+      begins: this.time + delay, ends: this.time + delay + duration });
+  }
+
+  private plague(boss: Enemy, target: Fighter, angle: number) {
+    const party = this.players().filter(p => p.run.hp > 0 && p.connected);
+    const n = this.plagueIndex++;
+    const cast = this.mini ? n % 5 : n % 2;
+    const enraged = this.overgrown;
+    const name = ['SPORE BLOOM', 'ROOT ERUPTIONS', 'TOXIC BREATH', 'SEED PODS', 'CONTAGION'][cast];
+    this.effect(boss, { kind: 'aura', color: 0xd8ff69, text: name });
+    switch (cast) {
+      case 0: {
+        this.zone('bloom', boss, 29, 750, 60, angle);
+        for (let j = 0; j < (enraged ? 3 : 2); j++) this.later(750 + 450 * j, () => {
+          // Four open lanes. Offset successive rings by half a shot interval.
+          const count = 16 + (party.length >= 3 ? 4 : 0);
+          for (let i = 0; i < count; i++) if (i % (count / 4))
+            this.enemyShot(boss, angle + (i + j * 0.5) * Math.PI * 2 / count, 75, 'spore');
+        });
+        break;
+      }
+      case 1:
+        for (const p of party) {
+          const a = angleTo(boss, p);
+          for (let i = 0; i <= (enraged ? 2 : 1); i++) {
+            const point = { x: p.x, y: p.y };
+            move(point, a, i * 35, this.top);
+            if (i === 0 || distance(point, p) > 25)
+              this.zone('root', point, 18, 900 + i * 200, 550);
+          }
+        }
+        break;
+      case 2:
+        this.zone('breath', boss, enraged ? 150 : 128, 1050, 1400, angle - 0.75);
+        boss.next = Math.max(boss.next, this.time + 2600);
+        break;
+      case 3:
+        for (let i = 0; i < 2 + Math.floor(party.length / 2) && this.enemies.length < 9; i++) {
+          const pos = this.safeEdge();
+          this.spawn('swarmling', pos, false, true);
+          const pod = this.enemies[this.enemies.length - 1];
+          pod.key = 'pod';
+          pod.hp = 45 + party.length * 10;
+          pod.next = this.time + (enraged ? 3000 : 3900);
+        }
+        break;
+      case 4: {
+        const marked = party[Math.floor(n / 5) % party.length] ?? target;
+        this.effect(marked, { kind: 'aura', color: 0xd8ff69, text: 'KEEP MOVING', radius: 14 });
+        for (let i = 0; i < (enraged ? 8 : 6); i++) this.later(i * 310, () => {
+          if (marked.run.hp && marked.connected) this.zone('blight', marked, 13, 540, 2000);
+        });
+        break;
+      }
+    }
   }
 
   private stepBoss(boss: Enemy, target: Fighter, seconds: number) {
+    if (this.mini?.key === 'plague' && !this.overgrown && boss.hp <= boss.def.hp * 0.3) {
+      this.overgrown = true;
+      this.effect(boss, { kind: 'aura', text: 'OVERGROWTH', color: 0xffca4c, radius: 36 });
+    }
+    if (this.zones.some(z => (z.kind === 'breath' || z.kind === 'bloom') && this.time < z.ends)) return;
     const angle = angleTo(boss, target);
     if ((!this.mini || this.mini.key === 'hive') && this.time >= this.stingerAt) {
+      if (!this.mini) this.seals.set(1, this.time + 640);
       const spread = this.mini ? 3 : 2;
       for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.28, 108, 'stinger');
       this.stingerAt = this.time + (this.mini ? 1500 : 2200);
@@ -530,6 +668,8 @@ export class Combat {
     if (this.time < boss.next) return;
     const attack = this.mini ?? powers[this.attackIndex++ % powers.length];
     boss.next = this.time + (this.mini ? attack.cooldown : 1400 + 600 * boss.hp / boss.def.hp);
+    if (!this.mini) this.seals.set(powers.indexOf(attack), boss.next);
+    if (this.overgrown) boss.next -= 550;
     switch (attack.key) {
       case 'butcher': this.charge = { angle, start: this.time + 650 }; break;
       case 'hive':
@@ -546,20 +686,18 @@ export class Combat {
         if (!this.mini) this.later(490, volley);
         break;
       }
-      case 'plague':
+      case 'plague': this.plague(boss, target, angle); break;
       case 'void': {
-        const gravity = attack.key === 'void';
         const { x, y } = target;
-        this.zones.push({ id: ++this.id, x, y, gravity, begins: this.time + 700,
-          ends: this.time + 700 + (gravity ? 1500 : 4200) });
-        if (gravity) this.later(700, () => { if (boss.hp > 0) teleport(boss, x < 240 ? 380 : 100, y < 135 ? 200 : 65, this.top); });
+        this.zone('gravity', target, 65, 700, 1500);
+        this.later(700, () => { if (boss.hp > 0) teleport(boss, x < 240 ? 380 : 100, y < 135 ? 200 : 65, this.top); });
         break;
       }
     }
   }
 
   private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet') {
-    this.shots.push({ id: ++this.id, x: enemy.x, y: enemy.y, key, angle, speed,
+    this.shots.push({ id: ++this.id, x: enemy.x, y: enemy.y, key, angle, speed, source: this.species(enemy.def.id),
       damage: 8 + Math.floor(this.floor / 10), pierce: 1, expires: Infinity });
   }
 
@@ -654,7 +792,7 @@ export class Combat {
     }
     if (!player || !stats) {
       const victim = this.players().find(p => p.run.hp > 0 && hitAlongPath(from, shot, p, this.playerRadius(p) + 3));
-      if (victim) { this.hurt(victim, shot.damage); shot.expires = 0; }
+      if (victim) { this.hurt(victim, shot.damage, shot.source ?? 'Enemy projectile'); shot.expires = 0; }
       return;
     }
     for (const enemy of [...this.enemies]) {
@@ -693,7 +831,7 @@ export class Combat {
       }
       if (stats.knockback) enemy.knockback = { angle: angleTo(player, enemy), until: this.time + 100 };
       if (stats.explode) {
-        const radius = heroName(run) === 'Demolitionist' ? 33 : 22;
+        const radius = blastRadius(run);
         this.splash(enemy, radius, Math.ceil(damage / 2), player);
         this.effect(enemy, { kind: 'blast', radius });
         this.sounds.add('explode');
@@ -738,12 +876,20 @@ export class Combat {
     const damage = round ? Math.round(effective) : effective;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
+    run.maxHit = Math.max(run.maxHit, dealt);
     const drain = lifestealPercent(run) / 100;
     if (run.hp > 0 && drain) healPlayer(dealt * drain, run);
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (enemy.hp > 0) return;
+    if (enemy.key === 'pod') {
+      this.effect(enemy, { kind: 'kill' });
+      return;
+    }
     owner.run.kills++;
+    if (enemy.elite) run.defeats[enemy.elite] = (run.defeats[enemy.elite] ?? 0) + 1;
+    const species = this.species(enemy.def.id);
+    run.defeats[species] = (run.defeats[species] ?? 0) + 1;
     // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
     let reward = enemy === this.boss ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
     if (enemy.wave) {
@@ -755,10 +901,12 @@ export class Combat {
       for (const player of this.players()) {
         const run = player.run;
         const payout = reward * (run.items.shackles ? 2 : 1);
+        const before = run.gold;
         run.gold += payout;
         if (enemy === this.boss) run.gold += 10 * stacks('bounty', run);
         run.idolCredit += payout * (4 * stacks('idol', run) + stacks('penny', run));
         run.gold += Math.floor(run.idolCredit / 20);
+        run.earned += run.gold - before;
         run.idolCredit %= 20;
       }
     }
@@ -769,7 +917,7 @@ export class Combat {
       this.effect(enemy, { kind: 'blast', radius: 24 });
       const blast = enemy.def.id === 'bomber' ? 12 : 6;
       this.splash(enemy, 24, blast, owner);
-      for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast);
+      for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast, this.species(enemy.def.id));
     }
     if (enemy.def.id === 'splitter') {
       this.spawn('swarmling', { x: enemy.x - 6, y: enemy.y });
@@ -777,6 +925,11 @@ export class Combat {
     }
     if (enemy === this.boss) {
       this.zones = [];
+      this.jobs = [];
+      this.seals.clear();
+      this.charge = undefined;
+      for (const summon of this.enemies) if (summon !== enemy) summon.hp = 0;
+      for (const shot of this.shots) if (!shot.player) shot.expires = 0;
       this.shots = this.shots.filter(shot => shot.player);
       if (!this.mini) this.won = true;
     }
@@ -812,8 +965,15 @@ export class Combat {
       ...this.wells.map(w => ({ id: w.id, x: w.x, y: w.y, key: 'terrain', terrain: 'gravity' as const,
         radius: 50, tint: 0x59ffd5, scale: 1, state: 'active' as const, phase: (this.time - w.ends + 800) / 1000,
         alpha: Math.min(0.85, (w.ends - this.time) / 350) })),
-      ...this.zones.map(z => ({ id: z.id, x: z.x, y: z.y, key: 'hazard', scale: 1, radius: z.gravity ? 65 : 28,
-        tint: z.gravity ? 0xce76ff : 0x91ec50, alpha: z.begins > this.time ? 0.12 : 0.35 })),
+      ...this.zones.map((z): EntityView => ({
+        id: z.id, x: z.x, y: z.y, key: z.kind === 'gravity' ? 'hazard' : z.kind,
+        scale: 1, radius: z.radius, angle: direction(z, this.time), tint: 0xce76ff,
+        state: z.begins > this.time ? 'warning' : 'active',
+        alpha: z.begins > this.time ? 0.12 : 0.35,
+      })),
+      ...this.arrivals.map(a => ({ id: a.id, x: a.x, y: a.y, key: 'arrival', scale: 1, phase: (a.at - this.time) / 420 })),
+      ...[...this.seals].flatMap(([i, until]) => until > this.time
+        ? [{ id: -20 - i, x: 0, y: 0, key: 'seal', scale: 1, phase: i }] : []),
       ...this.trails.map(t => ({ id: t.id, x: t.x, y: t.y, key: 'trail', scale: distance(t, t.to), angle: angleTo(t, t.to) })),
       ...(this.charge && this.boss && this.charge.start > this.time ? [{ id: 0, x: this.boss.x,
         y: this.boss.y, key: 'charge', scale: 1, angle: this.charge.angle }] : []),

@@ -1,3 +1,6 @@
+import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
+import { track, see } from '../collection';
+import { createRun, type RunState as ProgressRun } from '../run';
 import { GameScene } from '../display';
 import { RESCUE_RADIUS } from '../combat';
 import { combatControls } from '../ui/controls';
@@ -25,6 +28,7 @@ export class CoopArenaScene extends GameScene {
   private combatView!: ReturnType<typeof createCombatView>;
   private controls!: ReturnType<typeof combatControls>;
   private escape!: Phaser.Input.Keyboard.Key;
+  private statButton!: Phaser.GameObjects.Container;
   private shop?: Phaser.GameObjects.Container;
   private shopView?: ShopView;
   private board!: Phaser.GameObjects.Container;
@@ -39,6 +43,7 @@ export class CoopArenaScene extends GameScene {
   private received = 0;
   private sent = 0;
   private leaving = false;
+  private latest?: ProgressRun;
   private leavePanel?: Phaser.GameObjects.Container;
 
   constructor() { super('CoopArenaScene'); }
@@ -56,6 +61,7 @@ export class CoopArenaScene extends GameScene {
     this.previousEntities.clear();
     this.sent = 0;
     this.leaving = false;
+    this.latest = undefined;
   }
 
   create() {
@@ -71,7 +77,23 @@ export class CoopArenaScene extends GameScene {
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.status = label(this, 240, 220, '', 11, gold).setDepth(60);
     this.controls = combatControls(this, () => this.toggleLeave());
+    const template = createRun();
+    this.statButton = bindStats(this, () => {
+      if (this.leavePanel || this.state.phase === 'shop') return;
+      const p = this.state.players[this.room.sessionId];
+      if (!p?.loadout) return;
+      return { ...template, ...p.loadout, hero: p.hero, hp: p.hp, maxHp: p.maxHp, floor: this.state.floor };
+    }, true);
     this.escape = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    const progress = this.room.onMessage('progress', ({run, party, outcome}: {run: ProgressRun; party: number; outcome?: 'won'|'lost'|'abandoned'}) => {
+      this.latest = run;
+      track(run, party, outcome);
+    });
+    const blur = () => {
+      this.motion.reset();
+      if (this.room.connection.isOpen) this.room.send('blur', this.state.revision);
+    };
+    window.addEventListener('blur', blur);
     const drop = () => {
       this.motion.reset();
       this.previous = undefined;
@@ -86,6 +108,8 @@ export class CoopArenaScene extends GameScene {
     this.room.onReconnect(reconnect);
     this.room.onLeave(close);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('blur', blur);
+      progress();
       snapshot();
       shop();
       this.room.onDrop.remove(drop);
@@ -99,23 +123,24 @@ export class CoopArenaScene extends GameScene {
   }
 
   update(time: number, delta: number) {
-    if (Phaser.Input.Keyboard.JustDown(this.escape)) this.toggleLeave();
+    if (Phaser.Input.Keyboard.JustDown(this.escape) && !closeStats(this)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
     const id = this.room.sessionId;
     const player = this.state.players[id];
     const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 });
     const { target: { x, y }, casting } = controls;
     const aimAt = (position: { x: number; y: number }) => Math.atan2(y - position.y, x - position.x);
-    const active = !!player && !player.down && this.room.connection.isOpen;
+    const active = document.hasFocus() && !document.hidden && !!player && !player.down && this.room.connection.isOpen;
     if (active) {
+      const blocked = this.leavePanel || statsOpen(this);
       const input = {
         aim: aimAt(this.motion.pose(player)),
-        x: this.leavePanel ? 0 : controls.x,
-        y: this.leavePanel ? 0 : controls.y,
-        fire: !this.leavePanel && controls.fire,
+        x: blocked ? 0 : controls.x,
+        y: blocked ? 0 : controls.y,
+        fire: !blocked && controls.fire,
       };
       const revision = this.state.revision;
-      if (!this.leavePanel) casting.forEach((pressed, slot) => {
+      if (!blocked) casting.forEach((pressed, slot) => {
         if (pressed) this.room.send('ability', { slot, aim: input.aim, revision, target: { x, y } });
       });
       if (player.movement) {
@@ -166,7 +191,7 @@ export class CoopArenaScene extends GameScene {
   private finish(title: string) {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('CoopResultScene', { title, floor: this.state.floor, players: this.state.players, local: this.room.sessionId });
+    this.scene.start('CoopResultScene', { title, run: this.latest, floor: this.state.floor, players: this.state.players, local: this.room.sessionId });
   }
 
   private toggleLeave() {
@@ -180,7 +205,10 @@ export class CoopArenaScene extends GameScene {
       this.add.rectangle(240, 135, 480, 270, 0x090718, 0.85).setInteractive(),
       label(this, 240, 60, this.state.host === this.room.sessionId ? 'LEAVING ENDS THE TEAM RUN' : 'LEAVE THE RUN?', 11, gold),
       button(this, 240, 169, 150, 'KEEP PLAYING', () => this.toggleLeave(), true),
-      button(this, 240, 202, 150, 'LEAVE RUN', () => this.scene.start('MenuScene')),
+      button(this, 240, 202, 150, 'LEAVE RUN', () => {
+        if (this.latest) track(this.latest, Object.keys(this.state.players).length, 'abandoned');
+        this.scene.start('MenuScene');
+      }),
     ]).setDepth(100);
     const music = button(this, 240, 94, 150, isMusicOn() ? 'MUSIC ON' : 'MUSIC OFF', () => {
       setMusicOn(this, !isMusicOn());
@@ -194,6 +222,8 @@ export class CoopArenaScene extends GameScene {
   }
 
   private setPhase() {
+    closeStats(this);
+    this.statButton.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.shop?.destroy();
     this.shopView = this.shop = undefined;
     this.board.removeAll(true);
@@ -218,14 +248,20 @@ export class CoopArenaScene extends GameScene {
   }
 
   private renderShop(view: ShopView) {
+    see(view.stock.offers, view.run);
     if (this.leaving || this.state.phase !== 'shop') return;
     if (this.shopView?.revision === view.revision && !view.ready) return;
     this.shopView = view;
     this.shop?.destroy();
     if (view.ready) {
       this.shop = this.add.container(0, 0, [
-        label(this, 240, 118, 'READY', 16, gold),
-        label(this, 240, 149, `WAITING FOR ${view.waiting} TEAMMATE${view.waiting === 1 ? '' : 'S'}`, 10),
+        label(this, 240, 58, 'READY', 16, gold),
+        label(this, 240, 82, `WAITING FOR ${view.waiting} TEAMMATE${view.waiting === 1 ? '' : 'S'}`, 10),
+        ...(view.team ?? []).flatMap(({name, ready, purchases}, i) => [
+          label(this, 156, 116 + i * 24, name, 10, '#' + markerColors[name].toString(16).padStart(6, '0')),
+          label(this, 235, 116 + i * 24, ready ? 'READY' : 'SHOPPING', 10),
+          label(this, 326, 116 + i * 24, purchases + ' bought', 10, gold),
+        ]),
       ]);
       return;
     }
@@ -276,7 +312,8 @@ export class CoopArenaScene extends GameScene {
 export class CoopResultScene extends GameScene {
   constructor() { super('CoopResultScene'); }
 
-  create({ title, floor, players, local }: {
+  create({ title, floor, players, local, run }: {
+    run?: ProgressRun;
     title: string; floor: number; players: CoopState['players']; local: string;
   }) {
     playMusic(this, 'music-menu');
@@ -297,6 +334,7 @@ export class CoopResultScene extends GameScene {
           label(this, columns[i], y, String(value), 11));
       });
     }
-    button(this, 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
+    if (run) button(this, 158, 229, 140, 'FINAL BUILD', () => showStats(this, run));
+    button(this, run ? 322 : 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
   }
 }
