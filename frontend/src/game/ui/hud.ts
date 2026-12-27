@@ -11,7 +11,7 @@ const BAR_W = 66;
 const BAR_H = 5;
 
 export type HudPanel = {
-  refresh: (remaining?: number) => void;
+  refresh: (waveSeconds?: number) => void;
   setVisible: (visible: boolean) => void;
 };
 
@@ -48,9 +48,13 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   let hitAt = -Infinity;
   let lostFrom = 0;
   let lastFloor = -1;
-  const refresh = (remaining?: number): void => {
-    wave.setVisible(!!remaining);
-    if (remaining) wave.setText(remaining + ' LEFT');
+  const refresh = (waveSeconds?: number): void => {
+    wave.setVisible(waveSeconds !== undefined);
+    if (waveSeconds !== undefined) {
+      const clock = Math.floor(waveSeconds / 60) + ':' + String(waveSeconds % 60).padStart(2, '0');
+      wave.setText(waveSeconds ? 'SURVIVE  ' + clock : 'SURVIVED')
+        .setColor(!waveSeconds ? '#81edc1' : waveSeconds <= 5 ? '#ff9875' : '#ffcf62');
+    }
     const run = read();
     if (lastFloor !== run.floor) {
       lastFloor = run.floor;

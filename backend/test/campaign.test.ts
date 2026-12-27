@@ -90,6 +90,8 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     // Delay the input and snapshot paths independently over the live Colyseus connection.
     const motion = new CoopMotion();
     const initial = view(guest);
+    assert.equal(initial.waveSeconds, 30);
+    assert.equal(view(host).waveSeconds, initial.waveSeconds);
     const start = initial.players[guest.sessionId];
     assert.ok(start.movement);
     let confirmed = start;
