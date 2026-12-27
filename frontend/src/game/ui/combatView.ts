@@ -70,9 +70,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number) {
     if (view instanceof Phaser.GameObjects.Graphics) {
       const angle = entity.angle ?? 0;
       if (entity.terrain) {
-        if (view.name !== entity.state) {
+        const frame = entity.terrain === 'ice' ? 'ice' : entity.state + String(Math.floor(entity.phase! * 20));
+        view.setAlpha(entity.alpha ?? 1);
+        if (view.name !== frame) {
           drawPatch(view, entity);
-          view.name = entity.state!;
+          view.name = frame;
         }
         return;
       }

@@ -100,7 +100,7 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 The arena changes every ten floors in solo and co-op. Iron Foundry (1–10), Amber Hive (11–20), Frost Citadel (21–30), Blight Marsh (31–40) and Void Rift (41–50) each reveal a stronger boss crest as you climb. Prism Sanctum (51–60) lights up the five crests in turn. All floor art is walkable.
 
-Foundry vents erupt and Marsh clouds poison after a one-second warning. Hive honey slows you, Citadel ice preserves momentum, and Rift wells pull you toward a damaging core. The Sanctum mixes two earlier hazards on each combat floor. Hazards vanish when combat ends.
+Foundry fires erupt in clusters. Hive honey falls in sticky trails. The whole Frost Citadel floor is slippery. Marsh poison spreads outward, and Rift wells spiral inward before fading. The Sanctum rotates pairs of these hazards. A gold ring gives one second of warning before a local hazard activates. Leave the marked area before the inner ring reaches the edge. Hazards vanish when combat ends.
 
 | Floor | Mini-boss | Attack |
 | --- | --- | --- |
