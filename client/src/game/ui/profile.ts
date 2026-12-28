@@ -1,11 +1,13 @@
 import type Phaser from 'phaser';
 import { avatar, chooseAvatar, playerName } from '../../playerAuth';
-import { heroes, heroTexture } from '../run';
+import { avatarOptions, portraitKeys } from '../avatars';
+import { readCollection } from '../collection';
 import './profile.css';
 
 export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
-  const portraits = heroes.map((_, i) =>
-    (scene.textures.get(heroTexture(i) + '-head').getSourceImage() as HTMLCanvasElement).toDataURL());
+  const choices = avatarOptions(readCollection());
+  const portraits = portraitKeys.map(key =>
+    (scene.textures.get(key).getSourceImage() as HTMLCanvasElement).toDataURL());
   function portrait(index = 0) {
     const img = document.createElement('img');
     img.src = portraits[index] ?? portraits[0];
@@ -29,16 +31,18 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
   const status = panel.querySelector('small')!;
   function preview() {
     panel.querySelector('img')!.src = portraits[avatar];
-    panel.querySelector('p')!.textContent = heroes[avatar].name;
+    panel.querySelector('p')!.textContent = choices[avatar].name;
   }
   preview();
-  const buttons = heroes.map(({ name }, i) => {
+  const buttons = choices.map(({ name, unlocked, hint }, i) => {
     const button = document.createElement('button');
-    button.title = name;
-    button.setAttribute('aria-label', name);
+    button.title = unlocked ? name : name + ' — ' + hint;
+    button.setAttribute('aria-disabled', String(!unlocked));
+    button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(i === avatar));
     button.append(portrait(i));
     button.onclick = async () => {
+      if (!unlocked) { status.textContent = button.title; return; }
       if (avatar === i) return;
       buttons.forEach(b => b.disabled = true);
       status.textContent = 'Saving…';

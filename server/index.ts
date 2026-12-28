@@ -37,7 +37,7 @@ const game = new Server({
       const token = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '')?.[1];
       if (!token || !playerAuthConfig) return res.sendStatus(401);
       const avatar = Number(req.query.avatar);
-      if (!Number.isInteger(avatar) || avatar < 0 || avatar > 8) return res.sendStatus(400);
+      if (!Number.isInteger(avatar) || avatar < 0 || avatar > 16) return res.sendStatus(400);
       const { data, error } = await playerDatabase(token).from('player_profiles').select('user_id').maybeSingle();
       if (error || !data) return res.sendStatus(403);
       const value = req.query.activity ?? 'menu';

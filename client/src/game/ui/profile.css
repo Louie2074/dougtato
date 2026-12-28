@@ -18,3 +18,10 @@
 #profile-panel .identity img { width:9cqw; height:9cqw }
 #profile-panel .identity strong { font-size:2.7cqw }
 #profile-panel .identity p { margin:0; color:#aceddc }
+#profile-panel button[aria-disabled=true] { position:relative }
+#profile-panel button[aria-disabled=true] img { filter:grayscale(1); opacity:.48 }
+#profile-panel button[aria-disabled=true]::after {
+  content:''; position:absolute; right:.4cqw; bottom:.5cqw;
+  width:1.2cqw; height:1.6cqw; background:#ffd872;
+  clip-path:polygon(0 40%,15% 40%,15% 0,85% 0,85% 40%,65% 40%,65% 20%,35% 20%,35% 40%,100% 40%,100% 100%,0 100%);
+}
