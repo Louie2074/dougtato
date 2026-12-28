@@ -3,7 +3,7 @@ import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { record, clock, bests } from '../records';
 import { mapForFloor } from '../data/maps';
-import { showStats } from '../ui/stats';
+import { report } from '../ui/report';
 import { reducedEffects } from '../preferences';
 import { heroName, heroTexture, getRun } from '../run';
 import { playSfx, stopMusic } from '../audio/sfx';
@@ -11,12 +11,13 @@ import { skyline } from '../art/skyline';
 import { button, gold, label } from '../ui/style';
 
 export class EndScene extends GameScene {
+  private records: string[] = [];
   constructor() {
     super('EndScene');
   }
 
   create(data: { won?: boolean; x: number; y: number; flip: boolean }) {
-    record(getRun());
+    this.records = record(getRun());
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
     if (data.won) {
@@ -117,7 +118,7 @@ export class EndScene extends GameScene {
       run.earned + 'g earned  /  ' + run.spent + 'g spent',
     ];
     lines.forEach((text, i) => label(this, 356, 85 + 18 * i, text, 9));
-    button(this, 356, 192, 145, 'FINAL BUILD', () => showStats(this, run));
+    button(this, 356, 192, 145, 'RUN REPORT', () => report(this, run, this.records));
     const high = bests();
     label(
       this,

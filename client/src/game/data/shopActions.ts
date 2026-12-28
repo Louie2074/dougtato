@@ -64,6 +64,7 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
     if (!previous || previous.owner !== run || previous.state.floor !== run.floor) return;
     history.pop();
     Object.assign(run, previous.state);
+    if (!previous.state.healingSources) delete run.healingSources;
     stock.refreshCost = rerollCost(run, stock.refreshes);
     stock.sold = previous.sold;
     stock.canUndo = history.length > 0;

@@ -346,7 +346,7 @@ export class Combat {
       if (drop.ends <= this.time) return false;
       if (r.hp <= 0 || r.hp >= r.maxHp || !p.connected || distance(drop,p) > 22*reach(r)/100) return true;
       const base = [5,10,20,r.maxHp*0.15][drop.food];
-      healPlayer((base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), r);
+      healPlayer((base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), r,'Food');
       this.sounds.add('pickup');
       this.effect(p, {kind:'aura', text:'+HP',color:0x78e4b4});
       return false;
@@ -403,7 +403,7 @@ export class Combat {
         trail.next += 250;
         for (const enemy of [...this.enemies]) {
           const radius = 10 + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0);
-          if (hitAlongPath(trail, trail.to, enemy, radius)) this.damage(enemy, trail.damage, trail.player);
+          if (hitAlongPath(trail, trail.to, enemy, radius)) this.damage(enemy, trail.damage, trail.player, true, false, 'Trails');
         }
       }
     }
@@ -456,7 +456,7 @@ export class Combat {
           if (this.players().length === 4) flag('four');
           if (allAlive && this.players().length > 1) flag('alive');
           run.bosses += this.partner ? 2 : 1;
-          healPlayer(run.maxHp, run);
+          healPlayer(run.maxHp, run,'Boss clear');
         }
         player.ground = undefined;
         player.reviveMs = 0;
@@ -607,9 +607,9 @@ export class Combat {
       }
     }
     if (run.hp <= 0) return;
-    if (Math.floor(previous/1000) < Math.floor(run.time/1000)) healPlayer(regen(run)/16, run);
+    if (Math.floor(previous/1000) < Math.floor(run.time/1000)) healPlayer(regen(run)/16, run,'Regen');
     if (player.healTicks && this.time >= player.renew) {
-      healPlayer(10, run);
+      healPlayer(10, run,'Abilities');
       player.healTicks--;
       player.renew += 1000;
     }
@@ -662,7 +662,7 @@ export class Combat {
           continue;
         }
         enemy.awake = true;
-        this.damage(enemy, heat, player, false);
+        this.damage(enemy, heat, player, false, false, 'flamethrower');
       }
     }
     const baseDamage = stats.damage * (run.items.magazine ? 0.5 : 1) * 0.85 ** stacks('overclock', run);
@@ -676,7 +676,7 @@ export class Combat {
       this.effect(player, {kind:'aura', radius:74, color:0x8cdbff});
       for(const e of [...this.enemies]) if(e.hp>0 && e.tell!=='buried' && distance(e, player)<=74) {
         if(e.def.id!=='boss') e.knockback = {angle:angleTo(player,e), until:this.time+340};
-        this.damage(e, baseDamage*1.65, player);
+        this.damage(e, baseDamage*1.65, player, true, false, 'wavegun');
       }
       player.nextWave = this.time + 4000;
     }
@@ -746,7 +746,7 @@ export class Combat {
       pool.splice(pool.indexOf(target), 1);
       this.sounds.add(count === 1 ? 'mod-spark' : 'mod-tesla');
       this.effect(from, { kind: 'chain', to: { x: target.x, y: target.y }, color: 0x89ebff });
-      this.damage(target, damage, player);
+      this.damage(target, damage, player, true, false, count===4?"tesla":"spark");
       from = target;
     }
   }
@@ -770,7 +770,7 @@ export class Combat {
       for (const e of [...this.enemies]) {
         if (e.hp <= 0 || e.tell === 'buried' || distance(e, player) > 92 || Math.cos(angleTo(player,e)-aim) < 0.88) continue;
         e.chilled = this.time + 1400;
-        this.damage(e, damage * 0.65, player);
+        this.damage(e, damage * 0.65, player, true, false, 'cryo');
       }
     }
     if (hasMod('missile', run) && volley % 7 === 0)
@@ -795,7 +795,7 @@ export class Combat {
       this.effect(player, {kind:'grenade', to, color:0x95ff54});
       this.later(GRENADE_MS, () => {
         this.effect(to, {kind:'pool', color:0x95ff54});
-        for (let i=0; i<6; i++) this.later(i*500, () => this.splash(to, 25, damage*0.32, player));
+        for (let i=0; i<6; i++) this.later(i*500, () => this.splash(to, 25, damage*0.32, player,true,'acid'));
       });
     }
     if (mortar) {
@@ -807,17 +807,17 @@ export class Combat {
         this.later(i*170, () => {
           this.sounds.add('mod-mortar');
           this.effect(player,{kind:'grenade',to,color:0xffaf48});
-          this.later(GRENADE_MS, () => this.detonate(to, player, damage*1.6));
+          this.later(GRENADE_MS, () => this.detonate(to, player, damage*1.6,'mortar'));
         });
       }
     }
   }
 
-  private detonate(at: Position, player: Fighter, damage: number) {
+  private detonate(at: Position, player: Fighter, damage: number,source:string) {
     const radius = blastRadius(player.run) * 1.25;
     this.effect(at, {kind:'blast', radius});
     this.sounds.add('detonate');
-    this.splash(at, radius, damage, player);
+    this.splash(at, radius, damage, player,true,source);
   }
 
   // Fork once, leaving enemies in the piercing lane for the full direct hit.
@@ -832,7 +832,7 @@ export class Combat {
     for (const target of targets.slice(0, 3)) {
       this.effect(impact, { kind: 'chain', to: { x: target.x, y: target.y }, color: 0xc28aff });
       target.awake = true;
-      this.damage(target, shot.damage * 0.3, player);
+      this.damage(target, shot.damage * 0.3, player, true, false, 'plasma');
     }
   }
 
@@ -910,7 +910,7 @@ export class Combat {
         if (e.hp <= 0 || e.tell === 'buried' || distance(e, obj) > radius) continue;
         if (cold) e.chilled = this.time + 350;
         if (well) e.pull = { x: obj.x, y: obj.y, until: this.time + 80 };
-        if (tick && !well) this.damage(e, (burst ? 55 : 9) * (1 + this.floor * 0.05), this.objectOwners.get(obj)!);
+        if (tick && !well) this.damage(e, (burst ? 55 : 9) * (1 + this.floor * 0.05), this.objectOwners.get(obj)!, true, false, 'Terrain');
       }
     }
     this.objects = this.objects.filter((o) => !o.end || o.end > this.time);
@@ -931,13 +931,13 @@ export class Combat {
       if (plasma && !shot.struck) this.plasmaDischarge(shot, e, player);
       if (!missile) {
         if (shot.payload === 'pocket' && e.def.id !== 'boss') e.knockback = {angle:shot.angle, until:this.time+280};
-        this.damage(e,shot.damage,player);
+        this.damage(e,shot.damage,player, true, false, shot.payload);
       }
       if (!plasma) { spent=true; break; }
       (shot.struck ??= new Set()).add(e.id);
     }
     if (spent || shot.expires <= this.time) {
-      if (missile) this.detonate(shot, player, shot.damage);
+      if (missile) this.detonate(shot, player, shot.damage,'missile');
       shot.expires = 0;
     }
   }
@@ -963,7 +963,7 @@ export class Combat {
       range = Math.min(range, along);
       if (beam) {
         enemy.awake = true;
-        this.damage(enemy, damage * 1.5, player);
+        this.damage(enemy, damage * 1.5, player, true, false, 'rail');
       }
     }
     if (bomb) {
@@ -974,7 +974,7 @@ export class Combat {
       this.later(GRENADE_MS, () => {
         this.sounds.add('detonate');
         this.effect(to, { kind: 'blast', radius });
-        this.splash(to, radius, damage * 2, player);
+        this.splash(to, radius, damage * 2, player,true,'grenade');
       });
     }
   }
@@ -1005,10 +1005,10 @@ export class Combat {
         break;
       case 'heal':
         if (run.hp >= run.maxHp) return;
-        healPlayer(30, run);
+        healPlayer(30, run,'Abilities');
         break;
       case 'pulse':
-        this.splash(player, radius, pulseDamage(run), player);
+        this.splash(player, radius, pulseDamage(run), player,true,'Abilities');
         break;
       case 'frost':
         for (const enemy of this.enemies)
@@ -1254,7 +1254,7 @@ export class Combat {
       if (distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run)){
         if(player.run.evolution==='Juggernaut' && this.time >= (player.nextRam??0)){
           player.nextRam=this.time+500;
-          this.damage(enemy,40,player);
+          this.damage(enemy,40,player, true, false, 'Abilities');
           if(enemy.hp<=0)break;
         }
         this.hurt(player, enemy.def.damage+(enemy.boosted?3:0), this.species(enemy.def.id));
@@ -1696,7 +1696,7 @@ export class Combat {
       if (hasMod('leech',run) && run.hp > 0) {
         player.hitCount = (player.hitCount ?? 0) + 1;
         if (player.hitCount % 20 === 0) {
-          healPlayer(1,run);
+          healPlayer(1,run,'Leech');
           this.sounds.add('mod-leech');
         }
       }
@@ -1795,7 +1795,7 @@ export class Combat {
     }
   }
 
-  private splash(point: Position, radius: number, damage: number, owner: Fighter, cluster=true) {
+  private splash(point: Position, radius: number, damage: number, owner: Fighter, cluster=true, source='Rifle & mods') {
     if(cluster && owner.run.evolution==='Cluster' && radius>=30){
       const {x,y}=point;
       for(let i=0;i<3;i++){
@@ -1803,12 +1803,12 @@ export class Combat {
         const at={x:x+Math.cos(a)*radius*.7,y:y+Math.sin(a)*radius*.7};
         this.later(125+i*50,()=>{
           this.effect(at,{kind:'blast',radius:radius*.5});
-          this.splash(at,radius*.5,damage*.25,owner,false);
+          this.splash(at,radius*.5,damage*.25,owner,false,source);
         });
       }
     }
     for (const enemy of [...this.enemies])
-      if (enemy !== point && distance(point, enemy) <= radius + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner);
+      if (enemy !== point && distance(point, enemy) <= radius + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner, true, false, source);
   }
 
   private gainXp(amount: number) {
@@ -1836,7 +1836,7 @@ export class Combat {
         : this.enemyHealth(enemy.def, enemy.elite);
   }
 
-  private damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false) {
+  private damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false, source = 'Rifle & mods') {
     if (enemy.hp <= 0) return;
     const run = owner.run;
     const max = this.maxHealth(enemy);
@@ -1849,6 +1849,8 @@ export class Combat {
     if(damage>0){enemy.flashUntil=this.time+75;enemy.impact=angleTo(owner,enemy);}
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
+    const totals = run.damageSources ??= {};
+    totals[source] = (totals[source] ?? 0) + dealt;
     if (this.isGuardian(enemy) && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
       this.effect(enemy, { kind: 'aura', radius: 24, text: 'HALF HEALTH', color: 0xffbd54 });
       this.sounds.add('phase');
@@ -1862,7 +1864,7 @@ export class Combat {
       }
       const amount = Math.min(dealt * drain / exposure, Math.max(0,3-(owner.drained ?? 0)));
       owner.drained = (owner.drained ?? 0) + amount;
-      if (amount) healPlayer(amount,run);
+      if (amount) healPlayer(amount,run,'Lifesteal');
     }
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
@@ -1913,7 +1915,7 @@ export class Combat {
     if (enemy.def.id === 'bomber' || enemy.def.id === 'bloater') {
       this.effect(enemy, { kind: 'blast', radius: 24 });
       const blast = enemy.def.id === 'bomber' ? 12 : 6;
-      this.splash(enemy, 24, blast, owner);
+      this.splash(enemy, 24, blast, owner,true,'Terrain');
       for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast, this.species(enemy.def.id));
     }
     if (enemy.def.id === 'splitter') {

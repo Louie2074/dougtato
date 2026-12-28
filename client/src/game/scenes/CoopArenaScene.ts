@@ -1,3 +1,5 @@
+import {record} from '../records';
+import {report} from '../ui/report';
 import {graphicsButton} from '../ui/style';
 import { watchTarget, edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
@@ -474,7 +476,10 @@ export class CoopResultScene extends GameScene {
         award.setScale(Math.min(1,425/award.width));
       });
     }
-    if (run) button(this, 158, 229, 140, 'FINAL BUILD', () => showStats(this, run));
+    if (run) {
+      const records=record(run);
+      button(this,158,229,140,'RUN REPORT',()=>report(this,run,records));
+    }
     button(this, run ? 322 : 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
 
   }
