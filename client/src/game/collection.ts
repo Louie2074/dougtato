@@ -84,6 +84,7 @@ export function achievements(p: Collection) {
   add('Tower','first','First steps','Clear the first floor');
   for(const {floor,boss} of regions) add('Tower','boss'+floor,'Floor '+floor,'Defeat '+boss.name);
   add('Tower','wins','Old hand','Win five campaigns',5);
+  add('Tower','goldenDoug','Golden Doug','Win ten campaigns',10,t.wins??0);
   for(const [n,name] of [[100,'Centurion'],[1000,'Exterminator'],[10000,'Last one standing']] as const)
     add('Combat','kills'+n,name,'Defeat '+n.toLocaleString()+' enemies',n,t.kills??0);
   add('Combat','clean','Untouched','Clear a floor without taking damage');

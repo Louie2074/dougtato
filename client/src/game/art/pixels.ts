@@ -191,6 +191,13 @@ export function createPixelTextures(scene: Phaser.Scene): void {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,
     });
   }
+  paint(scene, 'golden-doug', portraits.Doug.slice(0,9), {
+    ...heroPalette, u:'#8f4312', s:'#db8117', l:'#ffcb32', y:'#fff797', a:'#ffffff',
+  });
+  paint(scene, 'ghost-doug', portraits.Doug.slice(0,9), {
+    ...heroPalette, k:'#342869', u:'#4753aa', s:'#62a5da', l:'#a4efff', y:'#ffffff',
+    m:'#3569c4', r:'#42dbef', o:'#68ebe7', a:'#fffafa',
+  });
   for (const [name, rows] of Object.entries(portraits)) {
     const eyes: Record<string, number> = { Scout:6, Tank:6, Gambler:8 };
     const idle = (art: readonly string[], blink: boolean) => art.map((row,y) => {

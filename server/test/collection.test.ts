@@ -77,7 +77,7 @@ test('discovery respects playtest, shop visibility, reconnects and duplicate res
   assert.deepEqual(p.history[0].equipped,['pulse','']);
 });
 
-test('all 51 goals can be achieved, with ten completed runs retained and separate unfinished counts',()=>{
+test('all 52 goals can be achieved, with ten completed runs retained and separate unfinished counts',()=>{
   storage();
   for(let i=0;i<12;i++){
     const r=createRun(i%9);
@@ -109,7 +109,7 @@ test('all 51 goals can be achieved, with ten completed runs retained and separat
   assert.equal(p.totals.coopStarts,12);
   assert.equal(p.totals.coopRuns,11);
   assert.equal(p.totals.fastest,1000000);
-  assert.equal(achievements(p).length,51);
+  assert.equal(achievements(p).length,52);
   assert.deepEqual(achievements(p).filter(a=>!p.badges[a.id]),[]);
 });
 

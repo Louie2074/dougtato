@@ -1,3 +1,4 @@
+import { portraitKeys } from '../avatars';
 import Phaser from 'phaser';
 import { playerSupabase } from '../../playerAuth';
 import { skyline } from '../art/skyline';
@@ -203,7 +204,7 @@ export class CoopLobbyScene extends GameScene {
       get('friends').replaceChildren(...friends.map(friend => {
         const item = row(friend.username, friendStatus(friend));
         item.classList.toggle('online', !!friend.online);
-        item.prepend(portrait(friend.avatar ?? 0));
+        item.prepend(portrait(friend.avatar ?? 0,false,true));
         item.append(control('Profile', () => {
           const info = document.createElement('dialog');
           info.className = 'coop-profile';
@@ -276,7 +277,7 @@ export class CoopLobbyScene extends GameScene {
             button.disabled = true;
             button.textContent = 'Sent';
           }
-          item.prepend(portrait(f.avatar ?? 0));
+          item.prepend(portrait(f.avatar ?? 0,false,true));
           item.append(button);
           return item;
         }));
@@ -351,10 +352,10 @@ export class CoopLobbyScene extends GameScene {
       }
     };
 
-    const portrait = (index: number, full=false) => {
+    const portrait = (index: number, full=false, account=false) => {
       const image = document.createElement('img');
       image.alt = '';
-      const source = this.textures.get(heroTexture(index) + (full?'':'-head')).getSourceImage() as HTMLCanvasElement;
+      const source = this.textures.get(account ? portraitKeys[index] ?? portraitKeys[0] : heroTexture(index) + (full?'':'-head')).getSourceImage() as HTMLCanvasElement;
       image.src = source.toDataURL();
       return image;
     };

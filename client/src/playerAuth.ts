@@ -106,7 +106,7 @@ export async function preparePlayer(): Promise<boolean> {
     const settings = await config();
     if (!settings) {
       const saved = Number(localStorage.getItem("dougtato.avatar"));
-      if (Number.isInteger(saved) && saved >= 0 && saved < 9) avatar = saved;
+      if (Number.isInteger(saved) && saved >= 0 && saved < 17) avatar = saved;
       screen.remove();
       return true;
     }
@@ -227,7 +227,7 @@ export async function preparePlayer(): Promise<boolean> {
     });
     playerName = profile.data.username;
     const saved = session?.user.user_metadata.dougtato_avatar;
-    if (Number.isInteger(saved) && saved >= 0 && saved < 9) avatar = saved;
+    if (Number.isInteger(saved) && saved >= 0 && saved < 17) avatar = saved;
     void heartbeat();
     window.setInterval(heartbeat, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void heartbeat(); });
