@@ -214,9 +214,20 @@ function temper(r: RunState, id: RunState['modifiers'][number]): RoomReward {
 
 export function grant(r: RunState, legendary = true) {
   const pool = itemIds.filter((id) => !isCurse(id) && (legendary ? items[id][3] === 4 : items[id][3] <= 2));
-  const id = pool[Math.floor(Math.random() * pool.length)];
+  const id = sample(r, pool, 1)[0];
   return giveItem(r, id);
 }
+// Resolve the same seeded choice on a copy. The server still applies the real
+// payment and validates ownership when it receives the confirmed index.
+export function rewardPreviews(r: RunState, k: number) {
+  if (![0, 1, 3, 5, 24, 26, 29, 33, 35, 36].includes(k)) return [];
+  return choices(r,k).map((name, i) => {
+    if (!name) return null;
+    const result = deal(structuredClone(r), k, i);
+    return typeof result === 'string' ? null : result;
+  });
+}
+
 export function deal(r: RunState, k: number, index: number): RoomResult {
   if (!Number.isInteger(index)) return '';
   const note = choices(r, k)[index];

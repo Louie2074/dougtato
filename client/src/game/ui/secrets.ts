@@ -2,7 +2,7 @@ import { playSfx } from '../audio/sfx';
 import type Phaser from 'phaser';
 import { abilityIds, abilities } from '../data/gear';
 import { icon } from '../art/icons';
-import { type RoomResult, category, trial, rooms, descriptions } from '../secrets';
+import { type RoomResult, type RoomReward, category, trial, rooms, descriptions } from '../secrets';
 import { button, fitLabel, label, gold } from './style';
 import { reducedEffects } from '../preferences';
 import { minibosses, finalBoss, partnerAt } from '../data/minibosses';
@@ -56,7 +56,8 @@ export function shrine(
   k: number,
   options: string[],
   choose: (i: number) => void,
-  { note, voting, done, online, cost = '', canContinue }: {
+  { note, voting, done, online, cost = '', canContinue, previews }: {
+    previews?: (RoomReward | null)[];
     note: RoomResult;
     voting?: boolean;
     done?: boolean;
@@ -235,13 +236,39 @@ export function shrine(
     const paid = k === 0 ? 'Cost  •  −15% max HP' : k === 1 ? 'Paid 35 gold' : k === 3 ? 'Paid 45 gold'
       : k === 24 || k === 26 ? 'Traded  •  ' + cost.split(' → ')[0] : '';
     if (paid) line(201, paid, '#f7b8ad');
-    if (!online || canContinue) root.add(button(s,240,247,148,'Continue',()=>choose(-1),true));
+    if (!online || canContinue) root.add(button(s,240,247,148,'Back to stairs',()=>choose(-1),true));
     else line(247, 'Waiting for team…', gold);
     return root;
   }
   line(125, descriptions[k], '#fff0d5');
   line(144, detail, gold);
   line(164, note, '#97eacc', done ? 12 : 10);
+  function inspect(i: number) {
+    const reward = previews?.[i];
+    if (!reward) return choose(i);
+    const panel = s.add.container(0,0);
+    root.add(panel);
+    const accent = ['', '#83f5bd', '#77caff', '#d9a0ff', gold][reward.tier];
+    const text = (y:number, value:string, color:string, size=11) => {
+      const t = label(s,240,y,value,size,color);
+      fitLabel(t,416);
+      panel.add(t);
+    };
+    panel.add([
+      s.add.rectangle(240,135,480,270,0x090611,.93).setInteractive(),
+      s.add.rectangle(240,135,440,236,0x171529).setStrokeStyle(2,parseInt(accent.slice(1),16)),
+      icon(s,reward.id,240,65,accent).setScale(2),
+    ]);
+    text(34,['','COMMON','RARE','EPIC','LEGENDARY'][reward.tier]+' '+reward.kind.toUpperCase(),accent);
+    text(100,reward.title,accent,16);
+    text(125,reward.effect,'#fff5d8',13);
+    text(147,reward.detail.replace('+1 added to inventory','+1 to inventory').replace('Owned ×','After ×').replace('Equipped on','Will equip on').replace('Learned • ',''),'#aceaff');
+    text(176,cost || descriptions[k],gold);
+    panel.add([
+      button(s,151,219,148,'Back',()=>panel.destroy()),
+      button(s,329,219,148,'Confirm',()=>{panel.destroy();choose(i);},true),
+    ]);
+  }
   const cols = Math.min(4, list.length);
   list.forEach(({ name, i }, j) => {
     const rowSize = Math.min(cols, list.length - Math.floor(j / cols) * cols);
@@ -253,14 +280,14 @@ export function shrine(
         189 + Math.floor(j / cols) * 28,
         w - 6,
         name,
-        () => choose(i),
+        () => inspect(i),
         true,
       ),
     );
   });
-  if (canContinue) root.add(button(s,240,247,148,'Continue',()=>choose(-1),true));
+  if (canContinue) root.add(button(s,240,247,148,'Back to stairs',()=>choose(-1),true));
   else if ((!automatic && !done) || (done && !online))
-    root.add(button(s, 240, 250, 145, voting ? 'Vote to skip' : done ? 'Continue' : 'Skip room', () => choose(-1)));
+    root.add(button(s, 240, 250, 145, voting ? 'Vote to skip' : done ? 'Back to stairs' : 'Skip room', () => choose(-1)));
   if (!done) {
     const mask = s.add.rectangle(240, 135, 480, 270, 0x090611).setInteractive();
     const mark = label(s, 240, 135, '?', 44, ['#62ffbc', '#ffca66', '#ff5278'][group]);
