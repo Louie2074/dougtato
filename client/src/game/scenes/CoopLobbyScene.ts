@@ -3,7 +3,7 @@ import { playerSupabase } from '../../playerAuth';
 import { skyline } from '../art/skyline';
 import { bindButtonSounds } from '../audio/sfx';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
-import { loadSocial, type CoopSocial } from '../coopFriends';
+import { lobbyInvite, loadSocial, type CoopSocial } from '../coopFriends';
 import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
@@ -13,7 +13,7 @@ import '../ui/coop.css';
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
-  create() {
+  create(data?: { inviteCode?: string }) {
     skyline(this);
     const page = document.createElement('main');
     page.id = 'coop-page';
@@ -98,6 +98,11 @@ export class CoopLobbyScene extends GameScene {
               <button type="button" id="coop-ready" class="coop-gold" disabled>Ready up</button>
               <button type="button" id="coop-start" class="coop-gold" hidden disabled>Enter Bazaar</button>
             </div>
+            <details id="coop-invite-panel" hidden>
+              <summary>Invite online friends</summary>
+              <ul class="coop-list" id="coop-invite-list"></ul>
+              <p id="coop-invite-empty">Checking friends…</p>
+            </details>
           </section>
         </div>
         <p class="coop-status" id="coop-status" role="status"></p>
@@ -198,6 +203,54 @@ export class CoopLobbyScene extends GameScene {
         return item;
       }));
     };
+
+    const invitePanel = get<HTMLDetailsElement>('invite-panel');
+    const sent = new Map<string, number>();
+    let members: string[] = [];
+    let inviteSignature = '';
+    async function refreshInvites() {
+      if (!room || !invitePanel.open || invitePanel.hidden || socialPending) return;
+      const current = room;
+      socialPending = true;
+      try {
+        const { friends } = await loadSocial();
+        if (!active || room !== current) return;
+        const available = friends.filter(f => f.status === 'friend' && f.online && !members.includes(f.username));
+        const signature = JSON.stringify(available.map(f => [f.user_id, (sent.get(f.user_id) ?? 0) > Date.now()]));
+        if (signature === inviteSignature) return;
+        inviteSignature = signature;
+        get('invite-empty').textContent = available.length ? '' : 'No other friends online.';
+        get('invite-list').replaceChildren(...available.map(f => {
+          const item = row(f.username, 'Online');
+          const button = control('Invite', async () => {
+            if (room !== current) return;
+            button.disabled = true;
+            try {
+              await lobbyInvite({ action: 'send', code: current.roomId, recipient: f.user_id });
+              if (room !== current) return;
+              sent.set(f.user_id, Date.now() + 120000);
+              button.textContent = 'Sent';
+            } catch {
+              button.disabled = false;
+              button.textContent = 'Retry';
+              notice('Could not invite. Check their status and open seats.', true);
+            }
+          });
+          if ((sent.get(f.user_id) ?? 0) > Date.now()) {
+            button.disabled = true;
+            button.textContent = 'Sent';
+          }
+          item.prepend(portrait(f.avatar ?? 0));
+          item.append(button);
+          return item;
+        }));
+      } catch {
+        inviteSignature = '';
+        get('invite-list').replaceChildren();
+        get('invite-empty').textContent = 'Friends unavailable. Retrying…';
+      } finally { socialPending = false; }
+    }
+    invitePanel.ontoggle = () => void refreshInvites();
 
     async function refreshSocial() {
       if (!social || !active || room || socialPending) return;
@@ -341,6 +394,9 @@ export class CoopLobbyScene extends GameScene {
       const fingerprint = JSON.stringify([snapshot.host, players.map(([id, p]) => [id, p.name, p.hero, p.lobbyStatus])]);
       if (fingerprint === rosterSignature) return;
       rosterSignature = fingerprint;
+      members = players.map(([, p]) => p.name);
+      invitePanel.hidden = !social || players.length >= 4;
+      void refreshInvites();
       get('camp').replaceChildren(...players.map(([,p])=>portrait(p.hero,true)));
       get('roster').replaceChildren(...Array.from({ length: 4 }, (_, index) => {
         const entry = players[index];
@@ -380,6 +436,11 @@ export class CoopLobbyScene extends GameScene {
         get('roster').replaceChildren();
         get('party-count').textContent = '';
         get('ready-hint').textContent = 'Loading party…';
+        sent.clear();
+        inviteSignature = '';
+        invitePanel.open = false;
+        invitePanel.hidden = true;
+        get('invite-list').replaceChildren();
         get('room-id').textContent = joined.roomId;
         get('title').textContent = 'Co-op Lobby';
         get('back').textContent = '‹ Leave lobby';
@@ -439,9 +500,10 @@ export class CoopLobbyScene extends GameScene {
       get('requests-empty').textContent = 'Sign in to see friend requests.';
       for (const input of addForm.querySelectorAll('button,input')) input.setAttribute('disabled', '');
     }
-    void refreshSocial();
+    if (data?.inviteCode) void connect(data.inviteCode);
+    else void refreshSocial();
     const refresh = window.setInterval(() => {
-      if (!document.hidden) void refreshSocial();
+      if (!document.hidden) void (room ? refreshInvites() : refreshSocial());
     }, 6000);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       active = false;
