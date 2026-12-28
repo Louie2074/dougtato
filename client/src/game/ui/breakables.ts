@@ -49,21 +49,41 @@ const art: Record<ObjectKind, [number, number, number, string]> = {
   ],
 };
 
+// Compare consecutive snapshots locally so solo and co-op share hit feedback.
+const impacts = new WeakMap<Phaser.GameObjects.Graphics, { hp: number; at: number }>();
+
 export function drawObject(g: Phaser.GameObjects.Graphics, e: Omit<EntityView, 'id'>, calm: boolean) {
   const k = e.objectKind!,
     t = e.phase!,
     r = e.radius!;
-  const frame = k + e.state + String(e.state === 'idle' ? t : Math.floor(t * 12));
+  const now = g.scene.time.now;
+  const hp = e.state === 'idle' ? t : 0;
+  let hit = impacts.get(g);
+  if (!hit || hit.hp !== hp) {
+    hit = { hp, at: hit && hp < hit.hp ? now : -Infinity };
+    impacts.set(g, hit);
+  }
+  const step = Math.min(6, Math.floor((now - hit.at) / 30));
+  const frame = k + e.state + String(e.state === 'idle' ? t : Math.floor(t * 12)) + ':' + step + calm;
   if (g.name === frame) return;
   g.name = frame;
   g.clear();
   const [light, shade, shine, rows] = art[k];
+  if (!calm && step < 6) {
+    for (let i = 0; i < 6; i++) {
+      const angle = i * Math.PI / 3 + 0.35;
+      const d = 11 + step * (i % 2 ? 2 : 3);
+      const x = Math.round(Math.cos(angle) * d);
+      const y = Math.round(Math.sin(angle) * d - step * (5 - step));
+      g.fillStyle(i % 2 ? light : shine, 1 - step / 6).fillRect(x, y, 3, 2);
+    }
+  }
   if (e.state === 'idle') {
     g.fillStyle(0x100e21, 0.62).fillEllipse(0, 11, 30, 9);
     rows.split('/').forEach((row, y) =>
       [...row].forEach((c, x) => {
         if (c !== '.')
-          g.fillStyle(c === '#' ? 0x191327 : c === '*' ? shine : c === '+' ? light : shade).fillRect(
+          g.fillStyle(c === '#' ? 0x191327 : step < 2 ? shine : c === '*' ? shine : c === '+' ? light : shade).fillRect(
             x * 2 - 12,
             y * 2 - 12,
             2,

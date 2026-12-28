@@ -68,41 +68,61 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
       for (const d of [-6, 6]) g.fillStyle(0xef9cff).fillEllipse(x + d, y, 6, 9 * blink);
     }
 }
+// Match the five outdoor surfaces in each district, including Endless remixes.
+const surfaces = [
+  ['grass', 'grass', 'water', 'dust', 'cinder'],
+  ['grass', 'petal', 'water', 'pollen', 'pollen'],
+  ['snow', 'ice', 'snow', 'snow', 'ice'],
+  ['grass', 'water', 'water', 'grass', 'mud'],
+  ['violet', 'dust', 'violet', 'violet', 'violet'],
+  ['ash', 'pollen', 'ice', 'ash', 'prism'],
+] as const;
+const flecks = {
+  dust: 0xd09a75, cinder: 0xff9354, petal: 0xf698ae, pollen: 0xffcf60,
+  mud: 0x988454, violet: 0xb695f0, ash: 0xb4a7a0, prism: 0xa4eaff, ice: 0xbbeeff,
+};
+
 export function tracks(scene: Phaser.Scene) {
   const marks = scene.add.graphics().setDepth(0.4);
   const last = new Map<string, { x: number; y: number; foot: number }>();
-  const prints: { x: number; y: number; at: number; kind: number }[] = [];
+  const prints: { x: number; y: number; at: number }[] = [];
+  let previousFloor = 0;
   return (floor: number, players: Record<string, PlayerView>) => {
     marks.clear();
     const { index, stage } = mapForFloor(floor);
-    if (stage > 5 || reducedEffects()) {
+    const disabled = stage > 5 || reducedEffects();
+    if (floor !== previousFloor || disabled) {
+      previousFloor = floor;
       prints.length = 0;
       last.clear();
-      return;
+      if (disabled) return;
     }
     const now = scene.time.now;
-    const kind = index === 2 ? 1 : stage === 3 || (index === 3 && stage === 2) ? 2 : index <= 1 || index === 3 ? 3 : 0;
-    if (!kind) return;
+    const kind = surfaces[index][stage - 1];
+    const lifetime = kind === 'snow' ? 1800 : 550;
     for (const [id, p] of Object.entries(players)) {
       const prev = last.get(id);
       if (p.down || (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 11)) continue;
       const foot = -(prev?.foot ?? 3);
       last.set(id, { x: p.x, y: p.y, foot });
-      prints.push({ x: Math.round(p.x + foot), y: Math.round(p.y + 9), at: now, kind });
+      prints.push({ x: Math.round(p.x + foot), y: Math.round(p.y + 9), at: now });
     }
-    while (prints.length > (quality === 1 ? 14 : 40) || (prints.length && now - prints[0].at > 1800)) prints.shift();
+    while (prints.length > (quality === 1 ? 14 : 40) || (prints.length && now - prints[0].at >= lifetime)) prints.shift();
     for (const m of prints) {
       const { x, y } = m,
-        a = (now - m.at) / (kind === 1 ? 1800 : 550);
-      if (a >= 1 || m.kind !== kind) continue;
-      if (kind === 1)
+        a = (now - m.at) / lifetime;
+      if (kind === 'snow')
         marks
           .fillStyle(0x254777, 0.5 * (1 - a))
           .fillRect(x - 2, y, 4, 5)
           .fillStyle(0xe2faff, 1 - a)
           .fillRect(x - 2, y + 5, 4, 1);
-      else if (kind === 2) marks.lineStyle(1, 0xc0f6ff, 0.7 * (1 - a)).strokeEllipse(x, y, 6 + a * 28, 3 + a * 12);
-      else
+      else if (kind === 'water') marks.lineStyle(1, 0xc0f6ff, 0.7 * (1 - a)).strokeEllipse(x, y, 6 + a * 28, 3 + a * 12);
+      else if (kind !== 'grass') {
+        marks.fillStyle(flecks[kind], 0.65 * (1 - a));
+        for (const side of [-1, 1])
+          marks.fillRect(x + side * Math.round(2 + a * 5), y - Math.round(4 * Math.sin(a * Math.PI)), 2, 2);
+      } else
         for (let i = -1; i <= 1; i++)
           marks
             .lineStyle(2, i ? 0x9cbf54 : 0x71a44d, 0.78 * (1 - a))
