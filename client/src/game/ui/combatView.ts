@@ -8,7 +8,7 @@ import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
 import { districtFor } from '../data/floors';
-import { minibosses } from '../data/minibosses';
+import { finalBoss, minibosses } from '../data/minibosses';
 import { preference, reducedEffects as minimal } from '../preferences';
 import { textStyle } from '../display';
 import {drawObject} from './breakables';
@@ -125,6 +125,20 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   let localHurt = false, wasClear = false;
   const shadows = scene.add.graphics().setDepth(4);
   const trail = scene.add.graphics().setDepth(6);
+  const edge = scene.add.graphics().setDepth(29).setScrollFactor(0);
+  const faces = [0,1].map(() => scene.add.image(0,0,finalBoss.key).setVisible(false).setScrollFactor(0).setDepth(30));
+  function pointToBoss(entity: EntityView, index: number) {
+    const camera = scene.cameras.main;
+    const dx = entity.x - camera.scrollX - 240, dy = entity.y - camera.scrollY - 135;
+    const distance = Math.hypot(dx,dy);
+    const t = Math.min(219 / Math.abs(dx), 100 / Math.abs(dy));
+    const x = Math.round(240 + dx*t), y = Math.round(135 + dy*t);
+    const u = dx/distance, v = dy/distance;
+    edge.fillStyle(0x171022).fillCircle(x,y,10).lineStyle(1,0xffce71).strokeCircle(x,y,10);
+    edge.fillStyle(0xffce71).fillTriangle(x+u*18,y+v*18,x+u*10-v*4,y+v*10+u*4,x+u*10+v*4,y+v*10-u*4);
+    const face = faces[index].setTexture(entity.key).setPosition(x,y).setVisible(true);
+    face.setScale(15/Math.max(face.width,face.height));
+  }
   const warning = scene.add.graphics().setDepth(17);
   const sparks = scene.add.particles(0, 0, 'bullet', {
     emitting: false, maxAliveParticles: 120, speed: { min: 28, max: 85 },
@@ -540,6 +554,19 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
+      edge.clear();
+      faces.forEach(face => face.setVisible(false));
+      if (!cleared && floor() % 10 === 0) {
+        let n = 0;
+        const camera = scene.cameras.main;
+        for (const e of entities) {
+          if (e.wear === undefined || (e.key !== finalBoss.key && !bossSeals.some(b => b.key === e.key))) continue;
+          if (Math.abs(e.x-camera.scrollX-240) > 240 || Math.abs(e.y-camera.scrollY-135) > 121) {
+            pointToBoss(e,n++);
+            if (n === faces.length) break;
+          }
+        }
+      }
       kit.clear();lights=bursts=0;dark.clear();
       traces(floor(),players);
       const me=players[localId];
@@ -603,6 +630,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       play(sounds, effects);
     },
     clear() {
+      edge.clear();
+      faces.forEach(face => face.setVisible(false));
       for (const view of views.values()) view.destroy();
       kit.clear();lights=bursts=0;dark.clear();
       dusk.setVisible(false);

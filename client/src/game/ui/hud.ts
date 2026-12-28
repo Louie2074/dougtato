@@ -51,6 +51,8 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
   const alert = label(scene, 133, 7, '', 8).setFontStyle('bold');
   const location = label(scene, 7, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5).setFontStyle('bold');
   const route = scene.add.graphics();
+  const nextBoss = scene.add.image(174, 263, finalBoss.key);
+  root.add(nextBoss);
   const dial = scene.add.graphics({ x: 366, y: 7 });
   const clock = label(scene, 473, 7, '', 12).setFontStyle('bold').setOrigin(1, 0.5);
   const objective = label(scene, 404, 7, '', 9).setFontStyle('bold');
@@ -124,6 +126,10 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
       const map = mapForFloor(run.floor);
       location.setText(map.name + ' ' + map.stage + '/10');
       fitLabel(location, 104);
+      const target = run.floor + 10 - map.stage;
+      const boss = minibossAt(target) ?? finalBoss;
+      nextBoss.setTexture(boss.key).setScale(12 / Math.max(nextBoss.width, nextBoss.height));
+      root.bringToTop(nextBoss);
       route.clear().fillStyle(0x514467).fillRect(120, 263, 54, 1);
       for (let i = 1; i <= 10; i++) {
         const x = 114 + i * 6;
@@ -188,6 +194,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
 
 function createLoadoutHud(scene: Phaser.Scene) {
   const active=label(scene,240,36,'',9,'#94ffe2').setStroke('#130e23',3).setScrollFactor(0).setDepth(41);
+  const cooling = [false, false];
   const slots = ['Q', 'E'].map((key, i) => {
     const x = 265 + 109 * i;
     const artwork = scene.add.container(x + 15, 263);
@@ -206,6 +213,10 @@ function createLoadoutHud(scene: Phaser.Scene) {
       slots.forEach(({ group, name, timer, artwork, keycap }, i) => {
         const id = equipped[i];
         const ms = cooldowns[i] ?? 0;
+        if (cooling[i] && id && artwork.name === id && ms === 0 && group.visible) {
+          playSfx(scene, i === 0 ? 'readyQ' : 'readyE', 0.28);
+        }
+        cooling[i] = !!id && ms > 0;
         group.setAlpha(id ? 1 : 0.55);
         if (artwork.name !== (id ?? '')) {
           artwork.removeAll(true).setName(id ?? '');

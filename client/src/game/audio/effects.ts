@@ -168,6 +168,8 @@ const regional: Record<string, Patch> = {
 };
 const patches: Record<string, Patch> = {
   click,
+  readyQ: [[115, 740, 740, 0.23, 'sine'], [140, 1110, 1110, 0.19, 'triangle', 48]],
+  readyE: [[120, 990, 990, 0.22, 'sine'], [160, 660, 660, 0.2, 'triangle', 55]],
   tick: [[14, 5200, 1300, 0.2, 'dust'], [57, 1730, 1490, 0.29, 'sine'], [32, 820, 580, 0.17]],
   tock: [[16, 4100, 910, 0.2, 'dust'], [63, 1090, 890, 0.28, 'sine'], [38, 610, 440, 0.19]],
   hover: [[28, 708, 803, 0.12, 'sine']],
