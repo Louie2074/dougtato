@@ -96,6 +96,8 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     send(host, { type: 'ready' });
     await waitFor(() => shops.get(host.sessionId)?.ready === true);
     assert.equal(shops.get(host.sessionId)!.stock.refreshes, 0);
+    await waitFor(() => shops.get(guest.sessionId)?.waiting === 1);
+    assert.deepEqual(shops.get(guest.sessionId)!.team?.map(player => player.ready), [true, false]);
     assert.equal(match.phase, 'shop');
     send(guest, { type: 'ready' });
     await waitFor(() => view(host).floor === 1 && view(host).phase === 'playing');
