@@ -1,0 +1,394 @@
+import { playSfx } from '../audio/sfx';
+import { shopCue } from '../audio/mix';
+import { touchControls } from '../preferences';
+import { applyShopAction, type ShopAction } from '../data/shopActions';
+import { icon } from '../art/icons';
+import { showStats } from './stats';
+import { mapForFloor } from '../data/maps';
+import { abilityPreview, modPreview, preview } from '../preview';
+import { upgradesByStat, type Stock, type Offer } from '../data/stock';
+import Phaser from 'phaser';
+import { floorKind } from '../data/floors';
+import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
+import { gearPanel } from './gear';
+import { isCurse, abilities, items, gearColors, itemCount } from '../data/gear';
+import { heroName, shopPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
+import { button, gold, label, muted } from './style';
+
+const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
+
+export function drawShop(
+  scene: Phaser.Scene,
+  floor: number,
+  stock: Stock,
+  onRefresh: (stock: Stock) => void,
+  onRedraw: () => void,
+  leave: () => void,
+  menu: () => void,
+  online?: { run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
+) {
+  const run = online?.run ?? getRun();
+  const choices = run.choices;
+  let submitted = false;
+  function act(action: ShopAction) {
+    const claimReward = stock.reward && action.type === 'buy';
+    if (claimReward) {
+      if (submitted) return;
+      submitted = true;
+    }
+    if (online) return online.send(action);
+
+    const updated = applyShopAction(run, stock, action);
+    if (!updated) {
+      if (!choices) playSfx(scene, 'deny');
+      submitted = false;
+      return;
+    }
+    playSfx(scene, shopCue(action.type, stock.reward));
+    if (choices || action.type === 'reroll') onRefresh(updated);
+    else if (claimReward) leave();
+    else onRedraw();
+  }
+
+  if (choices) {
+    const panel = scene.add.container(0, 0).setDepth(55);
+    let selected = -1;
+    panel.add([
+      scene.add.rectangle(240,135,480,270,0x100f20),
+      scene.add.rectangle(240,28,480,56,0x272039),
+      label(scene,240,19,'LEVEL  ' + ((run.level ?? 1)+1),17,gold).setFontStyle('bold'),
+      label(scene,240,41,'Choose one upgrade for this run',10,muted),
+      button(scene,431,26,66,'Stats',()=>showStats(scene,run)),
+      label(scene,49,26,run.gold+' GOLD',10,gold),
+    ]);
+    const frames: Phaser.GameObjects.Rectangle[] = [];
+    const info = label(scene,240,192,'Select a card to inspect it',10,muted);
+    const confirm = button(scene,316,227,135,'Confirm',()=> {
+      if (selected >= 0) act({ type: 'level', index: selected });
+    },true).setAlpha(0.45);
+    const icons = {hp:'heart',damage:'whet',rate:'spring',speed:'boots',crit:'clover',armor:'vest',
+      luck:'coin',regen:'herbs',drain:'vial',reach:'magnet',xp:'guide',gold:'purse'} as const;
+    const tips = {hp:'Raises maximum health and heals the difference.',damage:'Boosts your damage this run.',
+      rate:'Fire faster, up to the rifle speed limit.',speed:'Move faster in combat.',crit:'Increase critical hit chance.',
+      armor:'Each point cuts remaining damage by 4%. Up to 5 from levels.',luck:'Improve rarity and food drops. Maximum 100.',
+      regen:'Each point restores 1 HP every 16 seconds.',drain:'Heal from damage dealt, up to 3 HP per second before bonuses.',
+      reach:'Collect healing drops from farther away.',xp:'Increase shared XP. Team bonuses are averaged.',gold:'Earn more gold from enemies.'};
+    const width = 456/choices.length;
+    choices.forEach(({stat,tier,amount},i)=>{
+      const x = 12 + width*(i+0.5), tint = tiers[tier];
+      const frame = scene.add.rectangle(x,118,width-6,105,0x292541).setStrokeStyle(1,0x564e70)
+        .setInteractive({useHandCursor:true}).on('pointerup',()=>{
+          selected=i;
+          frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
+          confirm.setAlpha(1);
+          info.setText(tips[stat]).setScale(1);
+          info.setScale(Math.min(1,452/info.width));
+          playSfx(scene,'confirm');
+        });
+      frames.push(frame);
+      const name = label(scene,x,118,upgradesByStat[stat][0],10);
+      name.setScale(Math.min(1,(width-10)/name.width));
+      panel.add([frame,scene.add.rectangle(x,67,width-7,3,parseInt(tint.slice(1),16)),
+        icon(scene,icons[stat],x,92,tint).setScale(1.5),name,
+        label(scene,x,139,'+'+amount,15,tint).setFontStyle('bold'),
+        label(scene,x,158,['','COMMON','RARE','EPIC','LEGENDARY'][tier],8,tint)]);
+    });
+    panel.add([info,confirm,button(scene,164,227,135,'Reroll   15g',()=>act({ type: 'redraw' }),false,run.gold>=15),
+      label(scene,240,254,'Your '+(stock.reward?'boss reward':'shop')+' opens after all upgrades are confirmed',9,muted)]);
+    return panel;
+  }
+  const offers = stock.offers;
+  const limit = modLimit(run);
+  const vampire = heroName(run) === 'Vampire';
+  const healCost = shopPrice(run, 15);
+  const price = (o: Offer) => o.cost ? o.cost + 'g' : 'FREE';
+  const root = scene.add.container(0, 0).setDepth(50);
+  root.add([
+    scene.add.rectangle(240, 135, 480, 270, 0x151226),
+    scene.add.rectangle(240, 18, 480, 36, 0x272039),
+    touchControls() ? button(scene, 23, 17, 34, 'II', menu) : scene.add.image(24, 24, 'stall').setScale(2),
+    label(scene, 281, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
+    label(scene, 355, 18, run.gold + ' GOLD', 10, gold).setFontStyle('bold'),
+    button(scene, 431, 17, 64, 'Stats', () => showStats(scene, run)),
+  ]);
+  const map = mapForFloor(floor || 1);
+  if (!stock.reward && map.stage === 10) {
+    const hints = ['Dodge charges and lava', 'Slip between stingers and honey', 'Brake early on the ice',
+      'Destroy pods and dodge poison', 'Keep clear of gravity wells', 'Watch the seals and shifting hazards'];
+    const portrait = scene.add.image(59, 18, map.boss.key);
+    portrait.setScale(27 / Math.max(portrait.width, portrait.height));
+    root.add([portrait,
+      label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 79, 25, hints[map.index], 8, muted).setOrigin(0, 0.5)]);
+  } else {
+    const title = stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar';
+    const subtitle = heroName(run) === 'Gambler' && !floor
+      ? run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg' : map.name;
+    root.add([label(scene, 46, 11, title, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 46, 25, subtitle, 9, muted).setOrigin(0, 0.5)]);
+  }
+  function buy(offer: Offer) {
+    const index = offers.indexOf(offer);
+    if (stock.sold.has(offer)) return;
+    if (!canBuy(run, offer.cost)) return playSfx(scene, 'deny');
+    if (offer.kind === 'item') {
+      if (offer.id === 'broken' && run.modifiers.length >= limit) return wheel(0, index);
+      if (!isCurse(offer.id)) return act({ type: 'buy', index });
+      const dialog = scene.add.container(0, 0);
+      root.add(dialog);
+      dialog.add([
+        scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.88).setInteractive(),
+        scene.add.rectangle(240, 135, 350, 136, 0x2a1931).setStrokeStyle(1, 0xff627f),
+        label(scene, 240, 89, 'CURSE   /   ' + offer.name, 13, '#ff829c'),
+        label(scene, 240, 116, offer.desc, 11),
+        label(scene, 240, 139, 'Lasts for this run. Cannot be sold.', 9, muted),
+        button(scene, 162, 174, 125, 'Cancel', () => dialog.destroy()),
+        button(scene, 313, 174, 145, 'Accept  ' + price(offer), () => act({ type: 'buy', index }), true),
+      ]);
+      return;
+    }
+    if (offer.kind === 'ability') {
+      const dialog = scene.add.container(0, 0);
+      root.add(dialog);
+      dialog.add([
+        scene.add.rectangle(240, 135, 480, 270, 0x090718, 0.86).setInteractive(),
+        scene.add.rectangle(240, 135, 348, 154, 0x211c36).setStrokeStyle(1, 0x917099),
+        label(scene, 240, 80, offer.name + '   /   ' + price(offer), 13, gearColors[2]),
+        label(scene, 240, 102, 'Choose a slot. Replaced abilities stay unlocked.', 10, muted),
+        button(scene, 240, 187, 110, 'Cancel', () => dialog.destroy()),
+      ]);
+      run.equipped.forEach((id, i) => {
+        dialog.add(
+          button(
+            scene,
+            160 + 160 * i,
+            141,
+            150,
+            (i ? 'E' : 'Q') + '  /  ' + (id ? abilities[id][0] : 'Empty'),
+            () => {
+              act({ type: 'buy', index, slot: i });
+            },
+            true,
+          ),
+        );
+      });
+      return;
+    }
+    if (attachmentFull(run.modifiers, offer.id)) return wheel(run.modifiers.findIndex(isAttachment), index);
+    if (run.modifiers.length < limit) return act({ type: 'buy', index });
+    wheel(0, index);
+  }
+
+  function wheel(selected = 0, purchase?: number) {
+    const panel = scene.add.container(0, 0);
+    root.add(panel);
+    const points = limit === 7
+      ? [[240, 50], [398, 74], [398, 137], [318, 193], [162, 193], [82, 137], [82, 74]]
+      : limit === 5 ? [[240, 50], [398, 95], [345, 184], [135, 184], [82, 95]]
+      : [[240, 50], [398, 84], [398, 161], [240, 195], [82, 161], [82, 84]];
+    const incoming = purchase === undefined ? null : offers[purchase];
+    const swapOnly = incoming?.kind === 'mod' && attachmentFull(run.modifiers, incoming.id);
+    const draw = (slot: number) => {
+      panel.removeAll(true);
+      const current = MODIFIER_BY_ID[run.modifiers[slot]];
+      const lines = scene.add.graphics();
+      panel.add([
+        scene.add.rectangle(240, 135, 480, 270, 0x121021).setInteractive(),
+        scene.add.rectangle(240, 14, 480, 28, 0x28233e),
+        label(scene, 240, 14, incoming ? (incoming.id === 'broken' ? 'Broken Crown / Lose a slot for 2 legendaries' : 'Swap in ' + incoming.name) + '  /  ' + price(incoming)
+          : 'WEAPON MODS  ' + run.modifiers.length + '/' + limit + '     ATTACHMENTS  ' + attachmentCount(run.modifiers) + '/3', 12, gold).setFontStyle('bold'),
+        lines,
+        scene.add.image(233, 120, 'gun').setScale(6),
+      ]);
+      lines.lineStyle(1, 0x48405d).beginPath().moveTo(240, 50);
+      for (const [x, y] of points) lines.lineTo(x, y);
+      lines.closePath().strokePath();
+      points.forEach(([x, y], i) => {
+        const mod = MODIFIER_BY_ID[run.modifiers[i]];
+        const color = mod ? isAttachment(mod.id) ? '#ff9554' : gold : muted;
+        const tint = parseInt(color.slice(1), 16);
+        const [ax, ay] = [[230, 102], [276, 113], [296, 125], [242, 139], [209, 133], [184, 117], [210, 111]][i];
+        if (mod) {
+          lines.lineStyle(1, tint, i === slot ? 1 : 0.42).lineBetween(x, y, ax, ay);
+          if (isAttachment(mod.id)) {
+            // Stepped housings around the rifle use the equipped attachment's emblem.
+            panel.add(scene.add.rectangle(ax, ay, 28, 14, 0x171525).setStrokeStyle(2, 0x0e0d18));
+            panel.add(scene.add.rectangle(ax + 10, ay, 4, 10, tint));
+            panel.add(scene.add.rectangle(ax - 4, ay - 7, 16, 3, 0x9b877d));
+          }
+          panel.add(scene.add.rectangle(ax, ay, 15, 12, 0x241f32).setStrokeStyle(1, tint));
+          panel.add(icon(scene, mod.id, ax, ay, color).setScale(0.6));
+        }
+        const box = scene.add.rectangle(x, y, 138, 34, i === slot ? 0x443559 : 0x242037)
+          .setStrokeStyle(i === slot ? 2 : 1, i === slot ? 0xffcf62 : mod ? tint : 0x534968)
+          .setInteractive({ useHandCursor: true }).on('pointerup', () => draw(i));
+        panel.add([box, label(scene, x + 11, y, mod?.name ?? 'Empty slot ' + (i + 1), (mod?.name.length ?? 0) > 15 ? 8 : 10, color)]);
+        if (swapOnly && (!mod || !isAttachment(mod.id))) box.setAlpha(0.25).disableInteractive();
+        if (mod) panel.add(icon(scene, mod.id, x - 54, y, color));
+        else panel.add(label(scene, x - 54, y, '+', 14, muted));
+      });
+      panel.add([
+        label(scene, 240, 226, swapOnly ? 'Attachment limit reached. Select an orange attachment to replace.' : current ? (isAttachment(current.id) ? 'Attachment' : 'Bullet mod') + '  /  ' + current.desc : 'Buy a weapon mod to fill this slot.', 10, muted),
+        button(scene, 126, 249, 144, incoming ? 'Cancel' : '< Shop', () => panel.destroy()),
+      ]);
+      if (current) panel.add(button(scene, 340, 249, 192,
+        incoming ? (incoming.id === 'broken' ? 'Sacrifice ' : 'Replace ') + current.name : 'Sell for ' + Math.floor(current.cost / 2) + 'g',
+        () => act(purchase === undefined ? { type: 'sell', index: slot } : { type: 'buy', index: purchase, slot }), true));
+    };
+    draw(selected);
+  }
+
+  let selected: Phaser.GameObjects.Rectangle | undefined;
+  let confirm: Phaser.GameObjects.Container;
+  function selectReward(offer: Offer, card: Phaser.GameObjects.Rectangle) {
+    selected?.setStrokeStyle(1, 0x554865);
+    selected = card.setStrokeStyle(2, 0xffcf62);
+    confirm.destroy();
+    confirm = button(scene, 240, 232, 204, 'Confirm ' + offer.name, () => buy(offer), true);
+    root.add(confirm);
+  }
+
+  offers.forEach((offer, i) => {
+    if (!offer) return;
+    const x = stock.reward ? 100 + i * 140 : 69 + i * 114;
+    const cursed = isCurse(offer.id);
+    const color = cursed ? '#ff7097' : tiers[offer.tier];
+
+    const sold = stock.sold.has(offer);
+    const attachment = offer.kind === 'mod' && isAttachment(offer.id);
+    const category = offer.kind === 'mod' ? 0 : offer.kind === 'item' ? 1 : 2;
+    const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
+    const affordable = canBuy(run, offer.cost);
+    const ability = offer.kind === 'ability' ? abilityPreview(offer.id, run) : undefined;
+    const detail = sold ? '' : ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run, offer.cost) : offer.kind === 'mod' ? modPreview(offer.id, run) : '');
+    const detailLabel = label(scene, x, 130, detail, 8, /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7');
+    detailLabel.setScale(Math.min(1, 100 / Math.max(1, detailLabel.width)));
+    root.add([
+      bg,
+      scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
+      icon(scene, offer.id, x - 38, 62, cursed ? color : attachment ? '#ff9554' : gearColors[category]),
+      label(
+        scene,
+        x + 10,
+        56,
+        cursed ? 'CURSED' : [attachment ? 'ATTACHMENT' : 'BULLET MOD', 'ITEM', 'ABILITY'][category],
+        9,
+        cursed ? color : attachment ? '#ff9554' : gearColors[category],
+      ).setFontStyle('bold'),
+      label(scene, x + 10, 69, ['', offer.kind === 'mod' ? 'COMMON' : 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
+      label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
+      label(scene, x, 107, offer.kind === 'item' ? items[offer.id][1] : ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
+      detailLabel,
+      label(
+        scene,
+        x - (sold || stock.reward ? 0 : 23),
+        147,
+        sold ? 'SOLD' : stock.reward ? 'FREE' : price(offer),
+        11,
+        sold ? muted : affordable ? gold : '#ff958f',
+      ).setFontStyle('bold'),
+    ]);
+    if (sold) {
+      bg.setFillStyle(0x19162a);
+      return;
+    }
+    if (!stock.reward) {
+      const locked = !!run.locks[i];
+      const lock = scene.add
+        .rectangle(x + 25, 147, 46, 18, locked ? 0xffcf62 : 0x403759)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerup', () => {
+          act({ type: 'lock', index: i });
+        });
+      root.add([lock, label(scene, x + 25, 147, locked ? 'UNLOCK' : 'LOCK', 9, locked ? '#20152d' : muted)]);
+      if (locked) bg.setStrokeStyle(2, 0xffcf62);
+    }
+    if (affordable) {
+      bg.setInteractive({ useHandCursor: true })
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => bg.setFillStyle(0x463552))
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => bg.setFillStyle(0x2a233f))
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => stock.reward ? selectReward(offer, bg) : buy(offer));
+    }
+  });
+
+  if (stock.reward) {
+    confirm = button(scene, 240, 232, 204, 'Confirm reward', () => {}, false, false);
+    root.add([
+      label(scene, 240, 181, 'Choose one free upgrade', 14, gold),
+      label(scene, 240, 201, 'Your locked shop cards are safe.', 10, muted),
+      confirm,
+    ]);
+    return root;
+  }
+  root.add([
+    button(scene, 150, 180, 268, 'Inspect rifle   /   ' + run.modifiers.length + ' of ' + limit + ' >', () => wheel(), false, true, gold),
+    scene.add.image(40, 180, 'gun').setScale(1.5),
+    button(
+      scene,
+      378,
+      181,
+      170,
+      'View items  x' + itemCount(run.items),
+      () => gearPanel(scene, root, run, 'items', false, onRedraw, refreshMaxHp),
+      false,
+      itemCount(run.items) > 0,
+      gearColors[1],
+    ),
+    button(
+      scene,
+      378,
+      209,
+      170,
+      'Equip abilities  ' + run.abilities.length,
+      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp, act),
+      false,
+      run.abilities.length > 0,
+      gearColors[2],
+    ),
+  ]);
+  for (let i = 0; i < limit; i++) {
+    const x = 16 + (i + 0.5) * 268 / limit,
+      y = 208;
+    const mod = MODIFIER_BY_ID[run.modifiers[i]];
+    const slot = scene.add.rectangle(x, y, 268 / limit - 3, 22, 0x241e36);
+    slot.setInteractive({ useHandCursor: true }).on('pointerup', () => wheel(i));
+    root.add([slot, mod ? icon(scene, mod.id, x, y, isAttachment(mod.id) ? '#ff9554' : gold) : label(scene, x, y, '+', 10, muted)]);
+  }
+  root.add([
+    button(
+      scene,
+      65,
+      243,
+      98,
+      'Reroll ' + stock.refreshCost + 'g',
+      () => {
+        act({ type: 'reroll' });
+      },
+      false,
+      run.gold >= stock.refreshCost && !run.locks.every(Boolean),
+    ),
+    button(
+      scene,
+      179,
+      243,
+      114,
+      vampire ? 'No paid heals' : run.hp >= run.maxHp ? 'Full health' : 'Heal +' + Math.min(run.maxHp - run.hp, Math.floor(run.healCredit + 20 * (1 + (run.items.aid ?? 0) * 0.15))) + '  ' + healCost + 'g',
+      () => {
+        act({ type: 'heal' });
+      },
+      false,
+      !vampire && run.hp < run.maxHp && run.gold >= healCost,
+    ),
+    button(scene, 276, 243, 64, 'Undo', () => act({ type: 'undo' }), false, stock.canUndo, '#81edc1'),
+    button(
+      scene,
+      390,
+      243,
+      148,
+      !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + floor + '  >' : 'Fight boss  >',
+      leave,
+      true,
+    ),
+  ]);
+  return root;
+}

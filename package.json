@@ -4,13 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite frontend --config frontend/vite.config.ts",
-    "dev:server": "tsx watch backend/index.ts",
-    "build": "tsc --project frontend/tsconfig.json && vite build frontend --config frontend/vite.config.ts",
-    "start": "tsx backend/index.ts",
-    "preview": "vite preview frontend --config frontend/vite.config.ts",
-    "test": "tsx --test backend/test/*.test.ts",
-    "typecheck": "tsc --project frontend/tsconfig.json"
+    "dev": "vite client --config client/vite.config.ts",
+    "dev:server": "tsx watch server/index.ts",
+    "build": "npm run typecheck && vite build client --config client/vite.config.ts",
+    "start": "tsx server/index.ts",
+    "preview": "vite preview client --config client/vite.config.ts",
+    "test": "tsx --test server/test/*.test.ts",
+    "typecheck": "tsc --project client/tsconfig.json"
   },
   "dependencies": {
     "@colyseus/sdk": "^0.17.43",

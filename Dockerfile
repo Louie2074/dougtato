@@ -2,10 +2,10 @@ FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY frontend ./frontend
-COPY backend ./backend
+COPY client ./client
+COPY server ./server
 RUN set -o pipefail; \
-    find frontend backend package.json package-lock.json -type f -exec sha256sum {} + \
+    find client server package.json package-lock.json -type f -exec sha256sum {} + \
       | sort | sha256sum | cut -d ' ' -f 1 > .build-release \
     && npm test \
     && VITE_APP_RELEASE="$(cat .build-release)" npm run build
