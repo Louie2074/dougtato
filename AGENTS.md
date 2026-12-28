@@ -24,6 +24,10 @@ The browser starts in `client/src/main.ts`, initializes Phaser in `client/src/ga
 - `server/index.ts` serves the built client and starts Colyseus. `server/coopRoom.ts` owns online room state and runs the shared combat engine.
 - `server/test` covers the shared rules and co-op, and `supabase/migrations` defines player data and friends.
 
+## Player data and persistence
+
+Use Supabase for durable application data and signed-in player data. Store new player preferences, progress, and saves through `client/src/game/playerStorage.ts` and the account-scoped `player_data` table. Add a migration when a new key needs database support. Keep guest settings and saves in browser storage. Keep temporary co-op room state, presence, invites, chat, and rematch votes in server memory.
+
 ## Commands
 
 - `npm run dev` — local Vite server
