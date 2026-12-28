@@ -37,6 +37,8 @@ export type RunState = {
   earned: number;
   spent: number;
   cause: string;
+  recentHits?: { at: number; amount: number; source: string }[];
+  deathRecap?: { at: number; amount: number; source: string }[];
   purchases: Record<string, number>;
   casts: Record<string, number>;
   encounters: Record<string, number>;

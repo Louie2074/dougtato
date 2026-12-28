@@ -12,7 +12,11 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
   const root = s.add.container(0, 0).setDepth(115).setScrollFactor(0);
   const mint = '#80efbf',
     ice = '#8cdcff';
-  let tab = 0,
+  const hits = r.deathRecap;
+  const tabs = ['Climb', 'Damage & HP', 'Final build'];
+  if (hits?.length) tabs.push('Death recap');
+  const spacing = 462 / tabs.length;
+  let tab = hits?.length && r.hp <= 0 ? 3 : 0,
     page = 0;
   function text(x: number, y: number, t: string, size = 10, color = muted, w = 460) {
     const l = label(s, x, y, t, size, color);
@@ -33,13 +37,13 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
     text(106, 17, r.evolution ?? heroName(r), 13, gold, 130);
     text(275, 17, 'F' + r.floor + '   /   LV ' + r.level + '   /   ' + clock(r.time), 11, ice, 193);
     root.add(button(s, 430, 17, 76, 'Back', () => root.destroy()));
-    ['Climb', 'Damage & HP', 'Final build'].forEach((t, i) =>
+    tabs.forEach((t, i) =>
       root.add(
         button(
           s,
-          86 + 154 * i,
+          9 + spacing * (i + 0.5),
           47,
-          145,
+          spacing - 8,
           t,
           () => {
             tab = i;
@@ -59,7 +63,20 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
           }),
         );
     }
-    if (tab === 0) {
+    if (tab === 3 && hits?.length) {
+      const last = hits[hits.length - 1];
+      const source = (name: string) => name.replace(/:\d+$/, '').replace(/^boss(\d+)$/, 'Floor $1 boss');
+      text(240, 77, 'Last down  •  ' + source(last.source), 13, '#ff927f');
+      text(240, 96, 'Final 5 seconds  •  ' + hits.reduce((n,h) => n + h.amount, 0) + ' HP lost', 10, gold);
+      hits.slice().reverse().slice(page * 6, page * 6 + 6).forEach((hit, i) => {
+        const y = 119 + i * 21;
+        box(240,y,438,19,i % 2 ? 0x231c34 : 0x32263e);
+        text(76,y,hit === last ? 'FINAL HIT' : '−' + ((last.at-hit.at)/1000).toFixed(1) + 's',9,ice);
+        text(240,y,source(hit.source),10,'#fff3d5',210);
+        text(408,y,'−' + hit.amount + ' HP',10,'#ff927f');
+      });
+      pages(Math.ceil(hits.length / 6));
+    } else if (tab === 0) {
       const ink = s.add.graphics();
       root.add(ink);
       for (let i = 0; i < 6; i++) {

@@ -371,3 +371,15 @@ test('Void Walker aims extra portals only at active teammates and slows solo spi
     assert.ok(fight.shots.every(s => s.speed === (size === 1 ? 122 : 136)));
   }
 });
+
+test('death recap keeps only the final five seconds and actual HP lost for each fighter', () => {
+  const players = [createFighter(createRun()), createFighter(createRun())];
+  const fight = new Combat(1, () => players);
+  const p = players[0];
+  for (const [at, amount] of [[1, 5], [5000, 10], [10000, 200]]) {
+    fight.time = p.run.time = at;
+    fight['hurt'](p, amount, 'test');
+  }
+  assert.deepEqual(p.run.deathRecap?.map(h => h.amount), [10, 85]);
+  assert.equal(players[1].run.deathRecap, undefined);
+});

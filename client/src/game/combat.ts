@@ -579,6 +579,7 @@ export class Combat {
       run.hp = Math.max(0, run.hp - 1);
       this.effect(player, { kind: 'damage', color: 0xff5484, text: '-1' });
       this.reviveFeather(player);
+      this.recordHit(run, 1);
       if (!run.hp) return;
     }
     player.ground = (player.stickyUntil??0)>this.time?'honey':undefined;
@@ -1057,6 +1058,17 @@ export class Combat {
     this.sounds.add('cast-' + id);
   }
 
+  private recordHit(run: RunState, amount: number) {
+    if (amount <= 0) return;
+    const hits = (run.recentHits ?? []).filter(h => run.time - h.at <= 5000);
+    hits.push({ at: run.time, amount, source: run.cause });
+    run.recentHits = hits;
+    if (!run.hp) {
+      run.deathRecap = hits;
+      run.recentHits = [];
+    }
+  }
+
   private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard') {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
@@ -1084,7 +1096,9 @@ export class Combat {
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
     this.sounds.add('hurt');
     player.hurtUntil = this.time + 120;
+    const lost = healthBefore - run.hp;
     this.reviveFeather(player);
+    this.recordHit(run, lost);
   }
 
   private reviveFeather(player: Fighter) {
