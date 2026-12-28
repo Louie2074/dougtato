@@ -44,7 +44,9 @@ export class MenuScene extends GameScene {
         left += (letters[char][0].length + 1) * 4;
       }
     }
-    camp(this,Math.max(0,heroes.findIndex(h=>h.name===preference("hero"))),readCollection().totals["max:floor"]??0);
+    const best = bests();
+    const floor = Math.max(best.floor, readCollection().totals['max:floor'] ?? 0);
+    camp(this,Math.max(0,heroes.findIndex(h=>h.name===preference("hero"))),floor);
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
     const menu = document.createElement('main');
@@ -89,13 +91,14 @@ export class MenuScene extends GameScene {
     document.body.append(menu);
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
     const dialog = menu.querySelector('dialog')!;
-    const best = bests();
-    get('best').textContent = 'BEST   F' + best.floor + '   ' + best.kills + ' kills   ' + best.damage + ' dmg   ' + clock(best.time);
+    get('best').textContent = floor
+      ? `Best Floor ${floor}\n${best.kills} kills • ${best.damage} dmg • ${clock(best.time)}`
+      : 'No runs yet';
     const saved = resume();
     if (saved) {
       const cont = document.createElement('button');
       cont.id = 'continue';
-      cont.textContent = 'Continue · F' + saved.run.floor + ' · ' + heroes[saved.run.hero].name;
+      cont.textContent = 'Continue · Floor ' + saved.run.floor + ' · ' + heroes[saved.run.hero].name;
       cont.title = saved.run.hp + ' HP · ' + saved.run.gold + 'g · ' + clock(saved.run.time);
       cont.onclick = () => {
         Object.assign(resetRun(saved.run.hero), saved.run);

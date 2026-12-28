@@ -18,7 +18,7 @@ import {paths,evolutions} from '../evolutions';
 import {readCollection} from '../collection';
 import {reducedEffects} from '../preferences';
 
-export const variantPrompt = 'Choose a variant after clearing Floor 30';
+export const evolutionPrompt = 'Choose an evolution after clearing Floor 30';
 
 export function biography(index:number){
  const h=heroes[index];
@@ -65,7 +65,7 @@ export function characterGrid(scene:Phaser.Scene,selected:number,onPick:(hero:nu
   });
   line(375,133,bio.record,10,gold,182);
   frame.fillStyle(0x19132b,.95).fillRect(10,147,460,17);
-  line(240,155,variantPrompt,10,gold,450);
+  line(240,155,evolutionPrompt,10,gold,450);
   bio.paths.forEach((id,j)=>{
     const x=124+j*232,[c,a,b]=evolutions[id];
     details.add([scene.add.rectangle(x,189,226,47,0x211b35),scene.add.image(x-91,189,id).setDisplaySize(32,32)]);
