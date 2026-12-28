@@ -5,7 +5,7 @@ import { record, clock, bests } from '../records';
 import { mapForFloor } from '../data/maps';
 import { showStats } from '../ui/stats';
 import { reducedEffects } from '../preferences';
-import { heroName, heroTexture, getRun, resetRun } from '../run';
+import { heroName, heroTexture, getRun } from '../run';
 import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
 import { button, gold, label } from '../ui/style';

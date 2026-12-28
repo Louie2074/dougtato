@@ -56,12 +56,14 @@ export function shrine(
   k: number,
   options: string[],
   choose: (i: number) => void,
-  note: RoomResult = '',
-  voting = false,
-  done = false,
-  online = false,
-  cost = '',
-  canContinue = false,
+  { note, voting, done, online, cost = '', canContinue }: {
+    note: RoomResult;
+    voting?: boolean;
+    done?: boolean;
+    online?: boolean;
+    cost?: string;
+    canContinue?: boolean;
+  },
 ) {
   if (!done) playSfx(s, 'secret');
   const root = s.add.container(0, 0).setDepth(90).setScrollFactor(0);

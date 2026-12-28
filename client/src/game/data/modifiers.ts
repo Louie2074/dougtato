@@ -65,13 +65,6 @@ export type Modifier = {
   desc: string;
 };
 
-export const TIER_COLOR: Record<Tier, string> = {
-  1: '#f4f0e6',
-  2: '#6aa0d8',
-  3: '#b07ad4',
-  4: '#ffbb48',
-};
-
 const attachments = new Set<ModifierId>(['sidecar', 'spark', 'dart', 'pocket', 'scatter', 'acid', 'wavegun', 'cryo', 'tesla', 'missile', 'mortar', 'plasma', 'flamethrower', 'grenade', 'rail']);
 export const isAttachment = (id: ModifierId) => attachments.has(id);
 export const attachmentCount = (mods: readonly ModifierId[]) => mods.filter(isAttachment).length;

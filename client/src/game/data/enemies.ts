@@ -59,7 +59,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
 
-export function unlockedEnemies(floor: number): EnemyDef[] {
+function unlockedEnemies(floor: number): EnemyDef[] {
   return ENEMY_IDS.map((id) => ENEMIES[id]).filter((enemy) => enemy.unlock <= floor);
 }
 

@@ -1,4 +1,4 @@
-export const curses = {
+const curses = {
   devil: ["Devil's Contract", '+65% dmg, lose 1 HP every 5s', 92, 3],
   shackles: ['Golden Shackles', '+60% enemy gold, -25% speed', 76, 3],
   magazine: ['Forbidden Magazine', '2x fire rate, half shot damage', 48, 3],

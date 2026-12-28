@@ -35,7 +35,7 @@ export function accent(mods: readonly ModifierId[], volley: number) {
 
 // One voice per family per cooldown across all four players. Telegraphs
 // have their own lanes and can't be crowded out by projectiles.
-export function channel(key: string): [string, number, number] {
+function channel(key: string): [string, number, number] {
   if (key === 'rifle') return ['rifle', 52, 0.32];
   if (key === 'mod-flamethrower') return ['flame', 72, 0.32];
   if (key === 'detonate' || key === 'mod-grenade') return [key, 100, 0.36];

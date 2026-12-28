@@ -171,13 +171,13 @@ export function gunStats(state: RunState = run): GunStats {
   };
 }
 
-export function maxHealth(extra = 0, glass = 0, state: RunState = run) {
+function maxHealth(state: RunState) {
   return Math.max(
     1,
     Math.round(
-      (state.base.hp + extra + (state.bonuses?.hp ?? 0) + 5 * stacks('carrot', state) + 15 * stacks('secondHeart', state) + 40 * stacks('tree', state) - 15 * stacks('forbidden', state) + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
+      (state.base.hp + (state.bonuses?.hp ?? 0) + 5 * stacks('carrot', state) + 15 * stacks('secondHeart', state) + 40 * stacks('tree', state) - 15 * stacks('forbidden', state) + stacks('vitality', state) * 20 + stacks('reserve', state) * 65 +
         stacks('vest', state) * 25 + stacks('heart', state) * 100 - stacks('skull', state) * 10) *
-        (state.altar ?? 1) * 0.6 ** (stacks('glass', state) + glass),
+        (state.altar ?? 1) * 0.6 ** stacks('glass', state),
     ),
   );
 }
@@ -187,14 +187,9 @@ export function damageFactor(state: RunState = run) {
     stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp));
 }
 export function refreshMaxHp(state: RunState = run): void {
-  const next = maxHealth(0, 0, state);
-  const gained = next - state.maxHp;
+  const next = maxHealth(state);
+  state.hp = Math.min(next, state.hp + Math.max(0, next - state.maxHp));
   state.maxHp = next;
-  if (gained > 0) {
-    state.hp = Math.min(state.maxHp, state.hp + gained);
-  } else {
-    state.hp = Math.min(state.hp, state.maxHp);
-  }
 }
 
 export function spendGold(amount: number, state: RunState = run): boolean {
@@ -215,10 +210,6 @@ export function healPlayer(amount: number, state: RunState = run): void {
   state.healing += restored;
 }
 
-export function payCard(cost: number, state: RunState) {
-  return spendGold(cost, state);
-}
-
 export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFIER_BY_ID[id].cost, state: RunState = run): boolean {
   if (!canBuy(state, cost)) {
     return false;
@@ -236,7 +227,7 @@ export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFI
   } else {
     state.modifiers.push(id);
   }
-  payCard(cost, state);
+  spendGold(cost, state);
   refreshMaxHp(state);
   return true;
 }

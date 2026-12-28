@@ -1,7 +1,7 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
 import { rerollCost, upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
-import { heroName, modLimit, shopPrice, payCard, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
+import { heroName, modLimit, shopPrice, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 export type ShopAction =
   | { type: 'level'; index: number }
@@ -58,8 +58,11 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
     return stock;
   }
   // The server owns the snapshots. Never accept inventory or prices from a client.
-  const snapshot = stock.reward || action.type === 'ready' || action.type === 'reroll' ? null :
-    { owner: run, state: { ...structuredClone(run), locks: [...run.locks] }, sold: new Set(stock.sold) };
+  let snapshot;
+  if (!stock.reward && action.type !== 'ready' && action.type !== 'reroll') {
+    const { locks, ...state } = run;
+    snapshot = { owner: run, state: { ...structuredClone(state), locks: [...locks] }, sold: new Set(stock.sold) };
+  }
   const result = execute(run, stock, action);
   if (!result) return;
   if (snapshot) {
@@ -122,14 +125,14 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
         if (!buyModifier(offer.id, action.slot, offer.cost, run)) return;
       } else if (offer.kind === 'ability') {
         if ((action.slot !== 0 && action.slot !== 1) || run.abilities.includes(offer.id) ||
-            !payCard(offer.cost, run)) return;
+            !spendGold(offer.cost, run)) return;
         run.abilities.push(offer.id);
         run.equipped[action.slot] = offer.id;
       } else {
         if (isCurse(offer.id) && run.items[offer.id]) return;
         const sacrifice = offer.id === 'broken' && run.modifiers.length >= modLimit(run);
         if (sacrifice && (action.slot === undefined || !run.modifiers[action.slot])) return;
-        if (!payCard(offer.cost, run)) return;
+        if (!spendGold(offer.cost, run)) return;
         if (sacrifice) run.modifiers.splice(action.slot!, 1);
         if (offer.id === 'broken') grantLegendaries(run, offer);
         run.items[offer.id] = (run.items[offer.id] ?? 0) + 1;

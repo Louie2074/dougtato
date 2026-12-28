@@ -45,7 +45,7 @@ export type CampaignState = {
   diagnosticsId?: string;
   introMs?:number;
   shrine?:{trials?:Record<string,import('./trials').Trial>; costs?:Record<string,string>; resolved?:boolean; kind:number; voting:boolean; ack?:string[]; answers:Record<string,import('./secrets').RoomResult>; options:Record<string,string[]>};
-  phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won' | 'closed';
+  phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won';
   host: string;
   floor: number;
   revision: number;
@@ -54,7 +54,6 @@ export type CampaignState = {
   ambush?: boolean;
   waveSeconds?: number;
   boss?: { name: string; hp: number; maxHp: number; color: string };
-  reason?: string;
   sounds?: string[];
   effects?: CombatEffect[];
 };

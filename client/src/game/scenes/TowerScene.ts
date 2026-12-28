@@ -2,7 +2,7 @@ import { health, trackPlayer } from '../ui/tracking';
 import { checkpoint, discard, type Resume } from '../checkpoint';
 import { shrine, intro } from '../ui/secrets';
 import { trialView } from '../ui/trials';
-import {startTrial,stepTrial,steer,finishTrial} from '../trials';
+import { startTrial, stepTrial, steer, finishTrial } from '../trials';
 import { type RoomResult, trial, category, offering, remember, choices, deal, grant, secretAt } from '../secrets';
 import { bindStats, statsOpen } from '../ui/stats';
 import { see, track as saveProgress } from '../collection';
@@ -42,7 +42,7 @@ export class TowerScene extends GameScene {
     super('TowerScene');
   }
 
-  private challenge?: (delta:number)=>void;
+  private challenge?: (delta: number) => void;
   private room?: Phaser.GameObjects.Container;
   private ambush = false;
   private delay = 0;
@@ -54,7 +54,7 @@ export class TowerScene extends GameScene {
     if (this.ambush) {
       r.flags.push('room' + r.floor);
       this.controls.show(false);
-      this.room = shrine(this, 2, [], () => this.advance(), grant(r), false, true);
+      this.room = shrine(this, 2, [], () => this.advance(), { note: grant(r), done: true });
       saveProgress(r);
     }
     checkpoint(r, { cleared: true, shopped: true });
@@ -67,55 +67,51 @@ export class TowerScene extends GameScene {
   }
 
   private enter() {
-    const r = getRun(),
-      k = secretAt(r.runId, r.floor,[r]);
+    const r = getRun();
+    const k = secretAt(r.runId, r.floor, [r]);
+    const isTrial = trial(k);
+    const automatic = isTrial || category(k) === 2;
     this.controls.show(false);
-    remember(r,k);
-    const cost = offering(r,k);
-    const finish=(result:RoomResult)=>{
-      this.challenge=undefined;
-      r.flags.push('room'+r.floor);
-      checkpoint(r,{cleared:true,shopped:true});
+    remember(r, k);
+    const cost = offering(r, k);
+    const finish = (result: RoomResult) => {
+      this.challenge = undefined;
+      r.flags.push('room' + r.floor);
+      checkpoint(r, { cleared: true, shopped: true });
       saveProgress(r);
-      show(result,true);
+      show(result, true);
     };
     const show = (note: RoomResult, done = false) => {
       this.room?.destroy();
-      const list = done || trial(k) || category(k)===2 ? [] : choices(r, k);
-      this.room = shrine(
-        this,
-        k,
-        list,
-        (i) => {
-          if (i < 0) {
-            this.advance();
-            return;
-          }
-          const result = deal(r, k, i);
-          if (!result) return show('Cannot afford this offering');
-          if (k === 2) {
-            this.phase = 'ending';
-            this.scene.restart({ ambush: true, shopped: true });
-            return;
-          }
-          finish(result);
-        },
-        note, false, done,false,cost,
-      );
+      const list = done || automatic ? [] : choices(r, k);
+      this.room = shrine(this, k, list, (i) => {
+        if (i < 0) {
+          this.advance();
+          return;
+        }
+        const result = deal(r, k, i);
+        if (!result) return show('Cannot afford this offering');
+        if (k === 2) {
+          this.phase = 'ending';
+          this.scene.restart({ ambush: true, shopped: true });
+          return;
+        }
+        finish(result);
+      }, { note, done, cost });
     };
-    if(trial(k) || category(k)===2){
-      this.time.delayedCall(3000,()=>{
-        if(!trial(k))return finish(deal(r,k,0));
+    if (automatic) {
+      this.time.delayedCall(3000, () => {
+        if (!isTrial) return finish(deal(r, k, 0));
         this.room?.destroy();
-        const t=startTrial(k,r);
-        const screen=trialView(this,t,(x,y,fire)=>steer(t,x,y,fire));
-        this.room=screen.root;
-        let elapsed=0;
-        this.challenge=delta=>{
-          elapsed+=Math.min(150,delta);
-          while(elapsed>=50){
-            elapsed-=50;
-            if(stepTrial(t))return finish(finishTrial(r,t));
+        const t = startTrial(k, r);
+        const screen = trialView(this, t, (x, y, fire) => steer(t, x, y, fire));
+        this.room = screen.root;
+        let elapsed = 0;
+        this.challenge = (delta) => {
+          elapsed += Math.min(150, delta);
+          while (elapsed >= 50) {
+            elapsed -= 50;
+            if (stepTrial(t)) return finish(finishTrial(r, t));
           }
           screen.draw(t);
         };
@@ -235,7 +231,7 @@ export class TowerScene extends GameScene {
         combat.movePlayer(player, input, COMBAT_STEP);
         if (touchesStairs(player)) {
           const r = player.run;
-          if (!this.ambush && !r.flags.includes('room' + r.floor) && secretAt(r.runId,r.floor,[r]) >= 0) this.enter();
+          if (!this.ambush && !r.flags.includes('room' + r.floor) && secretAt(r.runId, r.floor, [r]) >= 0) this.enter();
           else this.advance();
           return;
         }

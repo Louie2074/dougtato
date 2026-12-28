@@ -28,18 +28,31 @@ export function drawShop(
   online?: { run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
 ) {
   const run = online?.run ?? getRun();
-  if (run.choices) {
-    const choices = run.choices;
-    const panel = scene.add.container(0,0).setDepth(55);
+  const choices = run.choices;
+  let submitted = false;
+  function act(action: ShopAction) {
+    const claimReward = stock.reward && action.type === 'buy';
+    if (claimReward) {
+      if (submitted) return;
+      submitted = true;
+    }
+    if (online) return online.send(action);
+
+    const updated = applyShopAction(run, stock, action);
+    if (!updated) {
+      if (!choices) playSfx(scene, 'deny');
+      submitted = false;
+      return;
+    }
+    playSfx(scene, shopCue(action.type, stock.reward));
+    if (choices || action.type === 'reroll') onRefresh(updated);
+    else if (claimReward) leave();
+    else onRedraw();
+  }
+
+  if (choices) {
+    const panel = scene.add.container(0, 0).setDepth(55);
     let selected = -1;
-    const send = (action: ShopAction) => {
-      if (online) return online.send(action);
-      const result = applyShopAction(run, stock, action);
-      if (result) {
-        playSfx(scene, shopCue(action.type,stock.reward));
-        onRefresh(result);
-      }
-    };
     panel.add([
       scene.add.rectangle(240,135,480,270,0x100f20),
       scene.add.rectangle(240,28,480,56,0x272039),
@@ -51,7 +64,7 @@ export function drawShop(
     const frames: Phaser.GameObjects.Rectangle[] = [];
     const info = label(scene,240,192,'Select a card to inspect it',10,muted);
     const confirm = button(scene,316,227,135,'Confirm',()=> {
-      if (selected >= 0) send({type:'level',index:selected});
+      if (selected >= 0) act({ type: 'level', index: selected });
     },true).setAlpha(0.45);
     const icons = {hp:'heart',damage:'whet',rate:'spring',speed:'boots',crit:'clover',armor:'vest',
       luck:'coin',regen:'herbs',drain:'vial',reach:'magnet',xp:'guide',gold:'purse'} as const;
@@ -80,7 +93,7 @@ export function drawShop(
         label(scene,x,139,'+'+amount,15,tint).setFontStyle('bold'),
         label(scene,x,158,['','COMMON','RARE','EPIC','LEGENDARY'][tier],8,tint)]);
     });
-    panel.add([info,confirm,button(scene,164,227,135,'Reroll   15g',()=>send({type:'redraw'}),false,run.gold>=15),
+    panel.add([info,confirm,button(scene,164,227,135,'Reroll   15g',()=>act({ type: 'redraw' }),false,run.gold>=15),
       label(scene,240,254,'Your '+(stock.reward?'boss reward':'shop')+' opens after all upgrades are confirmed',9,muted)]);
     return panel;
   }
@@ -113,27 +126,6 @@ export function drawShop(
       ? run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg' : map.name;
     root.add([label(scene, 46, 11, title, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 46, 25, subtitle, 9, muted).setOrigin(0, 0.5)]);
-  }
-  let submitted = false;
-  function act(action: ShopAction) {
-    if (stock.reward && action.type === 'buy') {
-      if (submitted) return;
-      submitted = true;
-    }
-    if (online) {
-      online.send(action);
-      return;
-    }
-    const updated = applyShopAction(run, stock, action);
-    if (!updated) {
-      playSfx(scene,'deny');
-      submitted = false;
-      return;
-    }
-    playSfx(scene, shopCue(action.type,stock.reward));
-    if (stock.reward && action.type === 'buy') leave();
-    else if (action.type === 'reroll') onRefresh(updated);
-    else onRedraw();
   }
   function buy(offer: Offer) {
     const index = offers.indexOf(offer);

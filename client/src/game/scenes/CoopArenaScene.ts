@@ -50,7 +50,6 @@ export class CoopArenaScene extends GameScene {
   private previous?: CoopState;
   private previousEntities = new Map<number, CoopState['entities'][number]>();
   private received = 0;
-  private sent = 0;
   private leaving = false;
   private latest?: ProgressRun;
   private leavePanel?: Phaser.GameObjects.Container;
@@ -68,7 +67,6 @@ export class CoopArenaScene extends GameScene {
     this.motion.reset();
     this.previous = undefined;
     this.previousEntities.clear();
-    this.sent = 0;
     this.leaving = false;
     this.latest = undefined;
     this.names.clear();
@@ -135,7 +133,7 @@ export class CoopArenaScene extends GameScene {
     if (!this.leaving) this.room.send('snapshot');
   }
 
-  update(time: number, delta: number) {
+  update(_time: number, delta: number) {
     if(this.state.shrine||this.state.introMs)return;
     if (Phaser.Input.Keyboard.JustDown(this.escape) && !closeStats(this)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
@@ -157,13 +155,8 @@ export class CoopArenaScene extends GameScene {
       if (!blocked) casting.forEach((pressed, slot) => {
         if (pressed) this.room.send('ability', { slot, aim: input.aim, revision, target: { x, y } });
       });
-      if (player.movement) {
-        const commands = this.motion.advance(player, input, delta);
-        if (commands) this.room.send('moves', { revision, commands });
-      } else if (time - this.sent >= 50) {
-        this.sent = time;
-        this.room.send('input', { revision, ...input });
-      }
+      const commands = this.motion.advance(player, input, delta);
+      if (commands) this.room.send('moves', { revision, commands });
     }
 
     const blend = Math.min(1, (performance.now() - this.received) / 50);
@@ -310,7 +303,6 @@ export class CoopArenaScene extends GameScene {
     this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
     this.received = performance.now();
     this.state = state;
-    if (state.phase === 'closed') return this.finish(state.reason ?? 'RUN ENDED');
     if (state.phase === 'won' || state.phase === 'defeated')
       return this.finish(state.phase === 'won' ? 'THE CONVERGENCE DEFEATED' : 'TEAM DOWN');
     if (changed) {
@@ -340,19 +332,30 @@ export class CoopArenaScene extends GameScene {
         this.controls.show(false);
         this.roomKey = key;
         this.roomPanel?.destroy();
-        const wallet = state.players[id]?.loadout?.gold;
-        this.roomPanel = shrine(
-          this,
-          room.kind,
-          answer || trial(room.kind) || category(room.kind)===2 ? [] : room.voting ? [room.kind===2?'Vote to open chest':'Vote to extend'] : (room.options[id] ?? []),
-          (index) => room.ack ? this.room.send('rewardReady',state.revision) : this.room.send('shrine', { index, voting: room.voting, revision: state.revision }),
-          answer
-            ? typeof answer === 'string' ? answer + (room.resolved && !room.ack ? '' : ' · Waiting for team') : answer
-            : trial(room.kind) || category(room.kind)===2 ? 'Get ready' : room.voting
-              ? 'Majority vote · 12 seconds'
-              : wallet + ' gold · ' + state.players[id]?.hp + '/' + state.players[id]?.maxHp + ' HP · 30 seconds',
-          room.voting, !!answer, true, room.costs?.[id], !!room.ack && !room.ack.includes(id),
-        );
+        const automatic = trial(room.kind) || category(room.kind) === 2;
+        const player = state.players[id];
+        const options = answer || automatic ? []
+          : room.voting ? [room.kind === 2 ? 'Vote to open chest' : 'Vote to extend']
+            : room.options[id] ?? [];
+        let note;
+        if (typeof answer === 'string' && answer) {
+          note = answer + (room.resolved && !room.ack ? '' : ' · Waiting for team');
+        } else {
+          note = answer || (automatic ? 'Get ready'
+            : room.voting ? 'Majority vote · 12 seconds'
+              : player?.loadout?.gold + ' gold · ' + player?.hp + '/' + player?.maxHp + ' HP · 30 seconds');
+        }
+        this.roomPanel = shrine(this, room.kind, options, (index) => {
+          if (room.ack) this.room.send('rewardReady', state.revision);
+          else this.room.send('shrine', { index, voting: room.voting, revision: state.revision });
+        }, {
+          note,
+          voting: room.voting,
+          done: !!answer,
+          online: true,
+          cost: room.costs?.[id],
+          canContinue: !!room.ack && !room.ack.includes(id),
+        });
       }
       return;
     }
