@@ -1,10 +1,11 @@
+import { flame } from './fire';
 import { WIDTH, HEIGHT } from '../field';
 import type Phaser from 'phaser';
 import type { EntityView } from '../campaign';
 
 const colors = { lava: 0xff6438, honey: 0xffb723, ice: 0x80e6ff, poison: 0x9aef52, gravity: 0xc481ff };
 
-export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView, 'id'>) {
+export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView, 'id'>, calm = false) {
   const kind = patch.terrain!;
   const color = patch.tint ?? colors[kind];
   const r = patch.radius!;
@@ -41,17 +42,16 @@ export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView
     return;
   }
   switch (kind) {
-    case 'lava':
-      for (let i = 0; i < 15; i++) {
-        const a = i * 2.4, d = Math.sqrt(i / 15) * (r - 11);
+    case 'lava': {
+      const count = Math.round(r * (calm ? 0.26 : 0.48));
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.4, d = Math.sqrt(i / count) * (r - 10);
         const x = Math.round(Math.cos(a) * d), y = Math.round(Math.sin(a) * d);
-        const h = 8 + Math.round(4 * Math.sin(t * 13 + i));
-        g.fillStyle(0xe73820).fillRect(x - 5, y - 2, 10, 8);
-        g.fillStyle(0xff8629).fillRect(x - 3, y - h + 3, 6, h + 2)
-          .fillRect(x + (i % 2 ? -3 : 1), y - h, 2, 4).fillRect(x - 5, y - 6, 2, 6);
-        g.fillStyle(0xffed79).fillRect(x - 2, y, 4, 5).fillRect(x, y - 3, 2, 4);
+        const phase = i * 4.2 + Math.abs(patch.x) % 7 + (calm ? 0 : t * 16);
+        flame(g, x, y + 5, Math.min(13 + i % 6, r + y + 2), phase, calm);
       }
       break;
+    }
     case 'honey':
       for (const [x, y] of [[-9, -5], [9, -5], [0, 10]]) {
         g.beginPath().moveTo(x, y - 9).lineTo(x + 8, y - 5).lineTo(x + 8, y + 5)
