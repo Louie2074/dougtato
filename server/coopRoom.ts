@@ -197,6 +197,12 @@ export class CoopRoom extends Room {
           : undefined;
       this.combat?.cast(player, action.slot, action.aim % (2 * Math.PI), target);
     });
+    this.onMessage('endless', (client, revision) => {
+      const player = this.players.get(client.sessionId);
+      if (this.phase !== 'won' || revision !== this.revision || !player?.connected) return;
+      player.ready = true;
+      this.advanceEndless();
+    });
     this.onMessage('shop', (client, message) => {
       const player = this.players.get(client.sessionId);
       const action: ShopAction | undefined = message?.action;
@@ -300,7 +306,7 @@ export class CoopRoom extends Room {
   onLeave(client: Client, closeCode?: number) {
     const player = this.players.get(client.sessionId);
     this.players.delete(client.sessionId);
-    if (!player || this.terminal()) return;
+    if (!player || this.phase === 'defeated') return;
     const reason = closeCode === CloseCode.SERVER_SHUTDOWN ? 'server_shutdown'
       : closeCode === CloseCode.CONSENTED ? 'voluntary' : player.connected ? 'connection_closed' : 'reconnect_expired';
     log('player_left', { ...this.logContext(), slot: player.slot + 1, closeCode, reason });
@@ -310,6 +316,7 @@ export class CoopRoom extends Room {
       this.host = next?.[0] ?? '';
       if (next) log('host_transferred', { ...this.logContext(), previousHost: player.slot + 1, newHost: next[1].slot + 1, reason });
     }
+    if (this.phase === 'won') return this.advanceEndless();
     this.publish();
     this.publishShop();
     this.advanceShop();
@@ -522,7 +529,7 @@ export class CoopRoom extends Room {
       combat.movePlayer(player, input, dt);
       if (!touchesStairs(player)) continue;
       if (this.entrance >= 0) this.openShrine(this.entrance);
-      else if (this.floor < MAX_FLOOR) this.openFloor(this.floor + 1);
+      else this.openFloor(this.floor + 1);
       return true;
     }
     return false;
@@ -545,6 +552,13 @@ export class CoopRoom extends Room {
     this.publish();
   }
 
+  private advanceEndless() {
+    const team = this.connected();
+    if (!team.length) return;
+    if (team.every(p => p.ready)) this.openFloor(MAX_FLOOR + 1);
+    else this.publish();
+  }
+
   private finish(phase: 'won' | 'defeated') {
     if (this.floor) this.progress(phase === 'won' ? 'won' : 'lost');
     this.phase = phase;
@@ -552,6 +566,11 @@ export class CoopRoom extends Room {
     this.revision++;
     this.combat = undefined;
     void this.lock();
+    if (phase === 'won') {
+      for (const p of this.players.values()) p.ready = false;
+      this.publish();
+      return;
+    }
     this.publish();
     this.setSimulationInterval();
     this.clock.setTimeout(() => void this.disconnect(), 5000);
@@ -569,6 +588,7 @@ export class CoopRoom extends Room {
       phase: this.phase,
       host: this.host,
       floor: this.floor,
+      endlessReady: this.phase === 'won' ? [...this.players].filter(([,p]) => p.ready).map(([id]) => id) : undefined,
       revision: this.revision,
       players: Object.fromEntries(
         [...this.players].map(([id, player]) => [
@@ -603,8 +623,7 @@ export class CoopRoom extends Room {
       waveSeconds: combat?.waveSeconds,
       boss: boss && {
         name: bossDefinition.name,
-        hp: boss.hp,
-        maxHp: boss.def.hp,
+        ...combat!.bossHealth,
         color: bossDefinition.color,
       },
       sounds: combat ? [...combat.sounds] : [],

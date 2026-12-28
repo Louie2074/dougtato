@@ -122,6 +122,7 @@ export const minibosses = {
 } as const;
 
 export function minibossAt(floor: number) {
+  if (floor > 60 && floor % 10 === 0) return minibosses[10];
   return Object.hasOwn(minibosses, floor) ? minibosses[floor as keyof typeof minibosses] : undefined;
 }
 
@@ -129,3 +130,9 @@ export const finalBoss = {
   key: 'boss', name: 'The Convergence', color: '#ffcf62',
   hp: 2 * Object.values(minibosses).reduce((total, boss) => total + boss.hp, 0),
 } as const;
+
+// Endless pairs the charging Butcher with a rotating ranged guardian.
+export function partnerAt(floor: number) {
+  if (floor <= 60 || floor % 10) return;
+  return minibossAt(20 + ((floor / 10 - 7) % 4) * 10);
+}

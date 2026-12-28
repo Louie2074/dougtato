@@ -110,6 +110,10 @@ test('checkpoints preserve stock identity, cleared floor, and exclude playtest',
   checkpoint(r, {});
   assert.equal(resume()!.run.floor, 5);
   assert.ok(resume()!.stage.cleared);
+  r.testing = false;
+  r.floor = 81;
+  checkpoint(r, { shopped: true });
+  assert.equal(resume()!.run.floor, 81);
   discard();
   assert.equal(resume(), undefined);
   raw = 'broken';

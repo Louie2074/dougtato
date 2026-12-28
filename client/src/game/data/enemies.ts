@@ -79,6 +79,19 @@ export function pickEnemy(floor: number): EnemyDef {
 
 // 54 regular floors total 29:27. Bosses, shops and stairs use the remaining run budget.
 export function wavePlan(floor: number, party: number, ambush = false) {
+  if (floor > 60) {
+    const plan = campaignPlan(59, party, ambush);
+    const depth = floor - 60;
+    plan.size = Math.ceil(plan.size * (1.1 + Math.min(1, depth * 0.012)));
+    plan.limit += Math.min(16, 3 + Math.floor(depth / 5));
+    plan.pressure = Math.min(1.7, 1 + depth / 100);
+    plan.hp *= 1.1 + depth * 0.02;
+    plan.interval = (plan.duration - 1800) / (plan.size - 1);
+    return plan;
+  }
+  return campaignPlan(floor, party, ambush);
+}
+function campaignPlan(floor: number, party: number, ambush: boolean) {
   const extra = party - 1;
   const baseSize = Math.round(1.1 * (22 + floor * 0.45) * (1 + extra * 0.55));
   const district = Math.floor((floor - 1) / 10);

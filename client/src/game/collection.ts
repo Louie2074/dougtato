@@ -145,6 +145,14 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
   see(offers,run);
   if (!run.floor) return;
   const p = readCollection();
+  // The win and its elapsed time are final at 60, even after an Endless defeat.
+  if (run.floor > 60) {
+    if (run.floor > (p.totals['max:floor'] ?? 0)) {
+      p.totals['max:floor'] = run.floor;
+      save(p);
+    }
+    return;
+  }
   if (p.finished.includes(run.runId)) return;
   const t = p.totals, hero = heroName(run), mode = party>1?'coop':'solo';
   let current = p.active.find(a=>a.id===run.runId);

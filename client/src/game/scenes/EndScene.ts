@@ -97,7 +97,7 @@ export class EndScene extends GameScene {
       .setShadow(2, 3, '#54152c');
     if (!won)
       this.tweens.add({ targets: title, scale: { from: 0.8, to: 1 }, duration: 280, ease: 'Back.out' });
-    label(this, 135, 99, `Floor ${run.floor}/60   /   ${run.gold} gold`, 11);
+    label(this, 135, 99, `${run.floor > 60 ? "Endless " + run.floor : "Floor " + run.floor + "/60"}   /   ${run.gold} gold`, 11);
     label(
       this,
       135,
@@ -135,6 +135,15 @@ export class EndScene extends GameScene {
             clock(high.time),
       8,
     );
+    if (won) {
+      button(this, 135, 149, 165, 'ENDLESS  •  F61', () => {
+        run.floor = 61;
+        this.scene.start('TowerScene', { shopped: true });
+      }, true);
+      button(this, 135, 181, 165, 'FINISH RUN', () => this.scene.start('MenuScene'));
+      label(this, 135, 236, 'Win secured  •  Keep your build', 9, gold);
+      return;
+    }
     button(
       this,
       135,

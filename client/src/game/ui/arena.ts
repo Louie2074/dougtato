@@ -1,3 +1,4 @@
+import { weather } from './weather';
 import { LEFT, TOP, WIDTH, HEIGHT, ART_HEIGHT } from '../field';
 import Phaser from 'phaser';
 import { heroTexture } from '../run';
@@ -23,7 +24,7 @@ function ascend(scene: Phaser.Scene, floor: number, theme: Theme, hero: number) 
   const marker = scene.add.image(-61, 9, heroTexture(hero)).setScale(0.7);
   const panel = scene.add.container(240, 68, [
     tower, marker,
-    label(scene, 16, -7, 'FLOOR ' + floor + ' / 60', 9, gold),
+    label(scene, 16, -7, floor > 60 ? 'ENDLESS  ' + floor : 'FLOOR ' + floor + ' / 60', 9, gold),
     label(scene, 16, 6, theme.name, 11).setFontStyle('bold'),
   ]).setDepth(35).setScrollFactor(0);
   const entry = scene.add.image(240, 146, 'stairs').setAlpha(0.62).setDepth(0.5);
@@ -43,7 +44,9 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   const motes = Array.from({ length: 44 }, () => ({
     x: rng.between(0, WIDTH - 1), y: rng.between(0, HEIGHT - 1), speed: rng.between(6, 19),
   }));
+  const sky = air ? weather(index, rng) : undefined;
   function tick(time: number) {
+    if (sky) return sky(g, time);
     const t = time / 1000;
     g.clear();
     motes.forEach((m, i) => {

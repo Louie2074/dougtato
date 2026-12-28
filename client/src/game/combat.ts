@@ -6,10 +6,10 @@ import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
 import { armorReduction, luck, reach, regen, xpBonus, blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
-import { outdoors } from './data/floors';
+import { districtFor, outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
-import { finalBoss, minibossAt, minibosses } from './data/minibosses';
+import { finalBoss, minibossAt, minibosses, partnerAt } from './data/minibosses';
 import { hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
@@ -191,13 +191,23 @@ export class Combat {
   private terrainWave = 0;
   readonly mini;
   boss?: Enemy;
+  partner?: Enemy;
+  private isGuardian(enemy: Enemy) {
+    return enemy === this.boss || enemy === this.partner;
+  }
+
+  get bossHealth() {
+    return { hp: Math.max(0, this.boss!.hp) + Math.max(0, this.partner?.hp ?? 0),
+      maxHp: this.boss!.def.hp + (this.partner?.def.hp ?? 0),
+      partnerHp: this.partner && Math.max(0, this.partner.hp) };
+  }
 
   readonly top: number;
 
   private damaged = new Set<Fighter>();
 
   private species(id: string) {
-    return id === 'boss' ? 'boss' + this.floor : id + ':' + Math.floor((this.floor - 1) / 10);
+    return id === 'boss' ? 'boss' + this.floor : id + ':' + districtFor(this.floor);
   }
 
   private encounter(id: string) {
@@ -253,6 +263,17 @@ export class Combat {
       };
       this.enemies.push(boss);
       this.boss = boss;
+      const partner = partnerAt(floor);
+      if (partner) {
+        const life = Math.round(finalBoss.hp * multiplier * (0.55 + (floor - 70) * 0.009));
+        boss.hp = boss.def.hp = life;
+        boss.x = 100;
+        boss.def.speed = 43;
+        boss.def.damage = 22;
+        this.partner = { ...boss, id: ++this.id, x: 380, next: 1100, key: partner.key,
+          def: { ...boss.def, speed: 30 } };
+        this.enemies.push(this.partner);
+      }
       this.encounter('boss');
     }
   }
@@ -290,7 +311,7 @@ export class Combat {
       const phase = !this.mini && this.time >= 120000 ? meltdown : exposedCore;
       if (exposed && this.core !== phase) {
         this.core = phase;
-        this.effect(this.boss, { kind: 'aura', text: phase.text, color: 0xffca4c, radius: 36 });
+        this.effect(this.boss.hp > 0 ? this.boss : this.partner ?? this.boss, { kind: 'aura', text: phase.text, color: 0xffca4c, radius: 36 });
         this.sounds.add('phase');
       }
     }
@@ -381,7 +402,7 @@ export class Combat {
       if (trail.next <= trail.ends && this.time >= trail.next) {
         trail.next += 250;
         for (const enemy of [...this.enemies]) {
-          const radius = 10 + (enemy === this.boss ? this.enemyRadius(enemy) : 0);
+          const radius = 10 + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0);
           if (hitAlongPath(trail, trail.to, enemy, radius)) this.damage(enemy, trail.damage, trail.player);
         }
       }
@@ -412,7 +433,7 @@ export class Combat {
         this.clearWave();
         if (this.plan.survivalGold) this.pay(this.plan.survivalGold);
       }
-      if (this.floor < 60 && !this.plan.ambush)
+      if (this.floor !== 60 && !this.plan.ambush)
         this.gainXp((100 + this.floor*3) * (this.boss ? 1.6 : 0.6));
       const allAlive = this.players().every((p) => p.connected && p.run.hp > 0);
       this.patches.length = 0;
@@ -434,7 +455,7 @@ export class Combat {
           flag('boss' + this.floor);
           if (this.players().length === 4) flag('four');
           if (allAlive && this.players().length > 1) flag('alive');
-          run.bosses++;
+          run.bosses += this.partner ? 2 : 1;
           healPlayer(run.maxHp, run);
         }
         player.ground = undefined;
@@ -1222,7 +1243,7 @@ export class Combat {
         else move(enemy, angleTo(enemy, target), speed * seconds, this.top);
       }
     }
-    if (enemy === this.boss) {
+    if (this.isGuardian(enemy)) {
       const pad = this.mini ? 54 : 77;
       enemy.x = Math.max(LEFT + pad, Math.min(RIGHT - pad, enemy.x));
       enemy.y = Math.max(this.top + pad, Math.min(BOTTOM - pad, enemy.y));
@@ -1328,23 +1349,24 @@ export class Combat {
   }
 
   private stepBoss(boss: Enemy, target: Fighter, seconds: number) {
-    if (this.mini?.key === 'plague' && !this.overgrown && boss.hp <= boss.def.hp * 0.3) {
+    const mini = boss === this.partner ? partnerAt(this.floor) : this.mini;
+    if (mini?.key === 'plague' && !this.overgrown && boss.hp <= boss.def.hp * 0.3) {
       this.overgrown = true;
       this.effect(boss, { kind: 'aura', text: 'OVERGROWTH', color: 0xffca4c, radius: 36 });
     }
     if (this.zones.some((z) => (z.kind === 'breath' || z.kind === 'bloom') && this.time < z.ends)) return;
     const angle = angleTo(boss, target);
-    if (this.mini?.key === 'hive' && this.time >= this.hiveAt) {
+    if (mini?.key === 'hive' && this.time >= this.hiveAt) {
       this.swarm(boss, true);
       this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3400 : 4700);
     }
-    if ((!this.mini || this.mini.key === 'hive') && this.time >= this.stingerAt) {
-      if (!this.mini) this.seals.set(1, this.time + 640);
-      const spread = this.mini ? 3 : 2;
-      for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.27, this.mini ? 125 : 140, 'stinger');
-      this.stingerAt = this.time + (this.mini ? 1550 : 2000);
+    if ((!mini || mini.key === 'hive') && this.time >= this.stingerAt) {
+      if (!mini) this.seals.set(1, this.time + 640);
+      const spread = mini ? 3 : 2;
+      for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.27, mini ? 125 : 140, 'stinger');
+      this.stingerAt = this.time + (mini ? 1550 : 2000);
     }
-    if (this.charge) {
+    if (boss === this.boss && this.charge) {
       const { start, from, to, angle: heading } = this.charge;
       const t = Math.min(1, (this.time - start) / 620);
       if (t < 0) return;
@@ -1361,14 +1383,14 @@ export class Combat {
     }
     move(boss, angle, boss.def.speed * seconds, this.top);
     if (this.time < boss.next) return;
-    const attack = this.mini ?? powers[this.attackIndex++ % powers.length];
-    boss.next = this.time + (this.mini ? attack.cooldown : 1400 + (600 * boss.hp) / boss.def.hp);
-    if (!this.mini) this.seals.set(powers.indexOf(attack), boss.next);
-    if (this.overgrown) boss.next -= 550;
+    const attack = mini ?? powers[this.attackIndex++ % powers.length];
+    boss.next = this.time + (mini ? attack.cooldown : 1400 + (600 * boss.hp) / boss.def.hp);
+    if (!mini) this.seals.set(powers.indexOf(attack), boss.next);
+    if (mini?.key === 'plague' && this.overgrown) boss.next -= 550;
     this.sounds.add('attack-' + attack.key);
     switch (attack.key) {
       case 'butcher': {
-        const pad = this.mini ? 54 : 77;
+        const pad = mini ? 54 : 77;
         const from = { x: boss.x, y: boss.y };
         const to = {
           x: Math.max(LEFT + pad, Math.min(RIGHT - pad, boss.x + Math.cos(angle) * 300)),
@@ -1478,7 +1500,7 @@ export class Combat {
   private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet', origin: Position = enemy) {
     if (key === 'stinger' || key === 'spore') this.sounds.add(key);
     else if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
-    const bonus = enemy === this.boss ? this.core?.shotBonus ?? 0 : enemy.elite ? Math.floor(6 * this.plan.pressure) : 0;
+    const bonus = this.isGuardian(enemy) ? this.core?.shotBonus ?? 0 : enemy.elite ? Math.floor(6 * this.plan.pressure) : 0;
     this.shots.push({
       id: ++this.id,
       x: origin.x,
@@ -1786,7 +1808,7 @@ export class Combat {
       }
     }
     for (const enemy of [...this.enemies])
-      if (enemy !== point && distance(point, enemy) <= radius + (enemy === this.boss ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner);
+      if (enemy !== point && distance(point, enemy) <= radius + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner);
   }
 
   private gainXp(amount: number) {
@@ -1822,12 +1844,12 @@ export class Combat {
     const evolutionBonus=run.evolution==='Reaper' && enemy.hp<max/2 ? 1.5 :
       run.evolution==='High Roller' && Math.random()<.25 ? 2 : 1;
     const effective = amount * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
-    const exposure = enemy === this.boss ? this.core?.multiplier ?? 1 : 1;
+    const exposure = this.isGuardian(enemy) ? this.core?.multiplier ?? 1 : 1;
     const damage = round ? Math.round(effective * exposure) : effective * exposure;
     if(damage>0)enemy.flashUntil=this.time+75;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
-    if (enemy === this.boss && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
+    if (this.isGuardian(enemy) && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
       this.effect(enemy, { kind: 'aura', radius: 24, text: 'HALF HEALTH', color: 0xffbd54 });
       this.sounds.add('phase');
     }
@@ -1861,7 +1883,8 @@ export class Combat {
     const species = this.species(enemy.def.id);
     run.defeats[species] = (run.defeats[species] ?? 0) + 1;
     // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
-    let reward = enemy === this.boss ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
+    const bossClear = this.isGuardian(enemy) && this.bossHealth.hp === 0;
+    let reward = bossClear ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
     if (enemy.wave) {
       if (!this.plan.ambush) {
         this.gainXp((100 + 3*this.floor)*0.4*(enemy.elite ? 2 : 1)/this.plan.size);
@@ -1878,7 +1901,7 @@ export class Combat {
       reward = earned - this.goldPaid;
       this.goldPaid = earned;
     }
-    if (reward) this.pay(reward, enemy === this.boss);
+    if (reward) this.pay(reward, bossClear);
     this.effect(enemy, {
       kind: 'kill',
       species: enemy.key,
@@ -1897,7 +1920,9 @@ export class Combat {
       this.spawn('swarmling', { x: enemy.x - 6, y: enemy.y });
       this.spawn('swarmling', { x: enemy.x + 6, y: enemy.y });
     }
-    if (enemy === this.boss) {
+    if (this.isGuardian(enemy)) {
+      if (enemy === this.boss) this.charge = undefined;
+      if (this.bossHealth.hp > 0) return;
       this.zones = [];
       this.jobs = [];
       this.arrivals = [];
@@ -2007,7 +2032,7 @@ export class Combat {
         id: z.id,
         x: z.x,
         y: z.y,
-        key: z.kind === 'rift' && this.mini?.key === 'warden' ? 'iceGate' : z.kind === 'gravity' ? 'hazard' : z.kind,
+        key: z.kind === 'rift' && (this.mini?.key === 'warden' || this.partner?.key === 'warden') ? 'iceGate' : z.kind === 'gravity' ? 'hazard' : z.kind,
         scale: 1,
         radius: z.radius,
         angle: direction(z, this.time),
