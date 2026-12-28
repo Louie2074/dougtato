@@ -142,7 +142,7 @@ export class TowerScene extends GameScene {
     }
 
     checkpoint(run, { shopped: true, ambush, cleared });
-    drawArena(this, run.floor, run.floor % 10 && !cleared ? run.hero : undefined);
+    drawArena(this, run.floor, run.floor % 10 !== 0 && !cleared);
     this.player = createFighter(run);
     this.combat = new Combat(run.floor, () => [this.player], ambush);
     this.overhead = this.add.graphics().setDepth(20);

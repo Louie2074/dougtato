@@ -281,8 +281,7 @@ export class CoopArenaScene extends GameScene {
       return;
     }
     if (!floor || phase === 'won') return;
-    const hero = phase === 'playing' ? this.state.players[this.room.sessionId]?.hero : undefined;
-    drawArena(this, floor, boss ? undefined : hero, this.board, this.room.roomId);
+    drawArena(this, floor, phase === 'playing' && !boss, this.board, this.room.roomId);
     if(this.state.introMs)intro(this,floor);
     playMusic(this, stageMusic(floor, !!boss));
   }

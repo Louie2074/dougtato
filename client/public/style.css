@@ -127,7 +127,7 @@ body {
 #options .visuals { display: flex; gap: .5cqw; }
 #options .visuals button { flex: 1; height: auto; padding: .6cqw 0; font-size: 1.6cqw; }
 #options .visuals span { display: block; }
-#main-menu .actions:has(#continue) {grid-template-columns:1.2fr 1fr} #main-menu #continue {grid-column:span 2;color:#87ffc0} #main-menu .actions:has(#continue) #solo,#main-menu .actions:has(#continue) #online {grid-column:auto;font-size:1.8cqw}
+#main-menu .actions:has(#continue) {grid-template-columns:1.2fr 1fr} #main-menu #continue {grid-column:span 2;color:#87ffc0;font-size:1.75cqw} #main-menu .actions:has(#continue) #solo,#main-menu .actions:has(#continue) #online {grid-column:auto;font-size:1.8cqw}
 
 #player-auth {
   position: fixed;

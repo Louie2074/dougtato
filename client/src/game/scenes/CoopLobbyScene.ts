@@ -7,7 +7,7 @@ import type { CoopSocial } from '../coopFriends';
 import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
-import { biography, heroLine, variantPrompt } from '../ui/select';
+import { biography, heroLine, evolutionPrompt } from '../ui/select';
 import '../ui/coop.css';
 
 export class CoopLobbyScene extends GameScene {
@@ -70,7 +70,7 @@ export class CoopLobbyScene extends GameScene {
             <div class="coop-heroes" id="coop-heroes" role="group" aria-label="Heroes"></div>
             <div class="coop-hero-detail" id="coop-hero-detail">
               <h3 id="coop-hero-name"></h3><p id="coop-hero-description"></p><p id="coop-hero-stats"></p>
-              <p id="coop-variants"></p>
+              <p id="coop-evolutions"></p>
             </div>
           </section>
           <section class="coop-card coop-party">
@@ -252,7 +252,7 @@ export class CoopLobbyScene extends GameScene {
       get('hero-description').textContent = line.desc;
       const bio=biography(hero);
       get('hero-stats').textContent = line.stats + ' • ' + bio.record;
-      get('variants').textContent = variantPrompt + ' — ' + bio.paths.join(' or ');
+      get('evolutions').textContent = evolutionPrompt + ' — ' + bio.paths.join(' or ');
       get('hero-detail').querySelector('img')?.remove();get('hero-detail').prepend(portrait(hero,true));
     };
     renderHero();
