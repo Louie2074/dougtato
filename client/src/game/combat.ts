@@ -161,6 +161,7 @@ function direction(z: Zone, time: number) {
 type Trail = Position & { scorch?: boolean; id: number; to: Position; ends: number; next: number; player: Fighter; damage: number };
 
 export class Combat {
+  readonly practice?: { samples: { at: number; amount: number }[]; crit: number };
   time = 0;
   enemies: Enemy[] = [];
   shots: Shot[] = [];
@@ -236,6 +237,7 @@ export class Combat {
     readonly floor: number,
     readonly players: () => Fighter[],
     ambush = false,
+    training = false,
   ) {
     // The terrace parapet ends at row 29 of the 203px background.
     this.top = outdoors(floor) ? TOP + WINDOW_HEIGHT : TOP;
@@ -256,6 +258,12 @@ export class Combat {
       this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
     }
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
+    if (training && floor === 1 && players().length === 1 && players()[0].run.testing) {
+      this.practice = { samples: [], crit: 0 };
+      this.objects = [];
+      this.pending = 0;
+      this.spawn('runner', { x: 336, y: 135 }).hp = Infinity;
+    }
     if (ambush && this.pending) {
       this.cursedPack(this.plan.pack * 3, true);
       this.spawnAt = 500;
@@ -323,7 +331,7 @@ export class Combat {
   }
 
   get waveSeconds() {
-    if (this.boss) return undefined;
+    if (this.boss || this.practice) return undefined;
     return this.cleared ? 0 : Math.max(0, Math.ceil((this.plan.duration - this.time - 1e-6) / 1000));
   }
 
@@ -334,6 +342,8 @@ export class Combat {
   step(ms: number): 'playing' | 'cleared' | 'won' | 'defeated' {
     if (this.cleared) return 'cleared';
     this.time += ms;
+    const samples = this.practice?.samples;
+    while (samples?.length && samples[0].at <= this.time - 5000) samples.shift();
     this.advanceArena();
     this.pickUpDrops();
     const jobs = this.jobs.filter((job) => job.at <= this.time);
@@ -402,10 +412,15 @@ export class Combat {
 
   private healing(player: Fighter, amount: number, source: string) {
     const { run } = player, before = run.hp;
-    healPlayer(amount, run, source);
+    const shield = run.shield ?? 0;
+    const wasted = healPlayer(amount, run, source);
+    const absorbed = (run.shield ?? 0) - shield;
     const gain = run.hp - before;
-    if (gain > 0) this.effect(player, { kind: 'aura', heal: source, color: 0x78e4b4,
-      text: source === 'Food' ? '+' + gain + ' HP' : undefined });
+    // Suppress repeated zero-value ticks from passive healing at full health.
+    if (!gain && !absorbed && source !== 'Abilities') return;
+    const text = [gain && '+' + gain + ' HP', absorbed > 0 && '+' + absorbed + ' shield',
+      wasted && wasted + ' excess'].filter(Boolean).join(' · ');
+    if (text) this.effect(player, { kind: 'aura', heal: source, color: gain ? 0x78e4b4 : absorbed ? 0x86dfff : 0xb9b2ca, text });
   }
 
   private pickUpDrops() {
@@ -1220,6 +1235,7 @@ export class Combat {
       this.damage(enemy, (2.4 * ms) / 1000, enemy.poison.player, false);
       if (enemy.hp <= 0) return;
     }
+    if (this.practice) return;
     if (enemy.key === 'pod') {
       if (this.time >= enemy.next) {
         enemy.hp = 0;
@@ -1968,6 +1984,10 @@ export class Combat {
     if (source === 'tesla' || source === 'spark') enemy.chargedUntil = this.time + 230;
     if(damage>0){enemy.flashUntil=this.time+75;enemy.impact=angleTo(owner,enemy);}
     const dealt = Math.min(damage, enemy.hp);
+    if (this.practice) {
+      this.practice.samples.push({ at: this.time, amount: dealt });
+      if (critical) this.practice.crit += dealt;
+    }
     run.damage += dealt;
     const totals = run.damageSources ??= {};
     totals[source] = (totals[source] ?? 0) + dealt;
@@ -1988,8 +2008,9 @@ export class Combat {
     }
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
+    if (critical) this.sounds.add('crit');
     if (enemy.hp > 0) {
-      if (round) this.sounds.add(critical ? 'crit' : 'hit');
+      if (round && !critical) this.sounds.add('hit');
       return;
     }
     this.defeat(enemy, owner);
@@ -2102,7 +2123,7 @@ export class Combat {
         phase: obj.trigger ? (time - obj.trigger) / 750 : obj.hp / obj.max,
       })),
       ...this.enemies.filter(enemy => enemy.hp > 0).map(enemy => ({
-        ...view(enemy, enemy.key, enemy.def.id === 'boss' ? enemy.def.scale : enemy.def.scale * 1.45),
+        ...view(enemy, this.practice ? 'dummy' : enemy.key, enemy.def.id === 'boss' ? enemy.def.scale : enemy.def.scale * 1.45),
         boosted: enemy.boosted,
         casting: (enemy.frozen <= time && ((['spitter','warlord','hexEye'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
           || (enemy.elite === 'volley' && enemy.eliteNext > time && enemy.eliteNext - time < 330))) || undefined,

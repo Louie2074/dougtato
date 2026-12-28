@@ -23,7 +23,7 @@ import { createHud } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
-import { button } from '../ui/style';
+import { button, label } from '../ui/style';
 
 export class TowerScene extends GameScene {
   private combat?: Combat;
@@ -119,7 +119,7 @@ export class TowerScene extends GameScene {
     show(r.gold + ' gold  ·  ' + r.hp + '/' + r.maxHp + ' HP');
   }
 
-  create({ reward, shopped, cleared, ambush, stock, secret }: Resume & { secret?: number } = {}) {
+  create({ reward, shopped, cleared, ambush, stock, secret, training }: Resume & { secret?: number; training?: boolean } = {}) {
     keepAwake(this);
     this.delay = 0;
     this.ambush = !!ambush;
@@ -145,7 +145,19 @@ export class TowerScene extends GameScene {
     checkpoint(run, { shopped: true, ambush, cleared });
     drawArena(this, run.floor, run.floor % 10 !== 0 && !cleared);
     this.player = createFighter(run);
-    this.combat = new Combat(run.floor, () => [this.player], ambush);
+    const practice = !!training && !!run.testing && run.floor === 1;
+    const fight = this.combat = new Combat(run.floor, () => [this.player], ambush, practice);
+    if (practice) {
+      run.hp = Math.ceil(run.maxHp / 2);
+      const meter = label(this, 240, 29, '', 9, '#a0ffe1').setScrollFactor(0).setDepth(80)
+        .setBackgroundColor('#171328').setPadding(5, 3);
+      const initial = run.healing;
+      this.time.addEvent({ delay: 150, loop: true, callback: () => {
+        const stats = fight.practice!;
+        const dps = Math.round(stats.samples.reduce((sum, hit) => sum + hit.amount, 0) / 5);
+        meter.setText('TRAINING   5s DPS ' + dps + '   Crit damage ' + Math.round(stats.crit) + '   Healed ' + (run.healing - initial));
+      } });
+    }
     this.overhead = this.add.graphics().setDepth(20);
     this.view = createCombatView(this, () => run.floor, 'solo', () => this.ambush);
     const blur = () => {

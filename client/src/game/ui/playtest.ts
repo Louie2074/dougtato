@@ -10,12 +10,12 @@ import { grantLegendaries } from '../data/shopActions';
 import { modLimit, getRun, refreshMaxHp } from '../run';
 import { button, gold, label, fitLabel } from './style';
 
-export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: { shopped: boolean; secret?: number; ambush?: boolean }) => void) {
+export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: { shopped: boolean; secret?: number; ambush?: boolean; training?: boolean }) => void) {
   const run = getRun();
   const draft = structuredClone(run);
   const mods = [...run.modifiers];
   const root = scene.add.container(0, 0);
-  const start = (floor: number, direct: boolean, secret?: number, ambush = false) => {
+  const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false) => {
     run.testing = true;
     run.locks.fill(null);
     if (draft.items.broken && !run.items.broken) grantLegendaries(draft);
@@ -28,7 +28,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
     run.gold = 1000;
     run.hp = run.maxHp;
     if (secret !== undefined) prepareSecretTest(run, secret);
-    jump({ shopped: direct, secret, ambush });
+    jump({ shopped: direct, secret, ambush, training });
   };
 
   const groups = ['Rewards', 'Trades', 'Dangers'].map((name, i) => ({
@@ -56,7 +56,8 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
       '   Abilities ' +
       draft.equipped.filter(Boolean).length +
       '/2';
-    root.add(label(scene, 297, 248, summary, 10, gold));
+    root.add(fitLabel(label(scene, 231, 248, summary, 9, gold), 226));
+    root.add(button(scene, 410, 248, 120, 'Training room', () => start(1, true, undefined, false, true), false, true, '#7ce9ce'));
 
     if (tab === 'FLOORS') {
       root.add([

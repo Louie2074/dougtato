@@ -188,9 +188,11 @@ export function spendGold(amount: number, state: RunState = run): boolean {
   return true;
 }
 
-export function healPlayer(amount: number, state: RunState = run, source='Shop'): void {
-  if (amount <= 0 || (state.hp >= state.maxHp && state.evolution!=="Blood Lord")) return;
+export function healPlayer(amount: number, state: RunState = run, source='Shop'): number {
+  if (amount <= 0) return 0;
   const total = state.healCredit + (hex(state,10)?0.5:1) * amount * (1 + stacks('aid', state) * 0.15);
+  if (state.hp >= state.maxHp && state.evolution !== 'Blood Lord') return Math.floor(total);
+  const shieldBefore = state.shield ?? 0;
   state.healCredit = total % 1;
   const restored = Math.min(state.maxHp - state.hp, Math.floor(total));
   if(state.evolution==='Blood Lord') state.shield=Math.min(Math.floor(state.maxHp*.2),(state.shield??0)+Math.floor(total)-restored);
@@ -200,6 +202,7 @@ export function healPlayer(amount: number, state: RunState = run, source='Shop')
     const sources=state.healingSources??={};
     sources[source]=(sources[source]??0)+restored;
   }
+  return Math.max(0, Math.floor(total) - restored - Math.max(0, (state.shield ?? 0) - shieldBefore));
 }
 
 export function equipAbility(run: RunState, id: Ability, slot: number) {
