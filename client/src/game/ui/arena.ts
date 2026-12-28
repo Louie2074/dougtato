@@ -1,3 +1,5 @@
+import { landscape } from './atmosphere';
+import { quality, reducedEffects } from '../preferences';
 import { weather } from './weather';
 import { LEFT, TOP, WIDTH, HEIGHT, ART_HEIGHT } from '../field';
 import Phaser from 'phaser';
@@ -20,6 +22,17 @@ function ascend(scene: Phaser.Scene, floor: number, theme: Theme, hero: number) 
   for (let i = 0; i < 3; i++) {
     tower.fillStyle(0x27233c).fillRect(-70, -9 + i * 8, 18, 6);
     tower.fillStyle(i === 1 ? band : 0x514960).fillRect(-74, -11 + i * 8, 26, 2);
+  }
+  if(!reducedEffects()){
+    const shade=scene.add.graphics().setDepth(34).setScrollFactor(0);
+    const climber=scene.add.image(240,151,heroTexture(hero)).setDepth(34.5).setScrollFactor(0).setScale(1.6);
+    const stairs=scene.add.image(240,145,"stairs").setDepth(34.1).setScrollFactor(0);
+    scene.tweens.addCounter({from:0,to:1,duration:700,onUpdate:t=>{
+      const a=t.getValue()??0,w=Math.floor(240*Math.sin(a*Math.PI));
+      shade.clear().fillStyle(0x0c0919).fillRect(0,0,w,270).fillRect(480-w,0,w,270);
+      climber.y=151-Math.floor(a*6)*5;climber.angle=Math.sin(a*32)*8;
+      climber.alpha=stairs.alpha=Math.min(1,4*(1-a),a*6);
+    },onComplete:()=>{shade.destroy();climber.destroy();stairs.destroy()}});
   }
   const marker = scene.add.image(-61, 9, heroTexture(hero)).setScale(0.7);
   const panel = scene.add.container(240, 68, [
@@ -46,6 +59,7 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   }));
   const sky = air ? weather(index, rng) : undefined;
   function tick(time: number) {
+    if (!quality) {g.clear();return}
     if (sky) return sky(g, time);
     const t = time / 1000;
     g.clear();
@@ -95,6 +109,11 @@ export function drawArena(
   const frame = scene.game.canvas.parentElement!;
   frame.style.setProperty('--vista', 'url(' + texture.canvas.toDataURL() + ')');
   image.once('destroy', () => frame.style.removeProperty('--vista'));
+  const detail=scene.add.graphics().setDepth(-.8).setPosition(LEFT,TOP);
+  let due=0;
+  const paintDetail=(time:number)=>{if(time>=due){due=time+(quality===2?60:140);landscape(detail.clear(),theme,time)}};
+  scene.events.on("update",paintDetail);detail.once("destroy",()=>scene.events.off("update",paintDetail));
+  ground?.add(detail);
   const air = ambience(scene, theme, rng).setDepth(-1).setPosition(LEFT, TOP);
   ground?.add([image, air]);
   if (hero !== undefined) ascend(scene, floor, theme, hero);

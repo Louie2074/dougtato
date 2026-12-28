@@ -25,4 +25,16 @@ export function setControlMode(mode: ControlMode) {
   controlMode = mode;
   savePreference('controls', mode);
 }
-export const reducedEffects = () => preference('reducedEffects') === 'on';
+export const reducedEffects = () => quality===0 || preference('reducedEffects') === 'on';
+
+// Rendering cost is a device preference, independent of the player's cloud save.
+export const qualities = ['Low','Medium','High'] as const;
+export let quality = 2;
+try {
+ const value=localStorage.getItem('dougtato.graphics');
+ quality=value===null?(touchControls()?1:2):Math.max(0,Math.min(2,parseInt(value)||0));
+} catch {}
+export function setQuality(n:number) {
+ quality=n;
+ try { localStorage.setItem('dougtato.graphics',String(n)); } catch {}
+}

@@ -270,6 +270,14 @@ export function intro(s: Phaser.Scene, floor: number) {
     c = parseInt(b.color.slice(1), 16);
   playSfx(s, 'boss-' + b.key, 0.46);
   const banner = s.add.container(240, 76).setDepth(65).setScrollFactor(0);
+  if (!reducedEffects()) {
+    for(const side of [-1,1]){
+      const rail=s.add.rectangle(240+side*120,135,240,270,0x08071a,.78).setDepth(64).setScrollFactor(0);
+      s.tweens.add({targets:rail,x:240+side*365,duration:690,ease:"Cubic.Out",onComplete:()=>rail.destroy()});
+    }
+    const crest=s.add.image(240,137,b.key).setDepth(64).setScrollFactor(0).setTint(c);
+    s.tweens.add({targets:crest,scale:{from:7,to:2},alpha:{from:.72,to:0},duration:650,onComplete:()=>crest.destroy()});
+  }
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
     label(s, 0, -10, 'FLOOR ' + floor, 8, gold),
