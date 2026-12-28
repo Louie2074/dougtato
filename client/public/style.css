@@ -181,3 +181,17 @@ body {
 #main-menu .modes button {height:4.5cqw}
 #detected {margin-top:.7cqw}
 #main-menu .menu-footer {margin-top:1.2cqw}
+
+#main-menu #online { position:relative }
+#online-count:not(:empty) {
+  display:block; color:#87ffc0; text-transform:none;
+  font-size:1.6cqw; line-height:1.1;
+}
+#main-menu #online:has(#online-count:not(:empty)) { font-size:1.85cqw }
+#main-menu .actions:has(#continue) #online-count { font-size:1.32cqw }
+#request-count {
+  position:absolute; right:-.85cqw; top:-.85cqw;
+  min-width:2.4cqw; padding:0 .3cqw; box-sizing:border-box;
+  color:white; background:#b52a4a; border:.2cqw solid #ffb7a1;
+  font:bold 1.55cqw/2cqw "Courier New",monospace; box-shadow:0 .25cqw #140d20;
+}

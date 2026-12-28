@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { playerAccessToken, playerSupabase } from '../../playerAuth';
+import { playerSupabase } from '../../playerAuth';
 import { skyline } from '../art/skyline';
 import { bindButtonSounds } from '../audio/sfx';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
-import type { CoopSocial } from '../coopFriends';
+import { loadSocial, type CoopSocial } from '../coopFriends';
 import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
@@ -13,7 +13,7 @@ import '../ui/coop.css';
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
-  create(options?: { friends?: boolean }) {
+  create() {
     skyline(this);
     const page = document.createElement('main');
     page.id = 'coop-page';
@@ -149,7 +149,7 @@ export class CoopLobbyScene extends GameScene {
     }
     get('play-tab').onclick = () => switchView(false);
     get('friends-tab').onclick = () => switchView(true);
-    switchView(!!options?.friends);
+    switchView(false);
     const social = playerSupabase();
     const renderSocial = (state: CoopSocial) => {
       const signature = JSON.stringify(state);
@@ -203,11 +203,7 @@ export class CoopLobbyScene extends GameScene {
       if (!social || !active || room || socialPending) return;
       socialPending = true;
       try {
-        const token = await playerAccessToken();
-        if (!token) throw new Error('Sign in to see friends.');
-        const response = await fetch('/api/coop/friends', { headers: { Authorization: 'Bearer ' + token } });
-        if (!response.ok) throw new Error('Could not load friend activity.');
-        const data: CoopSocial = await response.json();
+        const data = await loadSocial();
         if (active && !room) renderSocial(data);
       } catch {
         if (!active || room) return;
