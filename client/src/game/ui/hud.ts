@@ -292,8 +292,10 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
   const points=mini?Math.floor(floor/10):6;
   for(let i=0;i<points;i++)for(const side of [-1,1]){const x=398+side*(75-i*4);trim.fillStyle(ink).fillTriangle(x-2,8,x+2,8,x,4+i%2*2)}
   let left = 323;
-  const bars = (mini ? [mini] : Object.values(minibosses).reverse()).map(part => {
-    const width = 150 * part.hp / max;
+  const parts = mini ? [mini] : Object.values(minibosses).reverse();
+  const totalWeight = parts.reduce((sum, part) => sum + part.hp, 0);
+  const bars = parts.map(part => {
+    const width = 150 * part.hp / totalWeight;
     const bar = scene.add.rectangle(left, 11, width, 3, parseInt(part.color.slice(1), 16)).setOrigin(0, 0.5);
     root.add(bar);
     if(!mini && left>323)root.add(scene.add.rectangle(left,11,1,6,0xfff8dc));
