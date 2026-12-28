@@ -13,7 +13,24 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
   const t = time / 1000,
     { index, stage } = theme;
   if (stage <= 5) {
-    for (let i = 0; i < 6; i++) glow(g, 60 + i * 120, 22, 0xffd892, 32, 0.055);
+    const ink=parseInt(theme.boss.color.slice(1),16);
+    // Keep silhouettes inside the strip of sky above the playable floor.
+    for(let i=0;i<6;i++){
+      const x=Math.floor((t*5+129*i)% (WIDTH+48))-24,y=5+(i*7)%13;
+      g.fillStyle(index<4?0xffecd0:0x9990ea,.2).fillRect(x-14,y,32,3).fillRect(x-8,y-3,17,4);
+      glow(g,60+i*120,22,index===2?0xaff5ff:0xffd892,32,.055);
+    }
+    for(let i=0;i<3;i++){
+      const x=Math.floor((t*19+14*i)%(WIDTH+200))-20,y=14+Math.round(3*Math.sin(t+i));
+      const wing=Math.round(Math.sin(t*5+i)*2);
+      g.lineStyle(1,index<4?0x251933:ink,.7).lineBetween(x-4,y+wing,x,y).lineBetween(x,y,x+4,y+wing);
+    }
+    // Each successive terrace lights another pair of district sigils.
+    for(let i=0;i<stage;i++)for(const side of [-1,1]){
+      const x=WIDTH/2+side*(46+54*i);
+      g.fillStyle(ink,.8).fillRect(x-2,45,5,3).fillRect(x-1,42,3,8);
+      glow(g,x,46,ink,8+stage,.12);
+    }
     return;
   }
   const color = parseInt(theme.boss.color.slice(1), 16);
@@ -69,7 +86,7 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
     }
 }
 // Match the five outdoor surfaces in each district, including Endless remixes.
-const surfaces = [
+export const surfaces = [
   ['grass', 'grass', 'water', 'dust', 'cinder'],
   ['grass', 'petal', 'water', 'pollen', 'pollen'],
   ['snow', 'ice', 'snow', 'snow', 'ice'],
@@ -77,7 +94,7 @@ const surfaces = [
   ['violet', 'dust', 'violet', 'violet', 'violet'],
   ['ash', 'pollen', 'ice', 'ash', 'prism'],
 ] as const;
-const flecks = {
+export const flecks = {
   dust: 0xd09a75, cinder: 0xff9354, petal: 0xf698ae, pollen: 0xffcf60,
   mud: 0x988454, violet: 0xb695f0, ash: 0xb4a7a0, prism: 0xa4eaff, ice: 0xbbeeff,
 };

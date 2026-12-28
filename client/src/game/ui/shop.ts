@@ -34,7 +34,16 @@ export function spent(scene:Phaser.Scene,amount:number){
 }
 
 const bubbles = new WeakMap<Phaser.Scene, Phaser.GameObjects.Container>();
+// Only play the flight after a successful local purchase or server acknowledgement.
+const purchases = new WeakMap<Phaser.Scene, { id:string; x:number; dest:number; y:number }>();
 export function merchantReaction(scene: Phaser.Scene, offer: Offer | null) {
+  const route = purchases.get(scene);
+  purchases.delete(scene);
+  if (offer && route?.id === offer.id && !reducedEffects()) {
+    const token = icon(scene,offer.id,route.x,62,tiers[offer.tier]).setDepth(85).setScrollFactor(0).setScale(1.4);
+    scene.tweens.add({targets:token,x:route.dest,y:route.y,scale:.65,angle:360,duration:365,
+      ease:'Quad.inOut',onComplete:()=>token.destroy()});
+  }
   const rare = offer && offer.tier >= 3;
   const legendary = offer?.tier === 4;
   const color = rare ? tiers[offer.tier] : '#97ebd0';
@@ -78,6 +87,12 @@ export function drawShop(
     if (claimReward) {
       if (submitted) return;
       submitted = true;
+    }
+    if (action.type === 'buy') {
+      const offer=stock.offers[action.index];
+      if (offer) purchases.set(scene,{id:offer.id,x:(stock.reward?100+140*action.index:69+114*action.index)-38,
+        dest:offer.kind==='mod'?16+((action.slot??run.modifiers.length)+.5)*268/modLimit(run):378,
+        y:offer.kind==='item'?181:208});
     }
     if (online) return controller.send(action);
 
@@ -359,6 +374,12 @@ export function drawShop(
     const sold = stock.sold.has(offer);
     const attachment = offer.kind === 'mod' && isAttachment(offer.id);
     const category = offer.kind === 'mod' ? 0 : offer.kind === 'item' ? 1 : 2;
+    const art = icon(scene, offer.id, x - 38, 62, cursed ? color : attachment ? '#ff9554' : gearColors[category]).setScale(1.35);
+    if (!sold && offer.tier>=3 && !reducedEffects()){
+      const tween=scene.tweens.add({targets:art,y:60,angle:offer.tier===4?7:-4,
+        duration:offer.tier===4?540:820,yoyo:true,repeat:-1,ease:'Sine.inOut'});
+      art.once('destroy',()=>tween.remove());
+    }
     const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
     const affordable = canBuy(run, offer.cost);
     const ability = offer.kind === 'ability' ? abilityPreview(offer.id, run) : undefined;
@@ -370,7 +391,7 @@ export function drawShop(
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
-      icon(scene, offer.id, x - 38, 62, cursed ? color : attachment ? '#ff9554' : gearColors[category]).setScale(1.35),
+      art,
       label(
         scene,
         x + 10,
