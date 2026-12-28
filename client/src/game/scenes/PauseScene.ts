@@ -22,14 +22,10 @@ export class PauseScene extends GameScene {
     label(this, 240, 48, 'PAUSED', 16, gold).setFontStyle('bold');
     graphicsButton(this,234);
 
-    const audio = button(this, 240, 78, 160, musicLabel(), () => {
-      setMusicOn(this, !isMusicOn());
-      (audio.list[2] as Phaser.GameObjects.Text).setText(musicLabel());
-    });
-    const sfx = button(this, 240, 110, 160, sfxLabel(), () => {
-      setSfxOn(!isSfxOn());
-      (sfx.list[2] as Phaser.GameObjects.Text).setText(sfxLabel());
-    });
+    button(this, 240, 78, 160, () => 'AUDIO  ' + (isMusicOn() ? 'ON' : 'OFF'),
+      () => setMusicOn(this, !isMusicOn()));
+    button(this, 240, 110, 160, () => 'SOUND FX  ' + (isSfxOn() ? 'ON' : 'OFF'),
+      () => setSfxOn(!isSfxOn()));
     button(this, 240, 177, 160, 'RESUME', () => this.resumeGame(), true);
     button(this, 240, 209, 160, 'LEAVE GAME', () => this.leaveGame());
 
@@ -67,14 +63,6 @@ export class PauseScene extends GameScene {
     this.scene.stop();
     this.scene.start('MenuScene');
   }
-}
-
-function musicLabel(): string {
-  return isMusicOn() ? 'AUDIO  ON' : 'AUDIO  OFF';
-}
-
-function sfxLabel(): string {
-  return isSfxOn() ? 'SOUND FX  ON' : 'SOUND FX  OFF';
 }
 
 export function bindPause(scene: Phaser.Scene) {

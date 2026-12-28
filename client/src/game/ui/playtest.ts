@@ -77,46 +77,10 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
     } else {
       root.add([
         label(scene, 82, 54, 'WEAPON MODS', 10, gearColors[0]),
-        button(
-          scene,
-          240,
-          54,
-          140,
-          'ITEMS',
-          () =>
-            gearPanel(
-              scene,
-              root,
-              draft,
-              'items',
-              true,
-              () => show(tab),
-              () => { mods.splice(modLimit(draft)); },
-            ),
-          false,
-          true,
-          gearColors[1],
-        ),
-        button(
-          scene,
-          398,
-          54,
-          140,
-          'ABILITIES',
-          () =>
-            gearPanel(
-              scene,
-              root,
-              draft,
-              'abilities',
-              true,
-              () => show(tab),
-              () => {},
-            ),
-          false,
-          true,
-          gearColors[2],
-        ),
+        button(scene, 240, 54, 140, 'ITEMS', () => gearPanel(scene, root, draft, 'items', true,
+          () => show(tab), () => { mods.splice(modLimit(draft)); }), false, true, gearColors[1]),
+        button(scene, 398, 54, 140, 'ABILITIES', () => gearPanel(scene, root, draft, 'abilities', true,
+          () => show(tab)), false, true, gearColors[2]),
         label(scene, 240, 81, 'Weapon mods ' + mods.length + '/' + modLimit(draft) + '    Attachments ' + attachmentCount(mods) + '/3', 9),
       ]);
       root.add(button(scene, 100, 208, 176, 'Mods   ' + (page + 1) + ' / ' + pages + '  >', () => {

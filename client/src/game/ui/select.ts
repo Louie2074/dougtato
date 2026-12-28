@@ -35,7 +35,7 @@ export function characterGrid(scene:Phaser.Scene,selected:number,onPick:(hero:nu
  scene.add.rectangle(240,135,480,270,0x0d0c1c,.77);
  const frame=scene.add.graphics(),portrait=scene.add.image(210,88,heroTexture(selected)).setScale(4);
  const details=scene.add.container(0,0);
- const boxes=heroes.map((h,i)=>{
+ const boxes=heroes.map((_,i)=>{
   const x=33+i%3*43,y=52+Math.floor(i/3)*39;
   const box=scene.add.rectangle(x,y,38,37,0x28233c).setInteractive({useHandCursor:true}).on('pointerup',()=>{playSfx(scene,'click');onPick(i)});
   scene.add.image(x,y,heroTexture(i)+'-head').setScale(2.3);

@@ -42,6 +42,8 @@ test('matchmaking validates identity and lists a friend’s lobby only before th
     assert.deepEqual(CoopRoom.friendLobbies(new Set(['host-account'])), [
       { host: 'TowerHero', code: host.roomId, players: 1, capacity: 4 },
     ]);
+    assert.equal(CoopRoom.canInvite(host.roomId, 'host-account', 'guest-account'), true);
+    assert.deepEqual(CoopRoom.activity('host-account'), { mode: 'lobby' });
     const guest = await client('guest-token').joinById<CampaignState>(host.roomId, { username: 'AlsoSpoofed' });
     try {
       const snapshot = new Promise<CampaignState>(resolve => { guest.onMessage('snapshot', resolve); });
@@ -52,6 +54,7 @@ test('matchmaking validates identity and lists a friend’s lobby only before th
       ]);
       assert.ok(!JSON.stringify(state).includes('host-account'));
       assert.equal(CoopRoom.friendLobbies(new Set(['host-account']))[0].players, 2);
+      assert.equal(CoopRoom.canInvite(host.roomId, 'host-account', 'guest-account'), false);
 
       const shop = new Promise<void>(resolve => {
         guest.onMessage('snapshot', next => { if (next.phase === 'shop') resolve(); });
@@ -71,7 +74,8 @@ test('matchmaking validates identity and lists a friend’s lobby only before th
       host.send('start');
       await shop;
       assert.deepEqual(CoopRoom.friendLobbies(new Set(['host-account'])), []);
-
+      assert.equal(CoopRoom.canInvite(host.roomId, 'host-account', 'another-account'), false);
+      assert.deepEqual(CoopRoom.activity('host-account'), { mode: 'coop', floor: 0 });
     } finally {
       await guest.leave();
     }

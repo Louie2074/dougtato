@@ -1,6 +1,7 @@
 import { isAttachment } from './data/modifiers';
 import type { Position } from './campaign';
 import { gunStats, type RunState } from './run';
+import { trialSeconds } from './secrets';
 
 type Token = Position & {
   type: 'coin' | 'blast' | 'chest' | 'bug' | 'shot' | 'bolt';
@@ -11,13 +12,12 @@ type Token = Position & {
 };
 export type Trial = ReturnType<typeof startTrial>;
 export function startTrial(k: number, r: RunState) {
-  const seconds = k === 8 || k === 28 || k === 31 ? 10 : k === 14 ? 12 : 15;
   const stats = gunStats(r);
   return {
     k,
     hero: r.hero,
     tick: -60,
-    duration: seconds * 20,
+    duration: (trialSeconds(k) ?? 15) * 20,
     score: 0,
     misses: 0,
     hits: 0,

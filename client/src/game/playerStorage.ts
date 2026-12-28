@@ -102,19 +102,16 @@ export async function usePlayerStorage(userId: string, remote: RemoteStorage, sy
   await cache.load();
   account = cache;
   onSyncError = syncStatus;
-  window.addEventListener('online', () => {
+  const syncNow = () => {
     clearTimeout(syncTimer);
     syncTimer = undefined;
     scheduleSync(0);
-  });
+  };
+  window.addEventListener('online', syncNow);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      clearTimeout(syncTimer);
-      syncTimer = undefined;
-      scheduleSync(0);
-    }
+    if (document.hidden) syncNow();
   });
-  scheduleSync(0);
+  syncNow();
 }
 
 export const flushPlayerStorage = () => account?.flush();

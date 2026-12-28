@@ -11,7 +11,7 @@ import { skyline, camp } from '../art/skyline';
 import { bindButtonSounds, playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { resume,discard } from '../checkpoint';
-import { heroes, heroTexture, resetRun } from '../run';
+import { heroes, resetRun } from '../run';
 import { preference, savePreference, controlMode, setControlMode, touchControls, type ControlMode } from '../preferences';
 
 const letters: Record<string, string[]> = {

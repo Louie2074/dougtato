@@ -10,19 +10,21 @@ import { mapForFloor } from '../data/maps';
 import { getRun, type RunState } from '../run';
 import { abilities } from '../data/gear';
 import { finalBoss, minibossAt, minibosses, partnerAt } from '../data/minibosses';
-import { label } from './style';
+import { fitLabel, label } from './style';
+import type { PlayerView } from '../campaign';
 
 const BAR_W = 64;
 const BAR_H = 7;
 
-export type HudPanel = {
-  refresh: (waveSeconds?: number) => void;
-  setVisible: (visible: boolean) => void;
+type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level' | 'clock' | 'shield' | 'hexes'>;
+type CombatHudState = {
+  waveSeconds?: number;
+  loadout?: PlayerView['loadout'];
+  cleared?: boolean;
+  boss?: { hp: number; maxHp: number; partnerHp?: number };
 };
 
-export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level'|'clock'|'shield'|'hexes'>;
-
-export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
+export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
   const root = scene.add.container(0, 0).setDepth(40).setScrollFactor(0);
   const frame = scene.add.graphics();
   frame.fillStyle(0x151124).fillRect(0, 0, 480, 14).fillRect(0, 256, 480, 14);
@@ -73,7 +75,13 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   let lostFrom = 0;
   let lastFloor = -1;
   let lastSecond: number | undefined;
-  const refresh = (waveSeconds?: number): void => {
+  const gear = createLoadoutHud(scene);
+  const stairs = label(scene, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
+  let bossHud: ReturnType<typeof createBossHud> | undefined;
+  const refresh = ({ waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
+    if (loadout) gear.refresh(loadout);
+    gear.setVisible(!!loadout);
+    stairs.setVisible(cleared);
     const run = read();
     if (lastFloor !== run.floor || waveSeconds !== lastSecond) {
       wave.setVisible(waveSeconds !== undefined);
@@ -96,6 +104,13 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
       lastSecond = waveSeconds;
     }
     effects.setText(statusEffects(run));
+    if (boss) {
+      bossHud ??= createBossHud(scene, run.floor);
+      bossHud.refresh(boss.hp, boss.maxHp, boss.partnerHp);
+    } else if (bossHud) {
+      bossHud.destroy();
+      bossHud = undefined;
+    }
     const fraction = (run.xp ?? 0)/levelCost(run);
     if (priorXp < 1 && fraction >= 1) flashUntil = scene.time.now + 850;
     priorXp = fraction;
@@ -103,12 +118,12 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     xp.width = 28 * Math.min(1, fraction);
     xp.setFillStyle(fraction>=1 ? 0xffcf62 : 0x5ec9ff);
     level.setText('Lv ' + (run.level ?? 1) + (fraction >= 1 ? '+' : ''));
-    level.setScale(Math.min(1, 30 / level.width));
+    fitLabel(level, 30);
     if (lastFloor !== run.floor) {
       lastFloor = run.floor;
       const map = mapForFloor(run.floor);
       location.setText(map.name + ' ' + map.stage + '/10');
-      location.setScale(Math.min(1, 104 / location.width));
+      fitLabel(location, 104);
       route.clear().fillStyle(0x514467).fillRect(120, 263, 54, 1);
       for (let i = 1; i <= 10; i++) {
         const x = 114 + i * 6;
@@ -149,7 +164,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     barFill.setVisible(ratio > 0);
     barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x64ce91 : 0xe0b040);
     hpText.setText(`${hp}/${run.maxHp}`);
-    hpText.setScale(Math.min(1, 42 / hpText.width));
+    fitLabel(hpText, 42);
     if(coins>=0&&run.gold!==coins&&!reducedEffects())scene.tweens.add({targets:goldText,scale:1.16,yoyo:true,duration:94});
     coins=run.gold;
     goldText.setText(run.gold < 0 ? '-' : String(run.gold));
@@ -157,11 +172,21 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   };
 
   refresh();
-  return { refresh, setVisible: visible => { root.setVisible(visible); rim.setVisible(visible); } };
+  return {
+    refresh,
+    reset(visible: boolean) {
+      root.setVisible(visible);
+      rim.setVisible(visible);
+      gear.setVisible(false);
+      stairs.setVisible(false);
+      bossHud?.destroy();
+      bossHud = undefined;
+    },
+  };
 }
 
 
-export function createLoadoutHud(scene: Phaser.Scene) {
+function createLoadoutHud(scene: Phaser.Scene) {
   const active=label(scene,240,36,'',9,'#94ffe2').setStroke('#130e23',3).setScrollFactor(0).setDepth(41);
   const slots = ['Q', 'E'].map((key, i) => {
     const x = 265 + 109 * i;
@@ -176,7 +201,7 @@ export function createLoadoutHud(scene: Phaser.Scene) {
     return { group, name, timer, artwork, keycap };
   });
   return {
-    refresh({ equipped,buffs }: Pick<RunState, 'equipped'> & {buffs?:string}, cooldowns: readonly number[]) {
+    refresh({ equipped, buffs, cooldowns }: NonNullable<PlayerView['loadout']>) {
       active.setText(buffs??"");
       slots.forEach(({ group, name, timer, artwork, keycap }, i) => {
         const id = equipped[i];
@@ -187,7 +212,7 @@ export function createLoadoutHud(scene: Phaser.Scene) {
           if (id) artwork.add(icon(scene, id, 0, 0, '#caa0ff').setScale(0.5));
         }
         name.setText(id ? abilities[id][0] : 'Empty');
-        name.setScale(Math.min(1, 48 / name.width));
+        fitLabel(name, 48);
         keycap.setFillStyle(id && ms <= 0 ? 0x28504c : 0x473660);
         const color = ms > 0 ? '#ffcf62' : '#85ebc5';
         const text = !id ? '' : ms > 0 ? Math.ceil(ms / 1000) + 's' : 'READY';
@@ -198,7 +223,7 @@ export function createLoadoutHud(scene: Phaser.Scene) {
   };
 }
 
-export function createBossHud(scene: Phaser.Scene, floor: number) {
+function createBossHud(scene: Phaser.Scene, floor: number) {
   const mini = minibossAt(floor);
   const { name, hp: max } = mini ?? finalBoss;
   const root = scene.add.container(0, 0).setDepth(42).setScrollFactor(0);
@@ -207,7 +232,7 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
     const meters = [mini, partner].map((guardian, i) => {
       const x = 323 + 77 * i;
       const caption = label(scene, x + 36, 5, guardian.name.replace('The ', ''), 8, guardian.color);
-      caption.setScale(Math.min(1, 72 / caption.width));
+      fitLabel(caption, 72);
       const bar = scene.add.rectangle(x, 11, 73, 3, parseInt(guardian.color.slice(1), 16)).setOrigin(0, .5);
       root.add([caption, scene.add.rectangle(x, 11, 73, 3, 0x43354c).setOrigin(0, .5), bar]);
       return bar;
