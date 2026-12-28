@@ -224,14 +224,36 @@ export function choices(r: RunState, k: number) {
       return !trial(k) && k >= 8 && k < 28 ? [category(k) === 2 ? 'Continue' : 'Accept trade'] : [];
   }
 }
+export type RoomReward = {
+  id: import('./data/stock').Offer['id'];
+  kind: 'Item' | 'Ability' | 'Mod upgrade';
+  tier: number;
+  title: string;
+  effect: string;
+  detail: string;
+};
+export type RoomResult = string | RoomReward;
+
+function giveItem(r: RunState, id: Item): RoomReward {
+  const count = r.items[id] = (r.items[id] ?? 0) + 1;
+  refreshMaxHp(r);
+  const [title, effect, , tier] = items[id];
+  return { id, kind: 'Item', tier, title, effect, detail: '+1 added to inventory  •  Owned ×' + count };
+}
+
+function temper(r: RunState, id: RunState['modifiers'][number]): RoomReward {
+  (r.tempered ??= []).push(id);
+  const mod = MODIFIER_BY_ID[id];
+  return { id, kind: 'Mod upgrade', tier: mod.tier, title: mod.name,
+    effect: '+10% damage while this mod is equipped', detail: mod.desc };
+}
+
 export function grant(r: RunState, legendary = true) {
   const pool = itemIds.filter((id) => !isCurse(id) && (legendary ? items[id][3] === 4 : items[id][3] <= 2));
   const id = pool[Math.floor(Math.random() * pool.length)];
-  r.items[id] = (r.items[id] ?? 0) + 1;
-  refreshMaxHp(r);
-  return items[id][0];
+  return giveItem(r, id);
 }
-export function deal(r: RunState, k: number, index: number) {
+export function deal(r: RunState, k: number, index: number): RoomResult {
   if (!Number.isInteger(index) || !choices(r, k)[index]) return '';
   switch (k) {
     case 0:
@@ -245,8 +267,7 @@ export function deal(r: RunState, k: number, index: number) {
       return 'Ambush';
     case 3:
       if (!spendGold(45, r)) return '';
-      (r.tempered ??= []).push(r.modifiers[index]);
-      return MODIFIER_BY_ID[r.modifiers[index]].name + ' upgraded · +10% damage';
+      return temper(r, r.modifiers[index]);
     case 4:
       if (!spendGold(25, r)) return '';
       if (Math.random() < 0.5) return 'Lost 25 gold';
@@ -258,7 +279,9 @@ export function deal(r: RunState, k: number, index: number) {
       r.abilities.push(id);
       const slot = r.equipped.indexOf(null);
       if (slot >= 0) r.equipped[slot] = id;
-      return abilities[id][0] + (slot < 0 ? ' learned · Equip in a shop' : ' equipped on ' + (slot ? 'E' : 'Q'));
+      const [title, effect, seconds, , tier] = abilities[id];
+      return { id, kind: 'Ability', tier, title, effect,
+        detail: seconds + 's base cooldown  •  ' + (slot < 0 ? 'Learned • Equip in a shop' : 'Equipped on ' + (slot ? 'E' : 'Q')) };
     }
     case 6: {
       if (!index) {
@@ -332,9 +355,7 @@ export function deal(r: RunState, k: number, index: number) {
           1,
         )[0];
       }
-      r.items[id] = (r.items[id] ?? 0) + 1;
-      refreshMaxHp(r);
-      return 'Received ' + items[id][0];
+      return giveItem(r, id);
     }
     case 27:
       r.clock = [];
@@ -354,8 +375,7 @@ export function deal(r: RunState, k: number, index: number) {
     }
     case 33: {
       const id = workshop(r);
-      (r.tempered ??= []).push(id);
-      return MODIFIER_BY_ID[id].name + ' upgraded · +10% damage';
+      return temper(r, id);
     }
     case 34:
       if (index) {

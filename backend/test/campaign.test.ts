@@ -220,6 +220,17 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
       }
       assert.notEqual(match.phase, 'playing', `floor ${combat.floor} did not resolve`);
       if (match.phase === 'cleared') {
+        if (match.shrine?.kind === 2 && match.shrine.resolved) {
+          await waitFor(() => rooms.every(r => !!view(r).shrine?.ack));
+          for (const r of rooms) {
+            const reward = view(r).shrine!.answers[r.sessionId];
+            assert.ok(typeof reward === 'object' && reward.tier === 4 && reward.effect && reward.title);
+            r.send('rewardReady', match.revision);
+          }
+          await waitFor(() => match.shrine?.ack?.length === 2);
+          match.step(COMBAT_STEP);
+          continue;
+        }
         // Force both room types so socket coverage is independent of the room ID.
         match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : combat.floor===7 ? 30 : combat.floor===8 ? 27 : -1;
         // Exercise a downed guest entering both a normal floor and a shop.
@@ -242,7 +253,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
             for(const r of rooms)r.send('trial',{revision:match.revision,x:100,y:105,fire:true});
             match.step(18100);
             assert.equal(Object.keys(match.shrine!.answers).length,2);
-            match.step(1900);
+            match.step(4600);
             continue;
           }
           for (const room of rooms) {
@@ -255,7 +266,12 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           }
           await waitFor(()=>Object.keys(match.shrine!.answers).length===2);
           match.step(COMBAT_STEP);
-          if(kind===5 || kind===27) match.step(2600);
+          if (kind === 5) {
+            const reward = match.shrine!.answers[host.sessionId];
+            assert.ok(typeof reward === 'object' && reward.kind === 'Ability' && reward.effect);
+            match.step(15050);
+          }
+          if(kind===27) match.step(2600);
         }
       }
       await delay(5);

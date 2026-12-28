@@ -3,7 +3,7 @@ import { checkpoint, discard, type Resume } from '../checkpoint';
 import { shrine, intro } from '../ui/secrets';
 import { trialView } from '../ui/trials';
 import {startTrial,stepTrial,steer,finishTrial} from '../trials';
-import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../secrets';
+import { type RoomResult, trial, category, offering, remember, choices, deal, grant, secretAt } from '../secrets';
 import { bindStats, statsOpen } from '../ui/stats';
 import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
@@ -53,7 +53,8 @@ export class TowerScene extends GameScene {
     this.combat!.clearWave();
     if (this.ambush) {
       r.flags.push('room' + r.floor);
-      label(this, 240, 106, 'Treasure · ' + grant(r), 11, '#ffda71').setScrollFactor(0).setDepth(41);
+      this.controls.show(false);
+      this.room = shrine(this, 2, [], () => this.advance(), grant(r), false, true);
       saveProgress(r);
     }
     checkpoint(r, { cleared: true, shopped: true });
@@ -70,14 +71,15 @@ export class TowerScene extends GameScene {
       k = secretAt(r.runId, r.floor,[r]);
     this.controls.show(false);
     remember(r,k);
-    const finish=(result:string)=>{
+    const cost = offering(r,k);
+    const finish=(result:RoomResult)=>{
       this.challenge=undefined;
       r.flags.push('room'+r.floor);
       checkpoint(r,{cleared:true,shopped:true});
       saveProgress(r);
       show(result,true);
     };
-    const show = (note: string, done = false) => {
+    const show = (note: RoomResult, done = false) => {
       this.room?.destroy();
       const list = done || trial(k) || category(k)===2 ? [] : choices(r, k);
       this.room = shrine(
@@ -98,7 +100,7 @@ export class TowerScene extends GameScene {
           }
           finish(result);
         },
-        note, false, done,false,done?"":offering(r,k),
+        note, false, done,false,cost,
       );
     };
     if(trial(k) || category(k)===2){

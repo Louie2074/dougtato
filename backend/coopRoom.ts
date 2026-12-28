@@ -52,7 +52,6 @@ export class CoopRoom extends Room {
   private elapsed = 0;
   private snapshotElapsed = 0;
 
-  private loot?: Record<string, string>;
   private entrance = -1;
   private trialMs=0;
   private shrine?: CampaignState['shrine'];
@@ -84,6 +83,12 @@ export class CoopRoom extends Room {
       const t=this.shrine?.trials?.[client.sessionId];
       if(t && msg?.revision===this.revision && !this.shrine?.answers[client.sessionId])
         steer(t,msg.x,msg.y,msg.fire===true);
+    });
+    this.onMessage('rewardReady', (client, revision) => {
+      const ack = this.shrine?.ack;
+      if (!ack || revision !== this.revision || ack.includes(client.sessionId)) return;
+      ack.push(client.sessionId);
+      this.publish();
     });
     this.onMessage('shrine', (client, msg) => {
       const room = this.shrine,
@@ -378,7 +383,6 @@ export class CoopRoom extends Room {
   }
 
   private openFloor(floor: number, shopped = false, ambush = false) {
-    this.loot = undefined;
     this.entrance = -1;
     this.shrine = undefined;
     this.ambush = ambush;
@@ -451,7 +455,7 @@ export class CoopRoom extends Room {
       }
       if(!room.resolved && category(room.kind)===2 && !trial(room.kind) && this.deadline<=0)
         for(const [id,p] of this.players)room.answers[id]=deal(p.run,room.kind,0);
-      if (this.deadline <= 0 || (!room.resolved && ids.every((id) => room.answers[id]))) {
+      if (this.deadline <= 0 || (room.ack && ids.every(id => room.ack!.includes(id))) || (!room.resolved && ids.every((id) => room.answers[id]))) {
         const enter = ids.filter((id) => room.answers[id] === 'Enter').length > ids.length / 2;
         if(room.kind===27 && !room.resolved){
           for(const [id,p] of this.players) room.answers[id]=enter?deal(p.run,27,0):'Vote declined';
@@ -466,7 +470,8 @@ export class CoopRoom extends Room {
         }
         if (!room.voting && !room.resolved && ids.some(id => room.answers[id] && room.answers[id] !== 'Skip')) {
           room.resolved = true;
-          this.deadline = 1800;
+          if (Object.values(room.answers).some(answer => typeof answer === 'object')) room.ack = [];
+          this.deadline = room.ack ? 15000 : 4500;
           this.publish();
           return;
         }
@@ -490,7 +495,11 @@ export class CoopRoom extends Room {
         else {
           this.phase = 'cleared';
           if (this.ambush) {
-            this.loot = Object.fromEntries([...this.players].map(([id, p]) => [id, grant(p.run)]));
+            this.shrine = {
+              kind: 2, voting: false, resolved: true, ack: [], options: {},
+              answers: Object.fromEntries([...this.players].map(([id, p]) => [id, grant(p.run)])),
+            };
+            this.deadline = 15000;
             this.progress();
           } else this.entrance = secretAt(this.roomId, this.floor,[...this.players.values()].map(p=>p.run));
           this.publish();
@@ -550,7 +559,6 @@ export class CoopRoom extends Room {
     const boss = combat?.boss;
     return {
       diagnosticsId: this.diagnosticsId,
-      loot: this.loot,
       shrine: this.shrine,
       introMs: this.introMs,
       phase: this.phase,

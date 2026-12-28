@@ -232,3 +232,18 @@ test('all 38 rooms can roll with a real inventory and fresh offers avoid repeats
   remember(r,30);
   for(let i=0;i<500;i++)assert.notEqual(secretAt('exit'+i,7,[r]),30);
 });
+
+test('secret item rewards show the exact item, effect, rarity and new stack count', () => {
+  for (const k of [0,1,24,26,29,35,36]) {
+    const r=createRun();
+    r.gold=100;
+    for (const id of itemIds) if (!isCurse(id)) r.items[id]=3;
+    const result=deal(r,k,0);
+    assert.ok(typeof result === 'object' && result.kind==='Item');
+    const id=itemIds.find(i=>i===result.id)!;
+    assert.equal(result.title,items[id][0]);
+    assert.equal(result.effect,items[id][1]);
+    assert.equal(result.tier,items[id][3]);
+    assert.ok(result.detail.endsWith('×'+r.items[id]));
+  }
+});
