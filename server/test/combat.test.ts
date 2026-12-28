@@ -1,7 +1,7 @@
 import { cameraOffset, LEFT, RIGHT, TOP, BOTTOM } from '../../client/src/game/field';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COMBAT_STEP, Combat, createFighter, fighterView, returnTeammate } from '../../client/src/game/combat';
+import { COMBAT_STEP, Combat, createFighter, fighterView, returnTeammate, touchesStairs } from '../../client/src/game/combat';
 import { createRun, healPlayer } from '../../client/src/game/run';
 
 test('a fast shot hits across a tick and emits damage, kill and blast effects once', () => {
@@ -428,4 +428,15 @@ test('combat snapshots expire ranged warnings and elemental effects', () => {
   assert.ok(read().casting && read().poisoned && read().burning && read().charged);
   fight.time = 500;
   assert.ok(!read().casting && !read().poisoned && !read().burning && !read().charged);
+});
+
+test('clearing a wave under a player requires a fresh step onto the stairs', () => {
+  const onStairs = createFighter(createRun(), 240, 155);
+  const teammate = createFighter(createRun(), 120, 90);
+  const fight = new Combat(4, () => [onStairs, teammate]);
+  fight.clearWave();
+  assert.equal(touchesStairs(onStairs), false);
+  assert.deepEqual([teammate.x, teammate.y], [120, 90]);
+  onStairs.y = 155;
+  assert.equal(touchesStairs(onStairs), true);
 });
