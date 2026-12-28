@@ -1,3 +1,4 @@
+import { setActivity } from '../../playerAuth';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { playMusic } from '../audio/sfx';
@@ -14,6 +15,7 @@ export class SelectScene extends GameScene {
   }
 
   create() {
+    setActivity('menu');
     playMusic(this, 'music-menu');
     skyline(this);
     label(this, 240, 14, 'CHOOSE CHARACTER', 14, gold).setDepth(2);

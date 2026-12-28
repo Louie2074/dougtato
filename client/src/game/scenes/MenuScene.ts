@@ -1,7 +1,7 @@
 import { loadSocial, lobbyInvite } from '../coopFriends';
 import {readCollection} from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
-import { playerSignedIn, signOutPlayer } from '../../playerAuth';
+import { playerSignedIn, setActivity, signOutPlayer } from '../../playerAuth';
 import { listenForBadges, openCollection } from '../ui/collection';
 import { profileMenu } from '../ui/profile';
 import { playtest } from '../ui/playtest';
@@ -29,6 +29,7 @@ export class MenuScene extends GameScene {
   }
 
   create() {
+    setActivity('menu');
     playMusic(this, 'music-menu');
     skyline(this, true);
     const logo = this.add.graphics();

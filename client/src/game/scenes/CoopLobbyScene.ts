@@ -3,7 +3,7 @@ import { playerSupabase } from '../../playerAuth';
 import { skyline } from '../art/skyline';
 import { bindButtonSounds } from '../audio/sfx';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
-import { lobbyInvite, loadSocial, type CoopSocial } from '../coopFriends';
+import { friendStatus, lobbyInvite, loadSocial, type CoopSocial } from '../coopFriends';
 import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
@@ -195,7 +195,7 @@ export class CoopLobbyScene extends GameScene {
       get('friends-empty').hidden = friends.length > 0;
       get('friends-empty').textContent = 'Add a friend by username to see them here.';
       get('friends').replaceChildren(...friends.map(friend => {
-        const item = row(friend.username, friend.online ? '● Online' : '○ Offline');
+        const item = row(friend.username, friendStatus(friend));
         item.classList.toggle('online', !!friend.online);
         item.prepend(portrait(friend.avatar ?? 0));
         const lobby = state.lobbies.find(l => l.host === friend.username);
@@ -216,12 +216,12 @@ export class CoopLobbyScene extends GameScene {
         const { friends } = await loadSocial();
         if (!active || room !== current) return;
         const available = friends.filter(f => f.status === 'friend' && f.online && !members.includes(f.username));
-        const signature = JSON.stringify(available.map(f => [f.user_id, (sent.get(f.user_id) ?? 0) > Date.now()]));
+        const signature = JSON.stringify(available.map(f => [f.user_id, f.avatar, f.activity, (sent.get(f.user_id) ?? 0) > Date.now()]));
         if (signature === inviteSignature) return;
         inviteSignature = signature;
         get('invite-empty').textContent = available.length ? '' : 'No other friends online.';
         get('invite-list').replaceChildren(...available.map(f => {
-          const item = row(f.username, 'Online');
+          const item = row(f.username, friendStatus(f));
           const button = control('Invite', async () => {
             if (room !== current) return;
             button.disabled = true;

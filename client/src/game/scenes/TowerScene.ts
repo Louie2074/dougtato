@@ -1,3 +1,4 @@
+import { setActivity } from '../../playerAuth';
 import { health, trackPlayer } from '../ui/tracking';
 import { checkpoint, discard, type Resume } from '../checkpoint';
 import { shrine, intro } from '../ui/secrets';
@@ -125,6 +126,7 @@ export class TowerScene extends GameScene {
     this.ambush = !!ambush;
     this.room = undefined;
     const run = getRun();
+    setActivity(run.floor);
     this.combat = undefined;
     this.bossHud = undefined;
     this.shop = undefined;
