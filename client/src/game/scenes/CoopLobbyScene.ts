@@ -160,7 +160,7 @@ export class CoopLobbyScene extends GameScene {
       get('requests-empty').hidden = requests.length > 0;
       const friends = state.friends.filter(friend => friend.status === 'friend');
       get('friends').hidden = !friends.length;
-      get('friends').textContent = 'Friends: ' + friends.map(friend => friend.username).join(', ');
+      get('friends').textContent = 'Friends: ' + friends.map(friend => friend.username + (friend.online ? ' (Online)' : ' (Offline)')).join(', ');
     };
 
     async function refreshSocial() {

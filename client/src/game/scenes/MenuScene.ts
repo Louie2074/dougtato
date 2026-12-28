@@ -1,3 +1,4 @@
+import { friendsMenu } from '../ui/friends';
 import {readCollection} from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
 import { playerSignedIn, signOutPlayer } from '../../playerAuth';
@@ -91,6 +92,7 @@ export class MenuScene extends GameScene {
     document.body.append(menu);
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
     const dialog = menu.querySelector('dialog')!;
+    friendsMenu(this, menu, () => this.scene.start('CoopLobbyScene'));
     get('best').textContent = floor
       ? `Best Floor ${floor}\n${best.kills} kills • ${best.damage} dmg • ${clock(best.time)}`
       : 'No runs yet';
@@ -192,7 +194,7 @@ export class MenuScene extends GameScene {
       picker = playtest(this, back, direct => this.scene.start('TowerScene', { shopped: direct }));
     };
     const keydown = (event: KeyboardEvent) => {
-      if (dialog.open || event.repeat || document.querySelector('#field-book[open]')) return;
+      if (menu.querySelector('dialog[open]') || event.repeat || document.querySelector('#field-book[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (picker) back();
