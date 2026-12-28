@@ -401,11 +401,10 @@ export class Combat {
       const occupied = this.players().some((p) => p.run.hp > 0 && distance(p, { x, y }) < 38);
       if (this.boss) {
         if (!occupied) this.spawn('swarmling', { x, y });
-      } else if (this.plan.ambush) {
-        if (occupied) this.warnArrival(this.safeEdge());
-        else this.spawnCursed({x,y});
       } else if (occupied) {
         this.warnArrival(this.safeEdge());
+      } else if (this.plan.ambush) {
+        this.spawnCursed({ x, y });
       } else this.spawn(pickEnemy(this.floor).id, { x, y }, true);
     }
   }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { touchControls } from './preferences';
+import { mobileSettingsKey, readStored, writeStored } from './playerStorage';
 
 const options = {
   size: ['Joystick size', '100%', '120%', '80%'],
@@ -11,9 +12,8 @@ const options = {
 type Setting = keyof typeof options;
 const keys = Object.keys(options) as Setting[];
 const values = { size: 0, opacity: 0, position: 0, awake: 0, vibration: 0 };
-const storageKey = 'dougtato.mobile';
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+  const saved = JSON.parse(readStored(mobileSettingsKey) || '{}');
   for (const key of keys) {
     const n = saved[key];
     if (Number.isInteger(n) && n >= 0 && n < options[key].length - 1) values[key] = n;
@@ -58,7 +58,7 @@ export function mobileSettings(menu: HTMLElement) {
     update();
   }
   function save() {
-    try { localStorage.setItem(storageKey, JSON.stringify(values)); } catch { /* Session only. */ }
+    try { writeStored(mobileSettingsKey, JSON.stringify(values)); } catch { /* Session only. */ }
   }
   const reset = document.createElement('button');
   reset.textContent = 'Reset defaults';

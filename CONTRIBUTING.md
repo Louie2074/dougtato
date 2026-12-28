@@ -12,6 +12,10 @@ Treat code as a liability. Every line adds something future contributors have to
 - If a widely used library already does the job, add that dependency instead of writing a large custom implementation.
 - Keep behavior, validation, save compatibility, and regression coverage intact when simplifying.
 
+## Data persistence
+
+Use Supabase for durable application data and account-specific data. Reuse the player storage cache and its retry path for signed-in preferences and saves. Store guest data in the browser and short-lived co-op state in server memory. Commit any required Supabase migrations with the feature.
+
 ## Pull requests
 
 Land every change through a pull request. Keep `main` free of feature work.

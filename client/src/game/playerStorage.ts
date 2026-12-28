@@ -1,7 +1,9 @@
+export const mobileSettingsKey = 'dougtato.mobile';
+
 const syncedKeys = [
   'dougtato.controls', 'dougtato.music', 'dougtato.sfx', 'dougtato.shake',
   'dougtato.numbers', 'dougtato.reducedEffects', 'dougtato.hero',
-  'dougtato.bests.v1', 'dougtato.collection.v1', 'dougtato.checkpoint.v1',
+  'dougtato.bests.v1', 'dougtato.collection.v1', 'dougtato.checkpoint.v1', mobileSettingsKey,
 ] as const;
 type Key = typeof syncedKeys[number];
 type Values = Partial<Record<Key, string | null>>;
@@ -30,17 +32,18 @@ export function createPlayerCache(storage: Storage, userId: string, remote: Remo
 
   async function load() {
     const cloud = await remote.read();
-    const claimLegacy = !storage.getItem(legacyOwner);
+    const owner = storage.getItem(legacyOwner);
     for (const key of syncedKeys) {
       if (Object.hasOwn(pending, key)) continue;
       if (Object.hasOwn(cloud, key)) values[key] = cloud[key];
-      else if (claimLegacy) {
+      // The original guest data owner can also claim mobile settings added after their first sign-in.
+      else if (!owner || (key === mobileSettingsKey && owner === userId && !Object.hasOwn(values, key))) {
         const legacy = storage.getItem(key);
         if (legacy !== null) values[key] = pending[key] = legacy;
       }
     }
     persist();
-    if (claimLegacy) {
+    if (!owner) {
       try { storage.setItem(legacyOwner, userId); } catch { /* Browser storage is unavailable. */ }
     }
   }

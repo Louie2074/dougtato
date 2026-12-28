@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlayerCache } from '../../client/src/game/playerStorage';
+import { createPlayerCache, mobileSettingsKey, readStored, writeStored } from '../../client/src/game/playerStorage';
 
 function storage(): Storage {
   const values = new Map<string, string>();
@@ -46,6 +46,46 @@ test('cloud saves import legacy data once, retain failed writes, and isolate acc
   const second = createPlayerCache(browser, 'second', { async read() { return {}; }, write: remote.write });
   await second.load();
   assert.equal(second.get('dougtato.music'), null);
+});
+
+test('mobile preferences stay local for guests and sync for the account that owns legacy settings', async () => {
+  const browser = storage();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: browser, configurable: true });
+  const guestSettings = '{"size":2,"vibration":1}';
+  try {
+    writeStored(mobileSettingsKey, guestSettings);
+    assert.equal(readStored(mobileSettingsKey), guestSettings);
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+
+  browser.setItem('dougtato.cloud.legacy-owner', 'owner');
+  const cloud: Record<string, string | null> = {};
+  const remote = {
+    async read() { return { ...cloud }; },
+    async write(batch: Record<string, string | null>) { Object.assign(cloud, batch); },
+  };
+  const other = createPlayerCache(browser, 'other', remote);
+  await other.load();
+  assert.equal(other.get(mobileSettingsKey), null);
+
+  const owner = createPlayerCache(browser, 'owner', remote);
+  await owner.load();
+  assert.equal(owner.get(mobileSettingsKey), guestSettings);
+  await owner.flush();
+  assert.equal(cloud[mobileSettingsKey], guestSettings);
+
+  const updated = '{"size":1,"awake":1}';
+  owner.set(mobileSettingsKey, updated);
+  await owner.flush();
+  const anotherDevice = createPlayerCache(storage(), 'owner', remote);
+  await anotherDevice.load();
+  assert.equal(anotherDevice.get(mobileSettingsKey), updated);
+  await owner.load();
+  assert.equal(owner.get(mobileSettingsKey), updated);
+  assert.equal(browser.getItem(mobileSettingsKey), guestSettings);
 });
 
 test('a cache write made during a cloud request is also flushed', async () => {
