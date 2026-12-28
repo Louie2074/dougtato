@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Activity, FriendLobby } from '../client/src/game/coopFriends';
 import { authorizePlayer, type PlayerIdentity } from './playerAccess';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
-import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../client/src/game/combat';
+import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, freshInput, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../client/src/game/combat';
 import { shopBefore, MAX_FLOOR } from '../client/src/game/data/floors';
 import { finalBoss } from '../client/src/game/data/minibosses';
 import { rollStock, type Stock } from '../client/src/game/data/stock';
@@ -569,9 +569,9 @@ export class CoopRoom extends Room {
 
   private stepStairs(combat: Combat, dt: number) {
     combat.time += dt;
-    for (const player of this.connected()) {
-      const input = player.input;
-      if (player.run.hp <= 0 || !input || combat.time - input.at > 250) continue;
+    for (const player of this.players.values()) {
+      const input = freshInput(player, combat.time);
+      if (player.run.hp <= 0 || !input) continue;
       combat.movePlayer(player, input, dt);
       if (!touchesStairs(player)) continue;
       if (this.entrance >= 0) this.openShrine(this.entrance);
