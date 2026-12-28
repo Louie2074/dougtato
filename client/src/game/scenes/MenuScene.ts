@@ -1,3 +1,4 @@
+import { loadSocial } from '../coopFriends';
 import {readCollection} from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
 import { playerSignedIn, signOutPlayer } from '../../playerAuth';
@@ -54,12 +55,11 @@ export class MenuScene extends GameScene {
     bindButtonSounds(this, menu);
     menu.id = 'main-menu';
     menu.innerHTML = `
-      <button id="friends-button">Friends</button>
       <button id="collection">Collection</button>
       <section class="selection">
         <div class="actions">
           <button id="solo" class="primary">Single player</button>
-          <button id="online">Online co-op</button>
+          <button id="online">Online Co-op<small id="online-count"></small><span id="request-count" hidden></span></button>
           <button id="help">How to play</button>
           <button id="settings">Settings</button>
         </div>
@@ -94,7 +94,6 @@ export class MenuScene extends GameScene {
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
     const dialog = menu.querySelector('dialog')!;
     profileMenu(this, menu);
-    get('friends-button').onclick = () => this.scene.start('CoopLobbyScene', { friends: true });
     get('best').textContent = floor
       ? `Best Floor ${floor}\n${best.kills} kills • ${best.damage} dmg • ${clock(best.time)}`
       : 'No runs yet';
@@ -117,7 +116,36 @@ export class MenuScene extends GameScene {
       this.scene.start('SelectScene');
     };
     get('solo').onclick = start;
-    get('online').onclick = () => this.scene.start('CoopLobbyScene', { friends: false });
+    get('online').onclick = () => this.scene.start('CoopLobbyScene');
+    if (playerSignedIn()) {
+      const count = get('online-count');
+      const badge = get('request-count');
+      let pending = false;
+      const refresh = async () => {
+        if (pending || document.hidden) return;
+        pending = true;
+        try {
+          const { friends } = await loadSocial();
+          const online = friends.filter(f => f.status === 'friend' && f.online).length;
+          const incoming = friends.filter(f => f.status === 'incoming').length;
+          count.textContent = online ? '● ' + online + (online === 1 ? ' friend online' : ' friends online') : '';
+          badge.hidden = !incoming;
+          badge.textContent = incoming > 99 ? '99+' : String(incoming);
+          badge.title = incoming + (incoming === 1 ? ' friend request' : ' friend requests');
+          badge.setAttribute('aria-label', badge.title);
+        } catch {
+          count.textContent = '';
+          badge.hidden = true;
+        } finally { pending = false; }
+      };
+      void refresh();
+      const timer = window.setInterval(refresh, 15000);
+      document.addEventListener('visibilitychange', refresh);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        window.clearInterval(timer);
+        document.removeEventListener('visibilitychange', refresh);
+      });
+    }
 
     qualities.forEach((q,i)=>get(q).onclick=()=>{setQuality(i);refresh()});
     const modes: ControlMode[] = ['auto', 'desktop', 'touch'];

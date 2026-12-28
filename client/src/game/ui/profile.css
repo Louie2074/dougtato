@@ -1,4 +1,4 @@
-#main-menu #profile-button, #main-menu #friends-button {
+#main-menu #profile-button {
   position:absolute; top:5%; right:3%; display:flex; align-items:center;
   gap:1cqw; width:16cqw; justify-content:center; font-size:1.8cqw; color:#a2efda; border-color:#72baa7;
 }
@@ -13,13 +13,8 @@
 #profile-panel section img { width:4.7cqw; height:4.7cqw }
 #main-menu #profile-panel [aria-pressed=true] { border-color:#ffdb78; background:#634036 }
 #profile-panel small { display:block; margin-top:1cqw; color:#98eacd }
-#main-menu #friends-button { top:16%; color:#b3dfff; border-color:#799cc5 }
-#main-menu #collection { top:27%; width:16cqw; padding:0 }
+#main-menu #collection { top:16%; width:16cqw; padding:0 }
 #profile-panel .identity { margin:2cqw 0; padding:1cqw 2cqw; background:linear-gradient(100deg,#473360,#17132a); border-left:.4cqw solid #82e3bd }
 #profile-panel .identity img { width:9cqw; height:9cqw }
 #profile-panel .identity strong { font-size:2.7cqw }
 #profile-panel .identity p { margin:0; color:#aceddc }
-#friends-button::before {
-  content:""; width:1.6em; height:1.2em; background:currentColor;
-  clip-path:polygon(12% 0,43% 0,43% 42%,12% 42%,12% 0,57% 0,88% 0,88% 42%,57% 42%,57% 0,0 0,0 55%,46% 55%,46% 100%,54% 100%,54% 55%,100% 55%,100% 100%,0 100%,0 0);
-}
