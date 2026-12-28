@@ -1,8 +1,8 @@
 import { luck } from '../stats';
-import { modLimit, shopPrice } from '../run';
+import { modLimit, refreshMaxHp, shopPrice, type RunState } from '../run';
 import { isCurse, items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
 import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
-import type { RunState } from '../run';
+import { districtIndex } from './floors';
 
 export function oddsFor(floor: number, points: number, reward = false) {
   const w = reward ? {1:0,2:50,3:35,4:15} : shopWeights(floor);
@@ -36,14 +36,26 @@ export type Offer =
   | (Details & { kind: 'item'; id: Item })
   | (Details & { kind: 'ability'; id: Ability });
 
-const districtIndex = (run: RunState) => Math.floor(Math.max(0, run.floor - 1) / 10);
-export const rerollCost = (run: RunState, refreshes: number) => run.freeRolls || refreshes < (run.items.jackpot ?? 0) ? 0 : shopPrice(run, 20 + 3 * districtIndex(run) + 8 * refreshes);
+export function itemOffer(id: Item): Extract<Offer, { kind: 'item' }> {
+  const [name, desc, cost, tier] = items[id];
+  return { kind: 'item', id, name, desc, cost, tier };
+}
+
+export function abilityOffer(id: Ability): Extract<Offer, { kind: 'ability' }> {
+  const [name, desc, , cost, tier] = abilities[id];
+  return { kind: 'ability', id, name, desc, cost, tier };
+}
+
+const recoveryItems: readonly Offer['id'][] = ['herbs', 'parasite', 'kit', 'vial'];
+
+export const rerollCost = (run: RunState, refreshes: number) => run.freeRolls || refreshes < (run.items.jackpot ?? 0) ? 0 : shopPrice(run, 20 + 3 * districtIndex(run.floor) + 8 * refreshes);
 
 export function rollStock(run: RunState, refreshes = 0, reward = false) {
   if (!run.choices && (run.xp ?? 0) >= levelCost(run)) run.choices = upgrades(run);
   const locks = reward ? [null, null, null] : run.locks;
   const held = locks.filter((o): o is Offer => !!o);
-  const eligible = (id: string) => !run.locks.some((o) => o?.id === id);
+  const locked = new Set(run.locks.map(offer => offer?.id));
+  const eligible = (id: Offer['id']) => !locked.has(id);
   const powers = abilityIds.filter(
     (id) => eligible(id) && !run.abilities.includes(id) && (!reward || abilities[id][4] > 1),
   );
@@ -68,32 +80,24 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
   let itemCount = slots - fresh.length - powerCount;
   // Keep a sustain option in the first draw of the bazaar and first shop.
-  if (!reward && run.floor <= 5 && !refreshes && itemCount && !held.some(o =>
-      ['herbs','parasite','kit','vial'].includes(o.id))) {
-    const support = passives.filter(id => ['herbs','parasite','kit','vial'].includes(id));
+  if (!reward && run.floor <= 5 && !refreshes && itemCount &&
+      !held.some(o => recoveryItems.includes(o.id))) {
+    const support = passives.filter(id => recoveryItems.includes(id));
     const [id] = pick(support, id => items[id][3], run.floor, 1, false, dice);
     if (id) {
-      const [name,desc,cost,tier] = items[id];
-      fresh.push({kind:'item',id,name,desc,cost,tier});
-      passives.splice(passives.indexOf(id),1);
+      fresh.push(itemOffer(id));
+      passives.splice(passives.indexOf(id), 1);
       itemCount--;
     }
   }
-  for (const id of pick(passives, (id) => items[id][3], run.floor, itemCount, reward, dice)) {
-    const [name, desc, cost, tier] = items[id];
-    fresh.push({ kind: 'item', id, name, desc, cost, tier });
-  }
-  for (const id of pick(powers, (id) => abilities[id][4], run.floor, powerCount, reward, dice)) {
-    const [name, desc, , cost, tier] = abilities[id];
-    fresh.push({ kind: 'ability', id, name, desc, cost, tier });
-  }
+  fresh.push(...pick(passives, id => items[id][3], run.floor, itemCount, reward, dice).map(itemOffer));
+  fresh.push(...pick(powers, id => abilities[id][4], run.floor, powerCount, reward, dice).map(abilityOffer));
   // When every unlocked ability is gated, fill the slot with a passive.
   while (fresh.length < slots) {
     const id = passives.find(id => items[id][3] === (reward ? 2 : 1) && !fresh.some(o => o.id === id))!;
-    const [name,desc,cost,tier] = items[id];
-    fresh.push({kind:'item',id,name,desc,cost,tier});
+    fresh.push(itemOffer(id));
   }
-  const district = districtIndex(run);
+  const district = districtIndex(run.floor);
   for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
   if (!reward && run.evolution==='Smuggler' && fresh.length) {
     fresh[0].cost=Math.max(1,Math.round(fresh[0].cost*.6));
@@ -105,6 +109,13 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
 export type Stock = ReturnType<typeof rollStock>;
 
 export const levelCost = (run: Pick<RunState,'level'>) => 340 + 40*((run.level ?? 1)-1);
+export function applyLevelBonus(run: RunState, { stat, amount }: NonNullable<RunState['choices']>[number]) {
+  const bonuses = run.bonuses ??= {};
+  bonuses[stat] = (bonuses[stat] ?? 0) + amount;
+  bonuses.hp = (bonuses.hp ?? 0) + 2 * (run.items.serum ?? 0);
+  refreshMaxHp(run);
+}
+
 export const upgradesByStat = {
   hp:['Max HP',6,12,20,30], damage:['Damage %',3,5,8,12], rate:['Fire rate %',6,9,13,18],
   speed:['Speed %',2,4,6,9], crit:['Crit %',2,4,6,10], armor:['Armor',1,2,3,4],

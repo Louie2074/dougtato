@@ -1,83 +1,8 @@
 export type Tier = 1 | 2 | 3 | 4;
 
-export type ModifierId =
-  | 'sidecar'
-  | 'spark'
-  | 'dart'
-  | 'pocket'
-  | 'scatter'
-  | 'acid'
-  | 'wavegun'
-  | 'cryo'
-  | 'tesla'
-  | 'missile'
-  | 'mortar'
-  | 'plasma'
-  | 'tracer'
-  | 'lead'
-  | 'hollow'
-  | 'tips'
-  | 'serrated'
-  | 'barrel'
-  | 'double'
-  | 'wobble'
-  | 'execution'
-  | 'shred'
-  | 'cluster'
-  | 'leech'
-  | 'volatile'
-  | 'momentum'
-  | 'side'
-  | 'accelerate'
-  | 'return'
-  | 'shrapnel'
-  | 'spiral'
-  | 'redirect'
-  | 'drill'
-  | 'orbit'
-  | 'scorch'
-  | 'flamethrower'
-  | 'grow'
-  | 'grenade'
-  | 'rail'
-  | 'replicate'
-  | 'storm'
-  | 'singularity'
-  | 'fractal'
-  | 'rear'
-  | 'burst'
-  | 'wide'
-  | 'bounce'
-  | 'explode'
-  | 'poison'
-  | 'pierce'
-  | 'split'
-  | 'knockback'
-  | 'freeze'
-  | 'chain'
-  | 'blackhole';
+type ModifierDefinition = { id: string; name: string; tier: Tier; cost: number; desc: string };
 
-export type Modifier = {
-  id: ModifierId;
-  name: string;
-  tier: Tier;
-  cost: number;
-  desc: string;
-};
-
-const attachments = new Set<ModifierId>(['sidecar', 'spark', 'dart', 'pocket', 'scatter', 'acid', 'wavegun', 'cryo', 'tesla', 'missile', 'mortar', 'plasma', 'flamethrower', 'grenade', 'rail']);
-export const isAttachment = (id: ModifierId) => attachments.has(id);
-export const attachmentCount = (mods: readonly ModifierId[]) => mods.filter(isAttachment).length;
-export const attachmentFull = (mods: readonly ModifierId[], id: ModifierId) =>
-  isAttachment(id) && attachmentCount(mods) >= 3;
-
-export function modWeights(floor: number): Record<Tier, number> {
-  if (floor <= 20) return { 1: 65, 2: 27, 3: 7, 4: 1 };
-  if (floor <= 40) return { 1: 45, 2: 35, 3: 16, 4: 4 };
-  return { 1: 30, 2: 35, 3: 25, 4: 10 };
-}
-
-export const MODIFIERS: Modifier[] = [
+const modifiers = [
   { id: 'rear', name: 'Backfire', tier: 1, cost: 32, desc: 'Also shoot behind you' },
   { id: 'burst', name: 'Echo Chamber', tier: 1, cost: 34, desc: 'Repeat shot after 120ms' },
   { id: 'wide', name: 'Big Bore', tier: 1, cost: 30, desc: 'Double bullet size' },
@@ -133,7 +58,17 @@ export const MODIFIERS: Modifier[] = [
   { id: 'leech', name: 'Leech Rounds', tier: 2, cost: 70, desc: 'Heal 1 per 20 hits' },
   { id: 'volatile', name: 'Volatile Rounds', tier: 2, cost: 72, desc: '20% blast on bullet kill' },
   { id: 'momentum', name: 'Momentum Rounds', tier: 2, cost: 65, desc: '+20% dmg while moving' },
-];
+] as const satisfies readonly ModifierDefinition[];
+
+export type ModifierId = (typeof modifiers)[number]['id'];
+export type Modifier = ModifierDefinition & { id: ModifierId };
+export const MODIFIERS: readonly Modifier[] = modifiers;
+
+const attachments = new Set<ModifierId>(['sidecar', 'spark', 'dart', 'pocket', 'scatter', 'acid', 'wavegun', 'cryo', 'tesla', 'missile', 'mortar', 'plasma', 'flamethrower', 'grenade', 'rail']);
+export const isAttachment = (id: ModifierId) => attachments.has(id);
+export const attachmentCount = (mods: readonly ModifierId[]) => mods.filter(isAttachment).length;
+export const attachmentFull = (mods: readonly ModifierId[], id: ModifierId) =>
+  isAttachment(id) && attachmentCount(mods) >= 3;
 
 export const MODIFIER_BY_ID: Record<ModifierId, Modifier> = Object.fromEntries(
   MODIFIERS.map((mod) => [mod.id, mod]),

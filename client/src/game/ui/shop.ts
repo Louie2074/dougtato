@@ -13,10 +13,11 @@ import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
 import { gearPanel } from './gear';
 import { isCurse, abilities, items, gearColors, itemCount } from '../data/gear';
-import { heroName, shopPrice, canBuy, modLimit, refreshMaxHp, getRun } from '../run';
-import { button, gold, label, muted } from './style';
+import { heroName, shopPrice, canBuy, modLimit, getRun } from '../run';
+import { button, fitLabel, gold, label, muted } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
+type ShopController = ((stock?: Stock) => void) | { team?: () => void; run: ReturnType<typeof getRun>; send: (action: ShopAction) => void };
 
 import {paths,evolutions} from '../evolutions';
 function flourish(scene:Phaser.Scene,x:number,y:number,color:number){
@@ -45,13 +46,14 @@ export function drawShop(
   scene: Phaser.Scene,
   floor: number,
   stock: Stock,
-  onRefresh: (stock: Stock) => void,
-  onRedraw: () => void,
   leave: () => void,
   menu: () => void,
-  online?: { team?:()=>void; run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
+  controller: ShopController,
 ) {
-  const run = online?.run ?? getRun();
+  const online = typeof controller !== 'function';
+  const run = online ? controller.run : getRun();
+  const redraw = () => { if (!online) controller(); };
+  const team = online ? controller.team : undefined;
   const choices = run.choices;
   let submitted = false;
   function act(action: ShopAction) {
@@ -60,7 +62,7 @@ export function drawShop(
       if (submitted) return;
       submitted = true;
     }
-    if (online) return online.send(action);
+    if (online) return controller.send(action);
 
     const before=run.gold;
     const updated = applyShopAction(run, stock, action);
@@ -72,9 +74,9 @@ export function drawShop(
     spent(scene,before-run.gold);
     if(action.type==='buy' && stock.offers[action.index].tier===4) legendary(scene,stock.offers[action.index].name);
     playSfx(scene, shopCue(action.type, stock.reward));
-    if (choices || action.type === 'evolve' || action.type === 'reroll') onRefresh(updated);
+    if (choices || action.type === 'evolve' || action.type === 'reroll') controller(updated);
     else if (claimReward) leave();
-    else onRedraw();
+    else controller();
   }
 
   if (choices) {
@@ -121,13 +123,13 @@ export function drawShop(
           selected=i;
           frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
           confirm.setAlpha(1);
-          info.setText(tips[stat]);info.setScale(Math.min(1,452/info.width));
+          fitLabel(info.setText(tips[stat]), 452);
           playSfx(scene,'confirm');
           flourish(scene,x,110,parseInt(tint.slice(1),16));
         });
       frames.push(frame);
       const value=label(scene,0,144,levelPreview(run,choices[i]),10,'#86e9c7');
-      value.setScale(Math.min(1,137/value.width));
+      fitLabel(value, 137);
       card.add([frame,scene.add.rectangle(0,65,width-8,3,parseInt(tint.slice(1),16)),
         icon(scene,icons[stat],0,90,tint).setScale(1.6),
         label(scene,0,118,upgradesByStat[stat][0]+' +'+amount,11,tint).setFontStyle('bold'),value,
@@ -185,7 +187,7 @@ export function drawShop(
     touchControls() ? button(scene, 23, 17, 34, 'II', menu) : scene.add.image(24, 24, 'stall').setScale(2),
     label(scene, 281, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
     label(scene, 355, 18, run.gold + ' GOLD', 10, gold).setFontStyle('bold'),
-    button(scene, 431, 17, 64, online?.team?'Builds':'Stats', online?.team??(() => showStats(scene, run))),
+    button(scene, 431, 17, 64, team ? 'Builds' : 'Stats', team ?? (() => showStats(scene, run))),
   ]);
   const map = mapForFloor(floor || 1);
   if (!stock.reward && map.stage === 10) {
@@ -340,7 +342,7 @@ export function drawShop(
     const diff=detail.match(/(-?[0-9.]+) > (-?[0-9.]+)/);
     const loss=diff&&Number(diff[2])<Number(diff[1]);
     const detailLabel = label(scene, x, 130, detail, 8, loss || /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7');
-    detailLabel.setScale(Math.min(1, 100 / Math.max(1, detailLabel.width)));
+    fitLabel(detailLabel, 100);
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
@@ -426,7 +428,7 @@ export function drawShop(
       181,
       170,
       'View items  x' + itemCount(run.items),
-      () => gearPanel(scene, root, run, 'items', false, onRedraw, refreshMaxHp),
+      () => gearPanel(scene, root, run, 'items', false, redraw),
       false,
       itemCount(run.items) > 0,
       gearColors[1],
@@ -437,7 +439,7 @@ export function drawShop(
       209,
       170,
       'Equip abilities  ' + run.abilities.length,
-      () => gearPanel(scene, root, run, 'abilities', false, onRedraw, refreshMaxHp, act),
+      () => gearPanel(scene, root, run, 'abilities', false, redraw, undefined, act),
       false,
       run.abilities.length > 0,
       gearColors[2],

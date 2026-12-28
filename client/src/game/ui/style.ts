@@ -1,5 +1,6 @@
 import { playSfx } from '../audio/sfx';
 import { textStyle } from '../display';
+import { quality, qualities, setQuality } from '../preferences';
 import Phaser from 'phaser';
 
 export const gold = '#ffcf62';
@@ -17,12 +18,16 @@ export function label(scene: Phaser.Scene, x: number, y: number, text: string, s
     .setOrigin(0.5);
 }
 
+export function fitLabel(text: Phaser.GameObjects.Text, width: number) {
+  return text.setScale(Math.min(1, width / Math.max(1, text.width)));
+}
+
 export function button(
   scene: Phaser.Scene,
   x: number,
   y: number,
   width: number,
-  title: string,
+  title: string | (() => string),
   action: () => void,
   primary = false,
   enabled = true,
@@ -30,8 +35,8 @@ export function button(
 ) {
   const base = primary ? 0xffcf62 : 0x302945;
   const box = scene.add.rectangle(0, 0, width, 22, base).setStrokeStyle(1, primary ? 0xffec9e : 0x78658c);
-  const text = label(scene, 0, 0, title, 10, primary ? '#251628' : color).setFontStyle('bold');
-  if (text.width > width - 8) text.setScale((width - 8) / text.width);
+  const text = label(scene, 0, 0, typeof title === 'string' ? title : title(), 10, primary ? '#251628' : color).setFontStyle('bold');
+  fitLabel(text, width - 8);
   const root = scene.add.container(x, y, [
     scene.add.rectangle(0, 3, width, 22, primary ? 0xc5603d : 0x0c0b19),
     box,
@@ -49,16 +54,12 @@ export function button(
     .on(events.GAMEOBJECT_POINTER_UP, () => {
       playSfx(scene, primary ? 'confirm' : 'click');
       action();
+      if (typeof title === 'function' && text.active) fitLabel(text.setText(title()), width - 8);
     });
   return root;
 }
 
-import { quality, qualities, setQuality } from '../preferences';
-export function graphicsButton(scene:Phaser.Scene,y:number){
- const title=()=>'Graphics  •  '+qualities[quality];
- const b=button(scene,240,y,150,title(),()=>{
-   setQuality((quality+1)%3);
-   (b.list[2] as Phaser.GameObjects.Text).setText(title());
- });
- return b;
+export function graphicsButton(scene: Phaser.Scene, y: number) {
+  return button(scene, 240, y, 150, () => 'Graphics  •  ' + qualities[quality],
+    () => setQuality((quality + 1) % 3));
 }

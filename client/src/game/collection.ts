@@ -1,10 +1,10 @@
 import { readStored, writeStored } from './playerStorage';
 import { heroName, heroes, gunStats, type RunState } from './run';
-import { abilities, abilityIds, isCurse, itemCount, itemIds, items } from './data/gear';
+import { abilityIds, isCurse, itemCount, itemIds } from './data/gear';
 import { MODIFIERS } from './data/modifiers';
 import { ENEMIES, ENEMY_IDS } from './data/enemies';
 import { mapForFloor } from './data/maps';
-import type { Offer } from './data/stock';
+import { abilityOffer, itemOffer, type Offer } from './data/stock';
 import { bests } from './records';
 
 type Counts = Record<string, number>;
@@ -66,14 +66,8 @@ export function restoreCollection(raw?: string) {
 
 export const catalog: (Offer & {category: string})[] = [
   ...MODIFIERS.map(m => ({...m, kind:'mod' as const, category:'Mods'})),
-  ...itemIds.map(id => {
-    const [name,desc,cost,tier] = items[id];
-    return {id,name,desc,cost,tier,kind:'item' as const,category:isCurse(id)?'Curses':'Items'};
-  }),
-  ...abilityIds.map(id => {
-    const [name,desc,,cost,tier] = abilities[id];
-    return {id,name,desc,cost,tier,kind:'ability' as const,category:'Abilities'};
-  }),
+  ...itemIds.map(id => ({ ...itemOffer(id), category: isCurse(id) ? 'Curses' : 'Items' })),
+  ...abilityIds.map(id => ({ ...abilityOffer(id), category: 'Abilities' })),
 ];
 export const regions = [10,20,30,40,50,60].map(floor=>({
   floor, boss:mapForFloor(floor).boss, name:mapForFloor(floor-1).name
@@ -132,31 +126,38 @@ export function achievements(p: Collection) {
 }
 
 export type Badge = ReturnType<typeof achievements>[number];
+function markSeen(p: Collection, offers: readonly Offer[]) {
+  if (offers.every(o => p.totals['seen:' + o.id])) return false;
+  for (const { id } of offers) p.totals['seen:' + id] = 1;
+  return true;
+}
+
 export function see(offers: readonly Offer[], run: RunState) {
-  if(run.testing || !offers.length) return;
+  if (run.testing || !offers.length) return;
   const p = readCollection();
-  if(offers.every(o=>p.totals['seen:'+o.id])) return;
-  for(const o of offers) p.totals['seen:'+o.id]=1;
-  save(p);
+  if (markSeen(p, offers)) save(p);
 }
 
 export function track(run: RunState, party = 1, outcome?: Outcome, offers: readonly Offer[] = []) {
   if (run.testing || !run.runId) return;
-  see(offers,run);
-  if (!run.floor) return;
+  if (!run.floor) return see(offers, run);
   const p = readCollection();
-  const heroKey='floor:'+heroName(run);
+  const discovered = markSeen(p, offers);
+  const hero = heroName(run), heroKey = 'floor:' + hero;
   // The win and its elapsed time are final at 60, even after an Endless defeat.
   if (run.floor > 60) {
-    if(run.floor>(p.totals[heroKey]??0)){
-      p.totals[heroKey]=run.floor;
-      p.totals['max:floor'] = Math.max(run.floor,p.totals['max:floor']??0);
+    if (run.floor > (p.totals[heroKey] ?? 0)) {
+      p.totals[heroKey] = run.floor;
+      p.totals['max:floor'] = Math.max(run.floor, p.totals['max:floor'] ?? 0);
       save(p);
-    }
+    } else if (discovered) save(p);
     return;
   }
-  if (p.finished.includes(run.runId)) return;
-  const t = p.totals, hero = heroName(run), mode = party>1?'coop':'solo';
+  if (p.finished.includes(run.runId)) {
+    if (discovered) save(p);
+    return;
+  }
+  const t = p.totals, mode = party>1?'coop':'solo';
   let current = p.active.find(a=>a.id===run.runId);
   if (!current) {
     current = {id:run.runId,counted:{}};

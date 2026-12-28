@@ -22,6 +22,11 @@ import { heroTexture } from '../run';
 
 const bossSeals = Object.values(minibosses);
 const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal']);
+const graphicsDepth = new Map([
+  ['food', 6], ['icicle', 18], ['umbra', 18], ['rift', 3], ['iceGate', 3], ['frost', 3],
+  ['arrival', 3], ['root', 3], ['breath', 3], ['blight', 3], ['bloom', 3], ['seal', 0],
+  ['charge', 3], ['trail', 3],
+]);
 
 
 // Advect staggered pixel clusters along the aim vector, behind enemy silhouettes.
@@ -151,6 +156,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   }).setDepth(15);
   let lastEffect = -1;
 
+  function finishTween(target: Phaser.GameObjects.GameObject, config: Omit<Phaser.Types.Tweens.TweenBuilderConfig, 'targets'>) {
+    scene.tweens.add({ ...config, targets: target, onComplete: () => target.destroy() });
+  }
+
   function animate(effect: CombatEffect) {
     if (effect.id <= lastEffect) return;
     lastEffect = effect.id;
@@ -161,7 +170,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       pool.fillStyle(0xa8ff39, 0.24).fillCircle(x,y,25).lineStyle(1,0xb0ff4a,0.75).strokeCircle(x,y,25);
       if (!calm) for(let i=0;i<10;i++) pool.fillStyle(0xd7ff79,0.65)
         .fillRect(x+Math.round(Math.sin(i*4)*i*2), y+Math.round(Math.cos(i*4)*i*2),3,2);
-      scene.tweens.add({targets:pool,alpha:0,delay:2500,duration:500,onComplete:()=>pool.destroy()});
+      finishTween(pool, { alpha: 0, delay: 2500, duration: 500 });
     }
     if (kind === 'cryo' && to) {
       const jet = scene.add.graphics().setDepth(7);
@@ -172,7 +181,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         jet.lineStyle(calm ? 1 : 4,0x54cfff,0.4).lineBetween(x,y,tx,ty);
         jet.fillStyle(0xe0ffff).fillRect(tx,ty,3,3);
       }
-      scene.tweens.add({targets:jet,alpha:0,duration:290,onComplete:()=>jet.destroy()});
+      finishTween(jet, { alpha: 0, duration: 290 });
     }
     if (kind === 'grenade' && to) {
       const shell = scene.add.graphics().setDepth(13);
@@ -197,8 +206,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     if (!calm && kind === 'muzzle' && to) {
       const flash = scene.add.image(x, y, 'flash').setDepth(12).setRotation(Math.atan2(y - to.y, x - to.x));
-      scene.tweens.add({ targets: flash, scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72,
-        onComplete: () => flash.destroy() });
+      finishTween(flash, { scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72 });
     }
     if (!calm && (kind === 'spark' || (kind === 'damage' && color !== 0xff5484))) {
       chips.explode(kind === 'spark' || color === 0xff667a ? 6 : 3, x, y);
@@ -222,13 +230,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         if (key === 'mimic') ghost.setTint(0xffdd77);
         if (key === 'sniper' || key === 'spitter') {
           const ray = scene.add.rectangle(x, y, 32, 2, key === 'sniper' ? 0xff4a58 : 0x92ed60).setDepth(13);
-          scene.tweens.add({ targets: ray, scaleX: 0, angle: 90, duration: 180, onComplete: () => ray.destroy() });
+          finishTween(ray, { scaleX: 0, angle: 90, duration: 180 });
         }
         const shards = [0xff8a45, 0xffc53d, 0x84edff, 0xb5fc55, 0xa775ff, 0xff83bc][
           districtFor(floor())
         ];
-        scene.tweens.add({
-          targets: ghost,
+        finishTween(ghost, {
           angle: sink ? 0 : ((n % 7) - 3) * 28,
           y: y + (rise ? -23 : sink ? 10 : -4),
           x: x + (slide ? 15 : 0),
@@ -236,21 +243,18 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           scaleX: vanish ? 0.02 : burst ? 2 : sink ? 1.55 : 0.15,
           alpha: 0,
           duration: 230 + n * 4,
-          onComplete: () => ghost.destroy(),
         });
         for (let i = 0; i < 4; i++) {
           const a = n * 0.72 + (i * Math.PI) / 2;
           const bit = scene.add
             .rectangle(x, y, armor ? 7 : 3, armor ? 5 : 3, key === 'mimic' ? 0xffcf42 : armor ? 0xbbcde2 : shards)
             .setDepth(14);
-          scene.tweens.add({
-            targets: bit,
+          finishTween(bit, {
             x: x + Math.cos(a) * (burst ? 25 : 17),
             y: y + (rise ? -27 : sink ? 11 : Math.sin(a) * (burst ? 24 : 15)),
             angle: n * 24,
             alpha: 0,
             duration: 290,
-            onComplete: () => bit.destroy(),
           });
         }
       }
@@ -267,15 +271,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if (!calm && to && kind === 'kill') {
       if (effect.xp && !lowFX) {
         const mote = scene.add.rectangle(x+4,y-6,4,4,0x66d6ff).setAngle(45).setDepth(16);
-        scene.tweens.add({targets:mote,x:to.x,y:to.y,angle:225,scale:0.5,duration:460,
-          ease:'Quad.in',onComplete:()=>mote.destroy()});
+        finishTween(mote, { x: to.x, y: to.y, angle: 225, scale: 0.5, duration: 460, ease: 'Quad.in' });
       }
       if (!text) return;
 
       const coin = scene.add.circle(x, y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
       scene.tweens.add({targets:coin,y:y-14,scaleX:.35,duration:115,ease:'Quad.out',yoyo:true});
-      scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, delay:235, duration: 350,
-        ease: 'Quad.in', onComplete: () => coin.destroy() });
+      finishTween(coin, { x: to.x, y: to.y, scale: 0.35, delay: 235, duration: 350, ease: 'Quad.in' });
     }
     if (to && (kind === 'chain' || kind === 'rail')) {
       const beam = scene.add.graphics().setDepth(14);
@@ -296,13 +298,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         py = ny;
       }
       if (rail && !calm) chips.explode(5, to.x, to.y);
-      scene.tweens.add({ targets: beam, alpha: 0, duration: rail ? 145 : 110, onComplete: () => beam.destroy() });
+      finishTween(beam, { alpha: 0, duration: rail ? 145 : 110 });
     }
     if (radius) {
       const ring = scene.add.circle(x, y, radius, color ?? 0xff7445, 0.16)
         .setStrokeStyle(1, color ?? 0xff7445).setDepth(14);
-      scene.tweens.add({ targets: ring, alpha: 0, duration: kind === 'revive' ? 700 : 240,
-        onComplete: () => ring.destroy() });
+      finishTween(ring, { alpha: 0, duration: kind === 'revive' ? 700 : 240 });
     }
     if (text && (kind !== 'damage' || preference('numbers') !== 'off')) {
       const crit=kind==='damage' && color===0xff667a;
@@ -314,8 +315,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         caption.setColor('#ffdb65').setFontStyle('bold').setStroke('#671735',2);
         if(!calm)scene.tweens.add({targets:caption,scale:{from:1.45,to:1},duration:160});
       }
-      scene.tweens.add({ targets: caption, y: caption.y - 17, alpha: 0, duration: 620,
-        onComplete: () => caption.destroy() });
+      finishTween(caption, { y: caption.y - 17, alpha: 0, duration: 620 });
     }
   }
 
@@ -327,13 +327,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     const round = entity.key === 'bullet' && entity.trailColor !== undefined;
     let view = views.get(id);
     if (!view) {
-      view = entity.objectKind ? scene.add.graphics().setDepth(2) : entity.key === 'food' ? scene.add.graphics().setDepth(6)
-        : shard || mark ? scene.add.graphics().setDepth(shard ? 18 : 3)
-        : warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
-        : entity.terrain ? scene.add.graphics().setDepth(1)
-        : entity.key === 'hazard' ? scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2)
-        : entity.key === 'charge' || entity.key === 'trail' ? scene.add.graphics().setDepth(3)
-          : scene.add.image(0, 0, round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key)).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+      const depth = entity.objectKind ? 2 : graphicsDepth.get(entity.key) ?? (entity.terrain ? 1 : undefined);
+      if (depth !== undefined) view = scene.add.graphics().setDepth(depth);
+      else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2);
+      else {
+        const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key);
+        view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+      }
       views.set(id, view);
     }
     view.setPosition(entity.x, entity.y);
@@ -590,12 +590,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       shadows.clear();
       trail.clear();
-      const calm = minimal();
       if (cleared && !wasClear) playSfx(scene, 'clear');
       wasClear = cleared;
       for (const [id, player] of Object.entries(players)) {
         if (id === localId) {
-          if (player.hurt && !localHurt && !calm && preference('shake') !== 'off')
+          if (player.hurt && !localHurt && !lowFX && preference('shake') !== 'off')
             scene.cameras.main.shake(75, 0.003, false);
           localHurt = !!player.hurt;
         }
@@ -610,15 +609,15 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
             const color=parseInt(evolutions[path][0].slice(1),16);
             shadows.lineStyle(1,color,.72).strokeEllipse(player.x,player.y+10,24,8);
             if(player.loadout?.shield)shadows.lineStyle(1,color,.76).strokeCircle(player.x,player.y,16);
-            if(!calm)for(let i=0;i<3;i++){
+            if(!lowFX)for(let i=0;i<3;i++){
               const phase=(scene.time.now/960+i/3)%1;
               trail.fillStyle(color,1-phase).fillRect(Math.round(player.x+Math.sin(i*2+phase*3)*13),Math.round(player.y+9-phase*24),2,2);
             }
           }
           rifle(player,pose.y);
-          if(player.flaming&&!calm&&quality===2)glow(shadows,player.x+36*Math.cos(player.aim),player.y+36*Math.sin(player.aim),0xff7316,44,.17);
-          if (player.flaming) flameJet(trail, player, scene.time.now, calm);
-          const recoil = !calm && player.firing ? 2 : 0;
+          if(player.flaming&&!lowFX&&quality===2)glow(shadows,player.x+36*Math.cos(player.aim),player.y+36*Math.sin(player.aim),0xff7316,44,.17);
+          if (player.flaming) flameJet(trail, player, scene.time.now, lowFX);
+          const recoil = !lowFX && player.firing ? 2 : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
           entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
         }

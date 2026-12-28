@@ -5,6 +5,8 @@ export const MAX_MODIFIERS = 6;
 export const START_GOLD = 100;
 export const START_HP = 100;
 
+export const districtIndex = (floor: number) => Math.floor((Math.max(1, floor) - 1) / 10);
+
 export function floorKind(floor: number) {
   if (floor === MAX_FLOOR) return 'boss';
   return minibossAt(floor) ? 'miniboss' : 'combat';
@@ -20,7 +22,7 @@ export function outdoors(floor: number) {
 
 // Keep the real floor number for progress, while remixing existing scenery.
 export function districtFor(floor: number) {
-  if (floor <= MAX_FLOOR) return Math.floor((Math.max(1, floor) - 1) / 10);
+  if (floor <= MAX_FLOOR) return districtIndex(floor);
   if (floor % 10 === 0) return 0;
   return (floor - 61 + Math.floor((floor - 61) / 10)) % 6;
 }

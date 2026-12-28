@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { abilityIds, abilities } from '../data/gear';
 import { icon } from '../art/icons';
 import { type RoomResult, category, trial, rooms, descriptions } from '../secrets';
-import { button, label, gold } from './style';
+import { button, fitLabel, label, gold } from './style';
 import { reducedEffects } from '../preferences';
 import { minibosses, finalBoss, partnerAt } from '../data/minibosses';
 import { muralPoint } from '../art/arena';
@@ -196,7 +196,7 @@ export function shrine(
             : '');
   const line = (y: number, message: string, color: string, size = 10) => {
     const t = label(s, 240, y, message, size, color);
-    t.setScale(Math.min(1, 445 / Math.max(1, t.width)));
+    fitLabel(t, 445);
     root.add(t);
   };
   line(23, rooms[k].toUpperCase(), gold, 15);

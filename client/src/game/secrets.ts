@@ -3,86 +3,54 @@ import { MODIFIER_BY_ID } from './data/modifiers';
 import { luck } from './stats';
 import { healPlayer, refreshMaxHp, spendGold, type RunState } from './run';
 
-export const rooms = [
-  'Blood Altar',
-  'Wishing Well',
-  'Cursed Chest',
-  'Blacksmith',
-  'Gambling Den',
-  'Forgotten Library',
-  'Moonlit Orchard',
-  'Observatory',
-  'Tax Collector',
-  'Mimic Nest',
-  'Plague Chamber',
-  'Armory Saboteur',
-  'Blackout',
-  'The Swarm',
-  'Unstable Reactor',
-  "Dungeon Master's Curse",
-  'Shadow Realm',
-  'Collapsing Chamber',
-  'Blood Pact',
-  'Glass Arsenal',
-  'Heavy Forge',
-  'Golden Idol',
-  "Vampire's Tomb",
-  'Reckless Engineer',
-  'Sacrificial Altar',
-  'Forbidden Library',
-  'The Alchemist',
-  'The Timekeeper',
-  'Golden Vault',
-  'Mirror Chamber',
-  'Shooting Gallery',
-  'Treasure Goblin',
-  'Lucky Shrine',
-  'The Workshop',
-  'Fountain of Youth',
-  'Lost Adventurer',
-  'Royal Treasury',
-  'Shooting Star',
+// Array indexes are room IDs stored in checkpoints and sent to co-op clients.
+type Room = [name: string, description: string, category: 0 | 1 | 2, trialSeconds?: number];
+const roomData: Room[] = [
+  ['Blood Altar', 'Lose 15% of max HP for the run. Gain one random legendary item.', 1],
+  ['Wishing Well', 'Spend 35 gold for one random common or rare item.', 1],
+  ['Cursed Chest', 'Survive 20s of cursed foes and elites. One legendary each.', 1],
+  ['Blacksmith', 'Pick an equipped mod. Pay 45 gold for +10% damage while it stays equipped.', 1],
+  ['Gambling Den', 'Bet 25 gold. Equal odds of gaining 25 gold or losing 25 gold.', 1],
+  ['Forgotten Library', 'Learn one free ability. Full slots? Equip it later in a shop.', 0],
+  ['Moonlit Orchard', 'Eat a pear to heal now or plant its seed for more max HP this run.', 0],
+  ['Observatory', 'Read the stars for better rolls this run or sell the star chart.', 0],
+  ['Tax Collector', 'Hit the thief 5 times in 10s for 12 gold. Miss and lose 15%.', 2, 10],
+  ['Mimic Nest', 'Survive 15s of biting chests. Dodge or blast them.', 2, 15],
+  ['Plague Chamber', 'Healing is halved for two floors or until the next boss.', 2],
+  ['Armory Saboteur', 'One random fitted mod fails for two floors or until a boss.', 2],
+  ['Blackout', 'The next floor is dark. Stay inside your circle of light.', 2],
+  ['The Swarm', 'Hold out for 15s against a swarm of tiny foes.', 2, 15],
+  ['Unstable Reactor', 'Dodge the red blast zones for 12 seconds.', 2, 12],
+  ["Dungeon Master's Curse", '25% more foes for two floors or until the next boss.', 2],
+  ['Shadow Realm', 'Defeat your shadow for 35 gold or survive 15s for 15 gold.', 2, 15],
+  ['Collapsing Chamber', 'Stay inside the shrinking arena for 15 seconds.', 2, 15],
+  ['Blood Pact', 'Gain 25% damage. Lose 15% of maximum HP.', 1],
+  ['Glass Arsenal', 'Gain 30% fire rate. Lose 5 armor, possibly below zero.', 1],
+  ['Heavy Forge', 'Gain 8 armor. Lose 12% movement speed.', 1],
+  ['Golden Idol', 'Gain 20% enemy gold. Lose 15 Luck.', 1],
+  ["Vampire's Tomb", 'Gain 1% lifesteal. Halve health regeneration.', 1],
+  ['Reckless Engineer', 'Fire one extra bullet. Each bullet does 25% less damage.', 1],
+  ['Sacrificial Altar', 'Trade two rare items for one random legendary.', 1],
+  ['Forbidden Library', 'Cut ability cooldowns by 25%. Lose 15% rifle damage.', 1],
+  ['The Alchemist', 'Trade three items of one rarity for one of the next tier.', 1],
+  ['The Timekeeper', 'Next 3 regular waves last 10s longer. Gain 35% more gold and XP.', 1],
+  ['Golden Vault', 'Collect the falling coins before time runs out.', 0, 10],
+  ['Mirror Chamber', 'Duplicate one of these items for free.', 0],
+  ['Shooting Gallery', 'Hit moving targets in 15s. Earn gold for hits and accuracy.', 0, 15],
+  ['Treasure Goblin', 'Shoot the fleeing goblin for gold. Each hit pays 2 gold.', 0, 10],
+  ['Lucky Shrine', 'Choose extra Luck or three free shop rerolls.', 0],
+  ['The Workshop', 'Permanently upgrade one random fitted mod for free.', 0],
+  ['Fountain of Youth', 'Restore all HP or increase base health by 12.', 0],
+  ['Lost Adventurer', 'Take one piece of abandoned equipment for free.', 0],
+  ['Royal Treasury', 'Claim a free epic item.', 0],
+  ['Shooting Star', 'Choose a free stat upgrade for this run.', 0],
 ];
-export const descriptions = [
-  'Lose 15% of max HP for the run. Gain one random legendary item.',
-  'Spend 35 gold for one random common or rare item.',
-  'Survive 20s of cursed foes and elites. One legendary each.',
-  'Pick an equipped mod. Pay 45 gold for +10% damage while it stays equipped.',
-  'Bet 25 gold. Equal odds of gaining 25 gold or losing 25 gold.',
-  'Learn one free ability. Full slots? Equip it later in a shop.',
-  'Eat a pear to heal now or plant its seed for more max HP this run.',
-  'Read the stars for better rolls this run or sell the star chart.',
-  'Hit the thief 5 times in 10s for 12 gold. Miss and lose 15%.',
-  'Survive 15s of biting chests. Dodge or blast them.',
-  'Healing is halved for two floors or until the next boss.',
-  'One random fitted mod fails for two floors or until a boss.',
-  'The next floor is dark. Stay inside your circle of light.',
-  'Hold out for 15s against a swarm of tiny foes.',
-  'Dodge the red blast zones for 12 seconds.',
-  '25% more foes for two floors or until the next boss.',
-  'Defeat your shadow for 35 gold or survive 15s for 15 gold.',
-  'Stay inside the shrinking arena for 15 seconds.',
-  'Gain 25% damage. Lose 15% of maximum HP.',
-  'Gain 30% fire rate. Lose 5 armor, possibly below zero.',
-  'Gain 8 armor. Lose 12% movement speed.',
-  'Gain 20% enemy gold. Lose 15 Luck.',
-  'Gain 1% lifesteal. Halve health regeneration.',
-  'Fire one extra bullet. Each bullet does 25% less damage.',
-  'Trade two rare items for one random legendary.',
-  'Cut ability cooldowns by 25%. Lose 15% rifle damage.',
-  'Trade three items of one rarity for one of the next tier.',
-  'Next 3 regular waves last 10s longer. Gain 35% more gold and XP.',
-  'Collect the falling coins before time runs out.',
-  'Duplicate one of these items for free.',
-  'Hit moving targets in 15s. Earn gold for hits and accuracy.',
-  'Shoot the fleeing goblin for gold. Each hit pays 2 gold.',
-  'Choose extra Luck or three free shop rerolls.',
-  'Permanently upgrade one random fitted mod for free.',
-  'Restore all HP or increase base health by 12.',
-  'Take one piece of abandoned equipment for free.',
-  'Claim a free epic item.',
-  'Choose a free stat upgrade for this run.',
-];
+export const rooms = roomData.map(([name]) => name);
+export const descriptions = roomData.map(([, description]) => description);
+export const category = (k: number) => roomData[k]?.[2] ?? -1;
+export const trialSeconds = (k: number) => roomData[k]?.[3];
+export const trial = (k: number) => trialSeconds(k) !== undefined;
+const groups = [0, 1, 2].map(group => rooms.map((_, id) => id).filter(id => category(id) === group));
 
 // A separate deterministic draw per exit survives checkpoint reloads.
 function roll(seed: string, floor: number) {
@@ -93,13 +61,6 @@ function roll(seed: string, floor: number) {
   n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
-const groups = [
-  [5, 6, 7, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37],
-  [0, 1, 2, 3, 4, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
-  [8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
-];
-export const category = (k: number) => groups.findIndex((g) => g.includes(k));
-export const trial = (k: number) => [8, 9, 13, 14, 16, 17, 28, 30, 31].includes(k);
 export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   if (floor < 1 || floor >= 60 || floor % 10 === 0 || roll(seed, floor) >= 0.18) return -1;
   const history = team[0]?.roomsSeen ?? [];
@@ -111,19 +72,19 @@ export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   const eligible = group.filter((k) => {
     if (floor % 10 === 9 && [10, 11, 12, 15].includes(k)) return false;
     if (k === 27 && floor >= 57) return false;
-    if (!team.length || trial(k)) return true;
+    if (!team.length) return true;
     if (k === 11) return team.every((r) => r.modifiers.length);
-    if (k === 8) return team.some((r) => r.gold >= 7);
-    return team.some((r) => choices(r, k).some(Boolean));
+    return trial(k) || team.some(r => choices(r, k).some(Boolean));
   });
   const fresh = eligible.filter((k) => !history.includes(k));
   const pool = fresh.length ? fresh : eligible;
   return pool[Math.floor(roll(seed + '/room', floor) * pool.length)] ?? -1;
 }
 export function remember(r: RunState, k: number) {
-  const seen = (r.roomsSeen ??= []);
-  if (seen.includes(k)) r.roomsSeen = seen.filter((id) => category(id) !== category(k));
-  r.roomsSeen!.push(k);
+  const seen = r.roomsSeen ??= [];
+  const group = category(k);
+  if (seen.includes(k)) r.roomsSeen = seen.filter(id => category(id) !== group);
+  r.roomsSeen.push(k);
 }
 type Item = (typeof itemIds)[number];
 function sample<T>(r: RunState, pool: T[], count: number) {
@@ -200,7 +161,10 @@ export function choices(r: RunState, k: number) {
     case 6:
       return [r.hp > 0 && r.hp < r.maxHp ? 'Heal 30 HP' : '', '+8 base HP'];
     case 7:
-      return [luck(r) < 100 ? '+' + Math.min(5, 100 - luck(r)) + ' Luck' : '', 'Take 30 gold'];
+    case 32: {
+      const amount = Math.min(k === 7 ? 5 : 8, 100 - luck(r));
+      return [amount ? '+' + amount + ' Luck' : '', k === 7 ? 'Take 30 gold' : '3 free rerolls'];
+    }
     case 24:
     case 26:
       return gear(r, k).length ? ['Confirm trade'] : [];
@@ -208,10 +172,10 @@ export function choices(r: RunState, k: number) {
     case 35:
     case 36:
       return gear(r, k).map((id) => items[id][0]);
-    case 32:
-      return [luck(r) < 100 ? '+' + Math.min(8, 100 - luck(r)) + ' Luck' : '', '3 free rerolls'];
-    case 33:
-      return workshop(r) ? [MODIFIER_BY_ID[workshop(r)].name] : [];
+    case 33: {
+      const id = workshop(r);
+      return id ? [MODIFIER_BY_ID[id].name] : [];
+    }
     case 34:
       return [r.hp > 0 && r.hp < r.maxHp ? 'Full heal' : '', '+12 base HP'];
     case 37:
@@ -254,10 +218,11 @@ export function grant(r: RunState, legendary = true) {
   return giveItem(r, id);
 }
 export function deal(r: RunState, k: number, index: number): RoomResult {
-  if (!Number.isInteger(index) || !choices(r, k)[index]) return '';
+  if (!Number.isInteger(index)) return '';
+  const note = choices(r, k)[index];
+  if (!note) return '';
   switch (k) {
     case 0:
-      if (r.maxHp < 2) return '';
       r.altar = (r.altar ?? 1) * 0.85;
       refreshMaxHp(r);
       return grant(r);
@@ -283,26 +248,24 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
       return { id, kind: 'Ability', tier, title, effect,
         detail: seconds + 's base cooldown  •  ' + (slot < 0 ? 'Learned • Equip in a shop' : 'Equipped on ' + (slot ? 'E' : 'Q')) };
     }
-    case 6: {
-      if (!index) {
-        const before = r.hp;
-        healPlayer(30, r,'Rooms');
-        return 'Restored ' + (r.hp - before) + ' HP';
+    case 6:
+    case 34: {
+      if (index) {
+        r.base.hp += k === 6 ? 8 : 12;
+        refreshMaxHp(r);
+        return k === 6 ? 'Base health increased by 8' : note;
       }
-      r.base.hp += 8;
-      refreshMaxHp(r);
-      return 'Base health increased by 8';
-    }
-    case 7: {
-      if (!index) {
-        const amount = Math.min(5, 100 - luck(r));
-        const b = (r.bonuses ??= {});
-        b.luck = (b.luck ?? 0) + amount;
-        return '+' + amount + ' Luck';
+      if (k === 34) {
+        const restored = r.maxHp - r.hp;
+        r.healing += restored;
+        const sources = r.healingSources ??= {};
+        sources.Rooms = (sources.Rooms ?? 0) + restored;
+        r.hp = r.maxHp;
+        return 'Fully healed';
       }
-      r.gold += 30;
-      r.earned += 30;
-      return 'Received 30 gold';
+      const before = r.hp;
+      healPlayer(30, r, 'Rooms');
+      return 'Restored ' + (r.hp - before) + ' HP';
     }
     case 10:
     case 11:
@@ -361,33 +324,29 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
       r.clock = [];
       for (let f = r.floor + 1; f < 60 && r.clock.length < 3; f++) if (f % 10) r.clock.push(f);
       return 'Extended floors ' + r.clock.join(', ');
-    case 32:
-    case 37: {
-      if (k === 32 && index) {
+    case 7:
+    case 32: {
+      if (!index) {
+        const b = r.bonuses ??= {};
+        b.luck = (b.luck ?? 0) + Math.min(k === 7 ? 5 : 8, 100 - luck(r));
+        return note;
+      }
+      if (k === 32) {
         r.freeRolls = (r.freeRolls ?? 0) + 3;
         return 'Three free shop rerolls';
       }
-      const stat = k === 32 ? 'luck' : (['damage', 'rate', 'speed'] as const)[index];
-      const b = (r.bonuses ??= {});
-      const note = choices(r, k)[index];
-      b[stat] = (b[stat] ?? 0) + (k === 32 ? Math.min(8, 100 - luck(r)) : [8, 10, 6][index]);
+      r.gold += 30;
+      r.earned += 30;
+      return 'Received 30 gold';
+    }
+    case 33:
+      return temper(r, workshop(r));
+    case 37: {
+      const stat = (['damage', 'rate', 'speed'] as const)[index];
+      const b = r.bonuses ??= {};
+      b[stat] = (b[stat] ?? 0) + [8, 10, 6][index];
       return note;
     }
-    case 33: {
-      const id = workshop(r);
-      return temper(r, id);
-    }
-    case 34:
-      if (index) {
-        r.base.hp += 12;
-        refreshMaxHp(r);
-        return '+12 base HP';
-      }
-      r.healing += r.maxHp - r.hp;
-      r.healingSources??={};
-      r.healingSources.Rooms=(r.healingSources.Rooms??0)+r.maxHp-r.hp;
-      r.hp = r.maxHp;
-      return 'Fully healed';
     default:
       return '';
   }

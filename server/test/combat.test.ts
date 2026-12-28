@@ -22,6 +22,25 @@ test('a fast shot hits across a tick and emits damage, kill and blast effects on
   assert.deepEqual(fight.drainEffects(), []);
 });
 
+test('a corner collision reflects both projectile axes in the same tick', () => {
+  const fighter = createFighter(createRun());
+  fighter.run.modifiers.push('bounce');
+  const fight = new Combat(10, () => [fighter]);
+  const shot = {
+    id: 99, x: LEFT + 3, y: fight.top + 3, angle: -3 * Math.PI / 4,
+    key: 'bullet', speed: 240, damage: 10, pierce: 1, expires: 1000, player: fighter,
+  };
+  fight.shots.push(shot);
+  fight.step(COMBAT_STEP);
+
+  assert.ok(shot.x > LEFT + 2 && shot.y > fight.top + 2);
+  assert.ok(Math.cos(shot.angle) > 0 && Math.sin(shot.angle) > 0);
+  const impacts = fight.drainEffects().filter(effect => effect.kind === 'spark');
+  assert.equal(impacts.length, 2);
+  assert.equal(impacts[0].x, LEFT + 2);
+  assert.equal(impacts[1].y, fight.top + 2);
+});
+
 test('boss contact uses armor and consumes a Phoenix Feather before defeat', () => {
   const run = createRun();
   run.hp = 5;
