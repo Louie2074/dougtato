@@ -26,17 +26,22 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
       patches.push({ kind, x: 240, y: 135, radius: Math.hypot(WIDTH, HEIGHT) / 2, begins: time, ends: mixed ? time + 4800 : Infinity });
       continue;
     }
-    const count = kind === 'honey' ? 5 : kind === 'lava' ? 4 : kind === 'gravity' ? 2 : 3;
+    const count = kind === 'honey' ? 8 : kind === 'lava' ? 4 : kind === 'gravity' ? 2 : 3;
     const lane = between(0, Math.PI * 2);
     const origin = { x: between(LEFT + 120, RIGHT - 120), y: between(TOP + 104, BOTTOM - 104) };
     const total = mixed ? Math.ceil(count / 2) : count;
     for (let i = 0; i < total; i++) {
-      const radius = kind === 'gravity' ? 70 : kind === 'honey' ? 31 : kind === 'poison' ? 55 : floor < 10 ? between(28, 39) : between(35, 49);
+      const radius = kind === 'gravity' ? 70 : kind === 'honey' ? 43 : kind === 'poison' ? 55 : floor < 10 ? between(28, 39) : between(35, 49);
       let x = 0, y = 0;
       if (kind === 'honey') {
-        const offset = (i - (total - 1) / 2) * 46;
-        x = origin.x + Math.cos(lane) * offset;
-        y = origin.y + Math.sin(lane) * offset;
+        // Stagger two bands. The second covers a teammate or an escape route.
+        const band = Math.floor(i / 4);
+        const anchor = targets.length ? targets[(wave + band) % targets.length] : origin;
+        const angle = lane + band * Math.PI / 2;
+        const across = band && targets.length < 2 ? 106 : 0;
+        const offset = ((i % 4) - 1.5) * 57;
+        x = Math.max(LEFT+15,Math.min(RIGHT-15,anchor.x+Math.cos(angle)*offset-Math.cos(lane)*across));
+        y = Math.max(TOP+15,Math.min(BOTTOM-15,anchor.y+Math.sin(angle)*offset-Math.sin(lane)*across));
       } else {
         for (let attempt = 0; attempt < 12; attempt++) {
           const aim = (floor >= 10 || wave % 2 === 0) && !attempt && !patches.some(p => p.kind !== 'ice') && target;
@@ -45,8 +50,8 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
           if (patches.every(p => p.kind === 'ice' || Math.hypot(x - p.x, y - p.y) > (radius + p.radius) * 0.85)) break;
         }
       }
-      const begins = time + WARNING + i * (kind === 'honey' ? 250 : kind === 'gravity' ? 850 : 180);
-      const duration = kind === 'lava' ? 950 : kind === 'honey' ? 4000 : 3100;
+      const begins = time + WARNING + (kind === 'honey' ? Math.floor(i/4)*740 + i%4*75 : i*(kind === 'gravity'?850:180));
+      const duration = kind === 'lava' ? 950 : kind === 'honey' ? 4600 : 3100;
       patches.push({ kind, x, y, radius, begins, ends: begins + duration });
     }
   }
@@ -54,6 +59,7 @@ export function terrainFor(floor: number, wave: number, time: number, targets: P
 }
 
 export function patchRadius(patch: Patch, time: number) {
+  if(patch.kind==='honey' && time>=patch.begins) return 30+(patch.radius-30)*Math.min(1,(time-patch.begins)/950);
   if (patch.kind !== 'poison') return patch.radius;
   return 20 + (patch.radius - 20) * Math.min(1, Math.max(0, (time - patch.begins) / 1900));
 }

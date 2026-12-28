@@ -110,10 +110,13 @@ const tactics:Record<EnemyId,string>={
   charger:'Surges forward every 1.8s. Move across its path.',
   plated:'Reduces rifle hits by 3. Favor heavy rounds.',
   nest:'Spawns a swarmling every 3.2s if there is room. Focus it early.',
-  mender:'Heals allies within 40px every 1.6s. Pull it out of the pack.',
+  mender:'Heals allies within 84px every 1.6s. Pull it out of the pack.',
   bloater:'Bursts for 6 damage on death. Keep a 24px buffer.',
   blinker:'Teleports near you every 2.2s. Keep moving after it jumps.',
   bulwark:'Absorbs 3 damage per rifle hit. Line it up behind softer targets.',
+  mirror:'The cyan shield reflects rifle fire. Wait for the shield to drop.',
+  commander:'The gold banner increases nearby allies’ speed and contact damage.',
+  magnet:'Escape the red circle before the pull. Dash to resist it.',
   warlord:'Heavy contact damage and aimed shots every 1.6s. Strafe at range.'
 };
 const bossTips=[

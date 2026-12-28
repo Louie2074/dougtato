@@ -389,6 +389,7 @@ export class CoopRoom extends Room {
         connected: player.connected,
         input: undefined,
         dash: undefined,
+        stickyUntil:undefined,coldUntil:undefined,
         nextRam:undefined, nextBonus:undefined, vanished:undefined,
         hurtUntil: undefined,
         shop: undefined,

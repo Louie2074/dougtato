@@ -7,6 +7,7 @@ import { muralPoint } from '../art/arena';
 import { minibosses } from '../data/minibosses';
 import { preference, reducedEffects as minimal } from '../preferences';
 import { textStyle } from '../display';
+import {drawObject} from './breakables';
 import { drawPatch } from './terrain';
 import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
@@ -284,7 +285,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     const round = entity.key === 'bullet' && entity.trailColor !== undefined;
     let view = views.get(id);
     if (!view) {
-      view = entity.key === 'food' ? scene.add.graphics().setDepth(6)
+      view = entity.objectKind ? scene.add.graphics().setDepth(2) : entity.key === 'food' ? scene.add.graphics().setDepth(6)
         : shard || mark ? scene.add.graphics().setDepth(shard ? 18 : 3)
         : warnings.has(entity.key) ? scene.add.graphics().setDepth(entity.key === 'seal' ? 0 : 3)
         : entity.terrain ? scene.add.graphics().setDepth(1)
@@ -295,6 +296,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     view.setPosition(entity.x, entity.y);
     if (view instanceof Phaser.GameObjects.Graphics) {
+      if(entity.objectKind)return drawObject(view,entity,lowFX);
       if (entity.key === 'food') {
         const food = entity.food ?? 0;
         view.setAlpha(entity.alpha ?? 1);
@@ -386,10 +388,27 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     } else {
       view.setAlpha(entity.alpha ?? 1);
     }
+    if(entity.boosted)shadows.lineStyle(2,0xffcc52,.85).strokeEllipse(entity.x,entity.y+9,22,6);
+    if(entity.key==='commander')shadows.lineStyle(1,0xffcc52,.5).strokeCircle(entity.x,entity.y,90);
     if (entity.tell) {
       const { x, y, facing = 0, tell } = entity;
       const dx = Math.cos(facing),
         dy = Math.sin(facing);
+      if(tell==='reflect'||tell==='mirrorWindup'){
+        const active=tell==='reflect';
+        warning.lineStyle(active?3:1,active?0x71faff:0xffe087).strokeCircle(x,y,16);
+        if(active)warning.lineStyle(2,0xffffff).lineBetween(x-6,y+4,x+4,y-6).lineBetween(x+1,y+6,x+6,y+1);
+      }
+      if(tell==='pull'||tell==='magnetWindup'){
+        const active=tell==='pull';
+        shadows.lineStyle(2,active?0xff5473:0xffda77,.75).strokeCircle(x,y,116);
+        const size=active&&!lowFX?105-(scene.time.now%720)/9:96;
+        for(let i=0;i<8;i++){
+          const u=Math.cos(i*Math.PI/4),v=Math.sin(i*Math.PI/4);
+          shadows.lineStyle(2,0xff8090).lineBetween(x+size*u,y+size*v,x+(size+7)*u-5*v,y+(size+7)*v+5*u)
+            .lineBetween(x+size*u,y+size*v,x+(size+7)*u+5*v,y+(size+7)*v-5*u);
+        }
+      }
       if (tell === 'guard')
         warning
           .lineStyle(4, 0xffda72)

@@ -254,6 +254,9 @@ const gear: Record<EnemyId, [number, ...string[]]> = {
     ' ss  ss ',
   ],
   bloater: [8, '  ccclll', ' clllccc', ' lcccsoo', ' ccssorr', ' sclcsoo', '  sscccs', '   ss.ss'],
+  mirror: [1,'      kk','    kkww','   kawwa','  kawwac','  kwacaa','  kaacca','  kwwkaa','   kawww','    kkaa','    kkkk'],
+  commander: [0,'   ok  o','   oooor','   woyyo','   kkkkk','    oorr','      kk','  kk    ',' krrk   ','krookkoo','koowkkro',' kk   kr','      ko'],
+  magnet: [1,' kwkk   ',' kwwk   ',' krrk   ',' krrk   ',' krrk  w',' krrk   ','  krrkkk','   krrrr','    kkkk','    a  a','   w  w '],
   warlord: [
     1,
     '  l    w',
@@ -328,7 +331,7 @@ export function enemyTexture(scene: Phaser.Scene, floor: number, key: string) {
     k: '#171021',
     w: '#fffcf0',
     r: '#ff3e42',
-    o: '#ff942c',
+    o: '#ff942c', y:'#fff097',
     a: accents[boss.key],
     c: boss.color,
     s: 'shade' in boss ? boss.shade : '#9850e5',
