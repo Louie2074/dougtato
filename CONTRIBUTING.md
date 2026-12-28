@@ -4,14 +4,13 @@ These rules apply to every contributor, including coding agents.
 
 ## Philosophy
 
-Ship each feature with the smallest change that does the job.
+Treat code as a liability. Every line adds something future contributors have to understand, test, and maintain. Ship the smallest surgical change that fully solves the request.
 
-- Follow DRY. Reuse existing code, data, and scenes instead of copying them.
+- Reuse existing code, data, scenes, and platform features before writing new code. Delete obsolete paths when you can verify their callers are covered.
 - Change only what the feature needs. Leave unrelated files, refactors, and cleanup for a separate request.
-- Do not add extra systems, abstractions, helpers, config, or UI the feature does not need.
-- Prefer a direct solution over a framework for future work that has not been asked for.
+- Prefer direct code. Add an abstraction or configuration only when it solves a concrete need in the current change.
 - If a widely used library already does the job, add that dependency instead of writing a large custom implementation.
-- Keep the game lean. Bloat, speculative architecture, and unused code do not belong in a pull request.
+- Keep behavior, validation, save compatibility, and regression coverage intact when simplifying.
 
 ## Pull requests
 
