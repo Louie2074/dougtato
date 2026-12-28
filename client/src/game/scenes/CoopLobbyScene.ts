@@ -13,7 +13,7 @@ import '../ui/coop.css';
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
-  create() {
+  create(options?: { friends?: boolean }) {
     skyline(this);
     const page = document.createElement('main');
     page.id = 'coop-page';
@@ -29,10 +29,15 @@ export class CoopLobbyScene extends GameScene {
             <button type="button" id="coop-copy">Copy code</button>
           </div>
         </header>
-        <div class="coop-columns" id="coop-hub">
+        <div id="coop-hub">
+          <nav aria-label="Online co-op">
+            <button id="coop-play-tab">Play</button>
+            <button id="coop-friends-tab">Friends</button>
+          </nav>
+          <div class="coop-columns" id="coop-play-view">
           <div class="coop-stack">
             <section class="coop-card coop-host">
-              <div><h2>Create lobby</h2><p>Host a run for up to four players.</p></div>
+              <div><h2>Host a run</h2><p>Bring up to three friends into the tower.</p></div>
               <button type="button" class="coop-gold" id="coop-create">Create lobby <span aria-hidden="true">›</span></button>
             </section>
             <section class="coop-card">
@@ -49,12 +54,17 @@ export class CoopLobbyScene extends GameScene {
               <ul class="coop-list" id="coop-friend-lobbies"></ul>
               <p id="coop-lobbies-empty">Looking for friend lobbies…</p>
             </section>
-            <section class="coop-card">
-              <h2 id="coop-request-heading">Friend requests</h2>
-              <ul class="coop-list" id="coop-requests"></ul>
-              <p id="coop-requests-empty">Checking requests…</p>
-              <p id="coop-friends" hidden></p>
-            </section>
+          </div>
+          </div>
+          <div class="coop-columns" id="coop-friends-view" hidden>
+            <div class="coop-stack">
+              <section class="coop-card">
+                <h2 id="coop-count">Friends</h2>
+                <ul class="coop-list" id="coop-friends"></ul>
+                <p id="coop-friends-empty">Checking friends…</p>
+              </section>
+            </div>
+            <div class="coop-stack">
             <section class="coop-card">
               <h2>Add a friend</h2>
               <form class="coop-form" id="coop-add-form">
@@ -62,6 +72,12 @@ export class CoopLobbyScene extends GameScene {
                 <button type="submit">Send request</button>
               </form>
             </section>
+            <section class="coop-card">
+              <h2 id="coop-request-heading">Friend requests</h2>
+              <ul class="coop-list" id="coop-requests"></ul>
+              <p id="coop-requests-empty">Checking requests…</p>
+            </section>
+            </div>
           </div>
         </div>
         <div class="coop-columns coop-lobby" id="coop-lobby" hidden>
@@ -125,6 +141,15 @@ export class CoopLobbyScene extends GameScene {
     let socialBusy = false;
     let rosterSignature = '';
 
+    function switchView(friends: boolean) {
+      get('play-view').hidden = friends;
+      get('friends-view').hidden = !friends;
+      get('play-tab').setAttribute('aria-pressed', String(!friends));
+      get('friends-tab').setAttribute('aria-pressed', String(friends));
+    }
+    get('play-tab').onclick = () => switchView(false);
+    get('friends-tab').onclick = () => switchView(true);
+    switchView(!!options?.friends);
     const social = playerSupabase();
     const renderSocial = (state: CoopSocial) => {
       const signature = JSON.stringify(state);
@@ -159,8 +184,19 @@ export class CoopLobbyScene extends GameScene {
       get('requests-empty').textContent = 'No pending friend requests.';
       get('requests-empty').hidden = requests.length > 0;
       const friends = state.friends.filter(friend => friend.status === 'friend');
-      get('friends').hidden = !friends.length;
-      get('friends').textContent = 'Friends: ' + friends.map(friend => friend.username + (friend.online ? ' (Online)' : ' (Offline)')).join(', ');
+      friends.sort((a, b) => Number(!!b.online) - Number(!!a.online) || a.username.localeCompare(b.username));
+      get('friends-tab').textContent = incoming ? 'Friends (' + incoming + ' new)' : 'Friends';
+      get('count').textContent = friends.filter(f => f.online).length + '/' + friends.length + ' friends online';
+      get('friends-empty').hidden = friends.length > 0;
+      get('friends-empty').textContent = 'Add a friend by username to see them here.';
+      get('friends').replaceChildren(...friends.map(friend => {
+        const item = row(friend.username, friend.online ? '● Online' : '○ Offline');
+        item.classList.toggle('online', !!friend.online);
+        item.prepend(portrait(friend.avatar ?? 0));
+        const lobby = state.lobbies.find(l => l.host === friend.username);
+        if (lobby) item.append(control('Join', () => void connect(lobby.code)));
+        return item;
+      }));
     };
 
     async function refreshSocial() {
@@ -176,6 +212,10 @@ export class CoopLobbyScene extends GameScene {
       } catch {
         if (!active || room) return;
         socialSignature = undefined;
+        get('friends').replaceChildren();
+        get('count').textContent = get('friends-tab').textContent = 'Friends';
+        get('friends-empty').hidden = false;
+        get('friends-empty').textContent = 'Friends unavailable. Retrying…';
         get('friend-lobbies').replaceChildren();
         get('requests').replaceChildren();
         get('lobbies-empty').hidden = get('requests-empty').hidden = false;
@@ -398,6 +438,7 @@ export class CoopLobbyScene extends GameScene {
     page.addEventListener('keydown', escape);
     get('back').focus({ preventScroll: true });
     if (!social) {
+      get('friends-empty').textContent = 'Sign in to see friends.';
       get('lobbies-empty').textContent = 'Sign in to see friend lobbies.';
       get('requests-empty').textContent = 'Sign in to see friend requests.';
       for (const input of addForm.querySelectorAll('button,input')) input.setAttribute('disabled', '');

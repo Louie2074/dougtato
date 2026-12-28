@@ -196,3 +196,19 @@
 #coop-camp img,#coop-hero-detail img{width:50px;height:50px;object-fit:contain;image-rendering:pixelated}
 #coop-hero-detail img{float:right}
 #coop-page #coop-evolutions { color: #ffdb81; margin-top: 6px; font-size: 14px; }
+#coop-hub nav { display:flex; margin-bottom:18px; gap:8px; border-bottom:2px solid #70557c }
+#coop-hub nav button { min-width:clamp(92px,16vw,165px); border-bottom:none; box-shadow:none; font-weight:bold }
+#coop-page #coop-hub nav [aria-pressed=true] { background:#ffcf62; color:#28192e; border-color:#ffe7a9 }
+#coop-friends img { width:40px; height:40px; image-rendering:pixelated; object-fit:contain }
+#coop-page #coop-friends .online { border-color:#80e4bb }
+#coop-page #coop-friends .online small { color:#80e4bb }
+@media (max-height:520px) {
+  #coop-page .coop-shell { margin:10px auto }
+  #coop-page .coop-header { margin-bottom:10px }
+  #coop-page .coop-header > div:first-child { display:flex; gap:16px; align-items:center }
+  #coop-page h1 { margin:0; font-size:28px }
+  #coop-hub nav { margin-bottom:10px }
+  #coop-page .coop-card { padding:12px }
+  #coop-page .coop-host { min-height:0; gap:10px }
+  #coop-page .coop-host h2 { font-size:22px }
+}
