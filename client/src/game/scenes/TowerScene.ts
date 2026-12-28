@@ -5,13 +5,13 @@ import { checkpoint, discard, type Resume } from '../checkpoint';
 import { shrine, intro } from '../ui/secrets';
 import { trialView } from '../ui/trials';
 import { startTrial, stepTrial, steer, finishTrial } from '../trials';
-import { type RoomResult, trial, category, offering, remember, choices, deal, grant, secretAt } from '../secrets';
+import { type RoomResult, trial, category, offering, remember, rewardPreviews, choices, deal, grant, secretAt } from '../secrets';
 import { bindStats, statsOpen } from '../ui/stats';
 import { see, track as saveProgress } from '../collection';
 import { GameScene } from '../display';
 import { combatControls } from '../ui/controls';
 import Phaser from 'phaser';
-import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fighter } from '../combat';
+import { COMBAT_STEP, Combat, createFighter, fighterView, leaveSecret, touchesStairs, type Fighter } from '../combat';
 import { shopBefore } from '../data/floors';
 import { stageMusic } from '../data/maps';
 import { rollStock, type Stock } from '../data/stock';
@@ -53,10 +53,22 @@ export class TowerScene extends GameScene {
     if (this.ambush) {
       r.flags.push('room' + r.floor);
       this.controls.show(false);
-      this.room = shrine(this, 2, [], () => this.advance(), { note: grant(r), done: true });
+      this.room = shrine(this, 2, [], () => this.leaveRoom(), { note: grant(r), done: true });
       saveProgress(r);
     }
     checkpoint(r, { cleared: true, shopped: true });
+  }
+
+  private leaveRoom() {
+    const r = getRun();
+    const flag = 'room' + r.floor;
+    if (!r.flags.includes(flag)) r.flags.push(flag);
+    this.room?.destroy();
+    this.room = undefined;
+    this.controls.show(true);
+    leaveSecret(this.player);
+    checkpoint(r, { cleared: true, shopped: true });
+    this.renderCombat();
   }
 
   private advance() {
@@ -84,7 +96,7 @@ export class TowerScene extends GameScene {
       const list = done || automatic ? [] : choices(r, k);
       this.room = shrine(this, k, list, (i) => {
         if (i < 0) {
-          this.advance();
+          this.leaveRoom();
           return;
         }
         const result = deal(r, k, i);
@@ -95,7 +107,7 @@ export class TowerScene extends GameScene {
           return;
         }
         finish(result);
-      }, { note, done, cost });
+      }, { note, done, cost, previews: done ? [] : rewardPreviews(r,k) });
     };
     if (automatic) {
       this.time.delayedCall(3000, () => {

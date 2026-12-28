@@ -411,7 +411,7 @@ export class CoopArenaScene extends GameScene {
     const root = shrine(this, room.kind, options, index => {
       if (room.ack) this.room.send('rewardReady', revision);
       else this.room.send('shrine', { index, voting: room.voting, revision });
-    }, { note, voting: room.voting, done: !!answer, online: true, cost: room.costs?.[id], canContinue });
+    }, { note, voting: room.voting, done: !!answer, online: true, cost: room.costs?.[id], previews: room.previews?.[id], canContinue });
     this.shrineView = { key, root };
   }
 

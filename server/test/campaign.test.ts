@@ -213,7 +213,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         assert.equal(ally.run.hp, Math.ceil(ally.run.maxHp * 0.2));
         assert.equal(ally.rescued, false);
       }
-      if (combat.floor === 6 && visits === 2) {
+      if (combat.floor === 6 && visits === 2 && match.phase==='playing') {
         await waitFor(() => rooms.every(r => view(r).ambush && view(r).waveSeconds === 20));
       }
       visited.add(combat.floor);
@@ -248,10 +248,14 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           }
           await waitFor(() => match.shrine?.ack?.length === 2);
           match.step(COMBAT_STEP);
+          assert.equal(match.phase,'cleared');
+          assert.equal(match.shrine,undefined);
+          assert.equal(match.combat?.floor,6);
+          assert.equal(shooter.y,110);
           continue;
         }
         // Force both room types so socket coverage is independent of the room ID.
-        match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : combat.floor===7 ? 30 : combat.floor===8 ? 27 : -1;
+        match.entrance = combat.floor === [4,6,7,8][visits] ? [5,2,30,27][visits] : -1;
         // Exercise a downed guest entering both a normal floor and a shop.
         if (combat.floor === 1 || combat.floor === 9) {
           const ally = match.players.get(guest.sessionId)!;

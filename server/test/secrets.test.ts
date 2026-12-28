@@ -6,7 +6,7 @@ import { itemIds, items, isCurse } from '../../client/src/game/data/gear';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityIds } from "../../client/src/game/data/gear";
-import { choices, secretAt, deal } from '../../client/src/game/secrets';
+import { rewardPreviews, choices, secretAt, deal } from '../../client/src/game/secrets';
 import { createRun, damageFactor } from '../../client/src/game/run';
 import { rollStock } from '../../client/src/game/data/stock';
 import { checkpoint, resume, discard } from '../../client/src/game/checkpoint';
@@ -255,5 +255,24 @@ test('secret item rewards show the exact item, effect, rarity and new stack coun
     assert.equal(result.effect,items[id][1]);
     assert.equal(result.tier,items[id][3]);
     assert.ok(result.detail.endsWith('×'+r.items[id]));
+  }
+});
+
+test('secret reward previews match confirmation without spending or granting anything early', () => {
+  const run = createRun();
+  run.floor = 4;
+  run.gold = 100;
+  run.modifiers.push('pierce');
+  for (const id of itemIds.filter(id => !isCurse(id) && items[id][3] === 2).slice(0, 3)) run.items[id] = 1;
+  for (const k of [0,1,3,5,24,26,29,33,35,36]) {
+    const before = structuredClone(run);
+    const previews = rewardPreviews(run,k);
+    assert.deepEqual(run,before);
+    assert.ok(previews.some(Boolean), rooms[k]);
+    previews.forEach((preview,i) => {
+      if (!preview) return;
+      assert.ok(preview.effect && preview.title);
+      assert.deepEqual(deal(structuredClone(run),k,i),preview);
+    });
   }
 });

@@ -110,6 +110,14 @@ export function fighterView(player: Fighter, name: string, time: number): Player
   };
 }
 
+// Return outside the stairs' collision radius, even if the room was skipped.
+export function leaveSecret(player: Fighter, slot = 0) {
+  player.x = 240 + [0, -24, 24, 48][slot];
+  player.y = 110;
+  player.input = undefined;
+  player.drift = { x: 0, y: 0 };
+}
+
 export function touchesStairs(player: Fighter) {
   return player.run.hp > 0 && Math.hypot(player.x - 240, player.y - 155) < 16;
 }
