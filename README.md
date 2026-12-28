@@ -2,7 +2,7 @@
 
 **[Play Dougtato](https://dougtato.fly.dev/)**
 
-A 2D pixel-art tower shooter built with Phaser 4. Climb 60 floors, upgrade your rifle in the bazaar and between fights, and fight the boss at the top.
+A 2D pixel-art tower shooter built with Phaser 4. Choose a character, upgrade your rifle in the bazaar, and climb 60 floors to the final boss.
 
 Each arena spans 720×364 world units. The 480×270 view follows your character while the HUD stays fixed. Health bars travel with players, and colored arrows point to off-screen teammates. A green cross marks a teammate you can revive. A red cross marks a downed teammate who cannot currently be rescued.
 
@@ -22,42 +22,35 @@ On phones and tablets, rotate to landscape for a larger view. Drag on the left t
 - Node.js 20.19+ or 22.12+
 - npm
 
-## Setup
+## Local development
 
-```bash
-npm install
-npm run dev
-npm run dev:server
-```
-
-Then open the local URL Vite prints.
-
-## Scripts
+Run `npm ci` at the repo root. Start `npm run dev` and open the URL Vite prints. To play co-op locally, also run `npm run dev:server` in another terminal.
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the development server |
-| `npm test` | Run combat, campaign, and delayed co-op input tests |
-| `npm run typecheck` | Run the TypeScript checker |
-| `npm run dev:server` | Start the local Colyseus co-op server on port 8080 |
-| `npm run build` | Typecheck and create a production build in `frontend/dist` |
-| `npm run preview` | Preview the production build |
+| `npm run dev` | Start the Vite development server |
+| `npm run dev:server` | Start the local Colyseus server on port 8080 |
+| `npm test` | Run the shared game, persistence, and co-op tests |
+| `npm run typecheck` | Check TypeScript |
+| `npm run build` | Typecheck and build the client into `client/dist` |
+| `npm run preview` | Preview the built client with Vite |
+| `npm start` | Serve the built client and the Colyseus server together |
 
-Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) first. Start from an up-to-date `origin/main`, open pull requests from a git worktree with Conventional Commits, keep each change as small as the feature allows, and auto-merge the pull request after it is made. Any collaborator can merge to `main` with no review required. After the merge, delete the branch on the remote and locally.
+`client/` contains the Phaser scenes, UI, game rules, and generated art and audio code. The browser runs the game rules for solo play. `server/` contains the Colyseus server, which imports the same rules for authoritative online play. `server/test/` includes a scripted co-op run through all 60 floors. Supabase schema changes live in `supabase/migrations/`.
 
-Agents working in this repo should also read [AGENTS.md](AGENTS.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request workflow and [AGENTS.md](AGENTS.md) for repository and Phaser guidance.
 
 ## Deployment
 
 Fly serves the browser build and the co-op WebSocket server together at [dougtato.fly.dev](https://dougtato.fly.dev/). Solo runs in the browser after the game loads. Fly runs the shared campaign in online co-op.
 
-Fly's native GitHub integration deploys pushes to `main`. It builds the root Dockerfile, which runs the tests and builds the frontend before deployment. Run `npm test` and `npm run build` locally when reviewing a pull request. Check the [Fly deployment history](https://fly.io/apps/dougtato/deployments) and [health endpoint](https://dougtato.fly.dev/healthz) after merging. A deploy can end active co-op rooms because they live in memory.
+Fly's native GitHub integration deploys pushes to `main`. It builds the root Dockerfile, which runs the tests and builds the client before deployment. Run `npm test` and `npm run build` locally when reviewing a pull request. Check the [Fly deployment history](https://fly.io/apps/dougtato/deployments) and [health endpoint](https://dougtato.fly.dev/healthz) after merging. A deploy can end active co-op rooms because they live in memory.
 
 ## Collection and run controls
 
 Open **Collection** from the main menu to browse achievements, the bestiary, the equipment encyclopedia, your last ten completed runs and lifetime totals. Encounter enemies to reveal basic information and defeat them to unlock tactics. Seeing a shop card reveals its price and description. Acquire it to learn more. Playtesting leaves the collection unchanged.
 
-Progress stays in this browser. Use **Lifetime → Export** to take a copy with you. Import asks before replacing your collection and keeps the previous version under **Restore backup**.
+Guest progress stays in this browser. Signed-in progress also syncs to Supabase. Use **Lifetime → Export** to take a copy with you. Import asks before replacing your collection and keeps the previous version under **Restore backup**.
 
 Press **Tab** or tap **Stats** to inspect your rifle, bonuses and loadout. This pauses solo combat. Online, your character stops moving while teammates and enemies keep playing. Switching away from a solo fight pauses it until you resume.
 
@@ -164,7 +157,7 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 ## Elites and boss rewards
 
-Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 waves take 29 minutes and 27 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional treasure ambushes last 12 seconds.
+Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 waves take 29 minutes and 27 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional Cursed Chest ambushes last 20 seconds and award each player a legendary item on a clear.
 
 Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales to 1×, 2.15×, 3.6× and 5× for one through four players. Starting on floor 11, regular enemies move and shoot faster as you climb. Co-op arrivals favor opposite edges in pairs. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget. Starting with floor 20, mini-bosses expose their core after 55 seconds. They take four times as much damage and their projectiles deal 7 more damage. The extra damage you deal does not grant extra lifesteal.
 
@@ -210,7 +203,7 @@ The normal stairs roll an 18% chance of a secret room after each regular floor (
 - Gold (40%) offers optional trades. In co-op, the Cursed Chest and Timekeeper require a majority vote within 12 seconds. Timekeeper extends the next three regular waves and increases their XP and gold. Other offers are personal and allow 30 seconds in co-op.
 - Red (25% at zero Luck) automatically starts a challenge or applies a curse. Curses expire before bosses. Each player handles their own challenge. Move with WASD or drag to dodge while firing automatically. Each hit costs 4% of max HP up to five hits and cannot kill you. Tap the Tax Collector five times to save your gold.
 
-The Blacksmith adds 10% damage per upgraded mod while equipped. The Forgotten Library offers one random unlearned ability for free and never replaces a filled slot.
+The Blacksmith adds 10% damage per upgraded mod while equipped. The Forgotten Library offers one random unlearned ability for free and keeps both equipped abilities if slots are full. Room results show the reward or cost, including your new item count when applicable.
 
 Shieldbearers block frontal shots. Watch for Burrower rings, Sniper lasers, Assassins' violet dash lines and suspicious chests. Defeat Summoners and Necromancers before they reinforce the wave. Reanimated enemies do not pay wave gold. Bosses wait for the entrance banner before attacking. Skip on the final cinematic goes directly to results.
 
@@ -225,7 +218,7 @@ For rollout:
 1. Apply the migrations in `supabase/migrations`. In **Authentication → Auth Hooks**, set **Before User Created** to the Postgres function `public.check_signup_allowlist` before enabling public signup. This rejects unapproved emails before Supabase creates an account.
 2. Add approved email addresses to `public.approved_players` through the Supabase dashboard. Enter addresses in lowercase. Players create their own accounts. Deleting a row blocks account data access and new co-op matches for that email.
 3. Enable **Allow new users to sign up** under **Authentication → Sign In / Providers** and use `https://dougtato.fly.dev` as the Site URL. **Confirm email** is off for the current rollout, so signup sends no verification email. Configure custom SMTP before turning confirmation on for players outside the Supabase project team.
-4. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on Fly when ready to require accounts. Use the project's `sb_publishable_` key. With both settings absent, the game runs in its existing guest mode. For Vite development with accounts, set the corresponding `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the frontend environment and use a matching backend.
+4. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on Fly when ready to require accounts. Use the project's `sb_publishable_` key. With both settings absent, the game runs in its existing guest mode. For Vite development with accounts, set the corresponding `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the client environment and use the same Supabase project on the server.
 
 ### Co-op friends
 

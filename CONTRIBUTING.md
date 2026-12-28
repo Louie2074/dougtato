@@ -27,7 +27,7 @@ Make each pull request from a git worktree so the main checkout stays on `main`.
 git fetch origin
 git worktree add .worktrees/<branch-name> -b <branch-name> origin/main
 cd .worktrees/<branch-name>
-npm install
+npm ci
 ```
 
 If work continues on an existing branch, bring it up to date with `origin/main` before editing:
@@ -37,7 +37,7 @@ git fetch origin
 git merge origin/main
 ```
 
-Work, commit, and push from that worktree:
+Run `npm test` and `npm run build` in the worktree before pushing. Work, commit, and push from that worktree:
 
 ```bash
 git push -u origin HEAD
@@ -54,6 +54,7 @@ After the pull request is made, enable auto-merge so it squash-merges into `main
 After the pull request merges, delete the branch on the remote and locally, then remove the worktree from the main checkout:
 
 ```bash
+# Delete the remote branch only if GitHub has not already removed it.
 git push origin --delete <branch-name>
 git worktree remove .worktrees/<branch-name>
 git branch -D <branch-name>
