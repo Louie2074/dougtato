@@ -24,6 +24,8 @@ test('regular exits roll stable rooms before both shops and ordinary floors', ()
     if ((f+1)%5===0) beforeShop++;
     seen.add(k);
   }
+  // Checkpoint seeds must still resolve to the same room IDs after a refactor.
+  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, 34, 29, 9, 15, 32]);
   assert.equal(seen.size,38);
   assert.ok(visits>875 && visits<1075 && beforeShop>0 && beforeShop<visits);
 });
@@ -234,6 +236,8 @@ test('all 38 rooms can roll with a real inventory and fresh offers avoid repeats
     const k=secretAt('exit'+i,7,[r]);
     if(k>=0)seen.add(k);
   }
+  // Checkpoint seeds must still resolve to the same room IDs after a refactor.
+  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, 34, 29, 9, 15, 32]);
   assert.equal(seen.size,38);
   remember(r,30);
   for(let i=0;i<500;i++)assert.notEqual(secretAt('exit'+i,7,[r]),30);
