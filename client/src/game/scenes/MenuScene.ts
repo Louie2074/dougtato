@@ -1,4 +1,4 @@
-import { loadSocial } from '../coopFriends';
+import { loadSocial, lobbyInvite } from '../coopFriends';
 import {readCollection} from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
 import { playerSignedIn, signOutPlayer } from '../../playerAuth';
@@ -116,16 +116,50 @@ export class MenuScene extends GameScene {
       this.scene.start('SelectScene');
     };
     get('solo').onclick = start;
-    get('online').onclick = () => this.scene.start('CoopLobbyScene');
+    get('online').onclick = () => this.scene.start('CoopLobbyScene', {});
     if (playerSignedIn()) {
       const count = get('online-count');
       const badge = get('request-count');
+      const card = document.createElement('aside');
+      card.id = 'lobby-invite';
+      card.hidden = true;
+      card.innerHTML = '<p role="status"></p><button class="primary">Accept</button><button>Decline</button>';
+      menu.append(card);
+      const message = card.querySelector('p')!;
+      const buttons = card.querySelectorAll('button');
+      let inviteId = '';
+      let responding = false;
+      buttons.forEach((button, index) => {
+        button.onclick = async () => {
+          if (!inviteId || responding) return;
+          responding = true;
+          buttons.forEach(b => b.disabled = true);
+          try {
+            const { code } = await lobbyInvite({ action: index ? 'decline' : 'accept', id: inviteId });
+            card.hidden = true;
+            if (code && menu.isConnected && this.scene.isActive()) this.scene.start('CoopLobbyScene', { inviteCode: code });
+          } catch {
+            message.textContent = 'Invite unavailable. Checking again…';
+          } finally {
+            responding = false;
+            buttons.forEach(b => b.disabled = false);
+            void refresh();
+          }
+        };
+      });
       let pending = false;
       const refresh = async () => {
         if (pending || document.hidden) return;
         pending = true;
         try {
-          const { friends } = await loadSocial();
+          const { friends, invites = [] } = await loadSocial();
+          if (!responding) {
+            const invite = invites[0];
+            inviteId = invite?.id ?? '';
+            card.hidden = !invite;
+            if (invite) message.textContent = invite.name + ' invited you to play' +
+              (invites.length > 1 ? ' (+' + (invites.length - 1) + ' more)' : '');
+          }
           const online = friends.filter(f => f.status === 'friend' && f.online).length;
           const incoming = friends.filter(f => f.status === 'incoming').length;
           count.textContent = online ? '● ' + online + (online === 1 ? ' friend online' : ' friends online') : '';
@@ -139,7 +173,7 @@ export class MenuScene extends GameScene {
         } finally { pending = false; }
       };
       void refresh();
-      const timer = window.setInterval(refresh, 15000);
+      const timer = window.setInterval(refresh, 5000);
       document.addEventListener('visibilitychange', refresh);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         window.clearInterval(timer);

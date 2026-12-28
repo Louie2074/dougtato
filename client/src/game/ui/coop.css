@@ -212,3 +212,6 @@
   #coop-page .coop-host { min-height:0; gap:10px }
   #coop-page .coop-host h2 { font-size:22px }
 }
+#coop-invite-panel { margin-top:16px }
+#coop-invite-panel summary { padding:10px; cursor:pointer; color:#93edcc; border:2px solid #51978b; background:#192733; font-weight:bold }
+#coop-invite-list img { width:34px; height:34px; object-fit:contain; image-rendering:pixelated }

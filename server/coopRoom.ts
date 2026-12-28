@@ -25,6 +25,14 @@ function readMove(input: MoveInput | undefined): MoveInput | undefined {
 export class CoopRoom extends Room {
   private static readonly rooms = new Set<CoopRoom>();
 
+  static canInvite(code: string, sender: string, recipient: string) {
+    const room = [...this.rooms].find(r => r.roomId === code);
+    if (!room || room.phase !== 'lobby' || room.locked || room.players.size >= room.maxClients) return false;
+    const players = [...room.players.values()];
+    return players.some(p => p.accountId === sender && p.connected)
+      && !players.some(p => p.accountId === recipient);
+  }
+
   static friendLobbies(friendIds: ReadonlySet<string>): FriendLobby[] {
     const lobbies: FriendLobby[] = [];
     for (const room of CoopRoom.rooms) {

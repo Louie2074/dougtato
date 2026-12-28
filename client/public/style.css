@@ -195,3 +195,11 @@ body {
   color:white; background:#b52a4a; border:.2cqw solid #ffb7a1;
   font:bold 1.55cqw/2cqw "Courier New",monospace; box-shadow:0 .25cqw #140d20;
 }
+
+#lobby-invite {
+  position:absolute; right:3%; top:29%; width:34cqw; padding:1.4cqw;
+  color:#fff3d5; background:#211a34; border:.3cqw solid #82e3bd;
+  box-shadow:0 .6cqw #100d1d; font:bold 2cqw/1.3 "Courier New",monospace;
+}
+#lobby-invite p { margin:0 0 1cqw; overflow-wrap:anywhere }
+#main-menu #lobby-invite button { display:inline-block; width:46%; margin:0 2%; font-size:1.9cqw }
