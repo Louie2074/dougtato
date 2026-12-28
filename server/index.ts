@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Server, WebSocketTransport } from 'colyseus';
 import { CoopRoom } from './coopRoom.js';
 import type { CoopSocial, Friend } from '../client/src/game/coopFriends.js';
-import { playerAuthConfig, playerDatabase } from './playerAccess.js';
+import { invalidPlayerToken, playerAuthConfig, playerDatabase } from './playerAccess.js';
 import { frameworkError, installBrowserReports, log, logError, logShutdown, observeMatchmaking, startMetrics } from './observability.js';
 
 const httpError: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -31,7 +31,7 @@ const game = new Server({
       const token = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '')?.[1];
       if (!token || !playerAuthConfig) return res.sendStatus(401);
       const { data, error } = await playerDatabase(token).rpc('list_coop_friends');
-      if (error) return res.sendStatus(error.code === 'PGRST301' || error.code === 'PGRST303' ? 401 : 503);
+      if (error) return res.sendStatus(invalidPlayerToken(error.code) ? 401 : 503);
       const friends = data as Friend[];
       const accepted = new Set(friends.filter(friend => friend.status === 'friend').map(friend => friend.user_id));
       const result: CoopSocial = { friends, lobbies: CoopRoom.friendLobbies(accepted) };
