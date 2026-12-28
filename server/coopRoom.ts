@@ -142,6 +142,16 @@ export class CoopRoom extends Room {
       player.input = undefined;
       player.moves = undefined;
     });
+    // Older clients send one input at a time instead of queued movement.
+    this.onMessage('input', (client, input) => {
+      const player = this.players.get(client.sessionId);
+      if (!player?.connected || player.moves || !this.acceptsMovement(input?.revision)) return;
+      const at = this.combat!.time;
+      if (player.input && at - player.input.at < 30) return;
+      const move = readMove(input);
+      if (!move) return invalidCommand('invalid');
+      player.input = { ...move, at };
+    });
     this.onMessage('moves', (client, packet) => {
       const player = this.players.get(client.sessionId);
       if (!player?.connected || !this.acceptsMovement(packet?.revision)) return;

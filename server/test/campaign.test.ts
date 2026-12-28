@@ -99,6 +99,15 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     send(guest, { type: 'ready' });
     await waitFor(() => view(host).floor === 1 && view(host).phase === 'playing');
     await assert.rejects(sdk.joinById(host.roomId));
+    const hostFighter = match.players.get(host.sessionId)!;
+    const hostX = hostFighter.x;
+    host.send('input', { revision: match.revision, x: 1, y: 0, aim: 0, fire: false });
+    await waitFor(() => hostFighter.input?.x === 1);
+    match.step(COMBAT_STEP);
+    assert.ok(hostFighter.x > hostX);
+    host.send('blur', match.revision);
+    await waitFor(() => hostFighter.input === undefined);
+
     // Delay the input and snapshot paths independently over the live Colyseus connection.
     const motion = new CoopMotion();
     const initial = view(guest);
