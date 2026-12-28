@@ -41,6 +41,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     rooms.push(room);
     room.onMessage('snapshot', (view: CampaignState) => snapshots.set(room.sessionId, view));
     room.onMessage('progress', ({ run }) => assert.ok(run.runId && run.floor >= 1));
+    room.onMessage('legendary', (name: string) => assert.ok(name.length));
     room.onMessage('shopCue', (key: string) => assert.equal(typeof key, 'string'));
     room.onMessage('shop', (view: ShopView) => shops.set(room.sessionId, view));
     room.send('snapshot');
@@ -178,6 +179,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         for (const room of rooms) {
           // Check the revive before a level choice can change maximum and current HP.
           const entry = shops.get(room.sessionId)!;
+          assert.ok(entry.team?.every(member=>Array.isArray(member.build.modifiers) && member.build.items));
           if (room === guest && view(host).floor === 10 && !entry.stock.reward) {
             assert.equal(entry.run.hp, Math.ceil(entry.run.maxHp * 0.2), 'return before shopping without the free heal');
           }
@@ -185,6 +187,12 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
             const rev = shops.get(room.sessionId)!.revision;
             send(room, {type:'level', index:0});
             await waitFor(() => shops.get(room.sessionId)!.revision > rev);
+          }
+          if(view(host).floor===30 && entry.stock.reward){
+            const rev=shops.get(room.sessionId)!.revision;
+            send(room,{type:'evolve',index:room===host?0:1});
+            await waitFor(()=>shops.get(room.sessionId)!.revision>rev);
+            assert.ok(shops.get(room.sessionId)!.run.evolution);
           }
           const { stock, run } = shops.get(room.sessionId)!;
 
@@ -290,6 +298,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     assert.equal(view(host).floor, 60);
     for (const [id, player] of match.players) {
       assert.deepEqual(view(guest).players[id].score, {
+        taken:player.run.taken,earned:player.run.earned,
         damage: Math.round(player.run.damage), kills: player.run.kills,
         healing: player.run.healing, revives: player.run.revives,
       });

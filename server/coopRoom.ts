@@ -213,6 +213,7 @@ export class CoopRoom extends Room {
       if (action.type === 'ready' && player.shop.reward) return;
       const stock = applyShopAction(player.run, player.shop, action);
       if (!stock) return invalidCommand('invalid');
+      if(action.type==='buy' && stock.offers[action.index].tier===4)client.send('legendary',stock.offers[action.index].name);
       client.send('shopCue', shopCue(action.type, stock.reward));
       player.shop = stock;
       player.shopRevision++;
@@ -388,6 +389,7 @@ export class CoopRoom extends Room {
         connected: player.connected,
         input: undefined,
         dash: undefined,
+        nextRam:undefined, nextBonus:undefined, vanished:undefined,
         hurtUntil: undefined,
         shop: undefined,
         moves: undefined,
@@ -572,10 +574,12 @@ export class CoopRoom extends Room {
           id,
           {
             ...fighterView(player, player.name, combat?.time ?? 0),
+            connected:player.connected,
             slot: player.slot,
             lobbyStatus: this.phase !== 'lobby' ? undefined : !player.connected ? 'offline' : player.ready ? 'ready' : 'choosing',
             score: terminal
               ? {
+                  taken:player.run.taken, earned:player.run.earned,
                   damage: Math.round(player.run.damage),
                   kills: player.run.kills,
                   healing: player.run.healing,
@@ -619,6 +623,7 @@ export class CoopRoom extends Room {
       name: player.name,
       slot: player.slot,
       ready: player.ready,
+      build: player.run,
       purchases: Object.values(player.run.purchases).reduce((total, n) => total + n, 0),
     }));
     const waiting = team.filter(player => !player.ready).length;

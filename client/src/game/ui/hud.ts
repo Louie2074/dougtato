@@ -1,3 +1,4 @@
+import { statusEffects } from '../evolutions';
 import { levelCost } from '../data/stock';
 import { textStyle } from '../display';
 import Phaser from 'phaser';
@@ -16,7 +17,7 @@ export type HudPanel = {
   setVisible: (visible: boolean) => void;
 };
 
-export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level'>;
+export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level'|'clock'|'shield'|'hexes'>;
 
 export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
   const root = scene.add.container(0, 0).setDepth(40).setScrollFactor(0);
@@ -32,6 +33,8 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   const goldText = label(scene, 158, 7, '', 9, '#ffd56b').setOrigin(0, 0.5);
   const floorText = label(scene, 215, 7, '', 9, '#91caff').setOrigin(0, 0.5);
   const wave = label(scene, 471, 7, '', 9, '#ffcf62').setOrigin(1, 0.5);
+  const effects=label(scene,240,24,'',9,'#ffe392').setStroke('#130e23',3);
+  root.add(effects);
   const alert = label(scene, 305, 7, '', 8).setFontStyle('bold');
   const location = label(scene, 8, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5);
   root.add([
@@ -61,6 +64,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
         .setColor(!waveSeconds ? '#81edc1' : waveSeconds <= 5 ? '#ff9875' : '#ffcf62');
     }
     const run = read();
+    effects.setText(statusEffects(run));
     const fraction = (run.xp ?? 0)/levelCost(run);
     if (priorXp < 1 && fraction >= 1) flashUntil = scene.time.now + 850;
     priorXp = fraction;
@@ -112,6 +116,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
 
 
 export function createLoadoutHud(scene: Phaser.Scene) {
+  const active=label(scene,240,36,'',9,'#94ffe2').setStroke('#130e23',3).setScrollFactor(0).setDepth(41);
   const slots = ['Q', 'E'].map((key, i) => {
     const x = 266 + 109 * i;
     const name = label(scene, x + 12, 263, '', 9).setOrigin(0, 0.5);
@@ -123,7 +128,8 @@ export function createLoadoutHud(scene: Phaser.Scene) {
     return { group, name, timer };
   });
   return {
-    refresh({ equipped }: Pick<RunState, 'equipped'>, cooldowns: readonly number[]) {
+    refresh({ equipped,buffs }: Pick<RunState, 'equipped'> & {buffs?:string}, cooldowns: readonly number[]) {
+      active.setText(buffs??"");
       slots.forEach(({ name, timer }, i) => {
         const id = equipped[i];
         const ms = cooldowns[i] ?? 0;
@@ -132,7 +138,7 @@ export function createLoadoutHud(scene: Phaser.Scene) {
           .setColor(ms > 0 ? '#ffcf62' : '#85ebc5');
       });
     },
-    setVisible(visible: boolean) { slots.forEach(slot => slot.group.setVisible(visible)); },
+    setVisible(visible: boolean) { active.setVisible(visible);slots.forEach(slot => slot.group.setVisible(visible)); },
   };
 }
 
@@ -150,9 +156,12 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
     const width = 150 * part.hp / max;
     const bar = scene.add.rectangle(left, 11, width, 3, parseInt(part.color.slice(1), 16)).setOrigin(0, 0.5);
     root.add(bar);
+    if(!mini && left>323)root.add(scene.add.rectangle(left,11,1,6,0xfff8dc));
     left += width;
     return bar;
   });
+  if(mini)for(const fraction of mini.key==='plague'?[.3,.5]:[.5])
+    root.add(scene.add.rectangle(323+150*fraction,11,1,6,0xfff8dc));
   return {
     refresh(health: number, total = max) {
       const hp = Math.max(0, Math.ceil(health));

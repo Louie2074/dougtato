@@ -2,7 +2,7 @@ import type { ShopAction } from '../data/shopActions';
 import { isAttachment, type ModifierId } from '../data/modifiers';
 
 export function shopCue(action: ShopAction['type'], reward: boolean) {
-  if (action === 'level') return 'level';
+  if (action === 'evolve' || action === 'level') return 'level';
   if (action === 'redraw') return 'reroll';
   if (reward && action === 'buy') return 'reward';
   if (action === 'heal') return 'revive';

@@ -1,6 +1,6 @@
 import { playSfx } from '../audio/sfx';
 import { shopCue } from '../audio/mix';
-import { touchControls } from '../preferences';
+import { reducedEffects,touchControls } from '../preferences';
 import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
 import { showStats } from './stats';
@@ -17,6 +17,15 @@ import { button, gold, label, muted } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
 
+import {paths,evolutions} from '../evolutions';
+export function legendary(scene:Phaser.Scene,name:string){
+  const banner=scene.add.container(240,29,[
+    scene.add.rectangle(0,0,260,35,0x231830).setStrokeStyle(2,0xffce55),
+    label(scene,0,-8,'✦  LEGENDARY  ✦',9,gold),label(scene,0,6,name,12),
+  ]).setDepth(110).setScrollFactor(0);
+  if(!reducedEffects())scene.tweens.add({targets:banner,scale:{from:.72,to:1},duration:230,ease:'Back.Out'});
+  scene.tweens.add({targets:banner,alpha:0,delay:1250,duration:250,onComplete:()=>banner.destroy()});
+}
 export function drawShop(
   scene: Phaser.Scene,
   floor: number,
@@ -25,7 +34,7 @@ export function drawShop(
   onRedraw: () => void,
   leave: () => void,
   menu: () => void,
-  online?: { run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
+  online?: { team?:()=>void; run: ReturnType<typeof getRun>; send: (action: ShopAction) => void; },
 ) {
   const run = online?.run ?? getRun();
   const choices = run.choices;
@@ -44,8 +53,9 @@ export function drawShop(
       submitted = false;
       return;
     }
+    if(action.type==='buy' && stock.offers[action.index].tier===4) legendary(scene,stock.offers[action.index].name);
     playSfx(scene, shopCue(action.type, stock.reward));
-    if (choices || action.type === 'reroll') onRefresh(updated);
+    if (choices || action.type === 'evolve' || action.type === 'reroll') onRefresh(updated);
     else if (claimReward) leave();
     else onRedraw();
   }
@@ -97,6 +107,32 @@ export function drawShop(
       label(scene,240,254,'Your '+(stock.reward?'boss reward':'shop')+' opens after all upgrades are confirmed',9,muted)]);
     return panel;
   }
+  if(stock.reward && floor===30 && !run.evolution){
+    const panel=scene.add.container(0,0).setDepth(55);
+    panel.add([scene.add.rectangle(240,135,480,270,0x100e20),
+      label(scene,240,22,'EVOLVE  •  '+heroName(run).toUpperCase(),16,gold),
+      label(scene,240,44,'Pick a path for this run. Your boss reward comes next.',10)]);
+    let selected=-1;
+    const frames:Phaser.GameObjects.Rectangle[]=[];
+    const confirm=button(scene,240,240,204,'Confirm evolution',()=>{
+      if(selected>=0)act({type:'evolve',index:selected});
+    },true).setAlpha(.5);
+    paths[heroName(run)].forEach((path,i)=>{
+      const x=128+i*224;
+      const [color,line1,line2]=evolutions[path];
+      const frame=scene.add.rectangle(x,135,214,150,0x25203b).setInteractive({useHandCursor:true});
+      frames.push(frame);
+      frame.on('pointerdown',()=>{
+        selected=i;
+        frames.forEach((f,j)=>f.setStrokeStyle(2,j===i?parseInt(color.slice(1),16):0x433958));
+        confirm.setAlpha(1);
+      });
+      panel.add([frame,scene.add.image(x,98,path).setScale(3),label(scene,x,137,path,14,color),
+        label(scene,x,165,line1,10),label(scene,x,181,line2,10)]);
+    });
+    panel.add(confirm);
+    return panel;
+  }
   const offers = stock.offers;
   const limit = modLimit(run);
   const vampire = heroName(run) === 'Vampire';
@@ -109,7 +145,7 @@ export function drawShop(
     touchControls() ? button(scene, 23, 17, 34, 'II', menu) : scene.add.image(24, 24, 'stall').setScale(2),
     label(scene, 281, 18, 'HP ' + Math.ceil(run.hp) + '/' + run.maxHp, 10, '#ff9b93'),
     label(scene, 355, 18, run.gold + ' GOLD', 10, gold).setFontStyle('bold'),
-    button(scene, 431, 17, 64, 'Stats', () => showStats(scene, run)),
+    button(scene, 431, 17, 64, online?.team?'Builds':'Stats', online?.team??(() => showStats(scene, run))),
   ]);
   const map = mapForFloor(floor || 1);
   if (!stock.reward && map.stage === 10) {

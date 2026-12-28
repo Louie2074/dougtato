@@ -3,7 +3,9 @@ import { items, itemIds, isCurse, type Ability } from './gear';
 import { rerollCost, upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, shopPrice, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
+import { paths } from '../evolutions';
 export type ShopAction =
+  | {type:'evolve';index:number}
   | { type: 'level'; index: number }
   | { type: 'redraw' }
   | { type: 'buy'; index: number; slot?: number }
@@ -27,6 +29,16 @@ export function grantLegendaries(run: RunState, offer?: Offer) {
 }
 
 export function applyShopAction(run: RunState, stock: Stock, action: ShopAction): Stock | undefined {
+  if (stock.reward && run.floor===30 && !run.evolution && !run.choices) {
+    if(action.type!=='evolve' || (action.index!==0 && action.index!==1)) return;
+    run.evolution=paths[heroName(run)][action.index];
+    if(run.evolution==='Lucky Star'){
+      const b=run.bonuses??={};
+      b.luck=(b.luck??0)+25;
+    }
+    return stock;
+  }
+  if(action.type==='evolve')return;
   if (run.choices) {
     if (action.type === 'redraw' && spendGold(15, run)) {
       run.choices = upgrades(run);

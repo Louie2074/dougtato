@@ -42,6 +42,8 @@ export type RunState = {
   encounters: Record<string, number>;
   defeats: Record<string, number>;
   maxHit: number;
+  evolution?: import('./evolutions').Evolution;
+  shield?: number;
   flags: string[];
   roomsSeen?: number[];
   hexes?: { k:number; start:number; end:number; mod?: ModifierId }[];
@@ -143,21 +145,21 @@ export function stacks(id: Item, state: RunState = run): number {
 }
 
 export function gunStats(state: RunState = run): GunStats {
-  const rate = 1 + (state.bonuses?.rate ?? 0) / 100 + (heroName(state) === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
+  const rate = 1 + (state.evolution==="Overclocker"?0.3:0) + (state.bonuses?.rate ?? 0) / 100 + (heroName(state) === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
     stacks('drink', state) * 0.04 + stacks('overclock', state) * 0.5 +
     (state.hp < state.maxHp / 2 ? stacks('adrenaline', state) * 0.15 : 0);
   return {
     damage: (state.base.damage + stacks('gloves', state) * 2 + stacks('rounds', state) * 5 + stacks('core', state) * 10 +
       stacks('titan', state) * Math.floor(state.maxHp / 20)) * (hasMod('lead', state) ? 1.2 : 1),
     fireDelay: Math.max(75, 280 / rate / (state.items.magazine ? 2 : 1)),
-    bulletSpeed: (180 + stacks('powder', state) * 20) * (hasMod('lead', state) ? 0.85 : 1),
+    bulletSpeed: (state.evolution==="Overclocker"?1.2:1) * (180 + stacks('powder', state) * 20) * (hasMod('lead', state) ? 0.85 : 1),
     moveSpeed:
       0.88 ** pact(state,20) * (state.base.speed + stacks('drink', state) * 6 + stacks('boots', state) * 18 + stacks('newboots', state) * 22 + stacks('ultraboots', state) * 26) * (1 + ((state.bonuses?.speed ?? 0) + 3 * stacks('socks', state)) / 100) * (state.items.shackles ? 0.75 : 1),
     rear: hasMod('rear', state),
     wide: hasMod('wide', state),
     burst: hasMod('burst', state),
     critPercent: Math.min(100, (heroName(state) === 'Scout' ? 18 : 10) + stacks('clover', state) * 3 + (state.bonuses?.crit ?? 0)),
-    rechargePercent: ((heroName(state) === 'Doug' ? 110 : 100) + stacks('clock', state) * 10 + stacks('reactor', state) * 15) / 0.75 ** pact(state,25),
+    rechargePercent: (state.evolution==="Battlemage"?1/0.7:1) * ((heroName(state) === 'Doug' ? 110 : 100) + stacks('clock', state) * 10 + stacks('reactor', state) * 15) / 0.75 ** pact(state,25),
     armor: 8*pact(state,20) - 5*pact(state,19) + Math.min(5, state.bonuses?.armor ?? 0) + (heroName(state) === 'Tank' ? 2 : 0) + stacks('plating', state) * 2 + stacks('vest', state),
     bounce: hasMod('bounce', state),
     explode: hasMod('explode', state),
@@ -183,7 +185,9 @@ function maxHealth(state: RunState) {
 }
 export function damageFactor(state: RunState = run) {
   const penalty = heroName(state) === 'Engineer' || heroName(state) === 'Gunslinger' ? 0.8 : 1;
-  return penalty * (1 + ((state.bonuses?.damage ?? 0) + 3 * stacks('whet', state) + (state.level ?? 1) * stacks('evolution', state)) / 100) * (1 + 0.1 * (state.tempered?.filter(id => hasMod(id,state)).length ?? 0)) * (state.items.devil ? 1.65 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
+  const bonus = state.evolution==='Speedster' ? gunStats(state).moveSpeed/400 :
+    state.evolution==='Machinist' ? state.modifiers.filter(id=>isAttachment(id)&&hasMod(id,state)).length*.08 : 0;
+  return (1+bonus) * penalty * (1 + ((state.bonuses?.damage ?? 0) + 3 * stacks('whet', state) + (state.level ?? 1) * stacks('evolution', state)) / 100) * (1 + 0.1 * (state.tempered?.filter(id => hasMod(id,state)).length ?? 0)) * (state.items.devil ? 1.65 : 1) * (1 + stacks('skull', state) * 0.3 + stacks('crown', state) * Math.min(50, Math.floor(state.gold / 10)) / 100 +
     stacks('glass', state) + stacks('blood', state) * (1 - state.hp / state.maxHp));
 }
 export function refreshMaxHp(state: RunState = run): void {
@@ -202,10 +206,11 @@ export function spendGold(amount: number, state: RunState = run): boolean {
 }
 
 export function healPlayer(amount: number, state: RunState = run): void {
-  if (amount <= 0 || state.hp >= state.maxHp) return;
+  if (amount <= 0 || (state.hp >= state.maxHp && state.evolution!=="Blood Lord")) return;
   const total = state.healCredit + (hex(state,10)?0.5:1) * amount * (1 + stacks('aid', state) * 0.15);
   state.healCredit = total % 1;
   const restored = Math.min(state.maxHp - state.hp, Math.floor(total));
+  if(state.evolution==='Blood Lord') state.shield=Math.min(Math.floor(state.maxHp*.2),(state.shield??0)+Math.floor(total)-restored);
   state.hp += restored;
   state.healing += restored;
 }
@@ -238,7 +243,7 @@ export const lifestealPercent = (state: RunState) =>
 export const abilitySeconds = (id: Ability, state: RunState) =>
   abilities[id][2] * 100 / gunStats(state).rechargePercent;
 
-export const abilityPower = (state: RunState) => 8 * stacks('battery', state) + 12 * stacks('reactor', state);
+export const abilityPower = (state: RunState) => (state.evolution==='Battlemage'?20:0) + 8 * stacks('battery', state) + 12 * stacks('reactor', state);
 export const pulseRadius = (state: RunState) => heroName(state) === 'Demolitionist' ? 120 : 80;
 export const pulseDamage = (state: RunState) => 45 + abilityPower(state);
 export const dashTickDamage = (state: RunState) => 6 + abilityPower(state) / 4;

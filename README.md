@@ -82,6 +82,12 @@ Start a new game or join a co-op lobby to open character select. Heads sit in a 
 
 The end screen shows floor, kills, damage dealt and survival time. The timer counts active tower play, excluding shops, rewards and pauses. Damage excludes overkill. The browser saves each personal best locally at the end of a run or on Leave Game. Playtest runs do not update records.
 
+## Floor 30 evolutions
+
+After defeating the Warden and spending pending levels, choose one of two character paths and confirm. The regular boss reward follows. The evolution lasts for the rest of that run. Each teammate makes their own choice.
+
+In co-op shops, use Builds to inspect any player's equipment, abilities and stats. Team builds remains available after readying up. When down, select the Watching banner to cycle living teammates. Reviving returns the camera to you. The results screen shows damage, kills, healing, revives, damage taken and gold earned. Tied leaders share awards.
+
 ## Loadout
 
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
