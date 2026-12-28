@@ -11,6 +11,27 @@ export async function playerAccessToken() {
   return data?.session?.access_token;
 }
 
+export let playerName = '';
+export let avatar = 0;
+
+async function heartbeat() {
+  try {
+    const token = await playerAccessToken();
+    if (token) await fetch('/api/coop/presence?avatar=' + avatar, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token },
+    });
+  } catch { /* Retry on the next heartbeat without interrupting play. */ }
+}
+
+export async function chooseAvatar(index: number) {
+  if (auth) {
+    const { error } = await auth.auth.updateUser({ data: { dougtato_avatar: index } });
+    if (error) throw error;
+  } else localStorage.setItem('dougtato.avatar', String(index));
+  avatar = index;
+  if (auth) void heartbeat();
+}
+
 export async function signOutPlayer() {
   if (!auth) return;
   await flushPlayerStorage();
@@ -71,6 +92,8 @@ export async function preparePlayer(): Promise<boolean> {
   try {
     const settings = await config();
     if (!settings) {
+      const saved = Number(localStorage.getItem("dougtato.avatar"));
+      if (Number.isInteger(saved) && saved >= 0 && saved < 9) avatar = saved;
       screen.remove();
       return true;
     }
@@ -189,6 +212,12 @@ export async function preparePlayer(): Promise<boolean> {
     client.auth.onAuthStateChange((_event, current) => {
       if (current?.user.id !== userId) location.reload();
     });
+    playerName = profile.data.username;
+    const saved = session?.user.user_metadata.dougtato_avatar;
+    if (Number.isInteger(saved) && saved >= 0 && saved < 9) avatar = saved;
+    void heartbeat();
+    window.setInterval(heartbeat, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void heartbeat(); });
     document.body.append(syncNotice);
     screen.remove();
     return true;
