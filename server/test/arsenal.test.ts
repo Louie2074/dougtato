@@ -179,18 +179,3 @@ test('ricochet and volatile procs redirect once and detonate on kills', (t) => {
   assert.ok(fight.sounds.has('mod-volatile'));
   assert.equal(fight.drainEffects().filter((e) => e.kind === 'blast').length, 1);
 });
-test('four players firing mixed attachments retain separate bounded projectile pools', () => {
-  const players = Array.from({ length: 4 }, () => createFighter(createRun()));
-  const fight = new Combat(10, () => players);
-  fight.boss!.frozen = Infinity;
-  for (const p of players) {
-    p.run.modifiers = ['missile', 'plasma', 'scatter', 'fractal', 'replicate', 'bounce'];
-    p.run.items.spring = 50;
-  }
-  for (let i = 0; i < 220; i++) {
-    for (const p of players) p.input = { x: 0, y: 0, fire: true, aim: 0, at: fight.time };
-    fight.step(COMBAT_STEP);
-    for (const p of players) assert.ok(fight.shots.filter((s) => s.player === p).length <= 64);
-  }
-  assert.ok(players.every((p) => fight.shots.some((s) => s.player === p)));
-});

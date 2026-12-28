@@ -147,16 +147,18 @@ test('interrupted enemy warnings never deal early contact damage', () => {
   }
 });
 
-test('cursed waves alternate guaranteed elites and end at 20 seconds for every party size', () => {
+test('cursed waves alternate elites and end without gold after 20 seconds for every party size', () => {
   for (const count of [1, 2, 3, 4]) {
     const players = Array.from({ length: count }, () => createFighter(createRun()));
     const fight = new Combat(1, () => players, true);
     for (const player of players) player.run.hp = 10000;
+    assert.equal(fight.waveSeconds, 20);
     for (let i = 0; i < 1199; i++) fight.step(1000 / 60);
     assert.equal(fight.waveSeconds, 1);
     const seen = players[0].run.encounters;
     assert.ok(seen.rush >= 2 && seen.volley >= 2);
     assert.equal(fight.step(1000 / 60), 'cleared');
+    for (const player of players) assert.equal(player.run.gold, 100);
   }
 });
 

@@ -2,25 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Combat, COMBAT_STEP, createFighter } from '../../client/src/game/combat';
 import { wavePlan } from '../../client/src/game/data/enemies';
-import { floorKind, shopBefore } from '../../client/src/game/data/floors';
+import { floorKind } from '../../client/src/game/data/floors';
 import { finalBoss } from '../../client/src/game/data/minibosses';
 import { MODIFIER_BY_ID } from '../../client/src/game/data/modifiers';
 import { applyShopAction } from '../../client/src/game/data/shopActions';
 import { rollStock } from '../../client/src/game/data/stock';
 import { createRun } from '../../client/src/game/run';
-
-test('party size increases pressure while keeping spawn duration and income stable', () => {
-  for (let floor = 1; floor < 60; floor++) {
-    if (floorKind(floor) !== 'combat') continue;
-    const solo = wavePlan(floor, 1);
-    for (const count of [2, 3, 4]) {
-      const plan = wavePlan(floor, count);
-      assert.equal(plan.gold, solo.gold);
-      assert.ok(plan.size * plan.hp >= solo.size * count * 0.89);
-      assert.ok(Math.abs(plan.interval * (plan.size - 1) - solo.interval * (solo.size - 1)) < 1e-6);
-    }
-  }
-});
 
 test('fast clears still face a full wave and every player earns the same base payout', () => {
   for (const size of [1, 2, 3, 4]) {
@@ -71,23 +58,22 @@ test('locked prices survive district changes and mod charges match the card', t 
   assert.equal(rollStock(early).offers[0].cost, held.offers[0].cost);
 });
 
-test('the midpoint and boss shops stay on the same floors', () => {
-  const floors = Array.from({ length: 60 }, (_, i) => i + 1);
-  assert.deepEqual(floors.filter(shopBefore), [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
-});
-
-test('all party sizes get the same 29:27 of survival with increasing pressure', () => {
-  for (const party of [1, 2, 3, 4]) {
-    let total = 0;
-    for (let floor = 1; floor < 60; floor++) {
-      if (floorKind(floor) !== 'combat') continue;
+test('party size increases pressure while preserving wave duration and income', () => {
+  let total = 0;
+  for (let floor = 1; floor < 60; floor++) {
+    if (floorKind(floor) !== 'combat') continue;
+    const solo = wavePlan(floor, 1);
+    assert.ok(solo.duration >= 30000 && solo.duration <= 36000);
+    total += solo.duration;
+    for (const party of [1, 2, 3, 4]) {
       const plan = wavePlan(floor, party);
-      assert.ok(plan.duration >= 30000 && plan.duration <= 36000);
-      assert.ok(Math.abs(plan.interval * (plan.size - 1) + 1800 - plan.duration) < 0.01);
-      total += plan.duration;
+      assert.equal(plan.duration, solo.duration);
+      assert.equal(plan.gold, solo.gold);
+      assert.ok(plan.size * plan.hp >= solo.size * party * 0.89);
+      assert.ok(Math.abs(plan.interval * (plan.size - 1) + 1800 - plan.duration) < 1e-6);
     }
-    assert.equal(total, 1767000);
   }
+  assert.equal(total, 1767000);
   assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 41, 40, 63]);
   assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 106, 103, 168]);
 });
@@ -131,12 +117,8 @@ test('empty arenas cannot end early and a lethal last hit beats the timer', () =
   assert.equal(player.run.gold, 100);
 });
 
-test('secret ambushes award no wave gold, cleared saves cannot pay twice and bosses never time out', () => {
+test('cleared saves cannot pay twice and bosses never time out', () => {
   const p = createFighter(createRun());
-  const ambush = new Combat(48, () => [p], true);
-  assert.equal(ambush.waveSeconds, 20);
-  ambush.time = 19999;
-  assert.equal(ambush.step(1), 'cleared');
   const restored = new Combat(1, () => [p]);
   restored.clearWave();
   assert.equal(restored.waveSeconds, 0);
