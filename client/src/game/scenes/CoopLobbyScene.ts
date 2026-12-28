@@ -13,7 +13,7 @@ import '../ui/coop.css';
 export class CoopLobbyScene extends GameScene {
   constructor() { super('CoopLobbyScene'); }
 
-  create(data?: { inviteCode?: string }) {
+  create(data?: { inviteCode?: string; party?: CoopRoom }) {
     skyline(this);
     const page = document.createElement('main');
     page.id = 'coop-page';
@@ -98,6 +98,12 @@ export class CoopLobbyScene extends GameScene {
               <button type="button" id="coop-ready" class="coop-gold" disabled>Ready up</button>
               <button type="button" id="coop-start" class="coop-gold" hidden disabled>Enter Bazaar</button>
             </div>
+            <details open>
+              <summary>Party chat</summary>
+              <div id="coop-messages" role="log"></div>
+              <form id="coop-chat" class="coop-form"><input aria-label="Party message" maxlength="140" placeholder="Message your party" required><button>Send</button></form>
+              <div id="coop-reactions"></div>
+            </details>
             <details id="coop-invite-panel" hidden>
               <summary>Invite online friends</summary>
               <ul class="coop-list" id="coop-invite-list"></ul>
@@ -198,6 +204,23 @@ export class CoopLobbyScene extends GameScene {
         const item = row(friend.username, friendStatus(friend));
         item.classList.toggle('online', !!friend.online);
         item.prepend(portrait(friend.avatar ?? 0));
+        item.append(control('Profile', () => {
+          const info = document.createElement('dialog');
+          info.className = 'coop-profile';
+          const heading = document.createElement('h2');
+          heading.textContent = friend.username;
+          const stats = document.createElement('p');
+          const p = friend.profile;
+          stats.textContent = p ? [
+            'Favorite hero · ' + (heroes[p.hero]?.name ?? 'No runs yet'),
+            'Best floor · ' + (p.floor || '—'), 'Victories · ' + p.wins,
+            'Achievements · ' + p.badges.length, ...p.badges.map(name => '★ ' + name),
+          ].join('\n') : 'Stats available after their next sign-in.';
+          info.append(heading, control('Close', () => info.close()), stats);
+          info.onclose = () => info.remove();
+          page.append(info);
+          info.showModal();
+        }));
         const lobby = state.lobbies.find(l => l.host === friend.username);
         if (lobby) item.append(control('Join', () => void connect(lobby.code)));
         return item;
@@ -205,6 +228,18 @@ export class CoopLobbyScene extends GameScene {
     };
 
     const invitePanel = get<HTMLDetailsElement>('invite-panel');
+    const messages = get('messages');
+    const chat = get<HTMLFormElement>('chat');
+    const input = chat.querySelector('input')!;
+    chat.onsubmit = event => {
+      event.preventDefault();
+      if (input.value.trim()) room?.send('chat', input.value.trim());
+      input.value = '';
+    };
+    for (const reaction of ['♥ Nice!', '⚔ Ready', '★ GG', 'Wait!']) {
+      get('reactions').append(control(reaction, () => room?.send('chat', reaction)));
+    }
+    const inviteNames = new Map<string,string>();
     const sent = new Map<string, number>();
     let members: string[] = [];
     let inviteSignature = '';
@@ -226,6 +261,7 @@ export class CoopLobbyScene extends GameScene {
             if (room !== current) return;
             button.disabled = true;
             try {
+              inviteNames.set(f.user_id, f.username);
               await lobbyInvite({ action: 'send', code: current.roomId, recipient: f.user_id });
               if (room !== current) return;
               sent.set(f.user_id, Date.now() + 120000);
@@ -408,6 +444,12 @@ export class CoopLobbyScene extends GameScene {
         const [id, player] = entry;
         const item = row(player.name, [heroes[player.hero]?.name, id === snapshot.host && 'Host', id === joined.sessionId && 'You'].filter(Boolean).join(' · '));
         item.prepend(portrait(player.hero));
+        if (id === snapshot.host) {
+          const crown = document.createElement('span');
+          crown.className = 'coop-crown';
+          crown.title = 'Party leader';
+          item.append(crown);
+        }
         const state = document.createElement('span');
         state.className = 'coop-seat-status';
         state.dataset.state = player.lobbyStatus;
@@ -424,7 +466,8 @@ export class CoopLobbyScene extends GameScene {
       notice(code ? 'Joining lobby…' : 'Creating lobby…');
       get<HTMLButtonElement>('create').disabled = true;
       try {
-        const joined = code ? await joinLobby(code) : await createLobby();
+        const joined = data?.party ?? (code ? await joinLobby(code) : await createLobby());
+        if (data) data.party = undefined;
         if (!active) {
           void joined.leave();
           return;
@@ -447,6 +490,22 @@ export class CoopLobbyScene extends GameScene {
         get('hub').hidden = true;
         get('lobby').hidden = get('code').hidden = false;
         notice('');
+        messages.replaceChildren();
+        input.value = '';
+        const offChat = joined.onMessage('chat', ({ name, text }: {name:string; text:string}) => {
+          const line = document.createElement('div');
+          line.textContent = name + ' › ' + text;
+          messages.append(line);
+          if (messages.childElementCount > 40) messages.firstElementChild?.remove();
+          messages.scrollTop = messages.scrollHeight;
+        });
+        const offInvite = joined.onMessage('inviteStatus', ({ recipient, status }: {recipient:string; status:string}) => {
+          sent.delete(recipient);
+          const name = inviteNames.get(recipient);
+          notice((name ?? 'Friend') + ' · Invite ' + status.toLowerCase());
+          inviteSignature = '';
+          void refreshInvites();
+        });
         const unsubscribe = joined.onMessage('snapshot', (snapshot: CoopState) => renderLobby(snapshot, joined));
         const dropped = () => {
           readyButton.disabled = startButton.disabled = true;
@@ -461,6 +520,8 @@ export class CoopLobbyScene extends GameScene {
         joined.onReconnect(reconnected);
         joined.onLeave(closed);
         detachRoom = () => {
+          offChat();
+          offInvite();
           unsubscribe();
           joined.onDrop.remove(dropped);
           joined.onReconnect.remove(reconnected);
@@ -491,7 +552,7 @@ export class CoopLobbyScene extends GameScene {
       void leaving.leave();
     };
     get('back').onclick = back;
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') back(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !page.querySelector('dialog[open]')) back(); };
     page.addEventListener('keydown', escape);
     get('back').focus({ preventScroll: true });
     if (!social) {
@@ -500,7 +561,7 @@ export class CoopLobbyScene extends GameScene {
       get('requests-empty').textContent = 'Sign in to see friend requests.';
       for (const input of addForm.querySelectorAll('button,input')) input.setAttribute('disabled', '');
     }
-    if (data?.inviteCode) void connect(data.inviteCode);
+    if (data?.party || data?.inviteCode) void connect(data.inviteCode);
     else void refreshSocial();
     const refresh = window.setInterval(() => {
       if (!document.hidden) void (room ? refreshInvites() : refreshSocial());

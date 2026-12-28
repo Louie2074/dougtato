@@ -138,7 +138,7 @@ export class CoopArenaScene extends GameScene {
       this.room.onDrop.remove(drop);
       this.room.onReconnect.remove(reconnect);
       this.room.onLeave.remove(close);
-      void this.room.leave();
+      if (!this.leaving) void this.room.leave();
     });
     this.setPhase();
     this.renderState(this.state);
@@ -226,7 +226,7 @@ export class CoopArenaScene extends GameScene {
   private finish(title: string) {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('CoopResultScene', { title, run: this.latest, floor: this.state.floor, players: this.state.players, local: this.room.sessionId });
+    this.scene.start('CoopResultScene', { title, room: this.room.connection.isOpen ? this.room : undefined, run: this.latest, floor: this.state.floor, players: this.state.players, local: this.room.sessionId });
   }
 
   private toggleLeave() {
@@ -446,7 +446,8 @@ export class CoopArenaScene extends GameScene {
 export class CoopResultScene extends GameScene {
   constructor() { super('CoopResultScene'); }
 
-  create({ title, floor, players, local, run }: {
+  create({ title, floor, players, local, run, room }: {
+    room?: CoopRoom;
     run?: ProgressRun;
     title: string; floor: number; players: CoopState['players']; local: string;
   }) {
@@ -478,6 +479,25 @@ export class CoopResultScene extends GameScene {
     if (run) {
       const records=record(run);
       button(this,158,229,140,'RUN REPORT',()=>report(this,run,records));
+    }
+    if (room) {
+      let transferred = false;
+      const again = button(this,240,255,240,'PLAY AGAIN TOGETHER', () => {
+        room.send('rematch');
+        (again.list[2] as Phaser.GameObjects.Text).setText('WAITING FOR PARTY…');
+      },true);
+      const off = room.onMessage('snapshot', (s: CoopState) => {
+        if (s.phase !== 'lobby' || transferred) return;
+        transferred = true;
+        this.scene.start('CoopLobbyScene', { party: room });
+      });
+      const closed = () => again.setVisible(false);
+      room.onLeave(closed);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        off();
+        room.onLeave.remove(closed);
+        if (!transferred) void room.leave();
+      });
     }
     button(this, run ? 322 : 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
 
