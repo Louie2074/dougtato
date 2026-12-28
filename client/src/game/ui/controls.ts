@@ -1,3 +1,4 @@
+import { touchLayout } from '../mobile';
 import { statsOpen } from './stats';
 import { resolution } from '../display';
 import { touchControls } from '../preferences';
@@ -7,7 +8,8 @@ import { label } from './style';
 export function combatControls(scene: Phaser.Scene, menu: () => void) {
   const keys = scene.input.keyboard!.addKeys('W,A,S,D,Q,E') as Record<string, Phaser.Input.Keyboard.Key>;
   const mobile = touchControls();
-  const panel = scene.add.container(0, 0).setDepth(65).setScrollFactor(0).setVisible(mobile);
+  const layout = touchLayout();
+  const panel = scene.add.container(0, 0).setDepth(65).setScrollFactor(0).setVisible(mobile).setAlpha(layout.alpha);
   const pending = [false, false];
   let angle = 0;
 
@@ -15,7 +17,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
     const base = scene.add.circle(0, 0, 24, 0x171328, 0.32).setStrokeStyle(1, 0xffefd0, 0.55);
     const knob = scene.add.circle(0, 0, 10, 0xffcf62, 0.65).setVisible(false);
     const hint = label(scene, 0, 0, caption, 9);
-    const pad = scene.add.container(x, 190, [base, knob, hint]);
+    const pad = scene.add.container(x, 190, [base, knob, hint]).setScale(layout.scale);
     panel.add(pad);
     let finger: Phaser.Input.Pointer | undefined;
     function reset() {
@@ -43,7 +45,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
         }
         const dx = finger.x / resolution - pad.x, dy = finger.y / resolution - pad.y;
         const distance = Math.hypot(dx, dy);
-        const scale = distance < 3 ? 0 : 1 / Math.max(18, distance);
+        const scale = distance < 3 ? 0 : 1 / Math.max(18 * layout.scale, distance);
         knob.setPosition(dx * scale * 18, dy * scale * 18);
         return { x: dx * scale, y: dy * scale };
       },
@@ -52,8 +54,8 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
   const move = stick(58, 'MOVE');
   const shoot = stick(420, 'FIRE');
   const buttons = [
-    { x: 346, y: 232, text: 'Q', press: () => pending[0] = true },
-    { x: 392, y: 232, text: 'E', press: () => pending[1] = true },
+    { x: layout.x, y: layout.y, text: 'Q', press: () => pending[0] = true },
+    { x: layout.x + 46, y: layout.y, text: 'E', press: () => pending[1] = true },
     { x: 24, y: 54, text: 'II', press: menu },
   ];
   for (const { x, y, text } of buttons) {

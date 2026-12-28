@@ -1,3 +1,4 @@
+import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
 import {record} from '../records';
 import {report} from '../ui/report';
@@ -73,6 +74,7 @@ export class CoopArenaScene extends GameScene {
   }
 
   create() {
+    keepAwake(this);
     this.markers = this.add.graphics().setDepth(20);
     this.combatView = createCombatView(this, () => this.state.floor, this.room.sessionId, () => !!this.state.ambush);
     this.board = this.add.container(0, 0).setDepth(-5);

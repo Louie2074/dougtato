@@ -1,3 +1,4 @@
+import { mobileSettings } from '../mobile';
 import { loadSocial, lobbyInvite } from '../coopFriends';
 import { achievements, readCollection } from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
@@ -29,6 +30,7 @@ export class MenuScene extends GameScene {
   }
 
   create() {
+    document.getElementById("launch")?.remove();
     setActivity('menu');
     playMusic(this, 'music-menu');
     skyline(this, true);
@@ -81,7 +83,7 @@ export class MenuScene extends GameScene {
           <div class="modes" role="group" aria-label="Controls">
             <button id="auto">Auto</button><button id="desktop">Desktop</button><button id="touch">Touch</button>
           </div>
-          <div id="detected" aria-live="polite"></div>
+          <div id="detected" aria-live="polite"></div><button id="customize">Mobile settings</button>
           <button id="sign-out" hidden>Sign out</button>
         </section>
         <section id="guide">
@@ -95,6 +97,7 @@ export class MenuScene extends GameScene {
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
     const dialog = menu.querySelector('dialog')!;
     profileMenu(this, menu);
+    mobileSettings(menu);
     get('best').textContent = floor
       ? `Best Floor ${floor}\n${best.kills} kills • ${best.damage} dmg • ${clock(best.time)}`
       : 'No runs yet';
@@ -200,8 +203,9 @@ export class MenuScene extends GameScene {
       }
       for (const mode of modes) get(mode).setAttribute('aria-pressed', String(mode === controlMode));
       const touch = touchControls();
+      get('customize').hidden = !touch;
       document.body.classList.toggle('touch-controls', touch);
-      get('detected').textContent = touch ? 'On-screen joysticks and buttons' : 'Keyboard and mouse';
+      get('detected').textContent = touch ? '' : 'Keyboard and mouse';
       get('move').textContent = touch
         ? 'Drag left to move and right to aim and fire. Tap Q or E to cast.'
         : 'Move with WASD, aim with the mouse and hold left click to fire. Press Q or E to cast.';

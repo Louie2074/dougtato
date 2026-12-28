@@ -203,3 +203,33 @@ body {
 }
 #lobby-invite p { margin:0 0 1cqw; overflow-wrap:anywhere }
 #main-menu #lobby-invite button { display:inline-block; width:46%; margin:0 2%; font-size:1.9cqw }
+
+#launch {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3vmin;
+  background: radial-gradient(ellipse at center, #392458, #110f25 70%);
+  color: #fff3d5;
+  font: bold clamp(28px, 9vmin, 56px) monospace;
+  pointer-events: none;
+}
+#launch img { width: min(27vmin, 150px); height: auto; image-rendering: pixelated; border-radius: 18%; }
+#launch strong { text-shadow: 0 .09em #9a343d, 0 .16em #110f25; }
+#launch span { color: #ffcf62; }
+#launch small { color: #dacde8; font-size: clamp(13px, 3vmin, 18px); }
+@media (prefers-reduced-motion: no-preference) {
+  #launch strong { animation: gleam 1s steps(6) infinite alternate; }
+}
+@keyframes gleam { to { filter: drop-shadow(0 0 .22em #ff963388); } }
+#main-menu #mobile-settings button {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; padding: 0 1.5cqw; margin-top: 1.2cqw;
+}
+#mobile-settings span { color: #ffcf62; }
+#main-menu #customize { justify-content: center; color: #ffcf62; }
+#detected:empty { display: none; }
+#options .modes { margin-bottom: .8cqw; }

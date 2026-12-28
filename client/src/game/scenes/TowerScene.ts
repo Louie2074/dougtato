@@ -1,3 +1,4 @@
+import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
 import { setActivity } from '../../playerAuth';
 import { health, trackPlayer } from '../ui/tracking';
@@ -119,6 +120,7 @@ export class TowerScene extends GameScene {
   }
 
   create({ reward, shopped, cleared, ambush, stock, secret }: Resume & { secret?: number } = {}) {
+    keepAwake(this);
     this.delay = 0;
     this.ambush = !!ambush;
     this.room = undefined;

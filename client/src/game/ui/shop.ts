@@ -1,3 +1,4 @@
+import { haptic } from '../mobile';
 import { playSfx } from '../audio/sfx';
 import { shopCue } from '../audio/mix';
 import { reducedEffects,touchControls } from '../preferences';
@@ -39,6 +40,7 @@ const purchases = new WeakMap<Phaser.Scene, { id:string; x:number; dest:number; 
 export function merchantReaction(scene: Phaser.Scene, offer: Offer | null) {
   const route = purchases.get(scene);
   purchases.delete(scene);
+  if (offer && route?.id === offer.id) haptic('purchase');
   if (offer && route?.id === offer.id && !reducedEffects()) {
     const token = icon(scene,offer.id,route.x,62,tiers[offer.tier]).setDepth(85).setScrollFactor(0).setScale(1.4);
     scene.tweens.add({targets:token,x:route.dest,y:route.y,scale:.65,angle:360,duration:365,
