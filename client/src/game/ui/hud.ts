@@ -1,4 +1,6 @@
-import { reducedEffects } from "../preferences";
+import { reducedEffects } from '../preferences';
+import { playSfx } from '../audio/sfx';
+import { icon } from '../art/icons';
 import { statusEffects } from '../evolutions';
 import { levelCost } from '../data/stock';
 import { textStyle } from '../display';
@@ -10,8 +12,8 @@ import { abilities } from '../data/gear';
 import { finalBoss, minibossAt, minibosses, partnerAt } from '../data/minibosses';
 import { label } from './style';
 
-const BAR_W = 66;
-const BAR_H = 5;
+const BAR_W = 64;
+const BAR_H = 7;
 
 export type HudPanel = {
   refresh: (waveSeconds?: number) => void;
@@ -22,28 +24,40 @@ export type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' |
 
 export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): HudPanel {
   const root = scene.add.container(0, 0).setDepth(40).setScrollFactor(0);
-  const xp = scene.add.rectangle(0,13,1,2,0x5ec9ff).setOrigin(0);
-  const level = label(scene,273,7,'',8,'#97e2ff');
-  const bg = scene.add.rectangle(240, 7, 480, 14, 0x141124);
+  const frame = scene.add.graphics();
+  frame.fillStyle(0x151124).fillRect(0, 0, 480, 14).fillRect(0, 256, 480, 14);
+  frame.fillStyle(0x28203c).fillRect(0, 0, 480, 3).fillRect(0, 257, 480, 2);
+  frame.fillStyle(0x655476).fillRect(0, 256, 480, 1);
+  for (const x of [139, 189, 266, 301]) frame.fillStyle(0x514467).fillRect(x, 3, 1, 8);
+  frame.fillStyle(0x433451).fillRect(270, 10, 28, 2);
+  const xp = scene.add.rectangle(270, 10, 1, 2, 0x5ec9ff).setOrigin(0);
+  const level = label(scene, 284, 5, '', 8, '#97e2ff').setFontStyle('bold');
   const border = scene.add.rectangle(240, 13, 480, 1, 0x655476);
   const heart = scene.add.image(10, 7, 'hud-heart');
-  const barBack = scene.add.rectangle(19, 4, BAR_W, BAR_H, 0x422137).setOrigin(0);
-  const loss = scene.add.rectangle(19, 4, BAR_W, BAR_H, 0xffe5af).setOrigin(0);
-  const barFill = scene.add.rectangle(19, 4, BAR_W, BAR_H, 0xd4543c).setOrigin(0);
-  const hpText = label(scene, 90, 7, '', 9).setOrigin(0, 0.5);
-  const goldText = label(scene, 158, 7, '', 9, '#ffd56b').setOrigin(0, 0.5);
-  const floorText = label(scene, 215, 7, '', 9, '#91caff').setOrigin(0, 0.5);
-  const wave = label(scene, 471, 7, '', 9, '#ffcf62').setOrigin(1, 0.5);
-  const effects=label(scene,240,24,'',9,'#ffe392').setStroke('#130e23',3);
-  root.add(effects);
-  const alert = label(scene, 305, 7, '', 8).setFontStyle('bold');
-  const location = label(scene, 8, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5);
+  frame.fillStyle(0x080716).fillRect(18, 2, BAR_W + 2, BAR_H + 2);
+  const barBack = scene.add.rectangle(19, 3, BAR_W, BAR_H, 0x422137).setOrigin(0);
+  const loss = scene.add.rectangle(19, 3, BAR_W, BAR_H, 0xffe5af).setOrigin(0);
+  const barFill = scene.add.rectangle(19, 3, BAR_W, BAR_H, 0xd4543c).setOrigin(0);
+  const glass = scene.add.graphics();
+  glass.fillStyle(0xffffff, 0.3).fillRect(19, 3, BAR_W, 1);
+  glass.fillStyle(0x120c20, 0.32).fillRect(19, 8, BAR_W, 2);
+  for (let x = 26; x < 83; x += 8) glass.fillRect(x, 3, 1, BAR_H);
+  const hpText = label(scene, 88, 7, '', 9).setOrigin(0, 0.5).setFontStyle('bold');
+  const goldText = label(scene, 156, 7, '', 9, '#ffd56b').setOrigin(0, 0.5).setFontStyle('bold');
+  const floorText = label(scene, 204, 7, '', 9, '#b8dfff').setOrigin(0, 0.5);
+  const effects = label(scene, 240, 24, '', 9, '#ffe392').setStroke('#130e23', 3);
+  const alert = label(scene, 133, 7, '', 8).setFontStyle('bold');
+  const location = label(scene, 7, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5).setFontStyle('bold');
+  const route = scene.add.graphics();
+  const dial = scene.add.graphics({ x: 366, y: 7 });
+  const clock = label(scene, 473, 7, '', 12).setFontStyle('bold').setOrigin(1, 0.5);
+  const objective = label(scene, 404, 7, '', 9).setFontStyle('bold');
+  const band = scene.add.rectangle(418, 6, 124, 13, 0x34243a);
+  const wave = scene.add.container(0, 0, [band, dial, objective, clock]);
   root.add([
-    bg, border, xp, level, heart, barBack, loss, barFill, hpText,
+    frame, border, xp, level, heart, barBack, loss, barFill, glass, hpText,
     scene.add.image(148, 7, 'hud-coin'), goldText,
-    scene.add.image(205, 7, 'hud-floor'), floorText, wave, alert,
-    scene.add.rectangle(240, 263, 480, 14, 0x141124),
-    scene.add.rectangle(240, 256, 480, 1, 0x655476), location,
+    scene.add.image(197, 7, 'hud-floor'), floorText, wave, alert, location, route, effects,
   ]);
   const rim = scene.add.graphics().setDepth(38).setScrollFactor(0);
   for (let i = 0; i < 16; i++) {
@@ -58,26 +72,53 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   let hitAt = -Infinity;
   let lostFrom = 0;
   let lastFloor = -1;
+  let lastSecond: number | undefined;
   const refresh = (waveSeconds?: number): void => {
-    wave.setVisible(waveSeconds !== undefined);
-    if (waveSeconds !== undefined) {
-      const clock = Math.floor(waveSeconds / 60) + ':' + String(waveSeconds % 60).padStart(2, '0');
-      wave.setText(waveSeconds ? 'SURVIVE  ' + clock : 'SURVIVED')
-        .setColor(!waveSeconds ? '#81edc1' : waveSeconds <= 5 ? '#ff9875' : '#ffcf62');
-    }
     const run = read();
+    if (lastFloor !== run.floor || waveSeconds !== lastSecond) {
+      wave.setVisible(waveSeconds !== undefined);
+      if (waveSeconds !== undefined) {
+        const urgent = waveSeconds > 0 && waveSeconds <= 5;
+        const color = !waveSeconds ? '#81edc1' : urgent ? '#ff967d' : '#ffcf62';
+        const ink = parseInt(color.slice(1), 16);
+        band.setFillStyle(!waveSeconds ? 0x16373a : urgent ? 0x522337 : 0x33263c);
+        objective.setText(waveSeconds ? 'SURVIVE' : 'SURVIVED').setColor(color);
+        clock.setText(Math.floor(waveSeconds / 60) + ':' + String(waveSeconds % 60).padStart(2, '0'))
+          .setColor(urgent ? '#fff0d2' : color);
+        dial.clear().fillStyle(ink).fillRect(-3, -5, 7, 11).fillRect(-5, -3, 11, 7);
+        dial.fillStyle(0x211629).fillRect(-2, -4, 5, 9).fillRect(-4, -2, 9, 5).fillRect(-3, -3, 7, 7);
+        dial.fillStyle(ink).fillRect(0, -3, 1, 4).fillRect(waveSeconds % 2 ? -2 : 0, 0, 3, 1);
+        if (urgent && root.visible && (lastSecond === undefined || waveSeconds < lastSecond)) {
+          playSfx(scene, waveSeconds % 2 ? 'tick' : 'tock', 0.37);
+          if (!reducedEffects()) scene.tweens.add({ targets: clock, scale: 1.12, duration: 85, yoyo: true });
+        }
+      }
+      lastSecond = waveSeconds;
+    }
     effects.setText(statusEffects(run));
     const fraction = (run.xp ?? 0)/levelCost(run);
     if (priorXp < 1 && fraction >= 1) flashUntil = scene.time.now + 850;
     priorXp = fraction;
     xp.setAlpha(scene.time.now < flashUntil ? 0.72+0.28*Math.sin(scene.time.now/55) : 1);
-    xp.width = 480*Math.min(1,fraction);
+    xp.width = 28 * Math.min(1, fraction);
     xp.setFillStyle(fraction>=1 ? 0xffcf62 : 0x5ec9ff);
-    level.setText('Lv '+(run.level ?? 1)+(fraction>=1?' +':''));
+    level.setText('Lv ' + (run.level ?? 1) + (fraction >= 1 ? '+' : ''));
+    level.setScale(Math.min(1, 30 / level.width));
     if (lastFloor !== run.floor) {
       lastFloor = run.floor;
       const map = mapForFloor(run.floor);
-      location.setText(map.name + '  /  ' + map.stage + ' of 10');
+      location.setText(map.name + ' ' + map.stage + '/10');
+      location.setScale(Math.min(1, 104 / location.width));
+      route.clear().fillStyle(0x514467).fillRect(120, 263, 54, 1);
+      for (let i = 1; i <= 10; i++) {
+        const x = 114 + i * 6;
+        if (i === map.stage) {
+          route.fillStyle(0xffcf62).fillRect(x - 2, 260, 5, 7).fillRect(x - 3, 261, 7, 5);
+          route.fillStyle(0xfff3d5).fillRect(x - 1, 262, 3, 3);
+        } else {
+          route.fillStyle(i < map.stage ? 0x80d7d2 : 0x68577e).fillRect(x - 1, 262, 3, 3);
+        }
+      }
     }
     const hp = Math.max(0, Math.ceil(run.hp));
     const ratio = run.maxHp > 0 ? Phaser.Math.Clamp(run.hp / run.maxHp, 0, 1) : 0;
@@ -94,7 +135,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     const fade = Phaser.Math.Clamp(1 - (elapsed - 140) / 400, 0, 1);
     loss.width = BAR_W * (ratio + Math.max(0, lostFrom - ratio) * fade);
     loss.setVisible(fade > 0 && lostFrom > ratio);
-    heart.setScale(1 + (low ? beat * (critical ? 0.48 : 0.28) : 0));
+    heart.setScale(1 + (low && !reducedEffects() ? beat * (critical ? 0.48 : 0.28) : 0));
     const danger = critical ? 0.64 + 0.36 * beat : low ? 0.22 + 0.21 * beat : 0;
     rim.setAlpha(Math.max(danger, 0.75 * (1 - elapsed / 190)));
     const accent = critical ? 0xff465d : low ? 0xff9354 : 0xc4a574;
@@ -106,12 +147,13 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     }
     barFill.width = Math.max(1, Math.round(BAR_W * ratio));
     barFill.setVisible(ratio > 0);
-    barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x8fbf4a : 0xe0b040);
+    barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x64ce91 : 0xe0b040);
     hpText.setText(`${hp}/${run.maxHp}`);
+    hpText.setScale(Math.min(1, 42 / hpText.width));
     if(coins>=0&&run.gold!==coins&&!reducedEffects())scene.tweens.add({targets:goldText,scale:1.16,yoyo:true,duration:94});
     coins=run.gold;
     goldText.setText(run.gold < 0 ? '-' : String(run.gold));
-    floorText.setText(run.floor > MAX_FLOOR ? `∞ ${run.floor}` : `${run.floor}/${MAX_FLOOR}`);
+    floorText.setText(run.floor > MAX_FLOOR ? `∞ ${run.floor}` : `Floor ${run.floor}/${MAX_FLOOR}`);
   };
 
   refresh();
@@ -122,24 +164,34 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
 export function createLoadoutHud(scene: Phaser.Scene) {
   const active=label(scene,240,36,'',9,'#94ffe2').setStroke('#130e23',3).setScrollFactor(0).setDepth(41);
   const slots = ['Q', 'E'].map((key, i) => {
-    const x = 266 + 109 * i;
-    const name = label(scene, x + 12, 263, '', 9).setOrigin(0, 0.5);
-    const timer = label(scene, x + 96, 263, '', 8, '#85ebc5').setOrigin(1, 0.5);
+    const x = 265 + 109 * i;
+    const artwork = scene.add.container(x + 15, 263);
+    const keycap = scene.add.rectangle(x, 263, 12, 10, 0x473660);
+    const name = label(scene, x + 22, 263, '', 9).setOrigin(0, 0.5);
+    const timer = label(scene, x + 101, 263, '', 8, '#85ebc5').setOrigin(1, 0.5);
     const group = scene.add.container(0, 0, [
-      scene.add.rectangle(x, 263, 13, 10, 0x473660),
+      keycap, artwork,
       label(scene, x, 263, key, 9, '#f2cfff').setFontStyle('bold'), name, timer,
     ]).setDepth(41).setScrollFactor(0);
-    return { group, name, timer };
+    return { group, name, timer, artwork, keycap };
   });
   return {
     refresh({ equipped,buffs }: Pick<RunState, 'equipped'> & {buffs?:string}, cooldowns: readonly number[]) {
       active.setText(buffs??"");
-      slots.forEach(({ name, timer }, i) => {
+      slots.forEach(({ group, name, timer, artwork, keycap }, i) => {
         const id = equipped[i];
         const ms = cooldowns[i] ?? 0;
-        name.setText(id ? abilities[id][0] : '—');
-        timer.setText(!id ? '' : ms > 0 ? Math.ceil(ms / 1000) + 's' : 'OK')
-          .setColor(ms > 0 ? '#ffcf62' : '#85ebc5');
+        group.setAlpha(id ? 1 : 0.55);
+        if (artwork.name !== (id ?? '')) {
+          artwork.removeAll(true).setName(id ?? '');
+          if (id) artwork.add(icon(scene, id, 0, 0, '#caa0ff').setScale(0.5));
+        }
+        name.setText(id ? abilities[id][0] : 'Empty');
+        name.setScale(Math.min(1, 48 / name.width));
+        keycap.setFillStyle(id && ms <= 0 ? 0x28504c : 0x473660);
+        const color = ms > 0 ? '#ffcf62' : '#85ebc5';
+        const text = !id ? '' : ms > 0 ? Math.ceil(ms / 1000) + 's' : 'READY';
+        if (timer.text !== text) timer.setText(text).setColor(color);
       });
     },
     setVisible(visible: boolean) { active.setVisible(visible);slots.forEach(slot => slot.group.setVisible(visible)); },
