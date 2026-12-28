@@ -319,6 +319,24 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     await waitFor(() => rooms.every(r => view(r).phase === "playing" && view(r).floor === 61));
     assert.equal(match.combat?.floor, 61);
 
+    const originalLobby = host.roomId;
+    const guestHero = view(guest).players[guest.sessionId].hero;
+    for (const player of match.players.values()) player.run.hp = 0;
+    match.step(COMBAT_STEP);
+    await waitFor(() => rooms.every(room => view(room).phase === 'defeated'));
+    for (const room of rooms) room.send('rematch');
+    await waitFor(() => rooms.every(room => view(room).phase === 'lobby'));
+    assert.equal(host.roomId, originalLobby);
+    assert.equal(view(host).players[guest.sessionId].hero, guestHero);
+    assert.equal(view(host).players[guest.sessionId].lobbyStatus, 'choosing');
+
+    let chat: { name: string; text: string } | undefined;
+    guest.onMessage('chat', message => { chat = message; });
+    host.onMessage('chat', () => {});
+    host.send('chat', '  Ready for another?  ');
+    await waitFor(() => !!chat);
+    assert.deepEqual(chat, { name: view(host).players[host.sessionId].name, text: 'Ready for another?' });
+
     const lobbyHost = add(await sdk.create<CampaignState>('coop'));
     const bazaarHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
     const combatHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
