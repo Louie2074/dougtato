@@ -118,7 +118,7 @@ export class TowerScene extends GameScene {
     show(r.gold + ' gold  ·  ' + r.hp + '/' + r.maxHp + ' HP');
   }
 
-  create({ reward, shopped, cleared, ambush, stock }: Resume = {}) {
+  create({ reward, shopped, cleared, ambush, stock, secret }: Resume & { secret?: number } = {}) {
     this.delay = 0;
     this.ambush = !!ambush;
     this.room = undefined;
@@ -168,6 +168,7 @@ export class TowerScene extends GameScene {
       this.delay = 2000;
     }
     this.renderCombat();
+    if (run.testing && secret !== undefined) this.enter(secret);
   }
 
   private renderShop() {

@@ -370,3 +370,33 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
       return '';
   }
 }
+
+// Supply only the prerequisites missing from a direct playtest launch.
+export function prepareSecretTest(r: RunState, k: number) {
+  if (!r.testing) return;
+  if ([3, 11, 33].includes(k) && !r.modifiers.length) r.modifiers.push('pierce');
+  if (choices(r, k).some(Boolean)) return;
+  switch (k) {
+    case 3:
+    case 33:
+      r.tempered = r.tempered?.filter(id => id !== r.modifiers[0]);
+      break;
+    case 5: {
+      const spare = r.abilities.find(id => !r.equipped.includes(id));
+      if (spare) r.abilities = r.abilities.filter(id => id !== spare);
+      break;
+    }
+    case 21:
+      r.items.orbLuck = (r.items.orbLuck ?? 0) + 1;
+      break;
+    case 24:
+    case 26:
+      r.items.aid = k === 24 ? 2 : 3;
+      break;
+    case 27:
+      r.clock = [];
+      break;
+    case 29:
+      r.items.coin = 1;
+  }
+}

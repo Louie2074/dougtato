@@ -262,7 +262,7 @@ export class MenuScene extends GameScene {
       dialog.close();
       menu.hidden = true;
       resetRun(Math.max(0, heroes.findIndex(h => h.name === preference('hero'))));
-      picker = playtest(this, back, direct => this.scene.start('TowerScene', { shopped: direct }));
+      picker = playtest(this, back, options => this.scene.start('TowerScene', options));
     };
     const keydown = (event: KeyboardEvent) => {
       if (menu.querySelector('dialog[open]') || event.repeat || document.querySelector('#field-book[open]')) return;

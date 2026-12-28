@@ -1,19 +1,21 @@
 import Phaser from 'phaser';
-import { MAX_FLOOR } from '../data/floors';
+import { mapForFloor } from '../data/maps';
+import { rooms, category, descriptions, prepareSecretTest } from '../secrets';
+import { MAX_FLOOR, shopBefore } from '../data/floors';
 import { minibosses, finalBoss } from '../data/minibosses';
 import { MODIFIERS, attachmentCount, attachmentFull, isAttachment } from '../data/modifiers';
 import { gearColors, itemCount } from '../data/gear';
 import { gearPanel } from './gear';
 import { grantLegendaries } from '../data/shopActions';
 import { modLimit, getRun, refreshMaxHp } from '../run';
-import { button, gold, label } from './style';
+import { button, gold, label, fitLabel } from './style';
 
-export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: boolean) => void) {
+export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: { shopped: boolean; secret?: number; ambush?: boolean }) => void) {
   const run = getRun();
   const draft = structuredClone(run);
   const mods = [...run.modifiers];
   const root = scene.add.container(0, 0);
-  const start = (floor: number, direct: boolean) => {
+  const start = (floor: number, direct: boolean, secret?: number, ambush = false) => {
     run.testing = true;
     run.locks.fill(null);
     if (draft.items.broken && !run.items.broken) grantLegendaries(draft);
@@ -25,20 +27,29 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
     run.floor = floor;
     run.gold = 1000;
     run.hp = run.maxHp;
-    jump(direct);
+    if (secret !== undefined) prepareSecretTest(run, secret);
+    jump({ shopped: direct, secret, ambush });
   };
 
+  const groups = ['Rewards', 'Trades', 'Dangers'].map((name, i) => ({
+    name, color: ['#85edaf', gold, '#ff8b83'][i],
+    ids: rooms.map((_, k) => k).filter(k => category(k) === i),
+  }));
+  let group = groups[0];
+  let selected = group.ids[0];
+  const floors = Array.from({ length: MAX_FLOOR }, (_, i) => i + 1).filter(f => f % 10);
+  let index = Math.max(0, floors.indexOf(run.floor));
   let page = 0;
   const pages = Math.ceil(MODIFIERS.length / 16);
   function show(tab: string) {
     root.removeAll(true);
     root.add(scene.add.rectangle(240, 135, 480, 270, 0x151226).setInteractive());
-    ['BOSSES', 'FLOORS', 'LOADOUT'].forEach((name, i) => {
-      root.add(button(scene, 91 + i * 149, 20, 140, name, () => show(name), name === tab));
+    ['BOSSES', 'FLOORS', 'SECRET ROOMS', 'LOADOUT'].forEach((name, i) => {
+      root.add(button(scene, 66 + i * 116, 18, 110, name, () => show(name), name === tab));
     });
     root.add(button(scene, 65, 248, 90, 'BACK', back));
     const summary =
-      'Rifle ' +
+      '1000g    Mods ' +
       mods.length +
       '/' + modLimit(draft) + '   Items x' +
       itemCount(draft.items) +
@@ -48,19 +59,50 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
     root.add(label(scene, 297, 248, summary, 10, gold));
 
     if (tab === 'FLOORS') {
+      root.add([
+        label(scene, 198, 43, 'OUTDOORS', 9),
+        label(scene, 360, 43, 'DUNGEON', 9),
+        label(scene, 450, 43, 'BOSS', 9, gold),
+        label(scene, 240, 226, 'Gold underline = shop before combat', 9, gold),
+      ]);
+      const colors = ['#ff8970', '#ffcd54', '#7edfff', '#8beb83', '#d593ff', '#ffaddd'];
       for (let i = 0; i < MAX_FLOOR; i++) {
-        root.add(
-          button(
-            scene,
-            42 + (i % 10) * 44,
-            58 + Math.floor(i / 10) * 31,
-            38,
-            String(i + 1),
-            () => start(i + 1, false),
-            (i + 1) % 10 === 0,
-          ),
-        );
+        const row = Math.floor(i / 10);
+        const x = 126 + (i % 10) * 36, y = 64 + row * 28;
+        const color = colors[row];
+        if (i % 10 === 0) {
+          root.add(fitLabel(label(scene, 57, y, mapForFloor(i + 6).name, 10, color), 94));
+        }
+        const floor = i + 1;
+        root.add(button(scene, x, y, 32, String(floor), () => start(floor, false), false, true, color));
+        if (shopBefore(floor)) root.add(scene.add.rectangle(x, y + 10, 24, 2, 0xffcf54));
       }
+    } else if (tab === 'SECRET ROOMS') {
+      groups.forEach((g, i) => {
+        root.add(button(scene, 86 + i * 154, 46, 146, g.name, () => {
+          group = g;
+          selected = g.ids[0];
+          show(tab);
+        }, g === group, true, g.color));
+      });
+      group.ids.forEach((k, i) => {
+        root.add(button(scene, 86 + (i % 3) * 154, 73 + Math.floor(i / 3) * 25, 146, rooms[k], () => {
+          selected = k;
+          show(tab);
+        }, selected === k, true, group.color));
+      });
+      const step = (delta: number) => {
+        index = (index + delta + floors.length) % floors.length;
+        show(tab);
+      };
+      root.add([
+        fitLabel(label(scene, 240, 195, descriptions[selected], 10), 454),
+        button(scene, 30, 218, 34, '<', () => step(-1)),
+        label(scene, 85, 218, 'Floor ' + floors[index], 10),
+        button(scene, 140, 218, 34, '>', () => step(1)),
+        button(scene, 240, 218, 144, 'Enter room', () => start(floors[index], true, selected), true),
+        button(scene, 395, 218, 144, 'Ambush now', () => start(floors[index], true, undefined, true), false, true, '#ff8b83'),
+      ]);
     } else if (tab === 'BOSSES') {
       root.add(label(scene, 240, 54, 'Choose a boss to start immediately. Shops are skipped.', 10));
       const fights = [...Object.values(minibosses), finalBoss];
@@ -70,7 +112,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (direct: b
         const floor = (i + 1) * 10;
         root.add([
           scene.add.image(x - 82, y, boss.key).setScale(i === 5 ? 1.15 : 1.8),
-          label(scene, x + 22, y - 14, 'F' + floor + '   /   ' + boss.hp + ' HP', 9, boss.color),
+          label(scene, x + 22, y - 14, 'Floor ' + floor + '   /   ' + boss.hp + ' HP', 9, boss.color),
           button(scene, x + 22, y + 7, 154, boss.name, () => start(floor, true)),
         ]);
       });
