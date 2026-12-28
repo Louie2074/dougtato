@@ -1,8 +1,8 @@
-import { friendsMenu } from '../ui/friends';
 import {readCollection} from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
 import { playerSignedIn, signOutPlayer } from '../../playerAuth';
 import { listenForBadges, openCollection } from '../ui/collection';
+import { profileMenu } from '../ui/profile';
 import { playtest } from '../ui/playtest';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
@@ -54,6 +54,7 @@ export class MenuScene extends GameScene {
     bindButtonSounds(this, menu);
     menu.id = 'main-menu';
     menu.innerHTML = `
+      <button id="friends-button">Friends</button>
       <button id="collection">Collection</button>
       <section class="selection">
         <div class="actions">
@@ -92,7 +93,8 @@ export class MenuScene extends GameScene {
     document.body.append(menu);
     const get = (id: string) => menu.querySelector<HTMLElement>('#' + id)!;
     const dialog = menu.querySelector('dialog')!;
-    friendsMenu(this, menu, () => this.scene.start('CoopLobbyScene'));
+    profileMenu(this, menu);
+    get('friends-button').onclick = () => this.scene.start('CoopLobbyScene', { friends: true });
     get('best').textContent = floor
       ? `Best Floor ${floor}\n${best.kills} kills • ${best.damage} dmg • ${clock(best.time)}`
       : 'No runs yet';
@@ -115,7 +117,7 @@ export class MenuScene extends GameScene {
       this.scene.start('SelectScene');
     };
     get('solo').onclick = start;
-    get('online').onclick = () => this.scene.start('CoopLobbyScene');
+    get('online').onclick = () => this.scene.start('CoopLobbyScene', { friends: false });
 
     qualities.forEach((q,i)=>get(q).onclick=()=>{setQuality(i);refresh()});
     const modes: ControlMode[] = ['auto', 'desktop', 'touch'];
