@@ -260,8 +260,8 @@ export class CoopRoom extends Room {
       if (action.type === 'ready' && shop.stock.reward) return;
       const stock = applyShopAction(player.run, shop.stock, action);
       if (!stock) return invalidCommand('invalid');
-      if (action.type === 'buy' && stock.offers[action.index].tier === 4) {
-        client.send('legendary', stock.offers[action.index].name);
+      if (action.type === 'buy' || action.type === 'reroll') {
+        client.send('merchant', action.type === 'buy' ? stock.offers[action.index] : null);
       }
       client.send('shopCue', shopCue(action.type, stock.reward));
       shop.stock = stock;

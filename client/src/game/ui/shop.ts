@@ -33,14 +33,31 @@ export function spent(scene:Phaser.Scene,amount:number){
  scene.tweens.add({targets:value,y:52,alpha:0,duration:760,onComplete:()=>value.destroy()});
 }
 
-export function legendary(scene:Phaser.Scene,name:string){
-  flourish(scene,240,30,0xffcf62);
-  const banner=scene.add.container(240,29,[
-    scene.add.rectangle(0,0,260,35,0x231830).setStrokeStyle(2,0xffce55),
-    label(scene,0,-8,'✦  LEGENDARY  ✦',9,gold),label(scene,0,6,name,12),
+const bubbles = new WeakMap<Phaser.Scene, Phaser.GameObjects.Container>();
+export function merchantReaction(scene: Phaser.Scene, offer: Offer | null) {
+  const rare = offer && offer.tier >= 3;
+  const legendary = offer?.tier === 4;
+  const color = rare ? tiers[offer.tier] : '#97ebd0';
+  const ink = parseInt(color.slice(1),16);
+  const line = !offer ? 'Fresh stock!' : isCurse(offer.id) ? 'A risky bargain…'
+    : legendary ? 'One of a kind!' : rare ? 'Fine choice!' : 'Sold!';
+  bubbles.get(scene)?.destroy();
+  const bubble = scene.add.container(240,18,[
+    scene.add.rectangle(0,0,228,33,0x211830).setStrokeStyle(1,ink),
+    scene.add.image(-92,0,'Merchant').setScale(1.7),
+    label(scene,14,-7, rare ? (legendary ? '★ LEGENDARY ★' : '◆ EPIC ◆') : line,9,color),
+    label(scene,14,6,offer?.name ?? 'Take another look',10),
   ]).setDepth(110).setScrollFactor(0);
-  if(!reducedEffects())scene.tweens.add({targets:banner,scale:{from:.72,to:1},duration:230,ease:'Back.Out'});
-  scene.tweens.add({targets:banner,alpha:0,delay:1250,duration:250,onComplete:()=>banner.destroy()});
+  bubbles.set(scene,bubble);
+  if (rare) {
+    playSfx(scene,legendary ? 'legendBuy' : 'epicBuy',0.4);
+    flourish(scene,legendary ? 144 : 240,21,ink);
+    if (legendary) flourish(scene,336,21,ink);
+    if (!reducedEffects()) scene.tweens.add({ targets:bubble, scale:{from:0.82,to:1},duration:240,ease:'Back.Out' });
+  }
+  scene.time.delayedCall(rare ? 1300 : 750, () => {
+    if (bubbles.get(scene) === bubble) { bubble.destroy(); bubbles.delete(scene); }
+  });
 }
 export function drawShop(
   scene: Phaser.Scene,
@@ -72,7 +89,8 @@ export function drawShop(
       return;
     }
     spent(scene,before-run.gold);
-    if(action.type==='buy' && stock.offers[action.index].tier===4) legendary(scene,stock.offers[action.index].name);
+    if (action.type === 'buy') merchantReaction(scene,stock.offers[action.index]);
+    if (action.type === 'reroll') merchantReaction(scene,null);
     playSfx(scene, shopCue(action.type, stock.reward));
     if (choices || action.type === 'evolve' || action.type === 'reroll') controller(updated);
     else if (claimReward) leave();
@@ -199,6 +217,12 @@ export function drawShop(
       label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 79, 25, floor > 60 ? 'Joined by ' + partnerAt(floor)!.name : hints[map.index], 8, muted).setOrigin(0, 0.5)]);
   } else {
+    const keeper = scene.add.image(222,18,'Merchant').setScale(1.8);
+    root.add(keeper);
+    if (!reducedEffects()) {
+      const nod = scene.tweens.add({ targets:keeper, angle:6, duration:360, yoyo:true, repeat:-1, repeatDelay:1850 });
+      keeper.once(Phaser.GameObjects.Events.DESTROY, () => nod.stop());
+    }
     const title = stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar';
     const subtitle = heroName(run) === 'Gambler' && !floor
       ? run.base.speed + ' speed  ·  ' + run.base.damage + ' dmg' : map.name;

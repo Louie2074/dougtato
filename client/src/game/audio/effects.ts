@@ -168,6 +168,8 @@ const regional: Record<string, Patch> = {
 };
 const patches: Record<string, Patch> = {
   click,
+  epicBuy: [[180, 850, 1260, 0.21, 'sine'], [210, 1670, 1690, 0.19, 'triangle', 85]],
+  legendBuy: [[320, 390, 1170, 0.25, 'triangle'], [430, 1560, 1570, 0.22, 'sine', 140], [105, 2800, 610, 0.13, 'dust']],
   readyQ: [[115, 740, 740, 0.23, 'sine'], [140, 1110, 1110, 0.19, 'triangle', 48]],
   readyE: [[120, 990, 990, 0.22, 'sine'], [160, 660, 660, 0.2, 'triangle', 55]],
   tick: [[14, 5200, 1300, 0.2, 'dust'], [57, 1730, 1490, 0.29, 'sine'], [32, 820, 580, 0.17]],
