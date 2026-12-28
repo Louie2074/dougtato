@@ -84,10 +84,10 @@ test('plasma charges then pierces without hitting the same enemy twice', () => {
   fight.enemies.push(other);
   step(1, true);
   fight.shots.length = 0;
-  step(10);
+  step(4);
   assert.equal(fight.shots.length, 0);
-  step(110);
-  assert.deepEqual([boss.hp, other.hp], [9964, 9964]);
+  step(38);
+  assert.deepEqual([boss.hp, other.hp], [9950, 9950]);
 });
 test('acid pool ticks for 3 seconds and mortar staggers three shells', () => {
   const { fight, step, boss } = setup('acid', 'mortar');
@@ -178,4 +178,23 @@ test('ricochet and volatile procs redirect once and detonate on kills', (t) => {
   assert.ok(fight.sounds.has('mod-tips'));
   assert.ok(fight.sounds.has('mod-volatile'));
   assert.equal(fight.drainEffects().filter((e) => e.kind === 'blast').length, 1);
+});
+
+test('plasma forks once to the three nearest off-axis enemies and recharges after six volleys', () => {
+  const {fight, boss, p, step} = setup('plasma');
+  const pack = [55,-60,70,-85].map((offset,i)=>({...boss,id:310+i,y:boss.y+offset}));
+  fight.enemies.push(...pack);
+  step(1,true);
+  fight.shots.length=0;
+  step(35);
+  assert.deepEqual(pack.map(e=>e.hp),[9985,9985,9985,10000]);
+  assert.equal(boss.hp,9950);
+  assert.equal(fight.drainEffects().filter(e=>e.kind==='chain').length,3);
+  const original = fight.shots.find(s=>s.payload==="plasma")?.id;
+  for(let i=1;i<=6;i++){
+    p.nextFire=0;
+    step(1,true);
+    step(8);
+    assert.equal(fight.shots.filter(s=>s.payload==='plasma' && s.id!==original).length,Number(i===6));
+  }
 });

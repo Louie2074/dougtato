@@ -72,7 +72,7 @@ const gun: Record<ModifierId, Patch> = {
   tesla: [...zap, [108, 578, 118, 0.14, 'triangle', 12]],
   missile: [...wind, [112, 619, 124, 0.14, 'triangle', 12]],
   mortar: [...smash, [116, 660, 130, 0.14, 'triangle', 12]],
-  plasma: [...voidPull, [120, 701, 136, 0.14, 'triangle', 12]],
+  plasma: [[100, 245, 1380, 0.15, 'triangle'], [165, 1500, 92, 0.23, 'pulse', 100], [180, 340, 55, 0.28, 'sine', 100]],
   tracer: [snap, [124, 742, 142, 0.14, 'triangle', 12]],
   lead: [bolt, [128, 783, 148, 0.14, 'triangle', 12]],
   hollow: [snap, [132, 824, 154, 0.14, 'triangle', 12]],
