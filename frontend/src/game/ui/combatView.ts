@@ -1,5 +1,6 @@
 import { TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
-import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from '../data/modifiers';
+import { fireTrail, flameJet } from './fire';
+import { GRENADE_MS } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
@@ -18,26 +19,6 @@ const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal'
 
 
 // Advect staggered pixel clusters along the aim vector, behind enemy silhouettes.
-function flameJet(g: Phaser.GameObjects.Graphics, p: PlayerView, time: number, calm: boolean) {
-  const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
-  const phase = calm ? 0 : Math.floor(time / 40) / 8;
-  const count = calm ? 12 : 26;
-  for (let i = 0; i < count; i++) {
-    const t = (i / count + phase) % 1;
-    const along = 13 + t * (FLAME_RANGE - 13);
-    const cross = Math.sin(i * 7.7 + t * 3) * t * along * FLAME_SPREAD * 0.82;
-    const x = Math.round(p.x + dx * along - dy * cross);
-    const y = Math.round(p.y + dy * along + dx * cross);
-    const r = Math.round(3 + 4 * Math.sin(t * Math.PI));
-    const a = (calm ? 0.55 : 0.85) * (1 - 0.55 * t);
-    g.fillStyle(0xe43613, a).fillRect(x - r, y - r + 2, r * 2, r * 2 - 4)
-      .fillRect(x - r + 2, y - r, r * 2 - 4, r * 2);
-    g.fillStyle(t < 0.3 ? 0xffee79 : 0xff9519, a).fillRect(x - r + 2, y - r + 2, r * 2 - 4, r * 2 - 4);
-    if (t < 0.65) g.fillStyle(0xfff8b3, a).fillRect(x - 2, y - 2, 4, 4);
-    if (!calm && t > 0.65) g.fillStyle(0xffc438, a).fillRect(x + dx * 9, y + dy * 9 - 3, 2, 2);
-  }
-}
-
 function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, 'id'>, pulse: number) {
   g.clear();
   const { key, radius = 0, angle = 0, phase = 0 } = entity;
@@ -365,19 +346,19 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       if (warnings.has(entity.key)) return paintWarning(view, entity, pulse);
       const angle = entity.angle ?? 0;
       if (entity.terrain) {
-        const frame = entity.terrain === 'ice' ? 'ice' : entity.state + String(Math.floor(entity.phase! * 20));
+        const frame = lowFX && entity.terrain === 'lava' && entity.state === 'active' ? 'still' : entity.terrain === 'ice' ? 'ice' : entity.state + String(Math.floor(entity.phase! * 20));
         view.setAlpha(entity.alpha ?? 1);
         if (view.name !== frame) {
-          drawPatch(view, entity);
+          drawPatch(view, entity, lowFX);
           view.name = frame;
         }
         return;
       }
       const length = entity.scale;
-      view.clear().setRotation(angle);
       if (entity.key === 'trail') {
-        view.lineStyle(12, 0xff7842, 0.65).lineBetween(0, 0, length, 0);
+        fireTrail(view, length, angle, scene.time.now, lowFX);
       } else {
+        view.clear().setRotation(angle);
         const r = entity.radius!;
         view.fillStyle(0xff3828, 0.18).fillRect(0, -r, length, r * 2)
           .fillCircle(length, 0, 68).lineStyle(2, 0xff7152, 0.85)
