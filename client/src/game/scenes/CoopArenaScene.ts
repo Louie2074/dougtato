@@ -21,7 +21,7 @@ import { stageMusic } from '../data/maps';
 import { createHud } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
-import { spent,legendary,drawShop } from '../ui/shop';
+import { spent,merchantReaction,drawShop } from '../ui/shop';
 import { button, gold, graphicsButton, label } from '../ui/style';
 
 const markerColors = [0x49ddff, 0xffcb39, 0xff72bd, 0x77f572];
@@ -113,7 +113,7 @@ export class CoopArenaScene extends GameScene {
     const reconnect = () => { this.status.setText(''); this.room.send('snapshot'); };
     const close = () => this.finish('CONNECTION LOST');
     const snapshot = this.room.onMessage('snapshot', (state: CoopState) => this.renderState(state));
-    const offLegend=this.room.onMessage('legendary',(name:string)=>legendary(this,name));
+    const offMerchant = this.room.onMessage('merchant', offer => merchantReaction(this, offer));
 
     const cue = this.room.onMessage('shopCue', (key:string) => playSfx(this,key));
     const shop = this.room.onMessage('shop', (view: ShopView) => this.renderShop(view));
@@ -124,7 +124,7 @@ export class CoopArenaScene extends GameScene {
       window.removeEventListener('blur', blur);
       progress();
       snapshot();
-      offLegend();
+      offMerchant();
       cue();
       shop();
       this.room.onDrop.remove(drop);

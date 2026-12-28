@@ -118,7 +118,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     walks.set(id, walk);
     const lift = walk.distance % 18 >= 8;
     const foot = walk.distance < 18 ? '-left' : '-right';
-    return { key: (player.loadout?.evolution??heroTexture(player.hero)) + (lift ? foot : ''), y: y - Number(lift) };
+    const rest = !lowFX && !player.down && !player.firing && now - walk.lastMove > 500;
+    const phase = (now + player.hero * 271) % 3600;
+    const idle = rest && phase < 125 ? '-blink' : rest && phase % 1200 < 510 ? '-idle' : '';
+    return { key: (player.loadout?.evolution ?? heroTexture(player.hero)) + (lift ? foot : idle),
+      y: y - Number(lift), grip: idle ? 1 : 0 };
   }
 
   const views = new Map<string, Shape>();
@@ -614,12 +618,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
               trail.fillStyle(color,1-phase).fillRect(Math.round(player.x+Math.sin(i*2+phase*3)*13),Math.round(player.y+9-phase*24),2,2);
             }
           }
-          rifle(player,pose.y);
+          rifle(player,pose.y + pose.grip);
           if(player.flaming&&!lowFX&&quality===2)glow(shadows,player.x+36*Math.cos(player.aim),player.y+36*Math.sin(player.aim),0xff7316,44,.17);
           if (player.flaming) flameJet(trail, player, scene.time.now, lowFX);
           const recoil = !lowFX && player.firing ? 2 : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
-          entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
+          entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y + pose.grip - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
         }
       }
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);

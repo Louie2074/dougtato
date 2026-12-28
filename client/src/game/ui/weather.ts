@@ -27,12 +27,20 @@ export function weather(index: number, rng: Phaser.Math.RandomDataGenerator) {
     g.clear();
     if (reducedEffects()) return;
     const t = time / 1000;
+    const wind = Math.sin(t * 0.79 + index) + 0.35 * Math.sin(t * 2.1);
+    const drift = 24 * wind;
+    const density = 0.74 + 0.23 * Math.sin(t * 0.44 + index);
     const night = sky === 'stars' || sky === 'fireflies';
     const flash = sky === 'rain' ? Math.max(0, 1 - (t % 10.8) / 0.28) : 0;
     const tint = night ? 0x101444 : sky === 'sand' ? 0xe89740 : 0x789ccc;
     g.fillStyle(tint, night ? 0.27 : sky === 'leaves' ? 0 : 0.09).fillRect(0, 0, WIDTH, HEIGHT);
     if (flash) g.fillStyle(0xc4ecff, 0.15 * flash).fillRect(0, 0, WIDTH, HEIGHT);
-    for (let i = 0; i < particles.length; i++) {
+    if (flash > 0.6) {
+      const x = 90 + (Math.floor(t / 10.8) * 173) % (WIDTH - 180);
+      g.lineStyle(2, 0xe5faff, flash * 0.7).beginPath().moveTo(x,0)
+        .lineTo(x-16,19).lineTo(x-5,19).lineTo(x-22,WINDOW_HEIGHT).strokePath();
+    }
+    for (let i = 0; i < particles.length * density; i++) {
       const { x, y, speed } = particles[i];
       const u = t * speed,
         wave = Math.sin(u * 2 + i);
@@ -45,23 +53,25 @@ export function weather(index: number, rng: Phaser.Math.RandomDataGenerator) {
             .fillRect(x - 6, h - 2, 14, 7);
           g.lineStyle(1, 0xd1ecff, 0.65 * (1 - ripple)).strokeEllipse(x, h, 16 * ripple, 5 * ripple);
         } else {
-          const px = Math.floor((x + WIDTH - ((72 * u) % WIDTH)) % WIDTH),
+          const px = Math.floor((x + 2 * WIDTH + drift - ((72 * u) % WIDTH)) % WIDTH),
             py = Math.floor((y + 240 * u) % HEIGHT);
           g.fillStyle(0xbbe7ff, 0.46)
             .fillRect(px, py, 1, 4)
             .fillRect(px - 1, py + 4, 1, 3);
         }
       } else if (sky === 'sand') {
-        const px = Math.floor((x + u * 150 + 16 * wave + WIDTH) % WIDTH),
+        const px = Math.floor((x + u * 150 + 16 * wave + drift + 2 * WIDTH) % WIDTH),
           py = Math.round(y + 5 * wave);
         g.fillStyle(0xffce74, 0.22)
           .fillRect(px, py, Math.round(16 * speed), 2)
           .fillRect(px - 6, py + 3, 4, 1);
         if (i < 5) g.fillStyle(0xe99841, 0.055).fillEllipse(px, py, 195, 37);
       } else if (sky === 'leaves' || sky === 'snow') {
-        const px = Math.floor((x + 14 * u + 10 * wave + WIDTH) % WIDTH),
+        const px = Math.floor((x + 14 * u + 10 * wave + drift + 2 * WIDTH) % WIDTH),
           py = Math.floor((y + 28 * u) % HEIGHT);
-        if (sky === 'snow') {
+        if (py > HEIGHT - 12) {
+          g.fillStyle(sky === 'snow' ? 0xe5faff : 0xffbc55, 0.32).fillEllipse(px, py, 7, 2);
+        } else if (sky === 'snow') {
           g.fillStyle(0xe5faff, 0.6).fillRect(px, py, 2, 2);
           if (i % 6 === 0) g.fillRect(px - 1, py, 4, 1).fillRect(px, py - 1, 1, 4);
         } else {

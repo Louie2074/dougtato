@@ -192,6 +192,15 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     });
   }
   for (const [name, rows] of Object.entries(portraits)) {
+    const eyes: Record<string, number> = { Scout:6, Tank:6, Gambler:8 };
+    const idle = (art: readonly string[], blink: boolean) => art.map((row,y) => {
+      if (blink && y === (eyes[name] ?? 7)) {
+        return row.slice(0,5) + row.slice(5,11).replace(/[awy]/g,'u') + row.slice(11);
+      }
+      // Shift only the loose hem. Boots and collision position stay fixed.
+      if (y >= 10 && y <= 12 && row.slice(0,5).includes('m')) return row.slice(1,5) + 'k' + row.slice(5);
+      return row;
+    });
     paths[name as keyof typeof paths].forEach((path,i)=>{
       const color=evolutions[path][0];
       const palette={...heroPalette,X:color,Z:'#fffddd',s:color,c:color,o:color};
@@ -203,10 +212,14 @@ export function createPixelTextures(scene: Phaser.Scene): void {
         return pixels.join('');
       });
       paint(scene,path,art,palette);
+      paint(scene,path+'-idle',idle(art,false),palette);
+      paint(scene,path+'-blink',idle(art,true),palette);
       paint(scene,path+'-left',walkingFrame(art,false),palette);
       paint(scene,path+'-right',walkingFrame(art,true),palette);
     });
     paint(scene, name, rows, heroPalette);
+    paint(scene, name+'-idle',idle(rows,false),heroPalette);
+    paint(scene, name+'-blink',idle(rows,true),heroPalette);
     paint(scene, name + '-head', rows.slice(0, 9), heroPalette);
     paint(scene, name + '-left', walkingFrame(rows, false), heroPalette);
     paint(scene, name + '-right', walkingFrame(rows, true), heroPalette);
