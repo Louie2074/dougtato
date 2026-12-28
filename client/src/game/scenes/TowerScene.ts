@@ -1,3 +1,4 @@
+import { bossAftermath } from '../ui/details';
 import { setActivity } from '../../playerAuth';
 import { health, trackPlayer } from '../ui/tracking';
 import { checkpoint, discard, type Resume } from '../checkpoint';
@@ -248,7 +249,7 @@ export class TowerScene extends GameScene {
       if (result === 'cleared') {
         if (combat.mini) {
           this.phase = 'ending';
-          this.scene.restart({ reward: true });
+          this.afterBoss(() => this.scene.restart({ reward: true }));
           return;
         }
         this.clearFloor();
@@ -256,7 +257,7 @@ export class TowerScene extends GameScene {
       }
       this.phase = 'ending';
       if (!player.run.testing) discard();
-      if (result === 'won') this.scene.start('EndScene', { won: true });
+      if (result === 'won') this.afterBoss(() => this.scene.start('EndScene', { won: true }));
       else {
         this.renderCombat(false);
         this.scene.pause();
@@ -265,6 +266,13 @@ export class TowerScene extends GameScene {
       return;
     }
     this.renderCombat();
+  }
+
+  private afterBoss(next: () => void) {
+    const fight=this.combat!;
+    this.renderCombat();
+    this.view.dissipate();
+    bossAftermath(this,getRun().floor,[fight.boss!],next);
   }
 
   private renderCombat(showPlayer = true) {

@@ -402,3 +402,30 @@ test('death recap keeps only the final five seconds and actual HP lost for each 
   assert.deepEqual(p.run.deathRecap?.map(h => h.amount), [10, 85]);
   assert.equal(players[1].run.deathRecap, undefined);
 });
+
+test('food captions report restored HP and never claim overhealing', () => {
+  const run = createRun();
+  run.hp = run.maxHp - 2;
+  const player = createFighter(run);
+  const fight = new Combat(1, () => [player]);
+  fight['drops'].push({ id: 700, x: player.x, y: player.y, owner: player, food: 2, ends: 1000 });
+  fight.step(COMBAT_STEP);
+  assert.equal(run.hp, run.maxHp);
+  assert.equal(fight.drainEffects().find(e => e.heal === 'Food')?.text, '+2 HP');
+  fight.step(COMBAT_STEP);
+  assert.equal(fight.drainEffects().some(e => e.heal), false);
+});
+
+test('combat snapshots expire ranged warnings and elemental effects', () => {
+  const player = createFighter(createRun());
+  const fight = new Combat(1, () => [player]);
+  const enemy = fight['spawn']('spitter', {x: 150, y: 140});
+  enemy.next = 280;
+  enemy.poison = { player, until: 390 };
+  fight['damage'](enemy, 1, player, true, false, 'tesla');
+  fight['damage'](enemy, 1, player, true, false, 'flamethrower');
+  const read = () => fight.entities().find(e => e.id === enemy.id)!;
+  assert.ok(read().casting && read().poisoned && read().burning && read().charged);
+  fight.time = 500;
+  assert.ok(!read().casting && !read().poisoned && !read().burning && !read().charged);
+});

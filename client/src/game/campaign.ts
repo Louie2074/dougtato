@@ -7,7 +7,7 @@ export type EntityView = Position & {
   objectKind?: import('./breakables').ObjectKind;
   boosted?:boolean;
   owner?: string; food?: number;
-  flash?:boolean;
+  flash?:boolean; casting?:boolean; poisoned?:boolean; burning?:boolean; charged?:boolean;
   impact?:number; wear?:number;
   tell?: string; facing?: number;
   id: number;
@@ -27,6 +27,7 @@ export type EntityView = Position & {
 export type CombatEffect = Position & {
   id: number;
   kind: 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
+  heal?: string;
   xp?: boolean;
   species?: string;
   radius?: number;

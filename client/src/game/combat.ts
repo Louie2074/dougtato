@@ -121,6 +121,7 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 type Enemy = Position & {
+  burningUntil?:number; chargedUntil?:number;
   boosted?:boolean; reflectedAt?:number; flashUntil?:number; impact?:number;
   chilled?: number; shred?: number; bleed?: {player:Fighter; until:number; dps:number};
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'scale'> & { id: EnemyId | 'boss' };
@@ -373,15 +374,22 @@ export class Combat {
     }
   }
 
+  private healing(player: Fighter, amount: number, source: string) {
+    const { run } = player, before = run.hp;
+    healPlayer(amount, run, source);
+    const gain = run.hp - before;
+    if (gain > 0) this.effect(player, { kind: 'aura', heal: source, color: 0x78e4b4,
+      text: source === 'Food' ? '+' + gain + ' HP' : undefined });
+  }
+
   private pickUpDrops() {
     if (this.drops.length) this.drops = this.drops.filter(drop => {
       const p = drop.owner, r = p.run;
       if (drop.ends <= this.time) return false;
       if (r.hp <= 0 || r.hp >= r.maxHp || !p.connected || distance(drop,p) > 22*reach(r)/100) return true;
       const base = [5,10,20,r.maxHp*0.15][drop.food];
-      healPlayer((base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), r,'Food');
+      this.healing(p, (base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), 'Food');
       this.sounds.add('pickup');
-      this.effect(p, {kind:'aura', text:'+HP',color:0x78e4b4});
       return false;
     });
   }
@@ -640,9 +648,9 @@ export class Combat {
       }
     }
     if (run.hp <= 0) return;
-    if (Math.floor(previous/1000) < Math.floor(run.time/1000)) healPlayer(regen(run)/16, run,'Regen');
+    if (Math.floor(previous/1000) < Math.floor(run.time/1000)) this.healing(player, regen(run)/16, 'Regen');
     if (player.healTicks && this.time >= player.renew) {
-      healPlayer(10, run,'Abilities');
+      this.healing(player, 10, 'Abilities');
       player.healTicks--;
       player.renew += 1000;
     }
@@ -1030,7 +1038,7 @@ export class Combat {
         break;
       case 'heal':
         if (run.hp >= run.maxHp) return;
-        healPlayer(30, run,'Abilities');
+        this.healing(player, 30, 'Abilities');
         break;
       case 'pulse':
         this.splash(player, radius, pulseDamage(run), player,true,'Abilities');
@@ -1730,7 +1738,7 @@ export class Combat {
       if (hasMod('leech',run) && run.hp > 0) {
         player.hitCount = (player.hitCount ?? 0) + 1;
         if (player.hitCount % 20 === 0) {
-          healPlayer(1,run,'Leech');
+          this.healing(player, 1, 'Leech');
           this.sounds.add('mod-leech');
         }
       }
@@ -1877,6 +1885,8 @@ export class Combat {
     const effective = amount * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const exposure = this.isGuardian(enemy) ? this.core?.multiplier ?? 1 : 1;
     const damage = round ? Math.round(effective * exposure) : effective * exposure;
+    if (source === 'flamethrower') enemy.burningUntil = this.time + 340;
+    if (source === 'tesla' || source === 'spark') enemy.chargedUntil = this.time + 230;
     if(damage>0){enemy.flashUntil=this.time+75;enemy.impact=angleTo(owner,enemy);}
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
@@ -1895,7 +1905,7 @@ export class Combat {
       }
       const amount = Math.min(dealt * drain / exposure, Math.max(0,3-(owner.drained ?? 0)));
       owner.drained = (owner.drained ?? 0) + amount;
-      if (amount) healPlayer(amount,run,'Lifesteal');
+      if (amount) this.healing(owner, amount, 'Lifesteal');
     }
     enemy.hp -= damage;
     if (round) this.effect(enemy, { kind: 'damage', text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
@@ -2015,6 +2025,11 @@ export class Combat {
       ...this.enemies.filter(enemy => enemy.hp > 0).map(enemy => ({
         ...view(enemy, enemy.key, enemy.def.id === 'boss' ? enemy.def.scale : enemy.def.scale * 1.45),
         boosted: enemy.boosted,
+        casting: (enemy.frozen <= time && ((['spitter','warlord'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
+          || (enemy.elite === 'volley' && enemy.eliteNext > time && enemy.eliteNext - time < 330))) || undefined,
+        poisoned: (enemy.poison?.until ?? 0) > time || undefined,
+        burning: (enemy.burningUntil ?? 0) > time || undefined,
+        charged: (enemy.chargedUntil ?? 0) > time || undefined,
         flash: (enemy.flashUntil ?? 0) > time,
         impact: (enemy.flashUntil ?? 0) > time ? enemy.impact : undefined,
         wear: enemy.def.id === 'boss' || ['plated', 'bulwark', 'shield'].includes(enemy.key) ? Math.floor(enemy.hp * 100 / this.maxHealth(enemy)) : undefined,

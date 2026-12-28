@@ -238,8 +238,26 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
   const mini = minibossAt(floor);
   const { name, hp: max } = mini ?? finalBoss;
   const root = scene.add.container(0, 0).setDepth(42).setScrollFactor(0);
+  function cracks(x:number,width:number){
+    const marks=scene.add.graphics();
+    root.add(marks);
+    let count=0;
+    return (ratio:number)=>{
+      const next=ratio<=.25?2:ratio<=.5?1:0;
+      if(next===count)return;
+      count=next;
+      marks.clear();
+      root.bringToTop(marks);
+      for(let i=0;i<count;i++){
+        const a=x+width*(i?.76:.24);
+        marks.lineStyle(2,0x1e1025).beginPath().moveTo(a,8).lineTo(a-3,11).lineTo(a,11).lineTo(a-2,14).strokePath()
+          .lineStyle(1,0xffddad).lineBetween(a+1,8,a-1,10);
+      }
+    };
+  }
   const partner = partnerAt(floor);
   if (mini && partner) {
+    const wear=[cracks(323,73),cracks(400,73)];
     const meters = [mini, partner].map((guardian, i) => {
       const x = 323 + 77 * i;
       const caption = label(scene, x + 36, 5, guardian.name.replace('The ', ''), 8, guardian.color);
@@ -251,12 +269,14 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
     return {
       refresh(health: number, total = max, other = 0) {
         // The two guardians each start with half the encounter's total HP.
+        wear[0](2*(health-other)/total);wear[1](2*other/total);
         meters[0].displayWidth = 146 * (health - other) / total;
         meters[1].displayWidth = 146 * other / total;
       },
       destroy: () => root.destroy(),
     };
   }
+  const fracture=cracks(323,150);
   const portrait=scene.add.image(312,7,(mini??finalBoss).key);portrait.setScale(13/Math.max(portrait.width,portrait.height));
   const ink=parseInt((mini??finalBoss).color.slice(1),16);
   const frame=scene.add.rectangle(398,10,154,6,0x161027).setStrokeStyle(1,ink);
@@ -287,6 +307,7 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
       const hp = Math.max(0, Math.ceil(health));
       title.setText(`${name}   ${hp}/${total}`);
       const ratio=hp/total;
+      fracture(ratio);
       if(!reducedEffects()&&[.5,.25].some(c=>last>c&&ratio<=c))scene.tweens.add({targets:portrait,angle:15,yoyo:true,repeat:2,duration:90});
       last=ratio;lag=reducedEffects()?ratio:Math.max(ratio,lag-(lag-ratio)*.055);loss.displayWidth=lag*150;
       let remaining = 150 * hp / total;

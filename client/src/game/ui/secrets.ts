@@ -175,6 +175,22 @@ export function shrine(
   );
   const list = options.map((name, i) => ({ name, i })).filter((o) => o.name);
   const ability = k === 5 && list.length ? abilities[abilityIds[list[0].i]] : undefined;
+  if (!done && !voting && !reducedEffects()) {
+    const edge=[0x57ffc4,0xffcb65,0xff5367][group];
+    for(const side of [-1,1]){
+      const sweep=s.add.graphics().setPosition(240+side*28,135);
+      root.add(sweep);
+      for(let j=-6;j<=6;j++){
+        const y=j*21;
+        sweep.fillStyle(edge,.85);
+        if(group===0)sweep.fillRect(-3,y,7,2).fillRect(0,y-3,2,7);
+        else if(group===1)sweep.fillTriangle(-4,y,0,y-6,4,y).fillTriangle(-4,y,0,y+6,4,y);
+        else sweep.fillTriangle(0,y-10,-side*14,y,0,y+10);
+      }
+      const tween=s.tweens.add({targets:sweep,x:240+side*232,alpha:0,duration:440,ease:'Quad.out',onComplete:()=>sweep.destroy()});
+      root.once('destroy',()=>tween.remove());
+    }
+  }
   const automatic = group === 2 || trial(k);
   const detail =
     cost ||

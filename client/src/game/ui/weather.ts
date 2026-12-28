@@ -12,8 +12,9 @@ const skies = [
   ['sand', 'stars', 'rain', 'sand'],
 ] as const;
 
-export function weather(index: number, rng: Phaser.Math.RandomDataGenerator) {
-  const sky = skies[index][rng.between(0, 4)];
+export function weather(index: number, rng: Phaser.Math.RandomDataGenerator, stage = 1) {
+  const roll = skies[index][rng.between(0, 4)];
+  const sky = index === 0 && stage <= 3 && roll === "sand" ? "rain" : index === 5 && stage === 3 && roll === "sand" ? "snow" : roll;
   if (!sky) return;
   const particles = Array.from({ length: sky === 'rain' ? 148 : sky === 'snow' ? 108 : 54 }, () => ({
     x: rng.between(0, WIDTH - 1),

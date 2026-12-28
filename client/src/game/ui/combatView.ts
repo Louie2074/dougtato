@@ -1,3 +1,4 @@
+import { battleDetails } from './details';
 import {glow,tracks} from './atmosphere';
 import {quality} from '../preferences';
 import {isAttachment} from '../data/modifiers';
@@ -74,6 +75,7 @@ type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObje
 export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo', ambush = () => false) {
   // Shade only the scenery, beneath terrain warnings, players and shots.
   const traces=tracks(scene);
+  const details=battleDetails(scene,floor);
   const kit=scene.add.graphics().setDepth(11.5);
   const hues:Record<string,number>={sidecar:0xffd978,spark:0x45ffff,dart:0x99ff69,pocket:0xc57dff,scatter:0xff9558,acid:0xadff22,wavegun:0xff8ed5,cryo:0x8dedff,tesla:0x51bcff,missile:0xff4233,mortar:0xa99887,plasma:0xe46eff,flamethrower:0xff7821,grenade:0x97c947,rail:0x4ef4f4};
   let lights=0,bursts=0;
@@ -85,7 +87,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const side=[4,-4,0][slot]*flip;
       const length=id==='rail'?12:['mortar','grenade','missile'].includes(id)?8:6;
       const width=length===8?5:3;
-      const base=[4,6,10][slot++]-(p.firing&&!lowFX?2:0);
+      const base=[4,6,10][slot++]-(p.firing&&!lowFX?3:0);
       const x=p.x+base*dx-side*dy,b=y+base*dy+side*dx;
       kit.lineStyle(width+2,0x100b23).lineBetween(x,b,x+dx*length,b+dy*length)
        .lineStyle(width,0x71647c).lineBetween(x,b,x+dx*length,b+dy*length)
@@ -167,6 +169,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   function animate(effect: CombatEffect) {
     if (effect.id <= lastEffect) return;
     lastEffect = effect.id;
+    details.event(effect);
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
     if (kind === 'pool') {
@@ -556,6 +559,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
 
   return {
     play,
+    dissipate: details.dissipate,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
       edge.clear();
@@ -590,6 +594,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       }
       dusk.setVisible(!cleared && ambush());
       lowFX = minimal();
+      details.frame(players,entities,cleared);
       pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
       shadows.clear();
@@ -621,7 +626,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           rifle(player,pose.y + pose.grip);
           if(player.flaming&&!lowFX&&quality===2)glow(shadows,player.x+36*Math.cos(player.aim),player.y+36*Math.sin(player.aim),0xff7316,44,.17);
           if (player.flaming) flameJet(trail, player, scene.time.now, lowFX);
-          const recoil = !lowFX && player.firing ? 2 : 0;
+          const recoil = !lowFX && player.firing ? (player.loadout?.modifiers.some(isAttachment) ? 3 : 2) : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
           entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y + pose.grip - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
         }
@@ -633,7 +638,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       for (const [id, entry] of entries) renderEntity(id, entry);
       play(sounds, effects);
     },
-    clear() {
+    clear(preserveFloor = false) {
+      if (!preserveFloor) details.reset();
       edge.clear();
       faces.forEach(face => face.setVisible(false));
       for (const view of views.values()) view.destroy();

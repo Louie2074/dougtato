@@ -1,3 +1,4 @@
+import { bossAftermath } from '../ui/details';
 import {record} from '../records';
 import {report} from '../ui/report';
 import { watchTarget, edgeArrow, health, trackPlayer } from '../ui/tracking';
@@ -259,7 +260,7 @@ export class CoopArenaScene extends GameScene {
     this.markers.clear();
     for (const name of this.names.values()) name.setVisible(false);
     this.status.setText('');
-    this.combatView.clear();
+    this.combatView.clear(this.state.phase === 'cleared');
     const { floor, phase, boss } = this.state;
     const inArena = phase === 'playing' || phase === 'cleared';
     this.hud.reset(inArena);
@@ -319,6 +320,9 @@ export class CoopArenaScene extends GameScene {
   private renderState(state: CoopState) {
     if (this.leaving) return;
     const changed = state.revision !== this.state.revision;
+    if (changed && this.state.phase === 'playing' && this.state.boss && (state.phase === 'shop' || state.phase === 'won')) {
+      bossAftermath(this,this.state.floor,this.state.entities);
+    }
     this.previous = changed ? undefined : this.state;
     this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
     this.received = performance.now();

@@ -1,5 +1,5 @@
 import { landscape } from './atmosphere';
-import { quality } from '../preferences';
+import { quality, reducedEffects } from '../preferences';
 import { weather } from './weather';
 import { LEFT, TOP, WIDTH, HEIGHT, ART_HEIGHT } from '../field';
 import Phaser from 'phaser';
@@ -28,9 +28,9 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   const motes = Array.from({ length: 44 }, () => ({
     x: rng.between(0, WIDTH - 1), y: rng.between(0, HEIGHT - 1), speed: rng.between(6, 19),
   }));
-  const sky = air ? weather(index, rng) : undefined;
+  const sky = air ? weather(index, rng, stage) : undefined;
   function tick(time: number) {
-    if (!quality) {g.clear();return}
+    if (reducedEffects()) {g.clear();return}
     if (sky) return sky(g, time);
     const t = time / 1000;
     g.clear();
