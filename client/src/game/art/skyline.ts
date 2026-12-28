@@ -1,7 +1,21 @@
 import Phaser from 'phaser';
 
-// Draw the title landscape once at the game's native pixel resolution.
-export function skyline(scene: Phaser.Scene) {
+// Anchor the hoist and increase the ripple toward the tip.
+function pennant(g: Phaser.GameObjects.Graphics, time: number) {
+  for (let i = 0; i < 33; i++) {
+    const phase = i / 5 - time * 4;
+    const lift = (i / 32) * (4 * Math.sin(phase) + Math.sin(phase * 2));
+    const y = 17 + Math.round(lift);
+    const h = 14 - Math.floor(i / 3);
+    const shade = Math.cos(phase);
+    g.fillStyle(shade < -0.3 ? 0xbd2447 : shade > 0.5 ? 0xff5150 : 0xec374b)
+      .fillRect(355 - i, y, 1, h)
+      .fillStyle(0xff996e).fillRect(355 - i, y, 1, 1)
+      .fillStyle(0x962141).fillRect(355 - i, y + h - 1, 1, 1);
+  }
+}
+
+export function skyline(scene: Phaser.Scene, animated = false) {
   if (!scene.textures.exists('skyline')) {
     const texture = scene.textures.createCanvas('skyline', 480, 270)!;
     const ctx = texture.context;
@@ -63,12 +77,6 @@ export function skyline(scene: Phaser.Scene) {
     tower(398, 108, 28, 4);
     tower(357, 52, 46, 6);
     rect(ink, 356, 15, 2, 37);
-    for (let i = 0; i < 33; i++)
-      {
-        const y = 17 + Math.round(2 * Math.sin(i / 5));
-        rect(i < 13 || i > 26 ? '#ec374b' : '#bd2447', 355 - i, y, 1, 14 - Math.floor(i / 3));
-        rect('#ff9064', 355 - i, y, 1, 1);
-      }
     rect('#ffcf66', 355, 13, 4, 4);
     for (let x = 0; x < 480; x++) {
       const y = 229 - 31 * Math.exp(-(((x - 358) / 65) ** 2)) + 5 * Math.sin(x / 18) + rand(-2, 2);
@@ -95,6 +103,7 @@ export function skyline(scene: Phaser.Scene) {
     texture.refresh();
   }
   scene.add.image(240, 135, 'skyline');
+  if (!animated) pennant(scene.add.graphics(), 0);
 }
 
 import { reducedEffects } from '../preferences';
@@ -123,6 +132,7 @@ export function camp(scene:Phaser.Scene,hero:number,best:number){
      g.fillStyle(lit?tint:0x160e25).fillRect(x,y,3,8);
      if(lit)glow(g,x+1,y+4,tint,10,.18);
    }
+   pennant(g, t);
    glow(g,370,222,0xff6a24,68+Math.sin(t*9)*4,.13);
    for(const d of [-1,1])g.lineStyle(6,0x4a2634).lineBetween(370+d*19,238,370-d*16,230).lineStyle(2,0xc96b42).lineBetween(370+d*19,236,370-d*16,228);
    for(let i=-5;i<=5;i++){
