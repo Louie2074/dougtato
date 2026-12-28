@@ -354,15 +354,9 @@ export class Combat {
     for (const trail of this.trails) {
       if (trail.next <= trail.ends && this.time >= trail.next) {
         trail.next += 250;
-        const dx = trail.to.x - trail.x,
-          dy = trail.to.y - trail.y;
         for (const enemy of [...this.enemies]) {
-          const along = Math.max(
-            0,
-            Math.min(1, ((enemy.x - trail.x) * dx + (enemy.y - trail.y) * dy) / (dx * dx + dy * dy || 1)),
-          );
-          if (distance(enemy, { x: trail.x + dx * along, y: trail.y + dy * along }) <= 10 + (enemy === this.boss ? this.enemyRadius(enemy) : 0))
-            this.damage(enemy, trail.damage, trail.player);
+          const radius = 10 + (enemy === this.boss ? this.enemyRadius(enemy) : 0);
+          if (hitAlongPath(trail, trail.to, enemy, radius)) this.damage(enemy, trail.damage, trail.player);
         }
       }
     }
@@ -1066,16 +1060,12 @@ export class Combat {
     // Forced movement and freeze skip the AI above, but warnings still protect the player.
     if (enemy.tell === 'buried' || enemy.tell === 'veil' || enemy.tell === 'laser') return;
     for (const player of alive)
-      if (distance(enemy, player) < this.enemyRadius(enemy) + this.playerRadius(player))
+      if (distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run))
         this.hurt(player, enemy.def.damage, this.species(enemy.def.id));
   }
 
   private enemyRadius(enemy: Enemy) {
     return enemy.def.id === 'boss' ? (this.mini ? 8 : 13) * enemy.def.scale : 7 * enemy.def.scale * 1.45;
-  }
-
-  private playerRadius(player: Fighter) {
-    return hitbox(player.run);
   }
 
   private zone(kind: Zone['kind'], pos: Position, radius: number, delay: number, duration: number, angle = 0) {
@@ -1446,7 +1436,7 @@ export class Combat {
     }
     if (!player || !stats) {
       const victim = this.players().find(
-        (p) => p.run.hp > 0 && hitAlongPath(from, shot, p, this.playerRadius(p) + 3),
+        (p) => p.run.hp > 0 && hitAlongPath(from, shot, p, hitbox(p.run) + 3),
       );
       if (victim) {
         this.hurt(victim, shot.damage, shot.source ?? 'Enemy projectile');

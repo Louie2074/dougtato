@@ -20,10 +20,6 @@ export function startGame(parent: string): Phaser.Game {
     pixelArt: true,
     input: { activePointers: 3 },
     scene: [BootScene, MenuScene, SelectScene, BazaarScene, TowerScene, EndScene, PauseScene, CoopLobbyScene, CoopArenaScene, CoopResultScene],
-    physics: {
-      default: 'arcade',
-      arcade: { gravity: { x: 0, y: 0 }, debug: false },
-    },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
