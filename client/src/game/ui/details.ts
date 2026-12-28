@@ -83,7 +83,10 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number) {
       add('mark', e, 0x130f20, 15000, 4);
     }
     if (e.kind === 'muzzle' && e.to) add('case', e.to, 0xffd16b, 8500, e.x >= e.to.x ? -1 : 1);
-    if (e.kind === 'damage' && e.color === 0xff667a) add('star', e, 0xffdf55, 240);
+    if (e.kind === 'damage' && e.color === 0xff667a) {
+      add('star', e, 0xffdf55, 245, 21);
+      add('chips', e, 0xfff4bc, 260, 13);
+    }
     if (e.kind === 'revive') add('star', e, 0x76ffd5, 530, 26);
     if (e.heal) {
       const drain = e.heal === 'Leech' || e.heal === 'Lifesteal';
@@ -381,13 +384,24 @@ export function bossAftermath(
   const glyph = scene.add.image(0, 0, boss.key).setTint(ink).setScale(2);
   const ring = scene.add.graphics().lineStyle(2, ink).strokeEllipse(0, 0, 60, 30);
   root.add([ring, glyph]);
-  scene.tweens.add({ targets: ring, scale: 2, alpha: 0, duration: 410 });
-  scene.tweens.add({ targets: glyph, scaleX: 1.35, scaleY: 0.55, y: 10, duration: 320, ease: 'Quad.out' });
-  scene.tweens.add({
-    targets: root,
-    alpha: 0,
-    delay: 310,
-    duration: 340,
+  const shards = Array.from({ length: 12 }, (_, i) =>
+    scene.add.rectangle(0, 0, 3 + i % 3, 3, i % 2 ? ink : 0xffefd2));
+  root.add(shards);
+  // Stretch the first 60 ms of impact over 300 ms, without slowing the co-op clock.
+  scene.tweens.addCounter({
+    from: 0, to: 650, duration: 650,
+    onUpdate: tween => {
+      const ms = tween.getValue() ?? 0;
+      const t = (ms < 300 ? ms * .2 : ms - 240) / 410;
+      ring.setScale(1 + 2 * t).setAlpha(1 - t);
+      glyph.setScale(2 + Math.sin(t * Math.PI) * .3, 2 - t * 1.9).setY(t * 12);
+      shards.forEach((part, i) => {
+        const a = i * Math.PI / 6;
+        const r = 9 + (36 + i % 3 * 9) * t;
+        part.setPosition(r * Math.cos(a), r * Math.sin(a) + t * t * 14);
+      });
+      root.setAlpha(Math.min(1, (1 - t) * 1.8));
+    },
     onComplete: () => {
       root.destroy();
       done?.();

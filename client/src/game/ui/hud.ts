@@ -92,7 +92,9 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
         const color = !waveSeconds ? '#81edc1' : urgent ? '#ff967d' : '#ffcf62';
         const ink = parseInt(color.slice(1), 16);
         band.setFillStyle(!waveSeconds ? 0x16373a : urgent ? 0x522337 : 0x33263c);
-        objective.setText(waveSeconds ? 'SURVIVE' : 'SURVIVED').setColor(color);
+        const warning = run.floor % 10 === 9;
+        objective.setText(warning ? 'BOSS NEXT' : waveSeconds ? 'SURVIVE' : 'SURVIVED')
+          .setColor(warning ? '#ffaf83' : color);
         clock.setText(Math.floor(waveSeconds / 60) + ':' + String(waveSeconds % 60).padStart(2, '0'))
           .setColor(urgent ? '#fff0d2' : color);
         dial.clear().fillStyle(ink).fillRect(-3, -5, 7, 11).fillRect(-5, -3, 11, 7);

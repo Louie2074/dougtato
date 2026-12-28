@@ -403,7 +403,7 @@ test('death recap keeps only the final five seconds and actual HP lost for each 
   assert.equal(players[1].run.deathRecap, undefined);
 });
 
-test('food captions report restored HP and never claim overhealing', () => {
+test('food captions separate restored HP from wasted healing', () => {
   const run = createRun();
   run.hp = run.maxHp - 2;
   const player = createFighter(run);
@@ -411,7 +411,7 @@ test('food captions report restored HP and never claim overhealing', () => {
   fight['drops'].push({ id: 700, x: player.x, y: player.y, owner: player, food: 2, ends: 1000 });
   fight.step(COMBAT_STEP);
   assert.equal(run.hp, run.maxHp);
-  assert.equal(fight.drainEffects().find(e => e.heal === 'Food')?.text, '+2 HP');
+  assert.equal(fight.drainEffects().find(e => e.heal === 'Food')?.text, '+2 HP · 18 excess');
   fight.step(COMBAT_STEP);
   assert.equal(fight.drainEffects().some(e => e.heal), false);
 });
@@ -439,4 +439,34 @@ test('clearing a wave under a player requires a fresh step onto the stairs', () 
   assert.deepEqual([teammate.x, teammate.y], [120, 90]);
   onStairs.y = 155;
   assert.equal(touchesStairs(onStairs), true);
+});
+
+test('training target stays put beyond wave timeout and DPS expires after five seconds', () => {
+  const run = createRun();
+  const player = createFighter(run);
+  const start = () => new Combat(1, () => [player], false, true);
+  assert.equal(start().practice, undefined);
+  run.testing = true;
+  const fight = start();
+  const target = fight.enemies[0];
+  fight.shots.push({ id: 99, x: 240, y: 135, angle: 0, key: 'bullet', speed: 6000,
+    damage: 22, pierce: 1, expires: 1000, player });
+  fight.step(COMBAT_STEP);
+  assert.ok(run.damage > 0);
+  assert.equal(fight.practice!.samples[0].amount, run.damage);
+  for (let i = 0; i < 40000 / COMBAT_STEP; i++) assert.equal(fight.step(COMBAT_STEP), 'playing');
+  assert.equal(fight.practice!.samples.length, 0);
+  assert.equal(fight.enemies.length, 1);
+  assert.deepEqual([target.x, target.y, run.kills], [336, 135, 0]);
+});
+
+test('excess healing excludes restored health and Blood Lord shield', () => {
+  const run = createRun();
+  run.hp = run.maxHp - 3;
+  assert.equal(healPlayer(10, run), 7);
+  assert.equal(run.healing, 3);
+  run.evolution = 'Blood Lord';
+  assert.equal(healPlayer(12, run), 0);
+  assert.equal(run.shield, 12);
+  assert.equal(healPlayer(20, run), 12);
 });

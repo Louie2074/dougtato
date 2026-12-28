@@ -313,12 +313,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         .setStrokeStyle(1, color ?? 0xff7445).setDepth(14);
       finishTween(ring, { alpha: 0, duration: kind === 'revive' ? 700 : 240 });
     }
-    if (text && (kind !== 'damage' || preference('numbers') !== 'off')) {
+    if (text && ((!effect.heal && kind !== 'damage') || preference('numbers') !== 'off')) {
       const crit=kind==='damage' && color===0xff667a;
-      const caption = scene.add.text(x, y + (kind === 'kill' ? 11 : -8), crit?'✦ '+text+'!':text, {
+      const caption = scene.add.text(x, y + (kind === 'kill' ? 11 : -8), crit?'CRIT '+text:text, {
         ...textStyle, fontSize: kind === 'revive' ? '12px' : crit ? '12px' : '8px',
         color: '#' + (color ?? 0xffdb86).toString(16).padStart(6, '0'),
       }).setOrigin(0.5).setDepth(17);
+      if (effect.heal) caption.setStroke('#102237', 2).setY(y - 20);
       if(crit){
         caption.setColor('#ffdb65').setFontStyle('bold').setStroke('#671735',2);
         if(!calm)scene.tweens.add({targets:caption,scale:{from:1.45,to:1},duration:160});
@@ -341,6 +342,9 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       else {
         const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key);
         view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+      }
+      if (!lowFX && entity.boosted !== undefined && entity.wear === undefined && entity.alpha !== 0 && entity.tell !== 'chest') {
+        view.setData('arrival', scene.time.now);
       }
       views.set(id, view);
     }
@@ -433,6 +437,29 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       view.setFlipY(entity.key === 'gun' && Math.cos(entity.angle ?? 0) < 0);
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
+      // Animate only the sprite, keeping the hitbox and hostile shots readable.
+      const arrival = view.data?.get('arrival');
+      if (arrival !== undefined && !lowFX) {
+        const t = Math.min(1, (scene.time.now - arrival) / 300);
+        const left = 1 - t;
+        const biome = districtFor(floor());
+        if (biome === 1) {
+          view.y -= 10 * left;
+          view.x += Math.sin(t * 12) * left * 6;
+        } else if (biome === 4 || biome === 5) {
+          view.scaleX *= 1 - left * .65;
+          view.scaleY *= 1 + left * .4;
+          view.alpha *= .55 + t * .45;
+        } else if (biome === 2) {
+          view.x -= 10 * left * left;
+          view.rotation += Math.sin(t * Math.PI) * .28;
+        } else {
+          view.scaleY *= 1 - left * .55;
+          view.y += 7 * left;
+          view.rotation += Math.sin(t * 12) * left * .35;
+        }
+        if (t === 1) view.data.remove('arrival');
+      }
       // Keep the pointed nose on small rounds, but grow toward the circular hitbox.
       view.setBlendMode(entity.flash && !lowFX ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
       if(!lowFX && quality===2 && (round || entity.key==='plasma') && lights++<20)
