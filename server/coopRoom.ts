@@ -3,7 +3,7 @@ import { startTrial, stepTrial, finishTrial, steer } from '../client/src/game/tr
 import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../client/src/game/secrets';
 import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
-import type { FriendLobby } from '../client/src/game/coopFriends';
+import type { Activity, FriendLobby } from '../client/src/game/coopFriends';
 import { authorizePlayer, type PlayerIdentity } from './playerAccess';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
 import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../client/src/game/combat';
@@ -24,6 +24,15 @@ function readMove(input: MoveInput | undefined): MoveInput | undefined {
 
 export class CoopRoom extends Room {
   private static readonly rooms = new Set<CoopRoom>();
+
+  static activity(accountId: string): Activity | undefined {
+    for (const room of this.rooms) {
+      if (![...room.players.values()].some(p => p.connected && p.accountId === accountId)) continue;
+      if (room.phase === 'lobby') return { mode: 'lobby' };
+      if (room.phase === 'won' || room.phase === 'defeated') return { mode: 'results' };
+      return { mode: 'coop', floor: room.floor };
+    }
+  }
 
   static canInvite(code: string, sender: string, recipient: string) {
     const room = [...this.rooms].find(r => r.roomId === code);

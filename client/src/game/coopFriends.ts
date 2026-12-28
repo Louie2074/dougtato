@@ -1,6 +1,20 @@
 import { playerAccessToken } from '../playerAuth';
 
-export type Friend = { user_id: string; online?: boolean; avatar?: number; username: string; status: 'incoming' | 'outgoing' | 'friend' };
+export type Activity = { mode: 'menu' | 'lobby' | 'results' } | { mode: 'solo' | 'coop'; floor: number };
+export type Friend = { activity?: Activity; user_id: string; online?: boolean; avatar?: number; username: string; status: 'incoming' | 'outgoing' | 'friend' };
+export function friendStatus(friend: Friend) {
+  if (!friend.online) return '○ Offline';
+  const activity = friend.activity;
+  if (!activity) return '● Online';
+  switch (activity.mode) {
+    case 'menu': return '● Main menu';
+    case 'lobby': return '● In lobby';
+    case 'results': return '● Results';
+    default: return '● ' + (activity.mode === 'solo' ? 'Solo' : 'Co-op') +
+      ' · ' + (activity.floor ? 'Floor ' + activity.floor : 'Bazaar');
+  }
+}
+
 export type FriendLobby = { code: string; host: string; players: number; capacity: number };
 export type CoopSocial = { invites?: { id: string; name: string }[]; friends: Friend[]; lobbies: FriendLobby[] };
 

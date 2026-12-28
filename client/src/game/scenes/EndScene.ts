@@ -1,3 +1,4 @@
+import { setActivity } from '../../playerAuth';
 import { finale } from '../ui/secrets';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
@@ -18,6 +19,7 @@ export class EndScene extends GameScene {
 
   create(data: { won?: boolean; x: number; y: number; flip: boolean }) {
     this.records = record(getRun());
+    setActivity('results');
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
     if (data.won) {

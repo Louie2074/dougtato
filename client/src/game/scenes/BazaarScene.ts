@@ -1,3 +1,4 @@
+import { setActivity } from '../../playerAuth';
 import { see, track } from '../collection';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
@@ -18,6 +19,7 @@ export class BazaarScene extends GameScene {
   }
 
   create(): void {
+    setActivity(0);
     playMusic(this, 'music-shop');
     this.pause = bindPause(this);
     this.offers = rollStock(getRun());

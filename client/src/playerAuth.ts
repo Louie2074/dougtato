@@ -14,10 +14,17 @@ export async function playerAccessToken() {
 export let playerName = '';
 export let avatar = 0;
 
+let activity = 'menu';
+export function setActivity(next: 'menu' | 'results' | number) {
+  if (activity === String(next)) return;
+  activity = String(next);
+  if (auth) void heartbeat();
+}
+
 async function heartbeat() {
   try {
     const token = await playerAccessToken();
-    if (token) await fetch('/api/coop/presence?avatar=' + avatar, {
+    if (token) await fetch('/api/coop/presence?avatar=' + avatar + '&activity=' + activity, {
       method: 'POST', headers: { Authorization: 'Bearer ' + token },
     });
   } catch { /* Retry on the next heartbeat without interrupting play. */ }
