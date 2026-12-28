@@ -1,7 +1,7 @@
 import { loadSocial, lobbyInvite } from '../coopFriends';
-import {readCollection} from "../collection";
+import { achievements, readCollection } from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
-import { playerSignedIn, setActivity, signOutPlayer } from '../../playerAuth';
+import { playerSignedIn, shareProfile, setActivity, signOutPlayer } from '../../playerAuth';
 import { listenForBadges, openCollection } from '../ui/collection';
 import { profileMenu } from '../ui/profile';
 import { playtest } from '../ui/playtest';
@@ -119,6 +119,12 @@ export class MenuScene extends GameScene {
     get('solo').onclick = start;
     get('online').onclick = () => this.scene.start('CoopLobbyScene', {});
     if (playerSignedIn()) {
+      const collection = readCollection();
+      const totals = collection.totals;
+      const plays = heroes.map(h => totals['hero:' + h.name] ?? 0);
+      shareProfile({ hero: Math.max(...plays) ? plays.indexOf(Math.max(...plays)) : -1,
+        floor, wins: totals.wins ?? 0,
+        badges: achievements(collection).filter(b => b.progress >= b.goal || collection.badges[b.id]).map(b => b.name) });
       const count = get('online-count');
       const badge = get('request-count');
       const card = document.createElement('aside');

@@ -21,11 +21,17 @@ export function setActivity(next: 'menu' | 'results' | number) {
   if (auth) void heartbeat();
 }
 
+let summary: string | undefined;
+export function shareProfile(profile: import('./game/coopFriends').FriendProfile) {
+  summary = JSON.stringify(profile);
+  if (auth) void heartbeat();
+}
+
 async function heartbeat() {
   try {
     const token = await playerAccessToken();
     if (token) await fetch('/api/coop/presence?avatar=' + avatar + '&activity=' + activity, {
-      method: 'POST', headers: { Authorization: 'Bearer ' + token },
+      method: 'POST', body: summary, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     });
   } catch { /* Retry on the next heartbeat without interrupting play. */ }
 }

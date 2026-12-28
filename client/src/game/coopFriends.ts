@@ -1,7 +1,8 @@
 import { playerAccessToken } from '../playerAuth';
 
 export type Activity = { mode: 'menu' | 'lobby' | 'results' } | { mode: 'solo' | 'coop'; floor: number };
-export type Friend = { activity?: Activity; user_id: string; online?: boolean; avatar?: number; username: string; status: 'incoming' | 'outgoing' | 'friend' };
+export type FriendProfile = { hero: number; floor: number; wins: number; badges: string[] };
+export type Friend = { profile?: FriendProfile; activity?: Activity; user_id: string; online?: boolean; avatar?: number; username: string; status: 'incoming' | 'outgoing' | 'friend' };
 export function friendStatus(friend: Friend) {
   if (!friend.online) return '○ Offline';
   const activity = friend.activity;

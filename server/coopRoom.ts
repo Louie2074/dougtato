@@ -34,6 +34,31 @@ export class CoopRoom extends Room {
     }
   }
 
+  static feedback(code: string, sender: string, recipient: string, status: string) {
+    for (const room of this.rooms) if (room.roomId === code && room.phase === 'lobby') {
+      room.clients.find(c => room.players.get(c.sessionId)?.accountId === sender)?.send('inviteStatus', { recipient, status });
+    }
+  }
+
+  private rematch = new Set<string>();
+  private chatTimes = new Map<string, number>();
+  private returnParty() {
+    if (!this.terminal() || !this.players.size || ![...this.players.keys()].every(id => this.rematch.has(id))) return;
+    for (const [id, p] of this.players) {
+      this.players.set(id, { ...createFighter(createRun(p.run.hero)), name:p.name, slot:p.slot,
+        accountId:p.accountId, ready:false, shopRevision:0, ack:0 });
+    }
+    this.rematch.clear();
+    this.floor = this.introMs = this.trialMs = this.elapsed = 0;
+    this.entrance = -1;
+    this.ambush = false;
+    this.shrine = undefined;
+    this.phase = 'lobby';
+    this.revision++;
+    void this.unlock();
+    this.publish();
+  }
+
   static canInvite(code: string, sender: string, recipient: string) {
     const room = [...this.rooms].find(r => r.roomId === code);
     if (!room || room.phase !== 'lobby' || room.locked || room.players.size >= room.maxClients) return false;
@@ -95,6 +120,20 @@ export class CoopRoom extends Room {
     CoopRoom.rooms.add(this);
     registerRoom(this.roomId, this.diagnosticsId, () => this.phase !== 'lobby' && !this.terminal(), requestId);
     log('room_created', { ...this.logContext(), requestId });
+    this.onMessage('rematch', client => {
+      const p = this.players.get(client.sessionId);
+      if (!p || !this.terminal()) return;
+      p.ready = false;
+      this.rematch.add(client.sessionId);
+      this.returnParty();
+    });
+    this.onMessage('chat', (client, value) => {
+      const p = this.players.get(client.sessionId);
+      if (!p || this.phase !== 'lobby' || typeof value !== 'string' || !value.trim() ||
+          value.length > 140 || Date.now() - (this.chatTimes.get(client.sessionId) ?? 0) < 600) return;
+      this.chatTimes.set(client.sessionId, Date.now());
+      this.broadcast('chat', { name: p.name, text: value.trim() });
+    });
     this.onMessage('trial', (client, msg) => {
       const room = this.shrine;
       const trial = room?.trials?.[client.sessionId];
@@ -323,7 +362,9 @@ export class CoopRoom extends Room {
   onLeave(client: Client, closeCode?: number) {
     const player = this.players.get(client.sessionId);
     this.players.delete(client.sessionId);
-    if (!player || this.phase === 'defeated') return;
+    this.chatTimes.delete(client.sessionId);
+    this.rematch.delete(client.sessionId);
+    if (!player) return;
     const reason = closeCode === CloseCode.SERVER_SHUTDOWN ? 'server_shutdown'
       : closeCode === CloseCode.CONSENTED ? 'voluntary' : player.connected ? 'connection_closed' : 'reconnect_expired';
     log('player_left', { ...this.logContext(), slot: player.slot + 1, closeCode, reason });
@@ -333,7 +374,11 @@ export class CoopRoom extends Room {
       this.host = next?.[0] ?? '';
       if (next) log('host_transferred', { ...this.logContext(), previousHost: player.slot + 1, newHost: next[1].slot + 1, reason });
     }
-    if (this.phase === 'won') return this.advanceEndless();
+    if (this.terminal()) {
+      this.returnParty();
+      if (this.phase === 'won') this.advanceEndless();
+      return;
+    }
     this.publish();
     this.publishShop();
     this.advanceShop();
@@ -589,8 +634,10 @@ export class CoopRoom extends Room {
       return;
     }
     this.publish();
-    this.setSimulationInterval();
-    this.clock.setTimeout(() => void this.disconnect(), 5000);
+    const revision = this.revision;
+    this.clock.setTimeout(() => {
+      if (this.phase === 'defeated' && this.revision === revision) void this.disconnect();
+    }, 180000);
   }
 
   private snapshot(): CampaignState {
