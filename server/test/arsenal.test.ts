@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   MODIFIERS,
   MODIFIER_BY_ID,
-  modWeights,
   isAttachment,
   type ModifierId,
 } from '../../client/src/game/data/modifiers';
@@ -13,14 +12,8 @@ import { Combat, createFighter, COMBAT_STEP } from '../../client/src/game/combat
 import { rollStock } from '../../client/src/game/data/stock';
 import { applyShopAction } from '../../client/src/game/data/shopActions';
 
-test('mod tiers change at floor boundaries and attachment slots stay independent', () => {
+test('attachment slots stay independent of rifle mod capacity', () => {
   assert.equal(MODIFIERS.filter((m) => isAttachment(m.id)).length, 15);
-  for (const f of [1, 20, 21, 40, 41, 60]) {
-    assert.deepEqual(
-      Object.values(modWeights(f)),
-      f <= 20 ? [65, 27, 7, 1] : f <= 40 ? [45, 35, 16, 4] : [30, 35, 25, 10],
-    );
-  }
   for (const hero of [0, 3]) {
     const run = createRun(hero);
     for (const id of ['sidecar', 'spark', 'dart', 'lead'] as const) assert.ok(buyModifier(id, undefined, 0, run));

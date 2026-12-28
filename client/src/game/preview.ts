@@ -12,16 +12,14 @@ export function preview(id: Item, run = getRun(), price = 0) {
   refreshMaxHp(next);
   const after = rifle(next);
   switch (id) {
-    case 'devil': return delta('Hit', before.hit, after.hit);
-    case 'shackles': return delta('Speed', before.moveSpeed, after.moveSpeed);
     case 'magazine': return after.fireDelay === 75 ? 'Rate cap! Half dmg' : delta('Shots/s', before.rate, after.rate);
     case 'bandage': return delta('HP/16s', regen(run), regen(next));
     case 'broken': return delta('Slots', modLimit(run), modLimit(next));
     case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
       return delta('HP', run.maxHp, next.maxHp);
-    case 'drink': case 'boots': case 'newboots': case 'ultraboots':
+    case 'shackles': case 'drink': case 'boots': case 'newboots': case 'ultraboots':
       return delta('Speed', before.moveSpeed, after.moveSpeed);
-    case 'titan': case 'rounds': case 'core': case 'gloves':
+    case 'devil': case 'titan': case 'rounds': case 'core': case 'gloves':
       return delta('Hit', before.hit, after.hit);
     case 'battery': case 'reactor':
       return delta('Power', abilityPower(run), abilityPower(next));
@@ -80,11 +78,13 @@ export function abilityPreview(id: Ability, run: RunState) {
 export function modPreview(id: ModifierId, run: RunState) {
   if (attachmentFull(run.modifiers, id)) return 'Swap attachment';
   const next = { ...run, modifiers: [...run.modifiers, id] };
-  if (bullets(next) > bullets(run)) return 'Volley ' + bullets(run) + ' > ' + bullets(next);
+  const beforeVolley = bullets(run), afterVolley = bullets(next);
+  if (afterVolley > beforeVolley) return 'Volley ' + beforeVolley + ' > ' + afterVolley;
   if (id === 'rail') return 'Piercing beam x1.5';
   if (id === 'grenade') return 'Blast ' + blastRadius(run) * 1.5 + 'px';
   if (id === 'explode') return 'Blast ' + blastRadius(run) + 'px';
-  if (targets(next) > targets(run)) return 'Targets ' + targets(run) + ' > ' + targets(next);
+  const beforeTargets = targets(run), afterTargets = targets(next);
+  if (afterTargets > beforeTargets) return 'Targets ' + beforeTargets + ' > ' + afterTargets;
   return run.modifiers.length === modLimit(run) ? 'Replace a mod' : 'Slot ' + next.modifiers.length + ' / ' + modLimit(run);
 }
 

@@ -74,28 +74,6 @@ export type RunState = {
   modifiers: ModifierId[];
 };
 
-export type GunStats = {
-  damage: number;
-  fireDelay: number;
-  bulletSpeed: number;
-  moveSpeed: number;
-  critPercent: number;
-  rechargePercent: number;
-  armor: number;
-  bounce: boolean;
-  explode: boolean;
-  poison: boolean;
-  pierce: number;
-  split: boolean;
-  knockback: boolean;
-  freeze: boolean;
-  chain: boolean;
-  rear: boolean;
-  wide: boolean;
-  burst: boolean;
-  blackhole: boolean;
-};
-
 let run = createRun();
 
 export function createRun(hero = 0): RunState {
@@ -146,8 +124,9 @@ export function stacks(id: Item, state: RunState = run): number {
   return state.items[id] ?? 0;
 }
 
-export function gunStats(state: RunState = run): GunStats {
-  const rate = 1 + (state.evolution==="Overclocker"?0.3:0) + (state.bonuses?.rate ?? 0) / 100 + (heroName(state) === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
+export function gunStats(state: RunState = run) {
+  const hero = heroName(state);
+  const rate = 1 + (state.evolution==="Overclocker"?0.3:0) + (state.bonuses?.rate ?? 0) / 100 + (hero === 'Gunslinger' ? 0.35 : 0) + stacks('spring', state) * 0.08 + stacks('trigger', state) * 0.18 +
     stacks('drink', state) * 0.04 + stacks('overclock', state) * 0.5 +
     (state.hp < state.maxHp / 2 ? stacks('adrenaline', state) * 0.15 : 0);
   return {
@@ -160,9 +139,9 @@ export function gunStats(state: RunState = run): GunStats {
     rear: hasMod('rear', state),
     wide: hasMod('wide', state),
     burst: hasMod('burst', state),
-    critPercent: Math.min(100, (heroName(state) === 'Scout' ? 18 : 10) + stacks('clover', state) * 3 + (state.bonuses?.crit ?? 0)),
-    rechargePercent: (state.evolution==="Battlemage"?1/0.7:1) * ((heroName(state) === 'Doug' ? 110 : 100) + stacks('clock', state) * 10 + stacks('reactor', state) * 15) / 0.75 ** pact(state,25),
-    armor: 8*pact(state,20) - 5*pact(state,19) + Math.min(5, state.bonuses?.armor ?? 0) + (heroName(state) === 'Tank' ? 2 : 0) + stacks('plating', state) * 2 + stacks('vest', state),
+    critPercent: Math.min(100, (hero === 'Scout' ? 18 : 10) + stacks('clover', state) * 3 + (state.bonuses?.crit ?? 0)),
+    rechargePercent: (state.evolution==="Battlemage"?1/0.7:1) * ((hero === 'Doug' ? 110 : 100) + stacks('clock', state) * 10 + stacks('reactor', state) * 15) / 0.75 ** pact(state,25),
+    armor: 8*pact(state,20) - 5*pact(state,19) + Math.min(5, state.bonuses?.armor ?? 0) + (hero === 'Tank' ? 2 : 0) + stacks('plating', state) * 2 + stacks('vest', state),
     bounce: hasMod('bounce', state),
     explode: hasMod('explode', state),
     poison: hasMod('poison', state),
@@ -221,13 +200,17 @@ export function healPlayer(amount: number, state: RunState = run, source='Shop')
   }
 }
 
+export function equipAbility(run: RunState, id: Ability, slot: number) {
+  if (!run.abilities.includes(id) || (slot !== 0 && slot !== 1)) return false;
+  const active = run.equipped[slot] === id;
+  const previous = run.equipped.indexOf(id);
+  if (previous >= 0) run.equipped[previous] = null;
+  run.equipped[slot] = active ? null : id;
+  return true;
+}
+
 export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFIER_BY_ID[id].cost, state: RunState = run): boolean {
-  if (!canBuy(state, cost)) {
-    return false;
-  }
-  if (state.modifiers.includes(id)) {
-    return false;
-  }
+  if (!canBuy(state, cost) || state.modifiers.includes(id)) return false;
   const capped = attachmentFull(state.modifiers, id);
   if (state.modifiers.length >= modLimit(state) || capped) {
     if (replaceIndex === undefined || !Number.isInteger(replaceIndex) || replaceIndex < 0 ||

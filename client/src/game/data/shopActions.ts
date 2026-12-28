@@ -1,7 +1,7 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
 import { rerollCost, upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
-import { heroName, modLimit, shopPrice, buyModifier, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
+import { heroName, modLimit, shopPrice, buyModifier, equipAbility, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 import { paths } from '../evolutions';
 export type ShopAction =
@@ -96,7 +96,7 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
   switch (action.type) {
     case 'ready': return stock;
     case 'reroll':
-      if (!stock.reward && !run.locks.every(Boolean) && spendGold(stock.refreshCost, run)) {
+      if (!run.locks.every(Boolean) && spendGold(stock.refreshCost, run)) {
         if (run.freeRolls) {
           run.freeRolls--;
           return rollStock(run,stock.refreshes);
@@ -105,31 +105,23 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
       }
       return;
     case 'heal':
-      if (stock.reward || heroName(run) === 'Vampire' || run.hp >= run.maxHp || !spendGold(shopPrice(run, 15), run)) return;
+      if (heroName(run) === 'Vampire' || run.hp >= run.maxHp || !spendGold(shopPrice(run, 15), run)) return;
       healPlayer(20, run);
       return stock;
     case 'sell': {
       const id = run.modifiers[action.index];
-      if (stock.reward || !Number.isInteger(action.index) || !id) return;
+      if (!Number.isInteger(action.index) || !id) return;
       run.modifiers.splice(action.index, 1);
       run.gold += Math.floor(MODIFIER_BY_ID[id].cost / 2);
       return stock;
     }
-    case 'equip': {
-      if (stock.reward || !run.abilities.includes(action.id) || (action.slot !== 0 && action.slot !== 1)) return;
-      const active = run.equipped[action.slot] === action.id;
-      const previous = run.equipped.indexOf(action.id);
-      if (previous >= 0) run.equipped[previous] = null;
-      run.equipped[action.slot] = active ? null : action.id;
-      return stock;
-    }
+    case 'equip': return equipAbility(run, action.id, action.slot) ? stock : undefined;
     case 'lock':
     case 'buy': {
       if (!Number.isInteger(action.index) || action.index < 0 || action.index >= stock.offers.length) return;
       const offer = stock.offers[action.index];
       if (!offer || stock.sold.has(offer)) return;
       if (action.type === 'lock') {
-        if (stock.reward) return;
         run.locks[action.index] = run.locks[action.index] ? null : offer;
         return stock;
       }
