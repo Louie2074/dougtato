@@ -1,7 +1,8 @@
 import { playSfx } from '../audio/sfx';
 import type Phaser from 'phaser';
 import { abilityIds, abilities } from '../data/gear';
-import { category, trial, rooms, descriptions } from '../secrets';
+import { icon } from '../art/icons';
+import { type RoomResult, category, trial, rooms, descriptions } from '../secrets';
 import { button, label, gold } from './style';
 import { reducedEffects } from '../preferences';
 import { minibosses, finalBoss } from '../data/minibosses';
@@ -55,11 +56,12 @@ export function shrine(
   k: number,
   options: string[],
   choose: (i: number) => void,
-  note = '',
+  note: RoomResult = '',
   voting = false,
   done = false,
   online = false,
   cost = '',
+  canContinue = false,
 ) {
   if (!done) playSfx(s, 'secret');
   const root = s.add.container(0, 0).setDepth(90).setScrollFactor(0);
@@ -196,6 +198,24 @@ export function shrine(
     root.add(t);
   };
   line(23, rooms[k].toUpperCase(), gold, 15);
+  if (typeof note !== 'string') {
+    const rarity = ['', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY'][note.tier];
+    const accent = ['', '#83f5bd', '#77caff', '#d9a0ff', gold][note.tier];
+    const edge = parseInt(accent.slice(1), 16);
+    root.add(s.add.rectangle(240, 132, 448, 184, 0x141125).setStrokeStyle(2, edge));
+    root.add(s.add.rectangle(240, 85, 48, 48, 0x28223c).setStrokeStyle(1, edge));
+    root.add(icon(s, note.id, 240, 85, accent).setScale(2));
+    line(52, rarity + ' ' + note.kind.toUpperCase() + ' RECEIVED', accent, 10);
+    line(126, note.title, accent, 17);
+    line(152, note.effect, '#fff3d5', 13);
+    line(175, note.detail, '#9ae9ff', 11);
+    const paid = k === 0 ? 'Cost  •  −15% max HP' : k === 1 ? 'Paid 35 gold' : k === 3 ? 'Paid 45 gold'
+      : k === 24 || k === 26 ? 'Traded  •  ' + cost.split(' → ')[0] : '';
+    if (paid) line(201, paid, '#f7b8ad');
+    if (!online || canContinue) root.add(button(s,240,247,148,'Continue',()=>choose(-1),true));
+    else line(247, 'Waiting for team…', gold);
+    return root;
+  }
   line(125, descriptions[k], '#fff0d5');
   line(144, detail, gold);
   line(164, note, '#97eacc', done ? 12 : 10);
@@ -215,7 +235,8 @@ export function shrine(
       ),
     );
   });
-  if ((!automatic && !done) || (done && !online))
+  if (canContinue) root.add(button(s,240,247,148,'Continue',()=>choose(-1),true));
+  else if ((!automatic && !done) || (done && !online))
     root.add(button(s, 240, 250, 145, voting ? 'Vote to skip' : done ? 'Continue' : 'Skip room', () => choose(-1)));
   if (!done) {
     const mask = s.add.rectangle(240, 135, 480, 270, 0x090611).setInteractive();

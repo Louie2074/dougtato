@@ -322,7 +322,7 @@ export class CoopArenaScene extends GameScene {
       const room = state.shrine,
         id = this.room.sessionId;
       const answer = room.answers[id] ?? (room.resolved ? "Skipped" : undefined),
-        key = String(room.voting) + answer;
+        key = JSON.stringify([room.kind, answer, room.ack?.includes(id)]);
       const t=room.trials?.[id];
       if(t && !answer){
         if(this.roomKey!=='trial'){
@@ -345,20 +345,19 @@ export class CoopArenaScene extends GameScene {
           this,
           room.kind,
           answer || trial(room.kind) || category(room.kind)===2 ? [] : room.voting ? [room.kind===2?'Vote to open chest':'Vote to extend'] : (room.options[id] ?? []),
-          (index) => this.room.send('shrine', { index, voting: room.voting, revision: state.revision }),
+          (index) => room.ack ? this.room.send('rewardReady',state.revision) : this.room.send('shrine', { index, voting: room.voting, revision: state.revision }),
           answer
-            ? answer + ' · Waiting for team'
+            ? typeof answer === 'string' ? answer + (room.resolved && !room.ack ? '' : ' · Waiting for team') : answer
             : trial(room.kind) || category(room.kind)===2 ? 'Get ready' : room.voting
               ? 'Majority vote · 12 seconds'
               : wallet + ' gold · ' + state.players[id]?.hp + '/' + state.players[id]?.maxHp + ' HP · 30 seconds',
-          room.voting, !!answer, true,answer?"":room.costs?.[id],
+          room.voting, !!answer, true, room.costs?.[id], !!room.ack && !room.ack.includes(id),
         );
       }
       return;
     }
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
-    const loot = state.loot?.[this.room.sessionId];
     let message = '';
     if (state.phase === 'playing') {
       if (player?.down) {
@@ -370,7 +369,7 @@ export class CoopArenaScene extends GameScene {
         message = 'STAND IN RING 1.5s • REVIVE AT 40% HP';
       }
     }
-    this.status.setText(loot ? 'Treasure · ' + loot : message);
+    this.status.setText(message);
     this.combatView.play(state.sounds, state.effects);
     this.hud.refresh(state.waveSeconds);
     const loadout = state.players[this.room.sessionId]?.loadout;
