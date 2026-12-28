@@ -415,8 +415,20 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const hue = orb ? 0xd478ff : 0xff8e37;
       const a = entity.angle ?? 0;
       trail.fillStyle(hue,0.33).fillCircle(entity.x,entity.y,orb ? 10 + pulse : 5);
-      if (!lowFX) trail.lineStyle(orb ? 6 : 3,hue,0.62).lineBetween(entity.x,entity.y,
-        entity.x - Math.cos(a)*18,entity.y - Math.sin(a)*18);
+      if (!lowFX) {
+        const dx = Math.cos(a), dy = Math.sin(a);
+        const { x, y } = entity;
+        if (orb) {
+          trail.lineStyle(6, 0x953aff, 0.42).lineBetween(x, y, x - dx * 31, y - dy * 31)
+            .lineStyle(2, 0x8dfaff, 0.95).lineBetween(x, y, x - dx * 23, y - dy * 23);
+          const wave = Math.sin(scene.time.now / 45) * 5;
+          for (const offset of [wave, -wave]) {
+            trail.lineStyle(1, 0xf9b4ff, 0.9).beginPath().moveTo(x, y)
+              .lineTo(x - dx * 15 - dy * offset, y - dy * 15 + dx * offset)
+              .lineTo(x - dx * 34, y - dy * 34).strokePath();
+          }
+        } else trail.lineStyle(3,hue,0.62).lineBetween(x,y,x-dx*18,y-dy*18);
+      }
     }
     if (hostile || round) {
       const { x, y, angle = 0 } = entity;

@@ -719,11 +719,11 @@ export class Combat {
     }
     if (hasMod('missile', run) && volley % 7 === 0)
       for (const sign of [-1, 1]) launch('missile', aim + sign * 0.12, 225, 1.55, 1100);
-    if (hasMod('plasma', run) && volley % 8 === 0) {
+    if (hasMod('plasma', run) && volley % 6 === 0) {
       this.effect(player, {kind:'aura', radius:13, color:0xe48aff});
       this.sounds.add('mod-plasma');
-      this.later(250, () => {
-        if (run.hp > 0 && this.players().includes(player)) launch('plasma', aim, 105, 3.6, 3000);
+      this.later(100, () => {
+        if (run.hp > 0 && this.players().includes(player)) launch('plasma', player.aim, 330, 5, 2500);
       });
     }
     const mortar = hasMod('mortar', run) && volley % 10 === 0;
@@ -764,6 +764,22 @@ export class Combat {
     this.splash(at, radius, damage, player);
   }
 
+  // Fork once, leaving enemies in the piercing lane for the full direct hit.
+  private plasmaDischarge(shot: Shot, impact: Enemy, player: Fighter) {
+    const dx = Math.cos(shot.angle), dy = Math.sin(shot.angle);
+    const targets = this.enemies.filter(e => {
+      if (e === impact || e.hp <= 0 || e.tell === 'buried' || distance(e, impact) > 90) return false;
+      const offset = (e.x - shot.x) * dy - (e.y - shot.y) * dx;
+      return Math.abs(offset) > this.enemyRadius(e) + 8;
+    }).sort((a, b) => distance(a, impact) - distance(b, impact));
+    this.effect(impact, { kind: 'aura', radius: 24, color: 0x91eaff });
+    for (const target of targets.slice(0, 3)) {
+      this.effect(impact, { kind: 'chain', to: { x: target.x, y: target.y }, color: 0xc28aff });
+      target.awake = true;
+      this.damage(target, shot.damage * 0.3, player);
+    }
+  }
+
   private stepPayload(shot: Shot, player: Fighter, ms: number) {
     const from = {x:shot.x, y:shot.y};
     const plasma = shot.payload === 'plasma';
@@ -775,6 +791,7 @@ export class Combat {
       if (e.hp <= 0 || e.tell === 'buried' || shot.struck?.has(e.id) ||
           !hitAlongPath(from,shot,e,this.enemyRadius(e)+(plasma?8:3))) continue;
       e.awake = true;
+      if (plasma && !shot.struck) this.plasmaDischarge(shot, e, player);
       if (!missile) {
         if (shot.payload === 'pocket' && e.def.id !== 'boss') e.knockback = {angle:shot.angle, until:this.time+280};
         this.damage(e,shot.damage,player);

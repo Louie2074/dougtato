@@ -145,7 +145,7 @@ const notes: Record<string,string>={
   pierce:'Spiral Barrel adds another target.',
   acid:'Acid pools last 3 seconds and damage foes every half second.',
   mortar:'Targets the densest group of enemies. Demolitionist increases blast size.',
-  plasma:'Charges for 0.25 seconds and pierces each enemy once.',
+  plasma:'Every 6 volleys, a piercing bolt deals 5× rifle damage. First hit arcs to up to 3 nearby foes for 1.5× each.',
   missile:'Two straight rockets. Demolitionist increases blast size.',
   cryo:'Slows foes for 1.4 seconds. Bosses resist chilling.',
   shred:'Your hits expose the enemy to 15% more damage for two seconds. Hits refresh the timer.',

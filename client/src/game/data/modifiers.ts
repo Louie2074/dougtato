@@ -118,7 +118,7 @@ export const MODIFIERS: Modifier[] = [
   { id: 'tesla', name: 'Tesla Coil', tier: 3, cost: 120, desc: 'Zap up to 4 foes every 1.5s' },
   { id: 'missile', name: 'Missile Pod', tier: 3, cost: 125, desc: '2 rockets every 7 volleys' },
   { id: 'mortar', name: 'Mortar Tube', tier: 4, cost: 155, desc: '3 blasts every 10 volleys' },
-  { id: 'plasma', name: 'Plasma Cannon', tier: 4, cost: 165, desc: 'Orb every 8 volleys' },
+  { id: 'plasma', name: 'Plasma Cannon', tier: 4, cost: 165, desc: '5× piercing bolt + arcs every 6 volleys' },
   { id: 'tracer', name: 'Tracer Rounds', tier: 1, cost: 32, desc: 'Every 5th shot +50%' },
   { id: 'lead', name: 'Heavy Lead', tier: 1, cost: 36, desc: '+20% dmg, -15% speed' },
   { id: 'hollow', name: 'Hollow Point', tier: 1, cost: 35, desc: '+25% vs foes above 75% HP' },
