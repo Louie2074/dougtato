@@ -266,6 +266,7 @@ test('co-op flame snapshots and damage follow each shooter independently', () =>
   assert.ok(party.every(p => fighterView(p, 'coop', fight.time).flaming));
   assert.ok(Math.abs(party[0].run.damage - 2 * 550/280) < 0.001);
   assert.equal(party[1].run.damage, 0);
+  assert.equal(party[0].run.damageSources?.flamethrower,party[0].run.damage);
 });
 
 test('grenade lands on the nearest enemy in aim and damages the group after flight', () => {
@@ -287,6 +288,7 @@ test('grenade lands on the nearest enemy in aim and damages the group after flig
   advance(3);
   assert.ok(fight.sounds.has('detonate'));
   assert.deepEqual(targets.map(t=>t.hp), [500,480,480]);
+  assert.equal(player.run.damageSources?.grenade,40);
 });
 
 test('extra bullets do not multiply attachment cadence', () => {

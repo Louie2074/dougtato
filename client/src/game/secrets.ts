@@ -286,7 +286,7 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
     case 6: {
       if (!index) {
         const before = r.hp;
-        healPlayer(30, r);
+        healPlayer(30, r,'Rooms');
         return 'Restored ' + (r.hp - before) + ' HP';
       }
       r.base.hp += 8;
@@ -384,6 +384,8 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
         return '+12 base HP';
       }
       r.healing += r.maxHp - r.hp;
+      r.healingSources??={};
+      r.healingSources.Rooms=(r.healingSources.Rooms??0)+r.maxHp-r.hp;
       r.hp = r.maxHp;
       return 'Fully healed';
     default:

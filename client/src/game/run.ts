@@ -53,6 +53,8 @@ export type RunState = {
   hero: number;
   base: { hp: number; speed: number; damage: number };
   healing: number;
+  damageSources?:Record<string,number>;
+  healingSources?:Record<string,number>;
   revives: number;
   kills: number;
   damage: number;
@@ -205,7 +207,7 @@ export function spendGold(amount: number, state: RunState = run): boolean {
   return true;
 }
 
-export function healPlayer(amount: number, state: RunState = run): void {
+export function healPlayer(amount: number, state: RunState = run, source='Shop'): void {
   if (amount <= 0 || (state.hp >= state.maxHp && state.evolution!=="Blood Lord")) return;
   const total = state.healCredit + (hex(state,10)?0.5:1) * amount * (1 + stacks('aid', state) * 0.15);
   state.healCredit = total % 1;
@@ -213,6 +215,10 @@ export function healPlayer(amount: number, state: RunState = run): void {
   if(state.evolution==='Blood Lord') state.shield=Math.min(Math.floor(state.maxHp*.2),(state.shield??0)+Math.floor(total)-restored);
   state.hp += restored;
   state.healing += restored;
+  if(restored>0){
+    const sources=state.healingSources??={};
+    sources[source]=(sources[source]??0)+restored;
+  }
 }
 
 export function buyModifier(id: ModifierId, replaceIndex?: number, cost = MODIFIER_BY_ID[id].cost, state: RunState = run): boolean {
