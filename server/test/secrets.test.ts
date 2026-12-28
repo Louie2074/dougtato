@@ -1,4 +1,4 @@
-import { category, remember, trial, rooms, descriptions } from '../../client/src/game/secrets';
+import { prepareSecretTest, category, remember, trial, rooms, descriptions } from '../../client/src/game/secrets';
 import { finishTrial, startTrial, stepTrial, steer } from '../../client/src/game/trials';
 import { gunStats, hasMod, pact, hex } from '../../client/src/game/run';
 import { itemIds, items, isCurse } from '../../client/src/game/data/gear';
@@ -293,4 +293,17 @@ test('ambushes surround the party immediately and telegraph the next pack', () =
     for (let i = 0; i < 28; i++) fight.step(1000/60);
     assert.equal(fight.enemies.length, pack * 4);
   }
+});
+
+test('direct playtest supplies missing room prerequisites only in testing', () => {
+  rooms.forEach((name, k) => {
+    const r = createRun();
+    r.gold = 1000;
+    const before = structuredClone(r);
+    prepareSecretTest(r, k);
+    assert.deepEqual(r, before);
+    r.testing = true;
+    prepareSecretTest(r, k);
+    assert.ok(trial(k) || choices(r, k).some(Boolean), name);
+  });
 });

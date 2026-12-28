@@ -36,9 +36,9 @@ export class PauseScene extends GameScene {
     };
     button(this, 198, 142, 76, 'STATS', () => showStats(this, getRun()));
     button(this, 282, 142, 82, 'PLAYTEST', () => {
-      picker = playtest(this, back, (direct) => {
+      picker = playtest(this, back, (options) => {
         this.scene.stop(this.from);
-        this.scene.start('TowerScene', { shopped: direct });
+        this.scene.start('TowerScene', options);
       });
     });
 
