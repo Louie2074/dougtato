@@ -191,6 +191,23 @@ export function createPixelTextures(scene: Phaser.Scene): void {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,
     });
   }
+  // Cursed Chest silhouettes: swept ears, floating iris and hooked blades.
+  const curse = { k:'#140d27', d:'#472258', p:'#aa53e2', r:'#ff477c', w:'#fff8ec', a:'#72ffed', g:'#ffbf40' };
+  paint(scene, 'riftHound', [
+    'k..........k','krk......krk','kprkkkkkkrpk','.kppddddppk.',
+    '.kddpddpddk.','kdrwwddwwrdk','kddrrkkrrddk','.kddkrrkddk.',
+    '..kwwddwwk..','.kpkwwwwkpk.','krkk.kk.kkrk','kk........kk',
+  ], curse);
+  paint(scene, 'hexEye', [
+    '.....kk.....','..k.kggk.k..','.kpk.kk.kpk.','kpdkkkkkkdpk',
+    'kdkpaaaapkdk','.kawwkwwwak.','kpaawkwwaapk','.kpaakkaapk.',
+    '..kkppppkk..','.kpdkggkdpk.','..kk.kk.kk..','....kppk....',
+  ], curse);
+  paint(scene, 'graveHook', [
+    '....kkkk....','...kgppgk...','..kppddppk..','.kkdwwwwdkk.',
+    'kakdwkkwdkak','kwkdwrrwdkwk','kw.kdwwdk.wk','kak.kppk.kak',
+    'kwakdggdkawk','.kwkppppkwk.','..kdkddkdk..','.kk..kk..kk.',
+  ], curse);
   paint(scene, 'golden-doug', portraits.Doug.slice(0,9), {
     ...heroPalette, u:'#8f4312', s:'#db8117', l:'#ffcb32', y:'#fff797', a:'#ffffff',
   });

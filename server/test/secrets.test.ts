@@ -21,13 +21,14 @@ test('regular exits roll stable rooms before both shops and ordinary floors', ()
     if (f%10 === 0) assert.equal(k,-1);
     if (k < 0) continue;
     visits++;
+    assert.equal(secretAt(String(i),f+1),-1);
     if ((f+1)%5===0) beforeShop++;
     seen.add(k);
   }
   // Checkpoint seeds must still resolve to the same room IDs after a refactor.
-  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, 34, 29, 9, 15, 32]);
+  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, -1, -1, 9, 15, -1]);
   assert.equal(seen.size,38);
-  assert.ok(visits>875 && visits<1075 && beforeShop>0 && beforeShop<visits);
+  assert.ok(visits>520 && visits<660 && beforeShop>0 && beforeShop<visits);
 });
 
 test('library rolls one unknown ability and keeps both equipped slots intact', () => {
@@ -124,7 +125,7 @@ test('checkpoints preserve stock identity, cleared floor, and exclude playtest',
 test('special enemies telegraph before they attack and ambush has a finite budget', () => {
   const p = createFighter(createRun());
   const fight = new Combat(48, () => [p], true);
-  assert.equal(fight.remaining, 18);
+  assert.equal(fight.remaining, 88);
   for (const id of ['shield', 'shade', 'digger', 'sniper', 'mimic', 'caller', 'lich'] as const)
     fight['spawn'](id, { x: 40, y: 120 });
   fight.step(16);
@@ -237,7 +238,7 @@ test('all 38 rooms can roll with a real inventory and fresh offers avoid repeats
     if(k>=0)seen.add(k);
   }
   // Checkpoint seeds must still resolve to the same room IDs after a refactor.
-  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, 34, 29, 9, 15, 32]);
+  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, -1, -1, 9, 15, -1]);
   assert.equal(seen.size,38);
   remember(r,30);
   for(let i=0;i<500;i++)assert.notEqual(secretAt('exit'+i,7,[r]),30);
@@ -274,5 +275,22 @@ test('secret reward previews match confirmation without spending or granting any
       assert.ok(preview.effect && preview.title);
       assert.deepEqual(deal(structuredClone(run),k,i),preview);
     });
+  }
+});
+
+test('ambushes surround the party immediately and telegraph the next pack', () => {
+  for (const count of [1, 2, 3, 4]) {
+    const team = Array.from({length:count}, (_,i) => createFighter(createRun(), 220 + 16*i, 135));
+    const fight = new Combat(4, () => team, true);
+    const pack = [4, 5, 6, 8][count - 1];
+    assert.equal(fight.enemies.length, pack * 3);
+    assert.deepEqual(new Set(fight.enemies.map(e => e.key)), new Set(['riftHound','hexEye','graveHook']));
+    assert.ok(fight.enemies.every(e => team.every(p => Math.hypot(e.x-p.x,e.y-p.y) >= 72)));
+    assert.ok(fight.enemies.some(e => e.elite === 'rush'));
+    assert.ok(fight.enemies.some(e => e.elite === 'volley'));
+    for (let i = 0; i < 32; i++) fight.step(1000/60);
+    assert.equal(fight.entities().filter(e => e.key === 'arrival').length, pack);
+    for (let i = 0; i < 28; i++) fight.step(1000/60);
+    assert.equal(fight.enemies.length, pack * 4);
   }
 });

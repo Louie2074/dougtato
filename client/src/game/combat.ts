@@ -216,6 +216,13 @@ export class Combat {
 
   private damaged = new Set<Fighter>();
 
+  private damageSource(enemy: Enemy) {
+    if (enemy.key === 'riftHound') return 'Rift Hound';
+    if (enemy.key === 'graveHook') return 'Grave Hook';
+    if (enemy.key === 'hexEye') return 'Hex Eye';
+    return this.species(enemy.def.id);
+  }
+
   private species(id: string) {
     return id === 'boss' ? 'boss' + this.floor : id + ':' + districtFor(this.floor);
   }
@@ -249,6 +256,10 @@ export class Combat {
       this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
     }
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
+    if (ambush && this.pending) {
+      this.cursedPack(this.plan.pack * 3, true);
+      this.spawnAt = 500;
+    }
     if (this.mini || floor === 60) {
       const mini = this.mini;
       const multiplier = [1, 2.15, 3.6, 5][party - 1];
@@ -363,18 +374,26 @@ export class Combat {
       this.time >= this.spawnAt &&
       this.enemies.length + this.arrivals.length < this.plan.limit
     ) {
-      this.warnArrival(this.safeEdge());
-      this.pending--;
-      // Ease into the wave, then tighten the gaps. Never dump a backlog after a crowded spell.
-      const progress = (this.plan.size - this.pending) / (this.plan.size - 1);
-      const gap = this.plan.interval * (1.16 - 0.32 * progress);
-      this.spawnAt = Math.max(this.spawnAt + gap, this.time + this.plan.interval * 0.65);
+      if (this.plan.ambush) {
+        this.cursedPack(this.plan.pack, false);
+        this.spawnAt = this.time + this.plan.interval;
+      } else {
+        this.warnArrival(this.safeEdge());
+        this.pending--;
+        // Ease into the wave, then tighten the gaps. Never dump a backlog after a crowded spell.
+        const progress = (this.plan.size - this.pending) / (this.plan.size - 1);
+        const gap = this.plan.interval * (1.16 - 0.32 * progress);
+        this.spawnAt = Math.max(this.spawnAt + gap, this.time + this.plan.interval * 0.65);
+      }
     }
     while (this.arrivals.length && this.arrivals[0].at <= this.time) {
       const { x, y } = this.arrivals.shift()!;
       const occupied = this.players().some((p) => p.run.hp > 0 && distance(p, { x, y }) < 38);
       if (this.boss) {
         if (!occupied) this.spawn('swarmling', { x, y });
+      } else if (this.plan.ambush) {
+        if (occupied) this.warnArrival(this.safeEdge());
+        else this.spawnCursed({x,y});
       } else if (occupied) {
         this.warnArrival(this.safeEdge());
       } else this.spawn(pickEnemy(this.floor).id, { x, y }, true);
@@ -520,6 +539,47 @@ export class Combat {
     this.jobs.push({ at: this.time + ms, run });
   }
 
+  private cursedPack(count: number, opening: boolean) {
+    const live = this.players().filter(activeFighter);
+    if (!live.length) return;
+    const room = this.plan.limit - this.enemies.length - this.arrivals.length;
+    const start = Math.random() * Math.PI * 2;
+    for (let i = 0; i < Math.min(count, room) && this.pending; i++) {
+      const target = live[(Math.floor(this.time / 1000) + i) % live.length];
+      let point: Position | undefined;
+      // Try successive angles when the party hugs a wall or splits up.
+      for (let j = 0; j < 12; j++) {
+        const angle = start + i * 2 * Math.PI / count + j * 2.4;
+        const radius = 86 + ((i + j) % 3) * 15;
+        const pos = { x: target.x + radius * Math.cos(angle), y: target.y + radius * Math.sin(angle) };
+        if (pos.x < LEFT+12 || pos.x > RIGHT-12 || pos.y < this.top+12 || pos.y > BOTTOM-12) continue;
+        if (live.some(p => distance(p,pos)<72) || this.arrivals.some(a => distance(a,pos)<19)
+          || this.enemies.some(e => distance(e,pos)<19)) continue;
+        point = pos;
+        break;
+      }
+      point ??= this.safeEdge();
+      if (opening) this.spawnCursed(point);
+      else this.warnArrival(point);
+      this.pending--;
+    }
+  }
+
+  private spawnCursed(point: Position) {
+    const n = this.cursedSpawns;
+    // Keep the base species for kill tracking, damage scaling and audio.
+    const id = n % 8 === 3 ? 'spitter' : n % 4 === 2 ? 'shambler' : 'runner';
+    const enemy = this.spawn(id, point, true);
+    enemy.key = id === 'spitter' ? 'hexEye' : id === 'runner' ? 'riftHound' : 'graveHook';
+    if (id === 'runner') {
+      // The swarm should be dense, but early hounds should fall to a well-placed shot.
+      enemy.def = { ...enemy.def, hp: 6, damage: 4 };
+      enemy.hp = this.enemyHealth(enemy.def, enemy.elite);
+    }
+    if (id === 'shambler') enemy.def = { ...enemy.def, damage: 6 };
+    enemy.next = this.time + 1050 + (n % 7) * 110;
+  }
+
   private warnArrival(position: Position) {
     this.arrivals.push({ ...position, id: ++this.id, at: this.time + 420 });
   }
@@ -556,9 +616,9 @@ export class Combat {
     const def = ENEMIES[id];
     let elite: Enemy['elite'];
     if (wave && this.plan.ambush) {
-      // Alternate elite types on the second arrival and every fifth thereafter.
+      // Stagger rush and volley elites across the flood.
       const index = this.cursedSpawns++;
-      if (index % 5 === 1) elite = index % 10 === 1 ? 'rush' : 'volley';
+      if (index % 8 === 1) elite = index % 16 === 1 ? 'rush' : 'volley';
     } else if (wave && this.floor >= 3) {
       const chance = 0.035 + this.floor * 0.0015 + Math.max(0, this.plan.pressure - 0.8) * 0.6;
       if (this.nextElite) {
@@ -1132,7 +1192,7 @@ export class Combat {
     if (run.hp > 0) this.effect(player, { kind: 'damage', color: 0xff5484, text: healthBefore===run.hp?'BLOCK':'-' + (healthBefore - run.hp) });
     run.cause = cause;
     this.damaged.add(player);
-    player.invuln = this.time + 500 + 50 * stacks('charm', run);
+    player.invuln = this.time + (this.plan.ambush ? 750 : 500) + 50 * stacks('charm', run);
     this.sounds.add('hurt');
     player.hurtUntil = this.time + 120;
     const lost = healthBefore - run.hp;
@@ -1260,6 +1320,11 @@ export class Combat {
             }
             case 'spitter':
             case 'warlord':
+              if (enemy.key === 'hexEye') {
+                enemy.next = this.time + 2550;
+                for (const offset of [-0.23, 0.23]) this.enemyShot(enemy, aim + offset, 106);
+                break;
+              }
               enemy.next = this.time + (id === 'spitter' ? 1400 : 1600);
               this.enemyShot(enemy, aim, id === 'spitter' ? 90 : 100);
               break;
@@ -1288,7 +1353,14 @@ export class Combat {
           }
         }
         if (enemy.tell === 'veil') return;
-        if (id === 'shade' && enemy.until && this.time < enemy.until + 340)
+        if (enemy.key === 'riftHound') {
+          const weave = Math.sin(this.time / 230 + enemy.id) * .58;
+          move(enemy, angleTo(enemy,target) + weave, speed * .98 * seconds, this.top);
+        } else if (enemy.key === 'graveHook') {
+          // Sweep across a retreat route, then close the last stretch directly.
+          const hook = distance(enemy,target) > 46 ? (enemy.id % 2 ? .83 : -.83) : 0;
+          move(enemy, angleTo(enemy,target) + hook, speed * 1.62 * seconds, this.top);
+        } else if (id === 'shade' && enemy.until && this.time < enemy.until + 340)
           move(enemy, enemy.facing!, 240 * seconds, this.top);
         else move(enemy, angleTo(enemy, target), speed * seconds, this.top);
       }
@@ -1306,7 +1378,7 @@ export class Combat {
           this.damage(enemy,40,player, true, false, 'Abilities');
           if(enemy.hp<=0)break;
         }
-        this.hurt(player, enemy.def.damage+(enemy.boosted?3:0), this.species(enemy.def.id));
+        this.hurt(player, enemy.def.damage+(enemy.boosted?3:0), this.damageSource(enemy));
       }
   }
 
@@ -1550,8 +1622,8 @@ export class Combat {
       key,
       angle,
       speed: enemy.def.id === 'boss' ? speed : speed * (1 + 0.4 * this.plan.pressure),
-      source: this.species(enemy.def.id),
-      damage: 8 + Math.floor(this.floor / 10) + bonus,
+      source: this.damageSource(enemy),
+      damage: (this.plan.ambush ? 5 : 8) + Math.floor(this.floor / 10) + bonus,
       pierce: 1,
       expires: Infinity,
     });
@@ -2032,7 +2104,7 @@ export class Combat {
       ...this.enemies.filter(enemy => enemy.hp > 0).map(enemy => ({
         ...view(enemy, enemy.key, enemy.def.id === 'boss' ? enemy.def.scale : enemy.def.scale * 1.45),
         boosted: enemy.boosted,
-        casting: (enemy.frozen <= time && ((['spitter','warlord'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
+        casting: (enemy.frozen <= time && ((['spitter','warlord','hexEye'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
           || (enemy.elite === 'volley' && enemy.eliteNext > time && enemy.eliteNext - time < 330))) || undefined,
         poisoned: (enemy.poison?.until ?? 0) > time || undefined,
         burning: (enemy.burningUntil ?? 0) > time || undefined,
