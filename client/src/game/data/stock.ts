@@ -1,8 +1,7 @@
 import { luck } from '../stats';
-import { modLimit, shopPrice } from '../run';
+import { modLimit, refreshMaxHp, shopPrice, type RunState } from '../run';
 import { isCurse, items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
 import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
-import type { RunState } from '../run';
 import { districtIndex } from './floors';
 
 export function oddsFor(floor: number, points: number, reward = false) {
@@ -110,6 +109,13 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
 export type Stock = ReturnType<typeof rollStock>;
 
 export const levelCost = (run: Pick<RunState,'level'>) => 340 + 40*((run.level ?? 1)-1);
+export function applyLevelBonus(run: RunState, { stat, amount }: NonNullable<RunState['choices']>[number]) {
+  const bonuses = run.bonuses ??= {};
+  bonuses[stat] = (bonuses[stat] ?? 0) + amount;
+  bonuses.hp = (bonuses.hp ?? 0) + 2 * (run.items.serum ?? 0);
+  refreshMaxHp(run);
+}
+
 export const upgradesByStat = {
   hp:['Max HP',6,12,20,30], damage:['Damage %',3,5,8,12], rate:['Fire rate %',6,9,13,18],
   speed:['Speed %',2,4,6,9], crit:['Crit %',2,4,6,10], armor:['Armor',1,2,3,4],

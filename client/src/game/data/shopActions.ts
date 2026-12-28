@@ -1,6 +1,6 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
-import { rerollCost, upgrades, levelCost, rollStock, type Stock, type Offer } from './stock';
+import { rerollCost, upgrades, levelCost, applyLevelBonus, rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, shopPrice, buyModifier, equipAbility, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
 
 import { paths } from '../evolutions';
@@ -49,11 +49,8 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
     if (!card || (run.xp ?? 0) < levelCost(run)) return;
     run.xp = run.xp! - levelCost(run);
     run.level = (run.level ?? 1) + 1;
-    const b = run.bonuses ??= {};
-    b[card.stat] = (b[card.stat] ?? 0) + card.amount;
-    b.hp = (b.hp ?? 0) + 2*(run.items.serum ?? 0);
     run.choices = undefined;
-    refreshMaxHp(run);
+    applyLevelBonus(run, card);
     return rollStock(run, 0, stock.reward);
   }
   if (action.type === 'level' || action.type === 'redraw') return;
