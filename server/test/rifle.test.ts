@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Combat, COMBAT_STEP, createFighter, fighterView } from '../../frontend/src/game/combat';
-import { itemIds, items } from '../../frontend/src/game/data/gear';
-import { MODIFIERS, type ModifierId } from '../../frontend/src/game/data/modifiers';
-import { preview } from '../../frontend/src/game/preview';
-import { buyModifier, createRun, damageFactor, gunStats, healPlayer, refreshMaxHp } from '../../frontend/src/game/run';
+import { Combat, COMBAT_STEP, createFighter, fighterView } from '../../client/src/game/combat';
+import { itemIds, items } from '../../client/src/game/data/gear';
+import { MODIFIERS, type ModifierId } from '../../client/src/game/data/modifiers';
+import { preview } from '../../client/src/game/preview';
+import { buyModifier, createRun, damageFactor, gunStats, healPlayer, refreshMaxHp } from '../../client/src/game/run';
 
 function volley(...mods: ModifierId[]) {
   const run = createRun();

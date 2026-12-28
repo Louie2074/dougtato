@@ -1,12 +1,12 @@
-import { abilityPreview, preview } from '../../frontend/src/game/preview';
+import { abilityPreview, preview } from '../../client/src/game/preview';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
-import { createRun, heroes, gunStats, damageFactor, modLimit, buyModifier } from '../../frontend/src/game/run';
-import { itemIds, items, isCurse } from '../../frontend/src/game/data/gear';
-import { rollStock } from '../../frontend/src/game/data/stock';
-import { applyShopAction } from '../../frontend/src/game/data/shopActions';
-import { portraits, heroPalette, walkingFrame } from '../../frontend/src/game/art/heroes';
+import { Combat, COMBAT_STEP, createFighter } from '../../client/src/game/combat';
+import { createRun, heroes, gunStats, damageFactor, modLimit, buyModifier } from '../../client/src/game/run';
+import { itemIds, items, isCurse } from '../../client/src/game/data/gear';
+import { rollStock } from '../../client/src/game/data/stock';
+import { applyShopAction } from '../../client/src/game/data/shopActions';
+import { portraits, heroPalette, walkingFrame } from '../../client/src/game/art/heroes';
 
 const character = (name: string) => createRun(heroes.findIndex(h => h.name === name));
 

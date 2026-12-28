@@ -1,10 +1,10 @@
-import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
-import { createRun } from '../../frontend/src/game/run';
+import { Combat, COMBAT_STEP, createFighter } from '../../client/src/game/combat';
+import { createRun } from '../../client/src/game/run';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mapForFloor } from '../../frontend/src/game/data/maps';
-import { finalBoss, minibossAt } from '../../frontend/src/game/data/minibosses';
-import { MAX_FLOOR } from '../../frontend/src/game/data/floors';
+import { mapForFloor } from '../../client/src/game/data/maps';
+import { finalBoss, minibossAt } from '../../client/src/game/data/minibosses';
+import { MAX_FLOOR } from '../../client/src/game/data/floors';
 
 test('every ten-floor district includes the boss it leads up to', () => {
   for (let floor = 1; floor <= MAX_FLOOR; floor++) {

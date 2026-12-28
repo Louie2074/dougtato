@@ -1,18 +1,18 @@
-import { shopCue } from '../frontend/src/game/audio/mix';
-import {startTrial,stepTrial,finishTrial,steer} from '../frontend/src/game/trials';
-import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../frontend/src/game/secrets';
+import { shopCue } from '../client/src/game/audio/mix';
+import {startTrial,stepTrial,finishTrial,steer} from '../client/src/game/trials';
+import { trial, category, offering, remember, choices, deal, grant, secretAt } from '../client/src/game/secrets';
 import { CloseCode, Room, type Client, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
-import type { FriendLobby } from '../frontend/src/game/coopFriends';
+import type { FriendLobby } from '../client/src/game/coopFriends';
 import { authorizePlayer, type PlayerIdentity } from './playerAccess';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
-import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../frontend/src/game/combat';
-import { shopBefore, MAX_FLOOR } from '../frontend/src/game/data/floors';
-import { finalBoss, minibossAt } from '../frontend/src/game/data/minibosses';
-import { rollStock, type Stock } from '../frontend/src/game/data/stock';
-import { applyShopAction, type ShopAction } from '../frontend/src/game/data/shopActions';
-import { createRun, healPlayer, heroes } from '../frontend/src/game/run';
-import type { CampaignState, ShopView } from '../frontend/src/game/campaign';
+import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../client/src/game/combat';
+import { shopBefore, MAX_FLOOR } from '../client/src/game/data/floors';
+import { finalBoss, minibossAt } from '../client/src/game/data/minibosses';
+import { rollStock, type Stock } from '../client/src/game/data/stock';
+import { applyShopAction, type ShopAction } from '../client/src/game/data/shopActions';
+import { createRun, healPlayer, heroes } from '../client/src/game/run';
+import type { CampaignState, ShopView } from '../client/src/game/campaign';
 
 type Player = Fighter & { name: string; slot: number; accountId?: string; ready: boolean; shop?: Stock; shopRevision: number; ack: number; moves?: MoveCommand[] };
 

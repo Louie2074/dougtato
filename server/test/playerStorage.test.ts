@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlayerCache } from '../../frontend/src/game/playerStorage';
+import { createPlayerCache } from '../../client/src/game/playerStorage';
 
 function storage(): Storage {
   const values = new Map<string, string>();

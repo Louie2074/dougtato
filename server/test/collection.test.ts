@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createRun} from '../../frontend/src/game/run';
-import {achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../frontend/src/game/collection';
+import {createRun} from '../../client/src/game/run';
+import {achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../client/src/game/collection';
 
 function storage(){
   const data=new Map<string,string>();

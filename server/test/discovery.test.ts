@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
-import { abilityIds, isCurse, itemIds } from '../../frontend/src/game/data/gear';
-import { MODIFIERS, type ModifierId } from '../../frontend/src/game/data/modifiers';
-import { preview } from '../../frontend/src/game/preview';
-import { createRun, gunStats, heroes, refreshMaxHp } from '../../frontend/src/game/run';
+import { Combat, COMBAT_STEP, createFighter } from '../../client/src/game/combat';
+import { abilityIds, isCurse, itemIds } from '../../client/src/game/data/gear';
+import { MODIFIERS, type ModifierId } from '../../client/src/game/data/modifiers';
+import { preview } from '../../client/src/game/preview';
+import { createRun, gunStats, heroes, refreshMaxHp } from '../../client/src/game/run';
 
 function exercise(modifiers: ModifierId[], count = 1) {
   const party = Array.from({ length: count }, (_, i) => {

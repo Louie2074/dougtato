@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
-import { wavePlan } from '../../frontend/src/game/data/enemies';
-import { floorKind, shopBefore } from '../../frontend/src/game/data/floors';
-import { finalBoss } from '../../frontend/src/game/data/minibosses';
-import { MODIFIER_BY_ID } from '../../frontend/src/game/data/modifiers';
-import { applyShopAction } from '../../frontend/src/game/data/shopActions';
-import { rollStock } from '../../frontend/src/game/data/stock';
-import { createRun } from '../../frontend/src/game/run';
+import { Combat, COMBAT_STEP, createFighter } from '../../client/src/game/combat';
+import { wavePlan } from '../../client/src/game/data/enemies';
+import { floorKind, shopBefore } from '../../client/src/game/data/floors';
+import { finalBoss } from '../../client/src/game/data/minibosses';
+import { MODIFIER_BY_ID } from '../../client/src/game/data/modifiers';
+import { applyShopAction } from '../../client/src/game/data/shopActions';
+import { rollStock } from '../../client/src/game/data/stock';
+import { createRun } from '../../client/src/game/run';
 
 test('party size increases pressure while keeping spawn duration and income stable', () => {
   for (let floor = 1; floor < 60; floor++) {

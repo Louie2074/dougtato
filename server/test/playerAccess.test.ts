@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { Client } from '@colyseus/sdk';
 import { Server, WebSocketTransport } from 'colyseus';
-import type { CampaignState } from '../../frontend/src/game/campaign';
+import type { CampaignState } from '../../client/src/game/campaign';
 
 test('matchmaking validates identity and lists a friend’s lobby only before the run starts', async t => {
   const profiles = new Map([

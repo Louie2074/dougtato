@@ -7,7 +7,7 @@ import { Client } from '@colyseus/sdk';
 import { Server, WebSocketTransport } from 'colyseus';
 import { CoopRoom } from '../coopRoom';
 import { installBrowserReports, logError, logShutdown, observeMatchmaking, startMetrics, tickSample } from '../observability';
-import type { CampaignState } from '../../frontend/src/game/campaign';
+import type { CampaignState } from '../../client/src/game/campaign';
 
 test('structured co-op logs correlate requests and rooms without exposing join or reconnect credentials', async (t) => {
   const lines: Record<string, unknown>[] = [];

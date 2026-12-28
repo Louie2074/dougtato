@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import { matchMaker, Server, WebSocketTransport } from 'colyseus';
 import { Client as GameClient, type Room } from '@colyseus/sdk';
 import type { AddressInfo } from 'node:net';
-import type { CampaignState, ShopView } from '../../frontend/src/game/campaign';
-import type { ShopAction } from '../../frontend/src/game/data/shopActions';
-import { attachmentFull, isAttachment } from '../../frontend/src/game/data/modifiers';
+import type { CampaignState, ShopView } from '../../client/src/game/campaign';
+import type { ShopAction } from '../../client/src/game/data/shopActions';
+import { attachmentFull, isAttachment } from '../../client/src/game/data/modifiers';
 import { CoopRoom } from '../coopRoom';
-import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../frontend/src/game/combat';
-import { CoopMotion } from '../../frontend/src/game/coopMotion';
+import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../client/src/game/combat';
+import { CoopMotion } from '../../client/src/game/coopMotion';
 
 type MatchInternals = {
   entrance:number;

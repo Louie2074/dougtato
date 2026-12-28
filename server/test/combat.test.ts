@@ -1,8 +1,8 @@
-import { cameraOffset, LEFT, RIGHT, TOP, BOTTOM } from '../../frontend/src/game/field';
+import { cameraOffset, LEFT, RIGHT, TOP, BOTTOM } from '../../client/src/game/field';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COMBAT_STEP, Combat, createFighter, fighterView, returnTeammate } from '../../frontend/src/game/combat';
-import { createRun, healPlayer } from '../../frontend/src/game/run';
+import { COMBAT_STEP, Combat, createFighter, fighterView, returnTeammate } from '../../client/src/game/combat';
+import { createRun, healPlayer } from '../../client/src/game/run';
 
 test('a fast shot hits across a tick and emits damage, kill and blast effects once', () => {
   const run = createRun();

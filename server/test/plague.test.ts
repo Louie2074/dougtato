@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Combat, COMBAT_STEP, createFighter } from '../../frontend/src/game/combat';
-import { createRun } from '../../frontend/src/game/run';
-import { muralPoint } from '../../frontend/src/game/art/arena';
-import { minibosses } from '../../frontend/src/game/data/minibosses';
+import { Combat, COMBAT_STEP, createFighter } from '../../client/src/game/combat';
+import { createRun } from '../../client/src/game/run';
+import { muralPoint } from '../../client/src/game/art/arena';
+import { minibosses } from '../../client/src/game/data/minibosses';
 
 function arena(floor: number, size = 1) {
   const players = Array.from({ length: size }, (_, i) => createFighter(createRun(), 40 + i * 100, 210));

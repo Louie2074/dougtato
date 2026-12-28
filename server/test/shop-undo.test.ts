@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRun, heroes, type RunState } from '../../frontend/src/game/run';
-import { applyShopAction } from '../../frontend/src/game/data/shopActions';
-import { rollStock } from '../../frontend/src/game/data/stock';
-import { items, type Item } from '../../frontend/src/game/data/gear';
-import { MODIFIERS } from '../../frontend/src/game/data/modifiers';
-import { modPreview, preview } from '../../frontend/src/game/preview';
-import { rifle } from '../../frontend/src/game/stats';
+import { createRun, heroes, type RunState } from '../../client/src/game/run';
+import { applyShopAction } from '../../client/src/game/data/shopActions';
+import { rollStock } from '../../client/src/game/data/stock';
+import { items, type Item } from '../../client/src/game/data/gear';
+import { MODIFIERS } from '../../client/src/game/data/modifiers';
+import { modPreview, preview } from '../../client/src/game/preview';
+import { rifle } from '../../client/src/game/stats';
 
 function fixture(run: RunState, id: Item) {
   const stock = rollStock(run);

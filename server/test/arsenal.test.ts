@@ -6,12 +6,12 @@ import {
   modWeights,
   isAttachment,
   type ModifierId,
-} from '../../frontend/src/game/data/modifiers';
-import { createRun, buyModifier, modLimit, gunStats } from '../../frontend/src/game/run';
-import { lifetime } from '../../frontend/src/game/stats';
-import { Combat, createFighter, COMBAT_STEP } from '../../frontend/src/game/combat';
-import { rollStock } from '../../frontend/src/game/data/stock';
-import { applyShopAction } from '../../frontend/src/game/data/shopActions';
+} from '../../client/src/game/data/modifiers';
+import { createRun, buyModifier, modLimit, gunStats } from '../../client/src/game/run';
+import { lifetime } from '../../client/src/game/stats';
+import { Combat, createFighter, COMBAT_STEP } from '../../client/src/game/combat';
+import { rollStock } from '../../client/src/game/data/stock';
+import { applyShopAction } from '../../client/src/game/data/shopActions';
 
 test('mod tiers change at floor boundaries and attachment slots stay independent', () => {
   assert.equal(MODIFIERS.filter((m) => isAttachment(m.id)).length, 15);

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRun } from '../../frontend/src/game/run';
-import { Combat, createFighter, COMBAT_STEP } from '../../frontend/src/game/combat';
-import { luck, regen, reach } from '../../frontend/src/game/stats';
-import { oddsFor, rollStock, levelCost } from '../../frontend/src/game/data/stock';
-import { applyShopAction } from '../../frontend/src/game/data/shopActions';
+import { createRun } from '../../client/src/game/run';
+import { Combat, createFighter, COMBAT_STEP } from '../../client/src/game/combat';
+import { luck, regen, reach } from '../../client/src/game/stats';
+import { oddsFor, rollStock, levelCost } from '../../client/src/game/data/stock';
+import { applyShopAction } from '../../client/src/game/data/shopActions';
 
 test('rarity gates and Luck apply even with no early abilities left', () => {
   const r = createRun();

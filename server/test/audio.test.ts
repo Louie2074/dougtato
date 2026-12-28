@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { effects, deaths } from '../../frontend/src/game/audio/effects';
-import { accent, mixer, shopCue } from '../../frontend/src/game/audio/mix';
-import { MODIFIERS } from '../../frontend/src/game/data/modifiers';
-import { abilityIds } from '../../frontend/src/game/data/gear';
+import { effects, deaths } from '../../client/src/game/audio/effects';
+import { accent, mixer, shopCue } from '../../client/src/game/audio/mix';
+import { MODIFIERS } from '../../client/src/game/data/modifiers';
+import { abilityIds } from '../../client/src/game/data/gear';
 
 test('every rifle mod, ability and enemy family has a playable sound', () => {
   const clips = effects(22050);

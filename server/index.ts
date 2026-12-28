@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { resolve } from 'node:path';
 import { Server, WebSocketTransport } from 'colyseus';
 import { CoopRoom } from './coopRoom.js';
-import type { CoopSocial, Friend } from '../frontend/src/game/coopFriends.js';
+import type { CoopSocial, Friend } from '../client/src/game/coopFriends.js';
 import { playerAuthConfig, playerDatabase } from './playerAccess.js';
 import { frameworkError, installBrowserReports, log, logError, logShutdown, observeMatchmaking, startMetrics } from './observability.js';
 
@@ -37,7 +37,7 @@ const game = new Server({
       const result: CoopSocial = { friends, lobbies: CoopRoom.friendLobbies(accepted) };
       return res.json(result);
     });
-    app.use(express.static(resolve('frontend/dist')));
+    app.use(express.static(resolve('client/dist')));
     app.use(httpError);
   },
 });

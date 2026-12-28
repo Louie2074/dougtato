@@ -1,16 +1,16 @@
-import { category, remember, trial, rooms, descriptions } from '../../frontend/src/game/secrets';
-import { finishTrial, startTrial, stepTrial, steer } from '../../frontend/src/game/trials';
-import { gunStats, hasMod, pact, hex } from '../../frontend/src/game/run';
-import { itemIds, items, isCurse } from '../../frontend/src/game/data/gear';
+import { category, remember, trial, rooms, descriptions } from '../../client/src/game/secrets';
+import { finishTrial, startTrial, stepTrial, steer } from '../../client/src/game/trials';
+import { gunStats, hasMod, pact, hex } from '../../client/src/game/run';
+import { itemIds, items, isCurse } from '../../client/src/game/data/gear';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abilityIds } from "../../frontend/src/game/data/gear";
-import { choices, secretAt, deal } from '../../frontend/src/game/secrets';
-import { createRun, damageFactor } from '../../frontend/src/game/run';
-import { rollStock } from '../../frontend/src/game/data/stock';
-import { checkpoint, resume, discard } from '../../frontend/src/game/checkpoint';
-import { Combat, createFighter } from '../../frontend/src/game/combat';
+import { abilityIds } from "../../client/src/game/data/gear";
+import { choices, secretAt, deal } from '../../client/src/game/secrets';
+import { createRun, damageFactor } from '../../client/src/game/run';
+import { rollStock } from '../../client/src/game/data/stock';
+import { checkpoint, resume, discard } from '../../client/src/game/checkpoint';
+import { Combat, createFighter } from '../../client/src/game/combat';
 
 test('regular exits roll stable rooms before both shops and ordinary floors', () => {
   const seen = new Set<number>();
