@@ -87,3 +87,35 @@ export function modPreview(id: ModifierId, run: RunState) {
   if (targets(next) > targets(run)) return 'Targets ' + targets(run) + ' > ' + targets(next);
   return run.modifiers.length === modLimit(run) ? 'Replace a mod' : 'Slot ' + next.modifiers.length + ' / ' + modLimit(run);
 }
+
+import {goldPercent as goldRate,reach,xpBonus} from './stats';
+import {levelCost} from './data/stock';
+
+export function pendingLevels(run: RunState) {
+ let xp=run.xp??0,level=run.level??1;
+ while(xp>=levelCost({level})){xp-=levelCost({level});level++}
+ return level-(run.level??1);
+}
+export function levelPreview(run: RunState,card:NonNullable<RunState['choices']>[number]){
+ const {stat,amount}=card;
+ const after={...run,items:{...run.items},bonuses:{...run.bonuses,[stat]:(run.bonuses?.[stat]??0)+amount}};
+ after.bonuses.hp=(after.bonuses.hp??0)+2*(run.items.serum??0);
+ refreshMaxHp(after);
+ const val=(r:RunState)=>{
+  const s=rifle(r);
+  return {hp:r.maxHp,damage:s.hit,rate:s.rate,speed:s.moveSpeed,armor:s.armor,crit:s.critPercent,luck:luck(r),reach:reach(r),xp:xpBonus(r),gold:goldRate(r),regen:regen(r),drain:lifestealPercent(r)}[stat];
+ };
+ const unit={damage:'hit',speed:'px/s',rate:'shots/s',hp:'HP',armor:'armor',luck:'luck',regen:'HP/16s',drain:'%',xp:'%',gold:'%',reach:'%',crit:'%'}[stat];
+ return Number(val(run).toFixed(2))+' → '+Number(val(after).toFixed(2))+' '+unit;
+}
+
+export function itemDiff(id: Item,run:RunState,cost:number){
+ const next={...run,items:{...run.items,[id]:stacks(id,run)+1}};
+ spendGold(cost,next);refreshMaxHp(next);
+ function rows(r:RunState){
+  const s=rifle(r);
+  return {HP:r.maxHp,Damage:s.hit,'Shots/s':s.rate,Armor:s.armor,Speed:s.moveSpeed,'Crit %':s.critPercent,Luck:luck(r),Regen:regen(r),'Drain %':lifestealPercent(r),'Gold %':goldPercent(r),'XP %':xpBonus(r),'Dodge %':dodge(r),Slots:modLimit(r)};
+ }
+ const a=rows(run),b=rows(next);
+ return (Object.keys(a) as (keyof typeof a)[]).filter(k=>a[k]!==b[k]).map(k=>({text:k+' '+Number(a[k].toFixed(2))+' → '+Number(b[k].toFixed(2)),loss:b[k]<a[k]}));
+}

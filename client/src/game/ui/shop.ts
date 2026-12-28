@@ -3,9 +3,9 @@ import { shopCue } from '../audio/mix';
 import { reducedEffects,touchControls } from '../preferences';
 import { applyShopAction, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
-import { showStats } from './stats';
+import { statsOpen, showStats } from './stats';
 import { mapForFloor } from '../data/maps';
-import { abilityPreview, modPreview, preview } from '../preview';
+import { itemDiff,pendingLevels,levelPreview,abilityPreview, modPreview, preview } from '../preview';
 import { upgradesByStat, type Stock, type Offer } from '../data/stock';
 import Phaser from 'phaser';
 import { partnerAt } from '../data/minibosses';
@@ -19,7 +19,21 @@ import { button, gold, label, muted } from './style';
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
 
 import {paths,evolutions} from '../evolutions';
+function flourish(scene:Phaser.Scene,x:number,y:number,color:number){
+ if(reducedEffects())return;
+ for(let i=0;i<10;i++){
+   const a=i*Math.PI/5,star=scene.add.rectangle(x,y,3,3,color).setDepth(115).setAngle(45).setScrollFactor(0);
+   scene.tweens.add({targets:star,x:x+Math.cos(a)*47,y:y+Math.sin(a)*36,alpha:0,duration:370,ease:'Quad.Out',onComplete:()=>star.destroy()});
+ }
+}
+export function spent(scene:Phaser.Scene,amount:number){
+ if(amount<=0||reducedEffects())return;
+ const value=label(scene,355,26,'−'+amount+'g',10,'#ff967d').setScrollFactor(0).setDepth(117).setStroke('#160e24',3);
+ scene.tweens.add({targets:value,y:52,alpha:0,duration:760,onComplete:()=>value.destroy()});
+}
+
 export function legendary(scene:Phaser.Scene,name:string){
+  flourish(scene,240,30,0xffcf62);
   const banner=scene.add.container(240,29,[
     scene.add.rectangle(0,0,260,35,0x231830).setStrokeStyle(2,0xffce55),
     label(scene,0,-8,'✦  LEGENDARY  ✦',9,gold),label(scene,0,6,name,12),
@@ -48,12 +62,14 @@ export function drawShop(
     }
     if (online) return online.send(action);
 
+    const before=run.gold;
     const updated = applyShopAction(run, stock, action);
     if (!updated) {
       if (!choices) playSfx(scene, 'deny');
       submitted = false;
       return;
     }
+    spent(scene,before-run.gold);
     if(action.type==='buy' && stock.offers[action.index].tier===4) legendary(scene,stock.offers[action.index].name);
     playSfx(scene, shopCue(action.type, stock.reward));
     if (choices || action.type === 'evolve' || action.type === 'reroll') onRefresh(updated);
@@ -68,7 +84,7 @@ export function drawShop(
       scene.add.rectangle(240,135,480,270,0x100f20),
       scene.add.rectangle(240,28,480,56,0x272039),
       label(scene,240,19,'LEVEL  ' + ((run.level ?? 1)+1),17,gold).setFontStyle('bold'),
-      label(scene,240,41,'Choose one upgrade for this run',10,muted),
+      label(scene,49,42,pendingLevels(run)+' left',10,muted),
       button(scene,431,26,66,'Stats',()=>showStats(scene,run)),
       label(scene,49,26,run.gold+' GOLD',10,gold),
     ]);
@@ -84,26 +100,49 @@ export function drawShop(
       armor:'Each point cuts remaining damage by 4%. Up to 5 from levels.',luck:'Improve rarity and food drops. Maximum 100.',
       regen:'Each point restores 1 HP every 16 seconds.',drain:'Heal from damage dealt, up to 3 HP per second before bonuses.',
       reach:'Collect healing drops from farther away.',xp:'Increase shared XP. Team bonuses are averaged.',gold:'Earn more gold from enemies.'};
-    const width = 456/choices.length;
+    const width = 152;
+    const cards:Phaser.GameObjects.Container[]=[];
+    let offset=0;
+    const more=button(scene,240,41,172,'More choices  ›',()=>{
+      offset=offset===0?3:0;
+      selected=-1;confirm.setAlpha(.45);info.setText('Select a card to inspect it');
+      frames.forEach(f=>f.setStrokeStyle(1,0x564e70));
+      cards.forEach((card,i)=>card.setVisible(i>=offset&&i<offset+3));
+      (more.list[2] as Phaser.GameObjects.Text).setText(offset?'‹  First three':'More choices  ›');
+    });
+    panel.add(more.setVisible(choices.length>3));
     choices.forEach(({stat,tier,amount},i)=>{
-      const x = 12 + width*(i+0.5), tint = tiers[tier];
-      const frame = scene.add.rectangle(x,118,width-6,105,0x292541).setStrokeStyle(1,0x564e70)
+      const count=i<3?3:choices.length-3;
+      const x = 240 + width*((i%3)-(count-1)/2), tint = tiers[tier];
+      const card=scene.add.container(x,0).setVisible(i<3);
+      cards.push(card);panel.add(card);
+      const frame = scene.add.rectangle(0,118,width-6,110,0x292541).setStrokeStyle(1,0x564e70)
         .setInteractive({useHandCursor:true}).on('pointerup',()=>{
           selected=i;
           frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
           confirm.setAlpha(1);
-          info.setText(tips[stat]).setScale(1);
-          info.setScale(Math.min(1,452/info.width));
+          info.setText(tips[stat]);info.setScale(Math.min(1,452/info.width));
           playSfx(scene,'confirm');
+          flourish(scene,x,110,parseInt(tint.slice(1),16));
         });
       frames.push(frame);
-      const name = label(scene,x,118,upgradesByStat[stat][0],10);
-      name.setScale(Math.min(1,(width-10)/name.width));
-      panel.add([frame,scene.add.rectangle(x,67,width-7,3,parseInt(tint.slice(1),16)),
-        icon(scene,icons[stat],x,92,tint).setScale(1.5),name,
-        label(scene,x,139,'+'+amount,15,tint).setFontStyle('bold'),
-        label(scene,x,158,['','COMMON','RARE','EPIC','LEGENDARY'][tier],8,tint)]);
+      const value=label(scene,0,144,levelPreview(run,choices[i]),10,'#86e9c7');
+      value.setScale(Math.min(1,137/value.width));
+      card.add([frame,scene.add.rectangle(0,65,width-8,3,parseInt(tint.slice(1),16)),
+        icon(scene,icons[stat],0,90,tint).setScale(1.6),
+        label(scene,0,118,upgradesByStat[stat][0]+' +'+amount,11,tint).setFontStyle('bold'),value,
+        label(scene,0,162,['','COMMON','RARE','EPIC','LEGENDARY'][tier],8,tint)]);
+      for(const d of [-1,1])for(let j=0;j<tier;j++)card.add(scene.add.rectangle(d*(39+j*7),90,4,4,parseInt(tint.slice(1),16)).setAngle(45));
+      if(!reducedEffects())scene.tweens.add({targets:card,y:{from:12,to:0},alpha:{from:.2,to:1},delay:55*(i%3),duration:210,ease:'Cubic.Out'});
     });
+    const key=(e:KeyboardEvent)=>{
+      if(!panel.scene||e.repeat||statsOpen(scene))return;
+      if(['1','2','3'].includes(e.key))frames[offset+Number(e.key)-1]?.emit('pointerup');
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft') (more.list[1] as Phaser.GameObjects.Rectangle).emit('pointerup');
+      if(e.key==='Enter'&&selected>=0)act({type:'level',index:selected});
+    };
+    window.addEventListener('keydown',key);
+    panel.once('destroy',()=>window.removeEventListener('keydown',key));
     panel.add([info,confirm,button(scene,164,227,135,'Reroll   15g',()=>act({ type: 'redraw' }),false,run.gold>=15),
       label(scene,240,254,'Your '+(stock.reward?'boss reward':'shop')+' opens after all upgrades are confirmed',9,muted)]);
     return panel;
@@ -298,12 +337,14 @@ export function drawShop(
     const affordable = canBuy(run, offer.cost);
     const ability = offer.kind === 'ability' ? abilityPreview(offer.id, run) : undefined;
     const detail = sold ? '' : ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run, offer.cost) : offer.kind === 'mod' ? modPreview(offer.id, run) : '');
-    const detailLabel = label(scene, x, 130, detail, 8, /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7');
+    const diff=detail.match(/(-?[0-9.]+) > (-?[0-9.]+)/);
+    const loss=diff&&Number(diff[2])<Number(diff[1]);
+    const detailLabel = label(scene, x, 130, detail, 8, loss || /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7');
     detailLabel.setScale(Math.min(1, 100 / Math.max(1, detailLabel.width)));
     root.add([
       bg,
       scene.add.rectangle(x, 45, 106, 2, parseInt(color.slice(1), 16)),
-      icon(scene, offer.id, x - 38, 62, cursed ? color : attachment ? '#ff9554' : gearColors[category]),
+      icon(scene, offer.id, x - 38, 62, cursed ? color : attachment ? '#ff9554' : gearColors[category]).setScale(1.35),
       label(
         scene,
         x + 10,
@@ -320,14 +361,33 @@ export function drawShop(
         scene,
         x - (sold || stock.reward ? 0 : 23),
         147,
-        sold ? 'SOLD' : stock.reward ? 'FREE' : price(offer),
+        sold ? '' : stock.reward ? 'FREE' : price(offer),
         11,
         sold ? muted : affordable ? gold : '#ff958f',
       ).setFontStyle('bold'),
     ]);
     if (sold) {
+      root.add([scene.add.rectangle(x,100,106,110,0x100e21,.73),label(scene,x,101,'SOLD',15,'#9bffcb').setAngle(-10)]);
       bg.setFillStyle(0x19162a);
       return;
+    }
+    if(offer.kind==='item'){
+      const changes=itemDiff(offer.id,run,offer.cost);
+      if(changes.length>1){
+        const hint=scene.add.container(x,161).setVisible(false);
+        hint.add(scene.add.rectangle(0,changes.length*7,113,changes.length*14+4,0x100e21).setStrokeStyle(1,0x9d86b3));
+        changes.forEach(({text,loss},i)=>{
+          const line=label(scene,0,i*14+7,text,9,loss?'#ff829b':'#86efbc');
+          hint.add(line.setScale(Math.min(1,108/line.width)));
+        });
+        root.add(hint);
+        bg.setInteractive().on('pointerover',()=>root.bringToTop(hint)&&hint.setVisible(true)).on('pointerout',()=>hint.setVisible(false));
+      }
+    }
+    if(!reducedEffects()){
+      const glint=scene.add.rectangle(x,45,22,2,0xffffff,.8);root.add(glint);
+      const tween=scene.tweens.add({targets:glint,x:{from:x-41,to:x+41},alpha:{from:.1,to:.85},duration:2000-offer.tier*290,yoyo:true,repeat:-1});
+      glint.once('destroy',()=>tween.remove());
     }
     if (!stock.reward) {
       const locked = !!run.locks[i];
@@ -338,7 +398,7 @@ export function drawShop(
           act({ type: 'lock', index: i });
         });
       root.add([lock, label(scene, x + 25, 147, locked ? 'UNLOCK' : 'LOCK', 9, locked ? '#20152d' : muted)]);
-      if (locked) bg.setStrokeStyle(2, 0xffcf62);
+      if (locked) {bg.setStrokeStyle(2, 0xffcf62);root.add(label(scene,x,45,' HELD ',8,gold).setBackgroundColor('#211b33'))}
     }
     if (affordable) {
       bg.setInteractive({ useHandCursor: true })

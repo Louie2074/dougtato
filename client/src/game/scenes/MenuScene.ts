@@ -1,10 +1,11 @@
+import {readCollection} from "../collection";
 import { quality, qualities, setQuality } from '../preferences';
 import { playerSignedIn, signOutPlayer } from '../../playerAuth';
 import { listenForBadges, openCollection } from '../ui/collection';
 import { playtest } from '../ui/playtest';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
-import { skyline } from '../art/skyline';
+import { skyline, camp } from '../art/skyline';
 import { bindButtonSounds, playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { resume,discard } from '../checkpoint';
@@ -43,8 +44,7 @@ export class MenuScene extends GameScene {
         left += (letters[char][0].length + 1) * 4;
       }
     }
-    this.add.image(296, 206, heroTexture(0)).setScale(4);
-    this.add.image(311, 221, 'gun').setScale(3);
+    camp(this,Math.max(0,heroes.findIndex(h=>h.name===preference("hero"))),readCollection().totals["max:floor"]??0);
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
     const menu = document.createElement('main');

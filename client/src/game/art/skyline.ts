@@ -91,3 +91,44 @@ export function skyline(scene: Phaser.Scene) {
   }
   scene.add.image(240, 135, 'skyline');
 }
+
+import { reducedEffects } from '../preferences';
+import { glow } from '../ui/atmosphere';
+import {heroTexture} from '../run';
+
+export function camp(scene:Phaser.Scene,hero:number,best:number){
+ const g=scene.add.graphics();
+ const tint=[0xffad65,0xffd249,0x83eaff,0x86fcaf,0xd488ff,0xff8cc8,0xffef97][Math.min(6,Math.floor(best/10))];
+ const body=scene.add.image(307,211,heroTexture(hero)).setScale(3.5);
+ const gun=scene.add.image(319,221,'gun').setScale(2).setAngle(14);
+ let due=0;
+ function draw(time:number){
+   if(time<due)return;
+   const still=reducedEffects(),t=still?0:time/1000;
+   due=time+(still?500:60);
+   g.clear();
+   if(best>=10)g.fillStyle(tint,.09).fillRect(0,0,480,197);
+   for(let i=0;i<5;i++){
+     const x=Math.floor((t*(4+i)+119*i)%600)-70,y=30+i*24;
+     for(let n=0;n<5;n++)g.fillStyle(0xffdfed,.09).fillRect(x+n*12,y-((i+n)%3)*3,27,6+(i+n)%3*3);
+   }
+   for(let i=0;i<15;i++){
+     const x=347+i%3*9,y=64+Math.floor(i/3)*29;
+     const lit=Math.sin(i*27+t*.9)>.1;
+     g.fillStyle(lit?tint:0x160e25).fillRect(x,y,3,8);
+     if(lit)glow(g,x+1,y+4,tint,10,.18);
+   }
+   for(let i=0;i<33;i++)g.fillStyle(0x291736).fillRect(358+i,14,1,19);
+   for(let i=0;i<33;i++)g.fillStyle(best>=10?tint:0xff4c52).fillRect(358+i,18+Math.round(2*Math.sin(i/5-t*4)),1,12-Math.floor(i/4));
+   glow(g,370,222,0xff6a24,68+Math.sin(t*9)*4,.13);
+   for(const d of [-1,1])g.lineStyle(6,0x4a2634).lineBetween(370+d*19,238,370-d*16,230).lineStyle(2,0xc96b42).lineBetween(370+d*19,236,370-d*16,228);
+   for(let i=-5;i<=5;i++){
+     const h=Math.floor(28-4*Math.abs(i)+5*Math.sin(t*13+i*42));
+     const x=368+i*3;
+     g.fillStyle(0xf44927).fillRect(x,232-h,4,h).fillStyle(0xffaa2c).fillRect(x,232-h*.68,4,h*.68).fillStyle(0xffed84).fillRect(x,232-h*.35,4,h*.35);
+     g.fillStyle(0xffca68).fillRect(x+Math.round(6*Math.sin(t+i)),198-Math.floor((t*25+i*37+200)%35),2,2);
+   }
+   body.y=211+Math.round(Math.sin(t*3));gun.y=body.y+10;
+ }
+ draw(0);scene.events.on('update',draw);scene.events.once('shutdown',()=>scene.events.off('update',draw));
+}

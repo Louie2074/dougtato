@@ -174,3 +174,10 @@ body {
   pointer-events: none;
 }
 #main-menu #sign-out { margin-top: 1.2cqw; }
+#main-menu dialog:has(#options:not([hidden])) {padding:1.3cqw 3cqw;width:56cqw}
+#main-menu dialog:has(#options:not([hidden])) h2 {margin-bottom:1cqw;font-size:2.7cqw}
+#options > button {height:4.35cqw;margin-bottom:.75cqw}
+#main-menu .control-label {margin:1cqw 0 .55cqw}
+#main-menu .modes button {height:4.5cqw}
+#detected {margin-top:.7cqw}
+#main-menu .menu-footer {margin-top:1.2cqw}

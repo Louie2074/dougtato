@@ -145,10 +145,12 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
   see(offers,run);
   if (!run.floor) return;
   const p = readCollection();
+  const heroKey='floor:'+heroName(run);
   // The win and its elapsed time are final at 60, even after an Endless defeat.
   if (run.floor > 60) {
-    if (run.floor > (p.totals['max:floor'] ?? 0)) {
-      p.totals['max:floor'] = run.floor;
+    if(run.floor>(p.totals[heroKey]??0)){
+      p.totals[heroKey]=run.floor;
+      p.totals['max:floor'] = Math.max(run.floor,p.totals['max:floor']??0);
       save(p);
     }
     return;
@@ -179,6 +181,7 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
     peak('max:'+id,run[id]);
   }
   peak('max:floor',run.floor);
+  peak(heroKey,run.floor);
   peak('hit',run.maxHit);
   peak('rate',Math.floor(1000/gunStats(run).fireDelay));
   peak('gold',run.gold);
