@@ -56,11 +56,11 @@ export function wavePlan(floor: number, party: number, ambush = false) {
   if (floor > 60) {
     const plan = campaignPlan(59, party, ambush);
     const depth = floor - 60;
-    plan.size = Math.ceil(plan.size * (1.1 + Math.min(1, depth * 0.012)));
+    if (!ambush) plan.size = Math.ceil(plan.size * (1.1 + Math.min(1, depth * 0.012)));
     plan.limit += Math.min(16, 3 + Math.floor(depth / 5));
     plan.pressure = Math.min(1.7, 1 + depth / 100);
     plan.hp *= 1.1 + depth * 0.02;
-    plan.interval = (plan.duration - 1800) / (plan.size - 1);
+    if (!ambush) plan.interval = (plan.duration - 1800) / (plan.size - 1);
     return plan;
   }
   return campaignPlan(floor, party, ambush);
@@ -76,12 +76,14 @@ function campaignPlan(floor: number, party: number, ambush: boolean) {
   // Keep early density and scale the spawn budget with time, never the timer with party size.
   const budget = Math.round(baseSize * (floor <= 20 ? 1.15 : 1) * baseDuration / (29000 + 200 * floor));
   const density = floor >= 41 ? 1.15 : floor >= 21 ? 1.1 : floor >= 6 && floor <= 9 ? 0.92 : 1;
-  const size = ambush ? 18 + 4 * extra : Math.round(budget * density);
+  // Three packs on entry, then one per second through second 19.
+  const pack = ambush ? [4, 5, 6, 8][extra] : 1;
+  const size = ambush ? 22 * pack : Math.round(budget * density);
   const gold = ambush ? 0 : 22 + Math.floor(floor * 0.45);
   return {
-    ambush, duration, size, pressure, flank: party > 1 && pressure > 0,
-    interval: (duration - 1800) / (size - 1), hp: (1 + extra * 0.2) * (ambush ? 1.2 : 1),
-    gold, survivalGold: Math.round(gold * 0.3), limit: 22 + extra * 6,
+    ambush, pack, duration, size, pressure, flank: party > 1 && pressure > 0,
+    interval: ambush ? 1000 : (duration - 1800) / (size - 1), hp: (1 + extra * 0.2) * (ambush ? 1.2 : 1),
+    gold, survivalGold: Math.round(gold * 0.3), limit: ambush ? 32 + 8 * extra : 22 + extra * 6,
   };
 }
 

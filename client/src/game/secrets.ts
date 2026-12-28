@@ -8,7 +8,7 @@ type Room = [name: string, description: string, category: 0 | 1 | 2, trialSecond
 const roomData: Room[] = [
   ['Blood Altar', 'Lose 15% of max HP for the run. Gain one random legendary item.', 1],
   ['Wishing Well', 'Spend 35 gold for one random common or rare item.', 1],
-  ['Cursed Chest', 'Survive 20s of cursed foes and elites. One legendary each.', 1],
+  ['Cursed Chest', 'Survive a 20s rush of hounds, hooks and hex eyes. One legendary each.', 1],
   ['Blacksmith', 'Pick an equipped mod. Pay 45 gold for +10% damage while it stays equipped.', 1],
   ['Gambling Den', 'Bet 25 gold. Equal odds of gaining 25 gold or losing 25 gold.', 1],
   ['Forgotten Library', 'Learn one free ability. Full slots? Equip it later in a shop.', 0],
@@ -64,7 +64,13 @@ function roll(seed: string, floor: number) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 export function secretAt(seed: string, floor: number, team: RunState[] = []) {
-  if (floor < 1 || floor >= 60 || floor % 10 === 0 || roll(seed, floor) >= 0.18) return -1;
+  if (floor < 1 || floor >= 60 || floor % 10 === 0) return -1;
+  // Replay the seeded rolls since the last boss so a reload cannot erase the cooldown.
+  let visit = false;
+  for (let f = floor - floor % 10 + 1; f <= floor; f++) {
+    visit = !visit && roll(seed, f) < 0.12;
+  }
+  if (!visit) return -1;
   const history = team[0]?.roomsSeen ?? [];
   const quality = Math.min(75, team.reduce((n, r) => n + luck(r), 0) / Math.max(1, team.length));
   const safe = floor <= 5 || category(history.at(-1) ?? -1) === 2;
