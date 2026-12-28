@@ -1,3 +1,4 @@
+import { haptic } from '../mobile';
 import { battleDetails } from './details';
 import {glow,tracks} from './atmosphere';
 import {quality} from '../preferences';
@@ -603,6 +604,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       wasClear = cleared;
       for (const [id, player] of Object.entries(players)) {
         if (id === localId) {
+          if (player.hurt && !localHurt) haptic('damage');
           if (player.hurt && !localHurt && !lowFX && preference('shake') !== 'off')
             scene.cameras.main.shake(75, 0.003, false);
           localHurt = !!player.hurt;

@@ -1,3 +1,4 @@
+import { haptic } from '../mobile';
 import type Phaser from 'phaser';
 import type { CombatEffect, EntityView, PlayerView, Position } from '../campaign';
 import { LEFT, RIGHT, TOP, BOTTOM, WINDOW_HEIGHT, HEIGHT, ART_HEIGHT } from '../field';
@@ -365,6 +366,7 @@ export function bossAftermath(
   entities: readonly (Position & { key: string })[],
   done?: () => void,
 ) {
+  haptic('boss');
   if (reducedEffects()) {
     done?.();
     return;

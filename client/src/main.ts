@@ -6,7 +6,9 @@ window.addEventListener('error', () => reportClient({ stage: 'boot', reason: 'ru
 function boot(): void {
   void preparePlayer().then(async ready => {
     if (ready) (await import('./game/main')).startGame('game-container');
+    else document.getElementById("launch")?.remove();
   }).catch(error => {
+    document.getElementById("launch")?.remove();
     reportClient({ stage: 'boot', reason: 'initialization' });
     console.error(error);
   });

@@ -9,10 +9,16 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
+    <div id="launch" role="status">
+      <img src="/apple-touch-icon.png" alt="" width="96" height="96" />
+      <strong>DOUG<span>TATO</span></strong>
+      <small>Loading the tower…</small>
+    </div>
     <div id="game-container"></div>
     <script>
       window.addEventListener('error', event => {
         if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return;
+        document.getElementById("launch")?.remove();
         const id = globalThis.crypto?.randomUUID?.();
         if (id) fetch('/api/client-report', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
