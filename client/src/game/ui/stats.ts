@@ -260,7 +260,17 @@ export function bindStats(scene: Phaser.Scene, read: () => RunState | undefined,
   };
   scene.input.keyboard?.on('keydown-TAB', toggle);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.input.keyboard?.off('keydown-TAB', toggle));
-  const hit = scene.add.rectangle(226, 263, 49, 13, 0x443458).setScrollFactor(0).setInteractive({ useHandCursor: true })
+  const touch = touchControls();
+  const hit = scene.add.rectangle(219, 263, 68, 12, 0x392c50).setStrokeStyle(1, 0x77618d)
+    .setScrollFactor(0).setInteractive({ useHandCursor: true })
+    .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => hit.setFillStyle(0x57416e))
+    .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => hit.setFillStyle(0x392c50))
     .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => toggle());
-  return scene.add.container(0, 0, [hit, label(scene, 226, 263, touchControls() ? 'Stats' : 'Stats · Tab', 8, gold)]).setDepth(43).setScrollFactor(0);
+  const chart = scene.add.graphics({ x: touch ? 199 : 190, y: 267 });
+  for (let i = 0; i < 3; i++) chart.fillStyle(0xffcf62).fillRect(3 * i, -4 - 2 * i, 2, 4 + 2 * i);
+  const panel = scene.add.container(0, 0, [
+    hit, chart, label(scene, touch ? 226 : 215, 263, 'Build', 9).setFontStyle('bold'),
+  ]).setDepth(43).setScrollFactor(0);
+  if (!touch) panel.add([scene.add.rectangle(240, 263, 20, 9, 0x20172e), label(scene, 240, 263, 'TAB', 8, gold)]);
+  return panel;
 }

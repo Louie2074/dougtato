@@ -107,6 +107,7 @@
 #field-book .book-stats strong {font-size:1.25em}
 .achievement-toast {display:flex;align-items:center;gap:.6em;pointer-events:none;position:fixed;right:2vw;bottom:10%;z-index:10;font-size:clamp(11px,1vw,18px);color:#ffcf62;border-color:#e7ae56}
 .achievement-toast strong {display:block;color:#fff;font-size:1.2em}
+@media (pointer: coarse) { .achievement-toast { top: 9%; bottom: auto; } }
 .book-demo {height:4em;position:relative;background:#171326;overflow:hidden}
 .book-demo>* {position:absolute;left:18%;top:50%;translate:-50% -50%;width:1em;height:1em;background:#73e4c5}
 .book-demo b {height:.32em;width:.45em;background:#ffcf62;animation:shot-demo 1.5s linear infinite}
