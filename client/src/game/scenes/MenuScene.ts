@@ -29,7 +29,7 @@ export class MenuScene extends GameScene {
 
   create() {
     playMusic(this, 'music-menu');
-    skyline(this);
+    skyline(this, true);
     const logo = this.add.graphics();
     for (const offset of [4, 0]) {
       let left = 35;
