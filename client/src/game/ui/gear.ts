@@ -2,8 +2,8 @@ import { abilityPreview } from '../preview';
 import Phaser from 'phaser';
 import type { ShopAction } from '../data/shopActions';
 import { isCurse, abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
-import { type RunState } from '../run';
-import { button, gold, label, muted } from './style';
+import { equipAbility, type RunState } from '../run';
+import { button, fitLabel, gold, label, muted } from './style';
 
 export function gearPanel(
   scene: Phaser.Scene,
@@ -12,7 +12,7 @@ export function gearPanel(
   kind: 'items' | 'abilities',
   free: boolean,
   back: () => void,
-  changed: () => void,
+  addedItem?: () => void,
   send?: (action: ShopAction) => void,
 ) {
   const panel = scene.add.container(0, 0);
@@ -58,7 +58,7 @@ export function gearPanel(
         9,
         passive && isCurse(itemList[i + page * 25]) ? '#ff829c' : owned || selected ? color : muted,
       );
-      caption.setScale(Math.min(1, 82 / caption.width));
+      fitLabel(caption, 82);
       panel.add([bg, caption]);
     });
     if (passive) {
@@ -71,38 +71,19 @@ export function gearPanel(
         label(scene, 240, 193, cursed ? desc : desc + ' per copy', 10),
         label(scene, 240, 212, cursed ? 'CURSED   /   Once per run' : 'Passive   /   Unlimited stacks   /   No rifle slots used', 9, cursed ? '#ff829c' : muted),
       ]);
-      if (free)
-        panel.add(
-          button(
-            scene,
-            349,
-            243,
-            220,
-            cursed ? 'Take curse' : 'Add copy',
-            () => {
-              run.items[id] = count + 1;
-              changed();
-              render(index);
-            },
-            true, !cursed || !count,
-          ),
-        );
-      if (free)
-        panel.add(
-          button(
-            scene,
-            177,
-            243,
-            96,
-            'Remove 1',
-            () => {
-              run.items[id] = count - 1;
-              render(index);
-            },
-            false,
-            count > 0,
-          ),
-        );
+      if (free) {
+        panel.add([
+          button(scene, 349, 243, 220, cursed ? 'Take curse' : 'Add copy', () => {
+            run.items[id] = count + 1;
+            addedItem?.();
+            render(index);
+          }, true, !cursed || !count),
+          button(scene, 177, 243, 96, 'Remove 1', () => {
+            run.items[id] = count - 1;
+            render(index);
+          }, false, count > 0),
+        ]);
+      }
     } else {
       const id = powerList[index];
       const [name] = abilities[id];
@@ -135,14 +116,8 @@ export function gearPanel(
             (active === id ? 'Unequip ' : 'Equip ') + key,
             () => {
               if (send) return send({ type: 'equip', id, slot: i });
-              if (!owned) {
-                run.abilities.push(id);
-              }
-              const previous = run.equipped.indexOf(id);
-              if (previous >= 0) run.equipped[previous] = null;
-              run.equipped[i] = active === id ? null : id;
-              changed();
-              render(index);
+              if (!owned) run.abilities.push(id);
+              if (equipAbility(run, id, i)) render(index);
             },
             true,
           ),

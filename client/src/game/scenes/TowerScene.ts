@@ -17,22 +17,19 @@ import { rollStock, type Stock } from '../data/stock';
 import { getRun, healPlayer } from '../run';
 import { playMusic } from '../audio/sfx';
 import { bindPause } from './PauseScene';
-import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
+import { createHud } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
 import { drawShop } from '../ui/shop';
-import { label } from '../ui/style';
+import { button } from '../ui/style';
 
 export class TowerScene extends GameScene {
   private combat?: Combat;
   private player!: Fighter;
   private overhead!: Phaser.GameObjects.Graphics;
   private view!: ReturnType<typeof createCombatView>;
-  private hud!: HudPanel;
-  private loadout!: ReturnType<typeof createLoadoutHud>;
-  private bossHud?: ReturnType<typeof createBossHud>;
+  private hud!: ReturnType<typeof createHud>;
   private controls!: ReturnType<typeof combatControls>;
-  private stairs!: Phaser.GameObjects.Text;
   private pause!: () => void;
   private shop?: Phaser.GameObjects.Container;
   private stock!: Stock;
@@ -67,9 +64,8 @@ export class TowerScene extends GameScene {
     this.scene.restart({});
   }
 
-  private enter() {
+  private enter(k: number) {
     const r = getRun();
-    const k = secretAt(r.runId, r.floor, [r]);
     const isTrial = trial(k);
     const automatic = isTrial || category(k) === 2;
     this.controls.show(false);
@@ -128,29 +124,27 @@ export class TowerScene extends GameScene {
     const run = getRun();
     setActivity(run.floor);
     this.combat = undefined;
-    this.bossHud = undefined;
     this.shop = undefined;
     this.phase = 'playing';
     this.elapsed = 0;
     this.pause = bindPause(this);
-    this.hud = createHud(this);
-    if (reward || (!shopped && shopBefore(run.floor))) {
+    const bazaar = run.floor === 0;
+    if (bazaar || reward || (!shopped && shopBefore(run.floor))) {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
-      if (!reward && !stock) healPlayer(25);
+      if (!bazaar && !reward && !stock) healPlayer(25);
       this.stock = stock ?? rollStock(run, 0, !!reward);
-      saveProgress(run, 1, undefined, run.choices ? [] : this.stock.offers);
+      if (!bazaar) saveProgress(run, 1, undefined, run.choices ? [] : this.stock.offers);
       this.renderShop();
       return;
     }
 
+    this.hud = createHud(this);
     checkpoint(run, { shopped: true, ambush, cleared });
     drawArena(this, run.floor, run.floor % 10 !== 0 && !cleared);
     this.player = createFighter(run);
     this.combat = new Combat(run.floor, () => [this.player], ambush);
     this.overhead = this.add.graphics().setDepth(20);
     this.view = createCombatView(this, () => run.floor, 'solo', () => this.ambush);
-    this.loadout = createLoadoutHud(this);
-    this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     const blur = () => {
       if (this.phase === 'playing' && this.scene.isActive() && !statsOpen(this)) this.pause();
     };
@@ -159,14 +153,13 @@ export class TowerScene extends GameScene {
     };
     window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', hidden);
-    this.events.once('shutdown', () => {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', hidden);
     });
     saveProgress(run);
     this.controls = combatControls(this, this.pause);
     bindStats(this, () => run);
-    if (this.combat.boss) this.bossHud = createBossHud(this, run.floor);
     playMusic(this, stageMusic(run.floor, !!this.combat.boss));
     if (cleared) this.clearFloor();
     if (this.combat.boss) {
@@ -178,28 +171,35 @@ export class TowerScene extends GameScene {
 
   private renderShop() {
     const run = getRun();
-    checkpoint(run, { stock: this.stock, reward: this.stock.reward });
+    const bazaar = run.floor === 0;
+    if (bazaar) see(this.stock.offers, run);
+    else checkpoint(run, { stock: this.stock, reward: this.stock.reward });
     this.shop?.destroy();
     this.shop = drawShop(
       this,
       run.floor,
       this.stock,
-      (stock) => {
-        this.stock = stock;
-        if (stock.canUndo) see(stock.offers, run);
-        else saveProgress(run, 1, undefined, run.choices ? [] : stock.offers);
-        this.renderShop();
-      },
-      () => this.renderShop(),
       () => {
         if (this.phase === 'ending') return;
         this.phase = 'ending';
+        if (bazaar) run.floor = 1;
         saveProgress(run);
         if (this.stock.reward) run.floor++;
         this.scene.restart({ shopped: !this.stock.reward });
       },
       this.pause,
+      (stock) => {
+        if (stock) {
+          this.stock = stock;
+          if (!bazaar) {
+            if (stock.canUndo) see(stock.offers, run);
+            else saveProgress(run, 1, undefined, run.choices ? [] : stock.offers);
+          }
+        }
+        this.renderShop();
+      },
     );
+    if (bazaar) this.shop.add(button(this, 207, 17, 76, 'Back to menu', () => this.scene.start('MenuScene')));
   }
 
   update(_time: number, delta: number) {
@@ -233,8 +233,9 @@ export class TowerScene extends GameScene {
         combat.movePlayer(player, input, COMBAT_STEP);
         if (touchesStairs(player)) {
           const r = player.run;
-          if (!this.ambush && !r.flags.includes('room' + r.floor) && secretAt(r.runId, r.floor, [r]) >= 0) this.enter();
-          else this.advance();
+          const entrance = this.ambush || r.flags.includes('room' + r.floor) ? -1 : secretAt(r.runId, r.floor, [r]);
+          if (entrance < 0) this.advance();
+          else this.enter(entrance);
           return;
         }
         continue;
@@ -280,12 +281,11 @@ export class TowerScene extends GameScene {
       combat.drainEffects(),
     );
     combat.sounds.clear();
-    this.hud.refresh(combat.waveSeconds);
-    this.loadout.refresh(player.loadout!, player.loadout!.cooldowns);
-    this.stairs.setVisible(this.phase === 'cleared');
-    if (combat.boss) {
-      const { hp, maxHp, partnerHp } = combat.bossHealth;
-      this.bossHud?.refresh(hp, maxHp, partnerHp);
-    }
+    this.hud.refresh({
+      waveSeconds: combat.waveSeconds,
+      loadout: player.loadout,
+      cleared: this.phase === 'cleared',
+      boss: combat.boss ? combat.bossHealth : undefined,
+    });
   }
 }

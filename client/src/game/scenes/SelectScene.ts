@@ -29,7 +29,7 @@ export class SelectScene extends GameScene {
       savePreference('hero', heroes[hero].name);
       discard();
       resetRun(hero);
-      this.scene.start('BazaarScene');
+      this.scene.start('TowerScene', {});
     };
     button(this, 240, 224, 140, 'START', start, true);
     button(this, 240, 250, 100, 'BACK', () => this.scene.start('MenuScene'));

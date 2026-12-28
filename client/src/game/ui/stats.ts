@@ -5,7 +5,7 @@ import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
 import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
 import { armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
-import { button, label, muted, cream, gold } from './style';
+import { button, fitLabel, label, muted, cream, gold } from './style';
 import { icon } from '../art/icons';
 import { touchControls } from '../preferences';
 
@@ -196,8 +196,8 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       entries.slice(page * 18, (page + 1) * 18).forEach(({ id, title, color }, i) => {
         const x = 86 + (i % 3) * 154, y = 85 + 26 * Math.floor(i / 3);
         const name = label(scene, x - 49, y, title, 9, color).setOrigin(0, 0.5);
-        name.setScale(Math.min(1, 115 / name.width));
-        const show=()=>{info.setText(items[id][1]).setColor(color);info.setScale(Math.min(1,310/info.width))};
+        fitLabel(name, 115);
+        const show = () => fitLabel(info.setText(items[id][1]).setColor(color), 310);
         root.add([scene.add.rectangle(x, y, 147, 23, isCurse(id)?0x522438:0x29233e).setInteractive().on('pointerdown',show).on('pointerover',show), icon(scene, id, x - 61, y, color), name]);
       });
       if (!entries.length) root.add(label(scene, 240, 152, 'No items yet', 12, muted));
@@ -214,16 +214,16 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
         const y = 99 + 14 * j;
         const val = label(scene, x + 66, y, String(value), 9, color).setOrigin(1, 0.5);
         const name = label(scene, x - 66, y, key, 9, muted).setOrigin(0, 0.5);
-        name.setScale(Math.min(1, (128 - val.width) / name.width));
+        fitLabel(name, 128 - val.width);
         if (j % 2 === 0) root.add(scene.add.rectangle(x, y, 143, 14, 0x302944));
         root.add([name, val]);
         const explain = () => {
           from.setText((sources[key] ?? []).filter(id=>run.items[id])
             .map(id=>items[id][0]+' ×'+run.items[id]).join('  ·  '));
-          from.setScale(Math.min(1,450/Math.max(1,from.width)));
+          fitLabel(from, 450);
           const source = itemIds.find(id => items[id][0] === key && run.items[id]);
           tip.setText(hints[key] ?? (source ? items[source][1] : key+'  '+value));
-          tip.setScale(Math.min(1,450/tip.width));
+          fitLabel(tip, 450);
         };
         root.add(scene.add.rectangle(x,y,143,14,0,0).setInteractive()
           .on('pointerover',explain).on('pointerdown',explain));

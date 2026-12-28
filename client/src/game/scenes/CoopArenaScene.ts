@@ -1,6 +1,5 @@
 import {record} from '../records';
 import {report} from '../ui/report';
-import {graphicsButton} from '../ui/style';
 import { watchTarget, edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
 import { trialView } from '../ui/trials';
@@ -19,20 +18,18 @@ import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
 import { playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { stageMusic } from '../data/maps';
-import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
+import { createHud } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
 import { spent,legendary,drawShop } from '../ui/shop';
-import { button, gold, label } from '../ui/style';
+import { button, gold, graphicsButton, label } from '../ui/style';
 
 const markerColors = [0x49ddff, 0xffcb39, 0xff72bd, 0x77f572];
 const markerColor = (slot?: number) => markerColors[slot ?? 0] ?? markerColors[0];
 const markerText = (slot?: number) => '#' + markerColor(slot).toString(16).padStart(6, '0');
 
 export class CoopArenaScene extends GameScene {
-  private trialScreen?: ReturnType<typeof trialView>;
-  private roomPanel?:Phaser.GameObjects.Container;
-  private roomKey="";
+  private shrineView?: { key: string; root: Phaser.GameObjects.Container; draw?: ReturnType<typeof trialView>['draw'] };
   private room!: CoopRoom;
   private state!: CoopState;
   private markers!: Phaser.GameObjects.Graphics;
@@ -44,10 +41,8 @@ export class CoopArenaScene extends GameScene {
   private shop?: Phaser.GameObjects.Container;
   private shopView?: ShopView;
   private board!: Phaser.GameObjects.Container;
-  private hud!: HudPanel;
-  private loadout!: ReturnType<typeof createLoadoutHud>;
-  private bossHud?: ReturnType<typeof createBossHud>;
-  private stairs!: Phaser.GameObjects.Text;
+  private hud!: ReturnType<typeof createHud>;
+  private endlessPanel?: Phaser.GameObjects.Container;
   private watching='';
   private spectate!:Phaser.GameObjects.Container;
   private status!: Phaser.GameObjects.Text;
@@ -65,7 +60,6 @@ export class CoopArenaScene extends GameScene {
     super.init();
     this.room = room;
     this.state = snapshot;
-    this.bossHud = undefined;
     this.shop = undefined;
     this.shopView = undefined;
     this.leavePanel = undefined;
@@ -87,8 +81,6 @@ export class CoopArenaScene extends GameScene {
         xp: player?.loadout?.xp, level: player?.loadout?.level,
         gold: player?.loadout?.gold ?? -1 };
     });
-    this.loadout = createLoadoutHud(this);
-    this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
     this.watching='';
     this.spectate=button(this,240,54,206,'Spectate',()=>{
       this.watching=watchTarget(this.state.players,this.room.sessionId,this.watching,true);
@@ -239,26 +231,25 @@ export class CoopArenaScene extends GameScene {
     this.leavePanel = this.add.container(0, 0, [
       this.add.rectangle(240, 135, 480, 270, 0x090718, 0.85).setScrollFactor(0).setInteractive(),
       label(this, 240, 60, 'LEAVE THE RUN?', 11, gold),
+      button(this, 240, 94, 150, () => 'MUSIC ' + (isMusicOn() ? 'ON' : 'OFF'),
+        () => setMusicOn(this, !isMusicOn())),
+      button(this, 240, 126, 150, () => 'SOUND FX ' + (isSfxOn() ? 'ON' : 'OFF'),
+        () => setSfxOn(!isSfxOn())),
       button(this, 240, 169, 150, 'KEEP PLAYING', () => this.toggleLeave(), true),
       button(this, 240, 202, 150, 'LEAVE RUN', () => {
         if (this.latest) track(this.latest, Object.keys(this.state.players).length, 'abandoned');
         this.scene.start('MenuScene');
       }),
+      graphicsButton(this, 233),
     ]).setDepth(100).setScrollFactor(0);
-    const music = button(this, 240, 94, 150, isMusicOn() ? 'MUSIC ON' : 'MUSIC OFF', () => {
-      setMusicOn(this, !isMusicOn());
-      (music.list[2] as Phaser.GameObjects.Text).setText(isMusicOn() ? 'MUSIC ON' : 'MUSIC OFF');
-    });
-    const effects = button(this, 240, 126, 150, isSfxOn() ? 'SOUND FX ON' : 'SOUND FX OFF', () => {
-      setSfxOn(!isSfxOn());
-      (effects.list[2] as Phaser.GameObjects.Text).setText(isSfxOn() ? 'SOUND FX ON' : 'SOUND FX OFF');
-    });
-    this.leavePanel.add([music, effects,graphicsButton(this,233)]);
   }
 
   private setPhase() {
     closeStats(this);
-    this.roomPanel?.destroy();this.roomPanel=undefined;this.roomKey='';
+    this.shrineView?.root.destroy();
+    this.shrineView = undefined;
+    this.endlessPanel?.destroy();
+    this.endlessPanel = undefined;
     this.statButton.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.shop?.destroy();
     this.spectate.setVisible(false);
@@ -269,13 +260,10 @@ export class CoopArenaScene extends GameScene {
     for (const name of this.names.values()) name.setVisible(false);
     this.status.setText('');
     this.combatView.clear();
-    this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
-    this.loadout.setVisible(false);
-    this.stairs.setVisible(false);
-    this.bossHud?.destroy();
-    this.bossHud = undefined;
     const { floor, phase, boss } = this.state;
-    this.controls.show(!this.leavePanel && (phase === "playing" || phase === "cleared"));
+    const inArena = phase === 'playing' || phase === 'cleared';
+    this.hud.reset(inArena);
+    this.controls.show(inArena && !this.leavePanel);
     if (phase === 'shop') {
       playMusic(this, 'music-shop');
       return;
@@ -325,7 +313,7 @@ export class CoopArenaScene extends GameScene {
     };
     this.shop = drawShop(this, view.floor, {
       ...view.stock, sold: new Set(view.sold.map(i => view.stock.offers[i])),
-    }, () => {}, () => {}, () => send({ type: 'ready' }), () => this.toggleLeave(), { run: view.run, send,team:()=>this.builds() });
+    }, () => send({ type: 'ready' }), () => this.toggleLeave(), { run: view.run, send, team: () => this.builds() });
   }
 
   private renderState(state: CoopState) {
@@ -343,10 +331,10 @@ export class CoopArenaScene extends GameScene {
         this.setPhase();
         finale(this, Object.values(state.players).map(p => p.hero), () => {});
       }
-      this.roomPanel?.destroy();
+      this.endlessPanel?.destroy();
       const votes = state.endlessReady ?? [];
       const ready = votes.includes(this.room.sessionId);
-      this.roomPanel = this.add.container(240, 135, [
+      this.endlessPanel = this.add.container(240, 135, [
         this.add.rectangle(0, 0, 350, 148, 0x171226).setStrokeStyle(2, 0xffcf62),
         label(this, 0, -47, 'TOWER CLEARED', 20, gold),
         label(this, 0, -17, 'Win saved  •  Keep your build for floor 61', 10),
@@ -363,55 +351,7 @@ export class CoopArenaScene extends GameScene {
       this.setPhase();
     }
     if (state.phase === 'shop') return;
-    if (state.shrine) {
-      const room = state.shrine,
-        id = this.room.sessionId;
-      const answer = room.answers[id] ?? (room.resolved ? "Skipped" : undefined),
-        key = JSON.stringify([room.kind, answer, room.ack?.includes(id)]);
-      const t=room.trials?.[id];
-      if(t && !answer){
-        if(this.roomKey!=='trial'){
-          this.roomPanel?.destroy();
-          this.controls.show(false);
-          this.roomKey='trial';
-          this.trialScreen=trialView(this,t,(x,y,fire)=>this.room.send('trial',{revision:state.revision,x,y,fire}));
-          this.roomPanel=this.trialScreen.root;
-        }
-        this.trialScreen?.draw(t);
-        return;
-      }
-      if (key !== this.roomKey) {
-        closeStats(this);
-        this.controls.show(false);
-        this.roomKey = key;
-        this.roomPanel?.destroy();
-        const automatic = trial(room.kind) || category(room.kind) === 2;
-        const player = state.players[id];
-        const options = answer || automatic ? []
-          : room.voting ? [room.kind === 2 ? 'Vote to open chest' : 'Vote to extend']
-            : room.options[id] ?? [];
-        let note;
-        if (typeof answer === 'string' && answer) {
-          note = answer + (room.resolved && !room.ack ? '' : ' · Waiting for team');
-        } else {
-          note = answer || (automatic ? 'Get ready'
-            : room.voting ? 'Majority vote · 12 seconds'
-              : player?.loadout?.gold + ' gold · ' + player?.hp + '/' + player?.maxHp + ' HP · 30 seconds');
-        }
-        this.roomPanel = shrine(this, room.kind, options, (index) => {
-          if (room.ack) this.room.send('rewardReady', state.revision);
-          else this.room.send('shrine', { index, voting: room.voting, revision: state.revision });
-        }, {
-          note,
-          voting: room.voting,
-          done: !!answer,
-          online: true,
-          cost: room.costs?.[id],
-          canContinue: !!room.ack && !room.ack.includes(id),
-        });
-      }
-      return;
-    }
+    if (state.shrine) return this.renderShrine(state.shrine, state.revision);
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
     let message = '';
@@ -427,18 +367,48 @@ export class CoopArenaScene extends GameScene {
     }
     this.status.setText(message);
     this.combatView.play(state.sounds, state.effects);
-    this.hud.refresh(state.waveSeconds);
-    const loadout = state.players[this.room.sessionId]?.loadout;
-    if (loadout) this.loadout.refresh(loadout, loadout.cooldowns);
-    this.loadout.setVisible(!!loadout);
-    this.stairs.setVisible(state.phase === 'cleared');
-    if (state.boss && state.phase === 'playing') {
-      this.bossHud ??= createBossHud(this, state.floor);
-      this.bossHud.refresh(state.boss.hp, state.boss.maxHp, state.boss.partnerHp);
-    } else {
-      this.bossHud?.destroy();
-      this.bossHud = undefined;
+    this.hud.refresh({
+      waveSeconds: state.waveSeconds,
+      loadout: player?.loadout,
+      cleared: state.phase === 'cleared',
+      boss: state.phase === 'playing' ? state.boss : undefined,
+    });
+  }
+
+  private renderShrine(room: NonNullable<CoopState['shrine']>, revision: number) {
+    const id = this.room.sessionId;
+    const answer = room.answers[id] ?? (room.resolved ? 'Skipped' : undefined);
+    const attempt = answer ? undefined : room.trials?.[id];
+    const canContinue = !!room.ack && !room.ack.includes(id);
+    const key = attempt ? 'trial' : JSON.stringify([room.kind, answer, room.ack?.includes(id)]);
+    if (key === this.shrineView?.key) {
+      if (attempt) this.shrineView.draw?.(attempt);
+      return;
     }
+
+    this.shrineView?.root.destroy();
+    this.controls.show(false);
+    if (attempt) {
+      const view = trialView(this, attempt, (x, y, fire) => this.room.send('trial', { revision, x, y, fire }));
+      this.shrineView = { key, ...view };
+      view.draw(attempt);
+      return;
+    }
+    closeStats(this);
+    const automatic = trial(room.kind) || category(room.kind) === 2;
+    const player = this.state.players[id];
+    const options = answer || automatic ? []
+      : room.voting ? [room.kind === 2 ? 'Vote to open chest' : 'Vote to extend']
+        : room.options[id] ?? [];
+    const note = typeof answer === 'string' && answer
+      ? answer + (room.resolved && !room.ack ? '' : ' · Waiting for team')
+      : answer || (automatic ? 'Get ready' : room.voting ? 'Majority vote · 12 seconds'
+        : player?.loadout?.gold + ' gold · ' + player?.hp + '/' + player?.maxHp + ' HP · 30 seconds');
+    const root = shrine(this, room.kind, options, index => {
+      if (room.ack) this.room.send('rewardReady', revision);
+      else this.room.send('shrine', { index, voting: room.voting, revision });
+    }, { note, voting: room.voting, done: !!answer, online: true, cost: room.costs?.[id], canContinue });
+    this.shrineView = { key, root };
   }
 
 }

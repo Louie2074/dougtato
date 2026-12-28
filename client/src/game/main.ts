@@ -1,7 +1,6 @@
 import { resolution } from './display';
 import { MenuScene } from './scenes/MenuScene';
 import Phaser from 'phaser';
-import { BazaarScene } from './scenes/BazaarScene';
 import { BootScene } from './scenes/BootScene';
 import { SelectScene } from './scenes/SelectScene';
 import { EndScene } from './scenes/EndScene';
@@ -19,7 +18,7 @@ export function startGame(parent: string): Phaser.Game {
     backgroundColor: '#1a1a1a',
     pixelArt: true,
     input: { activePointers: 3 },
-    scene: [BootScene, MenuScene, SelectScene, BazaarScene, TowerScene, EndScene, PauseScene, CoopLobbyScene, CoopArenaScene, CoopResultScene],
+    scene: [BootScene, MenuScene, SelectScene, TowerScene, EndScene, PauseScene, CoopLobbyScene, CoopArenaScene, CoopResultScene],
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
