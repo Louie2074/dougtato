@@ -8,6 +8,7 @@ import { mapForFloor } from '../data/maps';
 import { abilityPreview, modPreview, preview } from '../preview';
 import { upgradesByStat, type Stock, type Offer } from '../data/stock';
 import Phaser from 'phaser';
+import { partnerAt } from '../data/minibosses';
 import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
 import { gearPanel } from './gear';
@@ -155,7 +156,7 @@ export function drawShop(
     portrait.setScale(27 / Math.max(portrait.width, portrait.height));
     root.add([portrait,
       label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
-      label(scene, 79, 25, hints[map.index], 8, muted).setOrigin(0, 0.5)]);
+      label(scene, 79, 25, floor > 60 ? 'Joined by ' + partnerAt(floor)!.name : hints[map.index], 8, muted).setOrigin(0, 0.5)]);
   } else {
     const title = stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar';
     const subtitle = heroName(run) === 'Gambler' && !floor
@@ -421,7 +422,7 @@ export function drawShop(
       390,
       243,
       148,
-      !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + floor + '  >' : 'Fight boss  >',
+      !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + floor + '  >' : floor > 60 ? 'Fight duo  >' : 'Fight boss  >',
       leave,
       true,
     ),

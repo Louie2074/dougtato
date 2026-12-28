@@ -1,3 +1,4 @@
+import { districtFor } from './floors';
 import { finalBoss, minibosses } from './minibosses';
 
 const districts = [
@@ -23,13 +24,13 @@ const chambers = ['The Crucible', 'Royal Comb', 'Ice Throne', 'Plague Altar', 'E
 const stageTracks = ['foundry', 'hive', 'citadel', 'marsh', 'rift', 'sanctum'] as const;
 
 export function mapForFloor(floor: number) {
-  const index = Math.floor((Math.max(1, floor) - 1) / 10);
-  const stage = Math.max(1, floor) - index * 10;
+  const index = districtFor(floor);
+  const stage = (Math.max(1, floor) - 1) % 10 + 1;
   const name = stage === 10 ? chambers[index] : terraces[index][stage - 1] ?? districts[index].name;
   return { ...districts[index], index, name, stage };
 }
 
 export function stageMusic(floor: number, boss = false) {
-  const index = Math.floor((Math.max(1, floor) - 1) / 10);
+  const index = districtFor(floor);
   return `music-${stageTracks[index]}${boss ? '-boss' : ''}`;
 }

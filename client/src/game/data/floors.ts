@@ -11,9 +11,16 @@ export function floorKind(floor: number) {
 }
 
 export function shopBefore(floor: number) {
-  return floor > 0 && floor <= MAX_FLOOR && floor % 5 === 0;
+  return floor > 0 && floor % 5 === 0;
 }
 
 export function outdoors(floor: number) {
   return floor > 0 && (floor - 1) % 10 < 5;
+}
+
+// Keep the real floor number for progress, while remixing existing scenery.
+export function districtFor(floor: number) {
+  if (floor <= MAX_FLOOR) return Math.floor((Math.max(1, floor) - 1) / 10);
+  if (floor % 10 === 0) return 0;
+  return (floor - 61 + Math.floor((floor - 61) / 10)) % 6;
 }

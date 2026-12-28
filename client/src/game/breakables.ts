@@ -16,7 +16,7 @@ export const reachOf = { barrel: 52, furnace: 45, comb: 29, frost: 58, fungus: 5
 export function scatter(floor: number, top: number): Breakable[] {
   // One object per sector, with an empty landing around the stairs.
   const objects: Breakable[] = [];
-  const district = Math.floor((floor - 1) / 10);
+  const district = floor > 60 ? 5 : Math.floor((floor - 1) / 10);
   const offset = Math.floor(Math.random() * 6);
   for (let i = 0; i < 6; i++) {
     const sector = (offset + i) % 6;

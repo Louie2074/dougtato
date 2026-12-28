@@ -281,6 +281,9 @@ export class TowerScene extends GameScene {
     this.hud.refresh(combat.waveSeconds);
     this.loadout.refresh(player.loadout!, player.loadout!.cooldowns);
     this.stairs.setVisible(this.phase === 'cleared');
-    if (combat.boss) this.bossHud?.refresh(combat.boss.hp);
+    if (combat.boss) {
+      const { hp, maxHp, partnerHp } = combat.bossHealth;
+      this.bossHud?.refresh(hp, maxHp, partnerHp);
+    }
   }
 }

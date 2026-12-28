@@ -6,7 +6,7 @@ import { MAX_FLOOR } from '../data/floors';
 import { mapForFloor } from '../data/maps';
 import { getRun, type RunState } from '../run';
 import { abilities } from '../data/gear';
-import { finalBoss, minibossAt, minibosses } from '../data/minibosses';
+import { finalBoss, minibossAt, minibosses, partnerAt } from '../data/minibosses';
 import { label } from './style';
 
 const BAR_W = 66;
@@ -107,7 +107,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x8fbf4a : 0xe0b040);
     hpText.setText(`${hp}/${run.maxHp}`);
     goldText.setText(run.gold < 0 ? '-' : String(run.gold));
-    floorText.setText(`${run.floor}/${MAX_FLOOR}`);
+    floorText.setText(run.floor > MAX_FLOOR ? `∞ ${run.floor}` : `${run.floor}/${MAX_FLOOR}`);
   };
 
   refresh();
@@ -146,6 +146,25 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
   const mini = minibossAt(floor);
   const { name, hp: max } = mini ?? finalBoss;
   const root = scene.add.container(0, 0).setDepth(42).setScrollFactor(0);
+  const partner = partnerAt(floor);
+  if (mini && partner) {
+    const meters = [mini, partner].map((guardian, i) => {
+      const x = 323 + 77 * i;
+      const caption = label(scene, x + 36, 5, guardian.name.replace('The ', ''), 8, guardian.color);
+      caption.setScale(Math.min(1, 72 / caption.width));
+      const bar = scene.add.rectangle(x, 11, 73, 3, parseInt(guardian.color.slice(1), 16)).setOrigin(0, .5);
+      root.add([caption, scene.add.rectangle(x, 11, 73, 3, 0x43354c).setOrigin(0, .5), bar]);
+      return bar;
+    });
+    return {
+      refresh(health: number, total = max, other = 0) {
+        // The two guardians each start with half the encounter's total HP.
+        meters[0].displayWidth = 146 * (health - other) / total;
+        meters[1].displayWidth = 146 * other / total;
+      },
+      destroy: () => root.destroy(),
+    };
+  }
   const title = scene.add.text(398, 5, '', { ...textStyle, fontSize: '8px', color: '#ffe5cb' }).setOrigin(0.5);
   root.add([
     scene.add.rectangle(398, 11, 150, 3, 0x43354c),

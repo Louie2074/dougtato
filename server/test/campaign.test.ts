@@ -310,6 +310,13 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     for (let floor = 1; floor <= 60; floor++)
       assert.ok(visited.has(floor), `missing floor ${floor}`);
 
+    host.send("endless", view(host).revision);
+    await waitFor(() => view(guest).endlessReady?.includes(host.sessionId) === true);
+    assert.equal(view(host).phase, "won");
+    guest.send("endless", view(guest).revision);
+    await waitFor(() => rooms.every(r => view(r).phase === "playing" && view(r).floor === 61));
+    assert.equal(match.combat?.floor, 61);
+
     const lobbyHost = add(await sdk.create<CampaignState>('coop'));
     const bazaarHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
     const combatHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));

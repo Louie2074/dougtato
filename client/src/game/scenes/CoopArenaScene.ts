@@ -143,7 +143,7 @@ export class CoopArenaScene extends GameScene {
   }
 
   update(_time: number, delta: number) {
-    if(this.state.shrine||this.state.introMs)return;
+    if(this.state.phase==='won'||this.state.shrine||this.state.introMs)return;
     if (Phaser.Input.Keyboard.JustDown(this.escape) && !closeStats(this)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
     const id = this.room.sessionId;
@@ -277,7 +277,7 @@ export class CoopArenaScene extends GameScene {
       playMusic(this, 'music-shop');
       return;
     }
-    if (!floor) return;
+    if (!floor || phase === 'won') return;
     const hero = phase === 'playing' ? this.state.players[this.room.sessionId]?.hero : undefined;
     drawArena(this, floor, boss ? undefined : hero, this.board, this.room.roomId);
     if(this.state.introMs)intro(this,floor);
@@ -332,8 +332,29 @@ export class CoopArenaScene extends GameScene {
     this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
     this.received = performance.now();
     this.state = state;
-    if (state.phase === 'won' || state.phase === 'defeated')
-      return this.finish(state.phase === 'won' ? 'THE CONVERGENCE DEFEATED' : 'TEAM DOWN');
+    if (state.phase === 'defeated') return this.finish(state.floor > 60 ? 'ENDLESS COMPLETE' : 'TEAM DOWN');
+    if (state.phase === 'won') {
+      if (changed) {
+        this.leavePanel?.destroy();
+        this.leavePanel = undefined;
+        this.setPhase();
+        finale(this, Object.values(state.players).map(p => p.hero), () => {});
+      }
+      this.roomPanel?.destroy();
+      const votes = state.endlessReady ?? [];
+      const ready = votes.includes(this.room.sessionId);
+      this.roomPanel = this.add.container(240, 135, [
+        this.add.rectangle(0, 0, 350, 148, 0x171226).setStrokeStyle(2, 0xffcf62),
+        label(this, 0, -47, 'TOWER CLEARED', 20, gold),
+        label(this, 0, -17, 'Win saved  •  Keep your build for floor 61', 10),
+        label(this, 0, 3, votes.length + ' / ' + Object.keys(state.players).length + ' ready for Endless', 10, gold),
+        button(this, -80, 39, 142, 'FINISH RUN', () => this.finish('THE CONVERGENCE DEFEATED')),
+        button(this, 80, 39, 142, ready ? 'WAITING…' : 'ENDLESS', () => {
+          if (!ready) this.room.send('endless', state.revision);
+        }, true),
+      ]).setDepth(90).setScrollFactor(0);
+      return;
+    }
     if (changed) {
       this.motion.reset();
       this.setPhase();
@@ -410,7 +431,7 @@ export class CoopArenaScene extends GameScene {
     this.stairs.setVisible(state.phase === 'cleared');
     if (state.boss && state.phase === 'playing') {
       this.bossHud ??= createBossHud(this, state.floor);
-      this.bossHud.refresh(state.boss.hp, state.boss.maxHp);
+      this.bossHud.refresh(state.boss.hp, state.boss.maxHp, state.boss.partnerHp);
     } else {
       this.bossHud?.destroy();
       this.bossHud = undefined;
@@ -453,6 +474,6 @@ export class CoopResultScene extends GameScene {
     }
     if (run) button(this, 158, 229, 140, 'FINAL BUILD', () => showStats(this, run));
     button(this, run ? 322 : 240, 229, 140, 'BACK TO MENU', () => this.scene.start('MenuScene'));
-    if(title==='THE CONVERGENCE DEFEATED')finale(this,rows.map(([,p])=>p.hero),()=>{});
+
   }
 }

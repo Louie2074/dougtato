@@ -4,6 +4,7 @@ import { GRENADE_MS } from '../data/modifiers';
 import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
+import { districtFor } from '../data/floors';
 import { minibosses } from '../data/minibosses';
 import { preference, reducedEffects as minimal } from '../preferences';
 import { textStyle } from '../display';
@@ -188,7 +189,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           scene.tweens.add({ targets: ray, scaleX: 0, angle: 90, duration: 180, onComplete: () => ray.destroy() });
         }
         const shards = [0xff8a45, 0xffc53d, 0x84edff, 0xb5fc55, 0xa775ff, 0xff83bc][
-          Math.floor((floor() - 1) / 10)
+          districtFor(floor())
         ];
         scene.tweens.add({
           targets: ghost,

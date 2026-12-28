@@ -5,7 +5,7 @@ import { icon } from '../art/icons';
 import { type RoomResult, category, trial, rooms, descriptions } from '../secrets';
 import { button, label, gold } from './style';
 import { reducedEffects } from '../preferences';
-import { minibosses, finalBoss } from '../data/minibosses';
+import { minibosses, finalBoss, partnerAt } from '../data/minibosses';
 import { muralPoint } from '../art/arena';
 import { heroTexture } from '../run';
 import { skyline } from '../art/skyline';
@@ -265,7 +265,7 @@ export function shrine(
 
 const guardians = Object.values(minibosses);
 export function intro(s: Phaser.Scene, floor: number) {
-  const i = floor / 10 - 1,
+  const i = floor > 60 ? 0 : floor / 10 - 1,
     b = [...guardians, finalBoss][i],
     c = parseInt(b.color.slice(1), 16);
   playSfx(s, 'boss-' + b.key, 0.46);
@@ -273,7 +273,7 @@ export function intro(s: Phaser.Scene, floor: number) {
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
     label(s, 0, -10, 'FLOOR ' + floor, 8, gold),
-    label(s, 0, 7, b.name.toUpperCase(), 15, b.color),
+    label(s, 0, 7, floor > 60 ? 'BUTCHER + ' + partnerAt(floor)!.name.toUpperCase() : b.name.toUpperCase(), floor > 60 ? 11 : 15, b.color),
   ]);
   for (const side of [-1, 1])
     for (let n = 0; n < 8; n++) {

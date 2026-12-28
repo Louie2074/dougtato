@@ -16,9 +16,10 @@ const between = (min: number, max: number) => min + Math.random() * (max - min);
 export function terrainFor(floor: number, wave: number, time: number, targets: Position[]): Patch[] {
   if (outdoors(floor)) return [];
   const district = Math.floor((floor - 1) / 10);
-  const mixed = district === 5;
+  const mixed = district >= 5;
   const index = (floor + wave) % kinds.length;
   const types = mixed ? [kinds[index], kinds[(index + 2) % kinds.length]] : [kinds[district]];
+  if (floor >= 81) types.push(kinds[(index + 4) % kinds.length]);
   const patches: Patch[] = [];
   const target = targets[Math.floor(Math.random() * targets.length)];
   for (const kind of types) {

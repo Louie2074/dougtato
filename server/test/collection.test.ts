@@ -112,3 +112,20 @@ test('all 51 goals can be achieved, with ten completed runs retained and separat
   assert.equal(achievements(p).length,51);
   assert.deepEqual(achievements(p).filter(a=>!p.badges[a.id]),[]);
 });
+
+test('endless preserves the floor 60 win and records the highest floor once', () => {
+  storage();
+  const r = createRun();
+  r.floor = 60;
+  r.time = 1800000;
+  track(r, 2, 'won');
+  const win = readCollection();
+  r.floor = 79;
+  r.time += 700000;
+  track(r, 2, 'lost');
+  const after = readCollection();
+  assert.equal(after.totals['max:floor'], 79);
+  assert.deepEqual(after.history, win.history);
+  assert.equal(after.totals.coopWins, 1);
+  assert.equal(after.totals.fastest, 1800000);
+});

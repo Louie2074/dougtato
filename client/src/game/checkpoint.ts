@@ -31,9 +31,8 @@ export function resume() {
       !r.runId ||
       r.testing ||
       !(r.hp > 0 && r.hp <= r.maxHp) ||
-      !Number.isInteger(r.floor) ||
-      r.floor < 1 ||
-      r.floor > 60
+      !Number.isSafeInteger(r.floor) ||
+      r.floor < 1
     )
       return;
     // Retire legacy HP payments without discarding the rest of a saved run.

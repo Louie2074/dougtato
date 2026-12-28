@@ -4,6 +4,10 @@
 
 A 2D pixel-art tower shooter built with Phaser 4. Choose a character, upgrade your rifle in the bazaar, and climb 60 floors to the final boss.
 
+Outdoor floors can roll rain with lightning and puddles, falling leaves, sandstorms, snowfall, fireflies or shooting stars. Weather is cosmetic. Reduced Effects disables these overlays.
+
+Floor 60 banks the win. Choose Finish Run for results or Endless to carry your build to floor 61. In co-op, anyone can finish and the remaining players continue when all are ready. Shops continue every fifth floor. Every tenth floor pairs the Butcher with a rotating guardian. The Lifetime page tracks your highest floor.
+
 Each arena spans 720×364 world units. The 480×270 view follows your character while the HUD stays fixed. Health bars travel with players, and colored arrows point to off-screen teammates. A green cross marks a teammate you can revive. A red cross marks a downed teammate who cannot currently be rescued.
 
 Online co-op supports two to four players from the bazaar through the floor 60 boss. Create a lobby, copy the code for your friends, and pick a character. Everyone selects Ready Up, then the host selects Enter Bazaar. Changing heroes or reconnecting clears your ready status. Everyone shops with their own gold and loadout. The team advances when everyone connected is ready at a shop or a living teammate takes the stairs after combat. Fly runs the shared game. A brief disconnect reserves your seat for 30 seconds. If the host leaves or misses that window, Fly hands the host role to the earliest-joined teammate who is still connected and the run continues. A server restart clears active rooms.
