@@ -1,3 +1,4 @@
+import { quality, qualities, setQuality } from '../preferences';
 import { playerSignedIn, signOutPlayer } from '../../playerAuth';
 import { listenForBadges, openCollection } from '../ui/collection';
 import { playtest } from '../ui/playtest';
@@ -70,6 +71,7 @@ export class MenuScene extends GameScene {
             <button id="numbers">Damage text <span></span></button>
             <button id="reducedEffects">Reduce FX <span></span></button>
           </div>
+          <div class="control-label">Graphics</div><div class="modes" role="group" aria-label="Graphics"><button id="Low">Low</button><button id="Medium">Medium</button><button id="High">High</button></div>
           <div class="control-label">Controls</div>
           <div class="modes" role="group" aria-label="Controls">
             <button id="auto">Auto</button><button id="desktop">Desktop</button><button id="touch">Touch</button>
@@ -110,8 +112,10 @@ export class MenuScene extends GameScene {
     get('solo').onclick = start;
     get('online').onclick = () => this.scene.start('CoopLobbyScene');
 
+    qualities.forEach((q,i)=>get(q).onclick=()=>{setQuality(i);refresh()});
     const modes: ControlMode[] = ['auto', 'desktop', 'touch'];
     const refresh = () => {
+      qualities.forEach((q,i)=>get(q).setAttribute("aria-pressed",String(i===quality)));
       for (const [key, on] of [['music', isMusicOn()], ['effects', isSfxOn()],
         ['shake', preference('shake') !== 'off'], ['numbers', preference('numbers') !== 'off'],
         ['reducedEffects', preference('reducedEffects') === 'on']] as const) {

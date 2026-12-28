@@ -116,7 +116,7 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 type Enemy = Position & {
-  boosted?:boolean; reflectedAt?:number; flashUntil?:number;
+  boosted?:boolean; reflectedAt?:number; flashUntil?:number; impact?:number;
   chilled?: number; shred?: number; bleed?: {player:Fighter; until:number; dps:number};
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'scale'> & { id: EnemyId | 'boss' };
   key: string; hp: number; frozen: number; next: number; shot: number; elite?: 'volley' | 'rush';
@@ -1846,7 +1846,7 @@ export class Combat {
     const effective = amount * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const exposure = this.isGuardian(enemy) ? this.core?.multiplier ?? 1 : 1;
     const damage = round ? Math.round(effective * exposure) : effective * exposure;
-    if(damage>0)enemy.flashUntil=this.time+75;
+    if(damage>0){enemy.flashUntil=this.time+75;enemy.impact=angleTo(owner,enemy);}
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
     if (this.isGuardian(enemy) && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
@@ -1978,6 +1978,8 @@ export class Combat {
         .filter((e) => e.hp > 0)
         .map((e) => ({
           id: e.id,boosted:e.boosted, flash:(e.flashUntil??0)>this.time,
+          impact:(e.flashUntil??0)>this.time?e.impact:undefined,
+          wear:e.def.id==="boss"||["plated","bulwark","shield"].includes(e.key)?Math.floor(e.hp*100/this.maxHealth(e)):undefined,
           x: e.x,
           y: e.y,
           key: e.key,

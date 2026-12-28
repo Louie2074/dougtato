@@ -52,3 +52,13 @@ export function button(
     });
   return root;
 }
+
+import { quality, qualities, setQuality } from '../preferences';
+export function graphicsButton(scene:Phaser.Scene,y:number){
+ const title=()=>'Graphics  •  '+qualities[quality];
+ const b=button(scene,240,y,150,title(),()=>{
+   setQuality((quality+1)%3);
+   (b.list[2] as Phaser.GameObjects.Text).setText(title());
+ });
+ return b;
+}

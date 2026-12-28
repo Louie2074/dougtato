@@ -1,3 +1,4 @@
+import { outdoors } from './data/floors';
 import { LEFT, RIGHT, BOTTOM } from './field';
 import type { Position } from './campaign';
 
@@ -18,7 +19,7 @@ export function scatter(floor: number, top: number): Breakable[] {
   const objects: Breakable[] = [];
   const district = floor > 60 ? 5 : Math.floor((floor - 1) / 10);
   const offset = Math.floor(Math.random() * 6);
-  for (let i = 0; i < 6; i++) {
+  for (let i = outdoors(floor) ? 5 : 0; i < 6; i++) {
     const sector = (offset + i) % 6;
     const x = LEFT + (((sector % 3) + 0.2 + Math.random() * 0.6) * (RIGHT - LEFT)) / 3;
     const y = top + ((Math.floor(sector / 3) + 0.15 + Math.random() * 0.56) * (BOTTOM - top)) / 2;

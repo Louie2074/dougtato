@@ -1,3 +1,4 @@
+import {graphicsButton} from '../ui/style';
 import { watchTarget, edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
 import { trialView } from '../ui/trials';
@@ -250,7 +251,7 @@ export class CoopArenaScene extends GameScene {
       setSfxOn(!isSfxOn());
       (effects.list[2] as Phaser.GameObjects.Text).setText(isSfxOn() ? 'SOUND FX ON' : 'SOUND FX OFF');
     });
-    this.leavePanel.add([music, effects]);
+    this.leavePanel.add([music, effects,graphicsButton(this,233)]);
   }
 
   private setPhase() {

@@ -8,6 +8,7 @@ export type EntityView = Position & {
   boosted?:boolean;
   owner?: string; food?: number;
   flash?:boolean;
+  impact?:number; wear?:number;
   tell?: string; facing?: number;
   id: number;
   key: string;

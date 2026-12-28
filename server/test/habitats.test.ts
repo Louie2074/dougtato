@@ -111,3 +111,13 @@ test('magnet pulls both players after warning and commander buffs only nearby al
   assert.ok(a.x > 175 && b.x < 305);
   assert.ok(!m.boosted);
 });
+
+test('only loot crates appear outdoors, including Endless', () => {
+ const p=createFighter(createRun());
+ for(let f=1;f<=130;f++){
+   const objects=new Combat(f,()=>[p]).objects;
+   if(! (f%10)) assert.equal(objects.length,0);
+   else if(f%10<=5) assert.deepEqual(objects.map(o=>o.kind),['crate']);
+   else assert.ok(objects.some(o=>o.kind!=='crate'));
+ }
+});

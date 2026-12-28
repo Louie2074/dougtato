@@ -1,3 +1,4 @@
+import { reducedEffects } from "../preferences";
 import { statusEffects } from '../evolutions';
 import { levelCost } from '../data/stock';
 import { textStyle } from '../display';
@@ -52,6 +53,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
   }
   let previous = 1;
   let priorXp = 0;
+  let coins = -1;
   let flashUntil = 0;
   let hitAt = -Infinity;
   let lostFrom = 0;
@@ -106,6 +108,8 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun): H
     barFill.setVisible(ratio > 0);
     barFill.setFillStyle(low ? accent : ratio > 0.55 ? 0x8fbf4a : 0xe0b040);
     hpText.setText(`${hp}/${run.maxHp}`);
+    if(coins>=0&&run.gold!==coins&&!reducedEffects())scene.tweens.add({targets:goldText,scale:1.16,yoyo:true,duration:94});
+    coins=run.gold;
     goldText.setText(run.gold < 0 ? '-' : String(run.gold));
     floorText.setText(run.floor > MAX_FLOOR ? `∞ ${run.floor}` : `${run.floor}/${MAX_FLOOR}`);
   };
@@ -165,11 +169,20 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
       destroy: () => root.destroy(),
     };
   }
+  const portrait=scene.add.image(312,7,(mini??finalBoss).key);portrait.setScale(13/Math.max(portrait.width,portrait.height));
+  const ink=parseInt((mini??finalBoss).color.slice(1),16);
+  const frame=scene.add.rectangle(398,10,154,6,0x161027).setStrokeStyle(1,ink);
+  root.add([portrait,frame]);
+  let last=1,lag=1;
   const title = scene.add.text(398, 5, '', { ...textStyle, fontSize: '8px', color: '#ffe5cb' }).setOrigin(0.5);
   root.add([
     scene.add.rectangle(398, 11, 150, 3, 0x43354c),
     title,
   ]);
+  const loss=scene.add.rectangle(323,11,150,3,0xd64b58).setOrigin(0,.5);root.add(loss);
+  const trim=scene.add.graphics();root.add(trim);
+  const points=mini?Math.floor(floor/10):6;
+  for(let i=0;i<points;i++)for(const side of [-1,1]){const x=398+side*(75-i*4);trim.fillStyle(ink).fillTriangle(x-2,8,x+2,8,x,4+i%2*2)}
   let left = 323;
   const bars = (mini ? [mini] : Object.values(minibosses).reverse()).map(part => {
     const width = 150 * part.hp / max;
@@ -185,6 +198,9 @@ export function createBossHud(scene: Phaser.Scene, floor: number) {
     refresh(health: number, total = max) {
       const hp = Math.max(0, Math.ceil(health));
       title.setText(`${name}   ${hp}/${total}`);
+      const ratio=hp/total;
+      if(!reducedEffects()&&[.5,.25].some(c=>last>c&&ratio<=c))scene.tweens.add({targets:portrait,angle:15,yoyo:true,repeat:2,duration:90});
+      last=ratio;lag=reducedEffects()?ratio:Math.max(ratio,lag-(lag-ratio)*.055);loss.displayWidth=lag*150;
       let remaining = 150 * hp / total;
       for (const bar of bars) {
         bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);

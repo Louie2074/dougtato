@@ -1,3 +1,6 @@
+import {glow,tracks} from './atmosphere';
+import {quality} from '../preferences';
+import {isAttachment} from '../data/modifiers';
 import { TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
 import { fireTrail, flameJet } from './fire';
 import { GRENADE_MS } from '../data/modifiers';
@@ -65,6 +68,25 @@ type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObje
 
 export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo', ambush = () => false) {
   // Shade only the scenery, beneath terrain warnings, players and shots.
+  const traces=tracks(scene);
+  const kit=scene.add.graphics().setDepth(11.5);
+  const hues:Record<string,number>={sidecar:0xffd978,spark:0x45ffff,dart:0x99ff69,pocket:0xc57dff,scatter:0xff9558,acid:0xadff22,wavegun:0xff8ed5,cryo:0x8dedff,tesla:0x51bcff,missile:0xff4233,mortar:0xa99887,plasma:0xe46eff,flamethrower:0xff7821,grenade:0x97c947,rail:0x4ef4f4};
+  let lights=0,bursts=0;
+  function rifle(p:PlayerView,y:number){
+    let slot=0;
+    const dx=Math.cos(p.aim),dy=Math.sin(p.aim),flip=dx<0?-1:1;
+    for(const id of p.loadout?.modifiers??[]){
+      if(!isAttachment(id))continue;
+      const side=[4,-4,0][slot]*flip;
+      const length=id==='rail'?12:['mortar','grenade','missile'].includes(id)?8:6;
+      const width=length===8?5:3;
+      const base=[4,6,10][slot++]-(p.firing&&!lowFX?2:0);
+      const x=p.x+base*dx-side*dy,b=y+base*dy+side*dx;
+      kit.lineStyle(width+2,0x100b23).lineBetween(x,b,x+dx*length,b+dy*length)
+       .lineStyle(width,0x71647c).lineBetween(x,b,x+dx*length,b+dy*length)
+       .lineStyle(width,hues[id]).lineBetween(x+dx*(length-3),b+dy*(length-3),x+dx*length,b+dy*length);
+    }
+  }
   const dark=scene.add.graphics().setDepth(12);
   const dusk = scene.add.rectangle(0, 0, 480, 270, 0x150525, 0.46)
     .setOrigin(0).setScrollFactor(0).setDepth(0).setVisible(false);
@@ -219,6 +241,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         }
       }
     }
+    if (!calm && quality===2 && ['muzzle','blast','chain','rail'].includes(kind) && bursts++<12){
+      const light=scene.add.graphics().setDepth(.6).setPosition(x,y);
+      glow(light,0,0,color??(kind==='chain'?0x63cbff:0xff9e46),kind==='blast'?65:32,.23);
+      scene.tweens.add({targets:light,alpha:0,duration:180,onComplete:()=>light.destroy()});
+    }
     if (!calm && kind === 'blast') {
       const blast = scene.add.sprite(x, y, 'boom').setDepth(15).setScale(1.5);
       blast.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => blast.destroy()).play('boom');
@@ -230,10 +257,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           ease:'Quad.in',onComplete:()=>mote.destroy()});
       }
       if (!text) return;
-      if(!text)return;
+
       const coin = scene.add.circle(x, y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
-      scene.tweens.add({targets:coin,y:y-10,scaleX:.35,duration:100,ease:'Quad.out'});
-      scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, delay:100, duration: 350,
+      scene.tweens.add({targets:coin,y:y-14,scaleX:.35,duration:115,ease:'Quad.out',yoyo:true});
+      scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, delay:235, duration: 350,
         ease: 'Quad.in', onComplete: () => coin.destroy() });
     }
     if (to && (kind === 'chain' || kind === 'rail')) {
@@ -296,6 +323,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       views.set(id, view);
     }
     view.setPosition(entity.x, entity.y);
+    if(entity.objectKind && entity.state==='idle')shadows.fillStyle(0x090724,.3).fillEllipse(entity.x+2,entity.y+10,24,7);
     if (view instanceof Phaser.GameObjects.Graphics) {
       if(entity.objectKind)return drawObject(view,entity,lowFX);
       if (entity.key === 'food') {
@@ -385,6 +413,20 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
       // Keep the pointed nose on small rounds, but grow toward the circular hitbox.
       view.setBlendMode(entity.flash && !lowFX ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+      if(!lowFX && quality===2 && (round || entity.key==='plasma') && lights++<20)
+        glow(shadows,entity.x,entity.y,entity.trailColor??0xcb52ff,entity.key==='plasma'?29:12);
+      if(!lowFX && entity.impact!==undefined){
+        view.x+=Math.cos(entity.impact)*2;view.y+=Math.sin(entity.impact)*2;
+        view.setScale(view.scaleX*1.08,view.scaleY*.91);
+      }
+      if(entity.wear!==undefined && entity.wear<=50 && entity.alpha!==0){
+        const size=entity.scale;
+        for(const sign of entity.wear<=25?[-1,1]:[-1]){
+          const x=view.x+sign*size*3,y=view.y-size*3;
+          kit.lineStyle(Math.max(1,size*.8),0x22182a).lineBetween(x,y,x-sign*size*2,y+size*3).lineBetween(x-sign*size*2,y+size*3,x,y+size*4).lineBetween(x,y+size*4,x-sign*size,y+size*6);
+          kit.lineStyle(1,0xffb663).lineBetween(x+1,y,x-sign*size*2+1,y+size*3);
+        }
+      }
       if (round && entity.scale > 1) view.setScale(1 + (entity.scale - 1) * 0.4, entity.scale * 0.85);
     } else {
       view.setAlpha(entity.alpha ?? 1);
@@ -498,8 +540,17 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     play,
     render(players: Record<string, PlayerView>, entities: EntityView[], cleared: boolean,
       sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
-      dark.clear();
+      kit.clear();lights=bursts=0;dark.clear();
+      traces(floor(),players);
       const me=players[localId];
+      if(cleared&&!wasClear&&me&&!minimal()){
+        for(let i=0;i<8;i++){
+          const a=i*2.4;
+          const gem=scene.add.rectangle(me.x+42*Math.cos(a),me.y+32*Math.sin(a),3,3,i%2?0xffce5c:0x66d6ff).setDepth(15);
+          scene.tweens.add({targets:gem,x:me.x,y:me.y,alpha:0,duration:320,delay:i*37,ease:'Quad.in',onComplete:()=>gem.destroy()});
+        }
+      }
+
       if(!cleared && me?.loadout?.hexes?.some(h=>h.k===12 && floor()===h.start)){
         for(let dy=-300;dy<300;dy+=4){
           const w=Math.sqrt(Math.max(0,10000-dy*dy));
@@ -537,6 +588,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
               trail.fillStyle(color,1-phase).fillRect(Math.round(player.x+Math.sin(i*2+phase*3)*13),Math.round(player.y+9-phase*24),2,2);
             }
           }
+          rifle(player,pose.y);
+          if(player.flaming&&!calm&&quality===2)glow(shadows,player.x+36*Math.cos(player.aim),player.y+36*Math.sin(player.aim),0xff7316,44,.17);
           if (player.flaming) flameJet(trail, player, scene.time.now, calm);
           const recoil = !calm && player.firing ? 2 : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
@@ -552,10 +605,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     },
     clear() {
       for (const view of views.values()) view.destroy();
-      dark.clear();
+      kit.clear();lights=bursts=0;dark.clear();
       dusk.setVisible(false);
       views.clear();
-      walks.clear();
+      walks.clear(); traces(1,{});wasClear=false;
       shadows.clear();
       localHurt = wasClear = false;
       trail.clear();
