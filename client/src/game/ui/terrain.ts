@@ -52,12 +52,18 @@ export function drawPatch(g: Phaser.GameObjects.Graphics, patch: Omit<EntityView
       }
       break;
     }
-    case 'honey':
-      for (const [x, y] of [[-9, -5], [9, -5], [0, 10]]) {
-        g.beginPath().moveTo(x, y - 9).lineTo(x + 8, y - 5).lineTo(x + 8, y + 5)
-          .lineTo(x, y + 9).lineTo(x - 8, y + 5).lineTo(x - 8, y - 5).closePath().strokePath();
+    case 'honey': {
+      g.fillStyle(0xf59213,.36).fillCircle(0,0,r-2);
+      for(let i=0;i<7;i++){
+        const a=i*Math.PI/3;
+        const x=i?Math.round(Math.cos(a)*20):0,y=i?Math.round(Math.sin(a)*20):0;
+        g.lineStyle(2,0xffde63,.82).beginPath().moveTo(x,y-11).lineTo(x+10,y-6)
+          .lineTo(x+10,y+6).lineTo(x,y+11).lineTo(x-10,y+6).lineTo(x-10,y-6).closePath().strokePath();
+        const rise=calm?0:Math.sin(t*6+i)*3;
+        g.fillStyle(0xffef94,.88).fillRect(x-4,y-4+Math.round(rise),5,2);
       }
       break;
+    }
     case 'poison':
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4;

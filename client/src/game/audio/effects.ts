@@ -148,6 +148,7 @@ export const deaths: Record<EnemyId, string> = {
   blinker: 'vanish',
   swarmling: 'squeak',
   bloater: 'blast',
+  mirror:'clang', commander:'thud', magnet:'shortout',
   warlord: 'thud',
   shield: 'clang',
   digger: 'crumble',

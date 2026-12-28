@@ -1,4 +1,5 @@
 export type EnemyId =
+  | 'mirror' | 'commander' | 'magnet'
   | 'lich'
   | 'shade'
   | 'caller'
@@ -33,6 +34,9 @@ export type EnemyDef = {
 };
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
+  mirror: { id:'mirror',name:'Mirror',hp:30,speed:24,damage:8,unlock:12,scale:1 },
+  commander: { id:'commander',name:'Commander',hp:54,speed:21,damage:11,unlock:19,scale:1.15 },
+  magnet: { id:'magnet',name:'Magnet',hp:38,speed:19,damage:9,unlock:27,scale:1 },
   shield: { id: 'shield', name: 'Shieldbearer', hp: 32, speed: 21, damage: 9, unlock: 4, scale: 1 },
   digger: { id: 'digger', name: 'Burrower', hp: 24, speed: 32, damage: 9, unlock: 8, scale: 1 },
   sniper: { id: 'sniper', name: 'Sniper', hp: 22, speed: 16, damage: 8, unlock: 13, scale: 1 },
@@ -50,7 +54,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   charger: { id: 'charger', name: 'Charger', hp: 24, speed: 32, damage: 12, unlock: 17, scale: 1 },
   plated: { id: 'plated', name: 'Plated', hp: 36, speed: 22, damage: 10, unlock: 20, scale: 1.1 },
   nest: { id: 'nest', name: 'Nest', hp: 40, speed: 16, damage: 8, unlock: 24, scale: 1.15 },
-  mender: { id: 'mender', name: 'Mender', hp: 28, speed: 26, damage: 7, unlock: 28, scale: 1 },
+  mender: { id: 'mender', name: 'Healer', hp: 28, speed: 26, damage: 7, unlock: 28, scale: 1 },
   bloater: { id: 'bloater', name: 'Bloater', hp: 34, speed: 20, damage: 11, unlock: 32, scale: 1.15 },
   blinker: { id: 'blinker', name: 'Blinker', hp: 22, speed: 30, damage: 10, unlock: 36, scale: 1 },
   bulwark: { id: 'bulwark', name: 'Bulwark', hp: 55, speed: 18, damage: 13, unlock: 42, scale: 1.2 },

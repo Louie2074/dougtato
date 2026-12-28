@@ -4,6 +4,8 @@ import type { Stock } from './data/stock';
 
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
+  objectKind?: import('./breakables').ObjectKind;
+  boosted?:boolean;
   owner?: string; food?: number;
   flash?:boolean;
   tell?: string; facing?: number;
