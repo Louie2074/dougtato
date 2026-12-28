@@ -162,5 +162,9 @@ export function icon(scene: Phaser.Scene, id: Offer['id'], x: number, y: number,
           2,
         );
   }
+  for(let y=0;y<8;y++){const bits=parseInt(mask.slice(y*2,y*2+2),16);for(let x=0;x<8;x++)if(bits&(128>>x)){
+    g.fillStyle(0x130e22,.36).fillRect(x*2-8,y*2-7,2,1);
+    if(!(bits&(256>>x)))g.fillStyle(0xffffff,.62).fillRect(x*2-8,y*2-8,1,1);
+  }}
   return g;
 }

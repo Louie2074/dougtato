@@ -1,3 +1,4 @@
+import {abilityPreview} from '../preview';
 import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
@@ -77,7 +78,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   closeStats(scene);
   const root = scene.add.container(0, 0).setDepth(130).setScrollFactor(0);
   panels.set(scene, root);
-  let tab = inspected?2:0, page = 0;
+  let tab = inspected?4:0, page = 0;
   const sources: Record<string, (keyof RunState['items'])[]> = {
     'Hit damage':['whet','gloves','rounds','core','evolution','glass','skull','titan','blood','crown'],
     'Shots / sec':['spring','trigger','drink','overclock','adrenaline','magazine'],
@@ -129,11 +130,41 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       scene.add.image(25, 19, run.evolution??hero.name).setDisplaySize(25, 25),
       label(scene, 46, 13, run.evolution??hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 46, 28, inspected ? inspected+" • "+hero.name : hero.desc, 9, muted).setOrigin(0, 0.5),
-      label(scene, 345, 19, live ? 'CO-OP LIVE' : 'FLOOR ' + (run.floor || 1), 9, live ? pink : muted),
+      label(scene, 345, 19, 'Lv '+(run.level??1)+' • F'+(run.floor||1), 9, live ? pink : muted),
       button(scene, 434, 19, 70, 'Close', () => root.destroy()),
     ]);
-    ['Stats', 'Bonuses', 'Loadout', 'Progress'].forEach((name, i) =>
-      root.add(button(scene, 66 + i * 116, 53, 110, name, () => { tab = i; draw(); }, tab === i)));
+    ['Overview','Arsenal','Inventory'].forEach((name,i)=>root.add(button(scene,86+i*154,53,145,name,()=>{
+      tab=i===1?4:i;page=0;draw();
+    },(tab===4?1:tab===2?2:0)===i)));
+    if(tab===4){
+      const tip=label(scene,240,249,'Tap a modifier or ability for details',10,muted);
+      function inspect(text:string){tip.setText(text);tip.setScale(Math.min(1,450/tip.width))}
+      const slots=modLimit(run);
+      root.add([scene.add.image(109,148,'gun').setScale(3),label(scene,109,174,'RIFLE',9,gold),tip]);
+      for(let i=0;i<slots;i++){
+        const a=Math.PI*2*i/slots-Math.PI/2;
+        const x=109+Math.cos(a)*79,y=151+Math.sin(a)*61,id=run.modifiers[i];
+        const c=id&&isAttachment(id)?'#ff9954':'#79d9ff';
+        const slot=scene.add.circle(x,y,16,0x29233e).setStrokeStyle(2,id?parseInt(c.slice(1),16):0x504765);
+        root.add([slot,id?icon(scene,id,x,y,c):label(scene,x,y,String(i+1),10,muted)]);
+        if(!id)continue;
+        const mod=MODIFIER_BY_ID[id];
+        const show=()=>inspect(mod.name+'  •  '+mod.desc);
+        slot.setInteractive().on('pointerdown',show).on('pointerover',show);
+        root.add(label(scene,215,80+i*15,(isAttachment(id)?'ATT  ':'MOD  ')+mod.name+(run.tempered?.includes(id)?' +':''),10,c).setOrigin(0,.5).setInteractive().on('pointerdown',show).on('pointerover',show));
+      }
+      root.add(label(scene,215,188,'ABILITIES',9,gold).setOrigin(0,.5));
+      run.abilities.forEach((id,i)=>{
+        const slot=run.equipped.indexOf(id),a=abilities[id];
+        const show=()=>inspect(a[0]+'  •  '+abilityPreview(id,run).desc);
+        const x=218+(i%8)*31,y=211+Math.floor(i/8)*25;
+        root.add([scene.add.rectangle(x,y,29,23,0x382a4c).setInteractive().on('pointerdown',show).on('pointerover',show),icon(scene,id,x,y,gearColors[2])]);
+        if(slot>=0)root.add(label(scene,x-10,y-6,slot?'E':'Q',8,gold));
+      });
+      if(!run.abilities.length)root.add(label(scene,264,211,'None equipped',10,muted));
+      return;
+    }
+    if(tab!==2)root.add(button(scene,256,18,82,['Bonuses','Progress','','Stats'][tab],()=>{tab=tab===0?1:tab===1?3:0;draw()}));
     if (tab === 3) {
       const odds = oddsFor(run.floor,luck(run));
       const text = (x:number,y:number,s:string,c=muted) => root.add(label(scene,x,y,s,10,c).setOrigin(0,0.5));
@@ -156,21 +187,20 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     }
     if (tab === 2) {
       const entries = [
-        ...run.modifiers.map(id => ({ id, title: MODIFIER_BY_ID[id].name+(run.tempered?.includes(id)? " +":" "), color: isAttachment(id) ? '#ff9554' : gearColors[0] })),
-        ...run.abilities.map(id => ({ id, title: abilities[id][0] + (run.equipped.includes(id) ? '  ' + (run.equipped[0] === id ? 'Q' : 'E') : ''), color: gearColors[2] })),
-        ...itemIds.filter(id => run.items[id]).map(id => ({ id, title: items[id][0] + ' ×' + run.items[id], color: isCurse(id) ? pink : gearColors[1] })),
+        ...itemIds.filter(id => run.items[id]).map(id => ({ id, title: (isCurse(id)?'CURSE • ':'')+items[id][0] + ' ×' + run.items[id], color: isCurse(id) ? pink : gearColors[1] })),
       ];
+      const info=label(scene,167,250,'Tap an item to see its effect',9,muted);
+      root.add(info);
       const pages = Math.max(1, Math.ceil(entries.length / 18));
       page = Math.min(page, pages - 1);
       entries.slice(page * 18, (page + 1) * 18).forEach(({ id, title, color }, i) => {
         const x = 86 + (i % 3) * 154, y = 85 + 26 * Math.floor(i / 3);
         const name = label(scene, x - 49, y, title, 9, color).setOrigin(0, 0.5);
         name.setScale(Math.min(1, 115 / name.width));
-        root.add([scene.add.rectangle(x, y, 147, 23, 0x29233e), icon(scene, id, x - 61, y, color), name]);
+        const show=()=>{info.setText(items[id][1]).setColor(color);info.setScale(Math.min(1,310/info.width))};
+        root.add([scene.add.rectangle(x, y, 147, 23, isCurse(id)?0x522438:0x29233e).setInteractive().on('pointerdown',show).on('pointerover',show), icon(scene, id, x - 61, y, color), name]);
       });
-      if (!entries.length) root.add(label(scene, 240, 152, 'Base rifle   /   No upgrades yet', 12, muted));
-      root.add(label(scene, 165, 249, run.modifiers.length + '/' + modLimit(run) + ' rifle mods   ·   ' + run.abilities.length + ' abilities   ·   ' +
-        Object.values(run.items).reduce((sum, count) => sum + count, 0) + ' items', 9));
+      if (!entries.length) root.add(label(scene, 240, 152, 'No items yet', 12, muted));
       if (pages > 1) root.add(button(scene, 399, 249, 130, 'Page ' + (page + 1) + ' / ' + pages + '  >', () => { page = (page + 1) % pages; draw(); }));
       return;
     }
@@ -201,6 +231,12 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     });
     root.add([tip,from]);
   };
+  const switchTab=(e:KeyboardEvent)=>{
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    const tabs=[0,4,2];tab=tabs[(Math.max(0,tabs.indexOf(tab))+(e.key==='ArrowLeft'?2:1))%3];draw();
+  };
+  window.addEventListener('keydown',switchTab);
+  root.once('destroy',()=>window.removeEventListener('keydown',switchTab));
   draw();
   const timer = live && scene.time.addEvent({ delay: 300, loop: true, callback: () => {
     const next = live();

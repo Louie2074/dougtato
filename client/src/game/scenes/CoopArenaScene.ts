@@ -20,7 +20,7 @@ import { stageMusic } from '../data/maps';
 import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
-import { legendary,drawShop } from '../ui/shop';
+import { spent,legendary,drawShop } from '../ui/shop';
 import { button, gold, label } from '../ui/style';
 
 const markerColors = [0x49ddff, 0xffcb39, 0xff72bd, 0x77f572];
@@ -303,6 +303,7 @@ export class CoopArenaScene extends GameScene {
     if (!view.run.choices) see(view.stock.offers, view.run);
     if (this.leaving || this.state.phase !== 'shop') return;
     if (this.shopView?.revision === view.revision && !view.ready) { this.shopView=view;return; }
+    if(this.shopView)spent(this,this.shopView.run.gold-view.run.gold);
     this.shopView = view;
     this.shop?.destroy();
     if (view.ready) {

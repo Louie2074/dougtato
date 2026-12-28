@@ -137,3 +137,14 @@ test('regen gear and level points heal at the same reduced rate', () => {
   for (let i=0;i<16;i++) fight['stepPlayer'](p,1000);
   assert.equal(p.run.hp,55);
 });
+
+import {itemDiff,levelPreview,pendingLevels} from '../../client/src/game/preview';
+test('level cards use real stats and shop comparisons preserve the live run',()=>{
+ const r=createRun();r.xp=940;
+ const before=structuredClone(r);
+ assert.equal(pendingLevels(r),2);
+ assert.match(levelPreview(r,{stat:'hp',amount:6,tier:1}),/100 → 106 HP/);
+ const diff=itemDiff('glass',r,10);
+ assert.ok(diff.some(d=>d.loss)&&diff.some(d=>!d.loss));
+ assert.deepEqual(r,before);
+});

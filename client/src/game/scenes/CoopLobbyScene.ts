@@ -7,7 +7,7 @@ import type { CoopSocial } from '../coopFriends';
 import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
-import { heroLine } from '../ui/select';
+import { biography,heroLine } from '../ui/select';
 import '../ui/coop.css';
 
 export class CoopLobbyScene extends GameScene {
@@ -74,6 +74,7 @@ export class CoopLobbyScene extends GameScene {
           </section>
           <section class="coop-card coop-party">
             <div class="coop-party-heading"><h2>Party</h2><span id="coop-party-count"></span></div>
+            <div id="coop-camp"></div>
             <ul id="coop-roster" class="coop-list"></ul>
             <p id="coop-ready-hint"></p>
             <div class="coop-actions">
@@ -224,10 +225,10 @@ export class CoopLobbyScene extends GameScene {
       }
     };
 
-    const portrait = (index: number) => {
+    const portrait = (index: number, full=false) => {
       const image = document.createElement('img');
       image.alt = '';
-      const source = this.textures.get(heroTexture(index) + '-head').getSourceImage() as HTMLCanvasElement;
+      const source = this.textures.get(heroTexture(index) + (full?'':'-head')).getSourceImage() as HTMLCanvasElement;
       image.src = source.toDataURL();
       return image;
     };
@@ -248,7 +249,10 @@ export class CoopLobbyScene extends GameScene {
       const line = heroLine(hero);
       get('hero-name').textContent = line.name;
       get('hero-description').textContent = line.desc;
-      get('hero-stats').textContent = line.stats;
+      const bio=biography(hero);
+      get('hero-stats').textContent = line.stats+' • F'+bio.high+' best • '+bio.wins+' wins';
+      get('hero-name').textContent=line.name+'  ›  '+bio.paths.join(' / ');
+      get('hero-detail').querySelector('img')?.remove();get('hero-detail').prepend(portrait(hero,true));
     };
     renderHero();
 
@@ -300,6 +304,7 @@ export class CoopLobbyScene extends GameScene {
       const fingerprint = JSON.stringify([snapshot.host, players.map(([id, p]) => [id, p.name, p.hero, p.lobbyStatus])]);
       if (fingerprint === rosterSignature) return;
       rosterSignature = fingerprint;
+      get('camp').replaceChildren(...players.map(([,p])=>portrait(p.hero,true)));
       get('roster').replaceChildren(...Array.from({ length: 4 }, (_, index) => {
         const entry = players[index];
         if (!entry) {
