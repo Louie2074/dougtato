@@ -1,12 +1,12 @@
 import { shopCue } from '../client/src/game/audio/mix';
 import { startTrial, stepTrial, finishTrial, steer } from '../client/src/game/trials';
-import { trial, category, offering, remember, rewardPreviews, choices, deal, grant, secretAt } from '../client/src/game/secrets';
+import { trial, category, offering, remember, rewardPreviews, SECRET_START_MS, SECRET_REVEAL_MS, choices, deal, grant, secretAt } from '../client/src/game/secrets';
 import { CloseCode, Room, type Client, type Messages, type RoomException, type RoomMethodName } from 'colyseus';
 import { randomUUID } from 'node:crypto';
 import type { Activity, FriendLobby } from '../client/src/game/coopFriends';
 import { authorizePlayer, type PlayerIdentity } from './playerAccess';
 import { diagnosticId, invalidCommand, log, logError, registerRoom, tickSample, unregisterRoom } from './observability';
-import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, freshInput, moveSpeed, leaveSecret, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../client/src/game/combat';
+import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, freshInput, moveSpeed, touchesStairs, type Fighter, type MoveCommand, type MoveInput } from '../client/src/game/combat';
 import { shopBefore, MAX_FLOOR } from '../client/src/game/data/floors';
 import { finalBoss } from '../client/src/game/data/minibosses';
 import { rollStock, type Stock } from '../client/src/game/data/stock';
@@ -498,8 +498,8 @@ export class CoopRoom extends Room {
     const isTrial = trial(room.kind);
     if (!room.resolved && isTrial) {
       this.trialMs += dt;
-      if (!room.trials && this.trialMs >= 3000) {
-        this.trialMs -= 3000;
+      if (!room.trials && this.trialMs >= SECRET_START_MS) {
+        this.trialMs -= SECRET_START_MS;
         room.trials = this.playerRecord(player => startTrial(room.kind, player.run));
       }
       const trials = room.trials;
@@ -537,16 +537,7 @@ export class CoopRoom extends Room {
     }
     this.transition('shrine_resolved', { kind: room.kind, timedOut });
     this.progress();
-    this.shrine = undefined;
-    this.entrance = -1;
-    this.ambush = false;
-    this.revision++;
-    let slot = 0;
-    for (const player of this.players.values()) {
-      leaveSecret(player, slot++);
-      player.moves = undefined;
-    }
-    this.publish();
+    this.openFloor();
     return true;
   }
 
@@ -603,7 +594,7 @@ export class CoopRoom extends Room {
       costs: this.playerRecord(player => offering(player.run, kind)),
       options: this.playerRecord(player => choices(player.run, kind)),
     };
-    this.deadline = voting ? 12000 : category(kind) === 2 && !trial(kind) ? 3000 : 30000;
+    this.deadline = category(kind) === 2 && !trial(kind) ? SECRET_START_MS : SECRET_REVEAL_MS + (voting ? 12000 : 30000);
     this.transition('shrine_opened', { kind });
     this.publish();
   }

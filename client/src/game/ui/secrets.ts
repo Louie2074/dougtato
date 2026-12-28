@@ -2,7 +2,7 @@ import { playSfx } from '../audio/sfx';
 import type Phaser from 'phaser';
 import { abilityIds, abilities } from '../data/gear';
 import { icon } from '../art/icons';
-import { type RoomResult, type RoomReward, category, trial, rooms, descriptions } from '../secrets';
+import { type RoomResult, type RoomReward, SECRET_REVEAL_MS, category, trial, rooms, descriptions } from '../secrets';
 import { button, fitLabel, label, gold } from './style';
 import { reducedEffects } from '../preferences';
 import { minibosses, finalBoss, partnerAt } from '../data/minibosses';
@@ -176,22 +176,6 @@ export function shrine(
   );
   const list = options.map((name, i) => ({ name, i })).filter((o) => o.name);
   const ability = k === 5 && list.length ? abilities[abilityIds[list[0].i]] : undefined;
-  if (!done && !voting && !reducedEffects()) {
-    const edge=[0x57ffc4,0xffcb65,0xff5367][group];
-    for(const side of [-1,1]){
-      const sweep=s.add.graphics().setPosition(240+side*28,135);
-      root.add(sweep);
-      for(let j=-6;j<=6;j++){
-        const y=j*21;
-        sweep.fillStyle(edge,.85);
-        if(group===0)sweep.fillRect(-3,y,7,2).fillRect(0,y-3,2,7);
-        else if(group===1)sweep.fillTriangle(-4,y,0,y-6,4,y).fillTriangle(-4,y,0,y+6,4,y);
-        else sweep.fillTriangle(0,y-10,-side*14,y,0,y+10);
-      }
-      const tween=s.tweens.add({targets:sweep,x:240+side*232,alpha:0,duration:440,ease:'Quad.out',onComplete:()=>sweep.destroy()});
-      root.once('destroy',()=>tween.remove());
-    }
-  }
   const automatic = group === 2 || trial(k);
   const detail =
     cost ||
@@ -236,7 +220,7 @@ export function shrine(
     const paid = k === 0 ? 'Cost  •  −15% max HP' : k === 1 ? 'Paid 35 gold' : k === 3 ? 'Paid 45 gold'
       : k === 24 || k === 26 ? 'Traded  •  ' + cost.split(' → ')[0] : '';
     if (paid) line(201, paid, '#f7b8ad');
-    if (!online || canContinue) root.add(button(s,240,247,148,'Back to stairs',()=>choose(-1),true));
+    if (!online || canContinue) root.add(button(s,240,247,148,'Continue',()=>choose(-1),true));
     else line(247, 'Waiting for team…', gold);
     return root;
   }
@@ -285,25 +269,64 @@ export function shrine(
       ),
     );
   });
-  if (canContinue) root.add(button(s,240,247,148,'Back to stairs',()=>choose(-1),true));
+  if (canContinue) root.add(button(s,240,247,148,'Continue',()=>choose(-1),true));
   else if ((!automatic && !done) || (done && !online))
-    root.add(button(s, 240, 250, 145, voting ? 'Vote to skip' : done ? 'Back to stairs' : 'Skip room', () => choose(-1)));
-  if (!done) {
-    const mask = s.add.rectangle(240, 135, 480, 270, 0x090611).setInteractive();
-    const mark = label(s, 240, 135, '?', 44, ['#62ffbc', '#ffca66', '#ff5278'][group]);
-    root.add([mask, mark]);
-    s.tweens.add({
-      targets: [mask, mark],
-      alpha: 0,
-      delay: 260,
-      duration: 240,
-      onComplete: () => {
-        mask.destroy();
-        mark.destroy();
-      },
-    });
-  }
+    root.add(button(s, 240, 250, 145, voting ? 'Vote to skip' : done ? 'Continue' : 'Skip room', () => choose(-1)));
+  if (!done) revealDoor(s, root, group);
   return root;
+}
+
+function revealDoor(s: Phaser.Scene, root: Phaser.GameObjects.Container, group: number) {
+  const calm = reducedEffects();
+  const color = [0x62ffbc, 0xffca66, 0xff5278][group];
+  const overlay = s.add.container(240, 135);
+  root.add(overlay);
+  const shade = s.add.rectangle(0, 0, 480, 270, 0x090611).setInteractive();
+  overlay.add(shade);
+  const doors = [-1, 1].map(side => {
+    const door = s.add.graphics();
+    for (let row = 0; row < 10; row++) {
+      for (let col = 0; col < 6; col++) {
+        const x = side * (col * 46 + 23 - (row % 2) * 23);
+        door.fillStyle((row + col) % 3 ? 0x211c35 : 0x29213e)
+          .fillRect(x - 22, row * 28 - 138, 44, 26)
+          .fillStyle(0x403454).fillRect(x - 22, row * 28 - 138, 44, 2);
+      }
+    }
+    door.fillStyle(0x100e20).fillRect(side * 9 - 12, -135, 24, 270)
+      .fillStyle(color).fillRect(side * 5 - 1, -135, 2, 270);
+    for (let i = -4; i <= 4; i++) {
+      const x = side * 14, y = i * 30;
+      door.fillStyle(color,.75).fillRect(x - 3,y - 1,6,2).fillRect(x - 1,y - 3,2,6);
+    }
+    overlay.add(door);
+    return door;
+  });
+  const seal = s.add.container(0,0);
+  overlay.add(seal);
+  seal.add([
+    s.add.rectangle(0,0,68,68,0x100d20).setStrokeStyle(3,color).setAngle(45),
+    s.add.rectangle(0,0,56,56,0x261d38).setStrokeStyle(1,color).setAngle(45),
+    label(s,0,0,'?',38,'#fff4cf'),
+    label(s,0,71,'SECRET ROOM',13,'#fff4cf').setPadding(10,4).setBackgroundColor('#100d20'),
+  ]);
+  const tween = s.tweens.addCounter({
+    from:0, to:1, duration:SECRET_REVEAL_MS,
+    onUpdate: animation => {
+      const t = animation.getValue() ?? 0;
+      const open = Math.max(0,(t-.5)*2);
+      if (calm) overlay.setAlpha(1-open);
+      else {
+        seal.setScale(1 + .1 * Math.sin(t * Math.PI)).setAlpha(Math.max(0,1-open*3));
+        shade.setAlpha(1-open);
+        const offset = Math.round(270 * open * open * (3-2*open));
+        doors[0].x = -offset;
+        doors[1].x = offset;
+      }
+    },
+    onComplete: () => overlay.destroy(),
+  });
+  root.once('destroy', () => tween.remove());
 }
 
 const guardians = Object.values(minibosses);

@@ -45,6 +45,8 @@ const roomData: Room[] = [
   ['Royal Treasury', 'Claim a free epic item.', 0],
   ['Shooting Star', 'Choose a free stat upgrade for this run.', 0],
 ];
+export const SECRET_REVEAL_MS = 1300;
+export const SECRET_START_MS = SECRET_REVEAL_MS + 2500;
 export const rooms = roomData.map(([name]) => name);
 export const descriptions = roomData.map(([, description]) => description);
 export const category = (k: number) => roomData[k]?.[2] ?? -1;
