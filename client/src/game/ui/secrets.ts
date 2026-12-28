@@ -207,6 +207,11 @@ export function shrine(
     root.add(s.add.rectangle(240, 132, 448, 184, 0x141125).setStrokeStyle(2, edge));
     root.add(s.add.rectangle(240, 85, 48, 48, 0x28223c).setStrokeStyle(1, edge));
     root.add(icon(s, note.id, 240, 85, accent).setScale(2));
+    if(note.tier===4 && !reducedEffects()){
+      const glint=s.add.rectangle(240,85,51,51).setStrokeStyle(2,0xffdc69);
+      root.add(glint);
+      s.tweens.add({targets:glint,alpha:0,scale:1.5,duration:600,repeat:1});
+    }
     line(52, rarity + ' ' + note.kind.toUpperCase() + ' RECEIVED', accent, 10);
     line(126, note.title, accent, 17);
     line(152, note.effect, '#fff3d5', 13);

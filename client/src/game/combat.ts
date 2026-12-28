@@ -53,6 +53,7 @@ export function moveSpeed(player: Fighter, time: number) {
 export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
+  nextRam?:number; nextBonus?:number; vanished?:number;
   drainStart?: number; drained?: number;
   renew: number; healTicks: number;
   reviveMs?: number; rescued: boolean;
@@ -76,6 +77,10 @@ export function createFighter(run: RunState, x = 240, y = 135): Fighter {
     invuln: 0, guard: 0, sprint: 0, renew: 0, healTicks: 0 };
 }
 
+function fortified(p:Fighter){
+  return p.run.evolution==='Fortress' && !p.input?.x && !p.input?.y && !p.dash &&
+    Math.hypot(p.drift?.x??0,p.drift?.y??0)<.05;
+}
 export function fighterView(player: Fighter, name: string, time: number): PlayerView {
   const { x, y, aim, run } = player;
   return { x, y, aim, name, revive: player.connected && !player.rescued && run.hp <= 0 ? (player.reviveMs ?? 0) / RESCUE_MS : undefined,
@@ -83,7 +88,13 @@ export function fighterView(player: Fighter, name: string, time: number): Player
     flaming: player.flameAt !== undefined && time >= player.flameAt && time - player.flameAt < 100,
     firing: player.firedAt !== undefined && time >= player.firedAt && time - player.firedAt < 65,
     hurt: (player.hurtUntil ?? 0) > time,
-    loadout: { hexes:run.hexes, pacts:run.pacts, clock:run.clock, freeRolls:run.freeRolls, level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
+    vanished: (player.vanished??0)>time,
+    loadout: { buffs:[
+      player.guard>time?'Guard '+Math.ceil((player.guard-time)/1000)+'s':'',
+      player.sprint>time?'Sprint '+Math.ceil((player.sprint-time)/1000)+'s':'',
+      player.healTicks?'Renew '+player.healTicks+'s':'',
+      fortified(player)?'Fortress +10':'',
+    ].filter(Boolean).join('  '), shield:run.shield,evolution:run.evolution,hexes:run.hexes, pacts:run.pacts, clock:run.clock, freeRolls:run.freeRolls, level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
   };
 }
@@ -100,6 +111,7 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 type Enemy = Position & {
+  flashUntil?:number;
   chilled?: number; shred?: number; bleed?: {player:Fighter; until:number; dps:number};
   id: number; def: Pick<EnemyDef, 'hp' | 'speed' | 'damage' | 'scale'> & { id: EnemyId | 'boss' };
   key: string; hp: number; frozen: number; next: number; shot: number; elite?: 'volley' | 'rush';
@@ -200,6 +212,7 @@ export class Combat {
     }
     this.mini = minibossAt(floor);
     const party = Math.max(1, players().filter((p) => p.connected).length);
+    for(const {run} of players()) if(!ambush && run.evolution==='Paladin')run.shield=20;
     this.plan = wavePlan(floor, party, ambush);
     if (!ambush && floor%10) {
       const run = players()[0]?.run;
@@ -392,6 +405,11 @@ export class Combat {
       this.patches.length = 0;
       for (const player of this.players()) {
         const { run } = player;
+        if(run.evolution==='Tycoon' && !this.plan.ambush){
+          const interest=Math.min(20,Math.floor(run.gold*.05));
+          run.gold+=interest;
+          run.earned+=interest;
+        }
         const flag = (name: string) => {
           if (!run.flags.includes(name)) run.flags.push(name);
         };
@@ -923,20 +941,25 @@ export class Combat {
   private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard') {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
-    if (stacks('rabbit', run) && Math.random() * 100 >= 100 - dodge(run)) {
-      player.invuln = this.time + 500;
+    if (dodge(run)>0 && Math.random() * 100 >= 100 - dodge(run)) {
+      player.invuln = this.time + (run.evolution==='Phantom'?1200:500);
+      if(run.evolution==='Phantom')player.vanished=player.invuln;
       this.effect(player, { kind: 'aura', text: 'DODGE', color: 0x78e4b4 });
       return;
     }
     const healthBefore = run.hp;
     const incoming = Math.max(1, damage - (player.guard > this.time ? 8 : 0));
     // Bank fractional mitigation so small hits still benefit from one point of armor.
-    const credit = (run.armorCredit ?? 0) + incoming * armorReduction(gunStats(run).armor);
+    const credit = (run.armorCredit ?? 0) + incoming * armorReduction(gunStats(run).armor +
+      (fortified(player) ? 10 : 0));
     const blocked = Math.floor(credit + 1e-9);
     run.armorCredit = Math.max(0, credit - blocked);
-    run.hp = Math.max(0, run.hp - Math.max(1, incoming - blocked));
+    const hit=Math.max(1,incoming-blocked);
+    const absorbed=Math.min(run.shield??0,hit);
+    if(absorbed)run.shield!-=absorbed;
+    run.hp = Math.max(0, run.hp - hit + absorbed);
     run.taken += healthBefore - run.hp;
-    if (run.hp > 0) this.effect(player, { kind: 'damage', color: 0xff5484, text: '-' + (healthBefore - run.hp) });
+    if (run.hp > 0) this.effect(player, { kind: 'damage', color: 0xff5484, text: healthBefore===run.hp?'BLOCK':'-' + (healthBefore - run.hp) });
     run.cause = cause;
     this.damaged.add(player);
     player.invuln = this.time + 500 + 50 * stacks('charm', run);
@@ -974,7 +997,7 @@ export class Combat {
       return;
     }
     const alive = this.players().filter((player) => player.run.hp > 0);
-    const target = nearest(enemy, alive);
+    const target = nearest(enemy, alive.filter(p=>(p.vanished??0)<=this.time));
     if (!target) return;
     const seconds = ms / 1000 * ((enemy.chilled ?? 0) > this.time ? (enemy.def.id === 'boss' ? 0.8 : 0.5) : 1);
     if (enemy.pull && enemy.pull.until > this.time) {
@@ -1077,8 +1100,14 @@ export class Combat {
     // Forced movement and freeze skip the AI above, but warnings still protect the player.
     if (enemy.tell === 'buried' || enemy.tell === 'veil' || enemy.tell === 'laser') return;
     for (const player of alive)
-      if (distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run))
+      if (distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run)){
+        if(player.run.evolution==='Juggernaut' && this.time >= (player.nextRam??0)){
+          player.nextRam=this.time+500;
+          this.damage(enemy,40,player);
+          if(enemy.hp<=0)break;
+        }
         this.hurt(player, enemy.def.damage, this.species(enemy.def.id));
+      }
   }
 
   private enemyRadius(enemy: Enemy) {
@@ -1488,10 +1517,15 @@ export class Combat {
       if (fraction > 0.75 && hasMod('hollow',run)) damage *= 1.25;
       if (fraction < 0.25 && hasMod('execution',run)) damage *= 1.4;
       const critical = Math.random() < stats.critPercent / 100;
+      if(critical && run.evolution==='Desperado' && !shot.fragment && this.time>=(player.nextBonus??0)){
+        player.nextBonus=this.time+150;
+        this.shots.push({id:++this.id,x:player.x,y:player.y,key:'bullet',angle:angleTo(player,enemy),
+          speed:stats.bulletSpeed,player,damage:stats.damage,pierce:1,fragment:true,expires:this.time+lifetime(run)});
+      }
       const power = (shot.power ?? 1) * 0.85 ** stacks('overclock', run);
       this.damage(
         enemy,
-        (critical ? damage * 2 + stacks('fang', run) * 5 : damage) * power,
+        (critical ? damage * (run.evolution==='Deadeye'?3:2) + stacks('fang', run) * 5 : damage) * power,
         player,
         true,
         critical,
@@ -1599,7 +1633,18 @@ export class Combat {
     }
   }
 
-  private splash(point: Position, radius: number, damage: number, owner: Fighter) {
+  private splash(point: Position, radius: number, damage: number, owner: Fighter, cluster=true) {
+    if(cluster && owner.run.evolution==='Cluster' && radius>=30){
+      const {x,y}=point;
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI*2/3;
+        const at={x:x+Math.cos(a)*radius*.7,y:y+Math.sin(a)*radius*.7};
+        this.later(125+i*50,()=>{
+          this.effect(at,{kind:'blast',radius:radius*.5});
+          this.splash(at,radius*.5,damage*.25,owner,false);
+        });
+      }
+    }
     for (const enemy of [...this.enemies])
       if (enemy !== point && distance(point, enemy) <= radius + (enemy === this.boss ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner);
   }
@@ -1634,9 +1679,12 @@ export class Combat {
     const run = owner.run;
     const max = this.maxHealth(enemy);
     const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
-    const effective = amount * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
+    const evolutionBonus=run.evolution==='Reaper' && enemy.hp<max/2 ? 1.5 :
+      run.evolution==='High Roller' && Math.random()<.25 ? 2 : 1;
+    const effective = amount * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const exposure = enemy === this.boss ? this.core?.multiplier ?? 1 : 1;
     const damage = round ? Math.round(effective * exposure) : effective * exposure;
+    if(damage>0)enemy.flashUntil=this.time+75;
     const dealt = Math.min(damage, enemy.hp);
     run.damage += dealt;
     if (enemy === this.boss && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
@@ -1759,7 +1807,7 @@ export class Combat {
       ...this.enemies
         .filter((e) => e.hp > 0)
         .map((e) => ({
-          id: e.id,
+          id: e.id, flash:(e.flashUntil??0)>this.time,
           x: e.x,
           y: e.y,
           key: e.key,

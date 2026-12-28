@@ -49,3 +49,12 @@ export function edgeArrow(g: Phaser.GameObjects.Graphics, camera: Phaser.Cameras
   }
   return true;
 }
+
+// Keep the camera on the same teammate until they go down or the viewer switches.
+export function watchTarget(players:Record<string,PlayerView>, local:string, current:string, cycle=false){
+  if(!players[local]?.down)return '';
+  const ids=Object.keys(players).filter(id=>!players[id].down && players[id].connected!==false);
+  if(!ids.length)return '';
+  const index=ids.indexOf(current);
+  return index<0?ids[0]:ids[(index+Number(cycle))%ids.length];
+}

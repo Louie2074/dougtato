@@ -1,4 +1,5 @@
 import { rounds } from './rounds';
+import {paths,evolutions} from '../evolutions';
 import { portraits, heroPalette, walkingFrame } from './heroes';
 import { minibosses } from '../data/minibosses';
 import Phaser from 'phaser';
@@ -191,6 +192,20 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     });
   }
   for (const [name, rows] of Object.entries(portraits)) {
+    paths[name as keyof typeof paths].forEach((path,i)=>{
+      const color=evolutions[path][0];
+      const palette={...heroPalette,X:color,Z:'#fffddd',s:color,c:color,o:color};
+      const art=rows.map((row,y)=>{
+        const pixels=row.split('');
+        const marks=i?[[1,2,13,14],[2,3,12,13],[3,12]]:[[4,7,10],[4,5,7,9,10],[4,5,6,7,8,9,10]];
+        for(const x of marks[y]??[])pixels[x]=y===0?'Z':'X';
+        if(y===9 || y===10)for(const x of [2,3,12,13])pixels[x]=y===9?'Z':'X';
+        return pixels.join('');
+      });
+      paint(scene,path,art,palette);
+      paint(scene,path+'-left',walkingFrame(art,false),palette);
+      paint(scene,path+'-right',walkingFrame(art,true),palette);
+    });
     paint(scene, name, rows, heroPalette);
     paint(scene, name + '-head', rows.slice(0, 9), heroPalette);
     paint(scene, name + '-left', walkingFrame(rows, false), heroPalette);

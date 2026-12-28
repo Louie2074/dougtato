@@ -5,6 +5,7 @@ import type { Stock } from './data/stock';
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
   owner?: string; food?: number;
+  flash?:boolean;
   tell?: string; facing?: number;
   id: number;
   key: string;
@@ -32,14 +33,16 @@ export type CombatEffect = Position & {
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
   slot?: number;
+  connected?:boolean;
+  vanished?:boolean;
   lobbyStatus?: 'ready' | 'choosing' | 'offline';
   revive?: number;
   autoReturnUsed?: boolean;
   flaming?: boolean;
-  score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives'>;
+  score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives' | 'taken' | 'earned'>;
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
-  loadout?: Pick<RunState, 'hexes'|'pacts'|'clock'|'freeRolls'|'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { cooldowns: number[] };
+  loadout?: Pick<RunState, 'evolution'|'shield'|'hexes'|'pacts'|'clock'|'freeRolls'|'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { buffs?:string; cooldowns: number[] };
 };
 export type CampaignState = {
   diagnosticsId?: string;
@@ -65,5 +68,5 @@ export type ShopView = {
   sold: number[];
   ready: boolean;
   waiting: number;
-  team?: { name: string; slot: number; ready: boolean; purchases: number }[];
+  team?: { build: RunState; name: string; slot: number; ready: boolean; purchases: number }[];
 };

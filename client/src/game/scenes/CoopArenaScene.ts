@@ -1,11 +1,11 @@
-import { edgeArrow, health, trackPlayer } from '../ui/tracking';
+import { watchTarget, edgeArrow, health, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
 import { trialView } from '../ui/trials';
 import { trial,category } from '../secrets';
 import { finale, shrine, intro } from '../ui/secrets';
 import { showStats, bindStats, closeStats, statsOpen } from '../ui/stats';
 import { track, see } from '../collection';
-import { createRun, type RunState as ProgressRun } from '../run';
+import { heroes,createRun, type RunState as ProgressRun } from '../run';
 import { GameScene } from '../display';
 import { RESCUE_RADIUS } from '../combat';
 import { combatControls } from '../ui/controls';
@@ -19,7 +19,7 @@ import { stageMusic } from '../data/maps';
 import { createBossHud, createHud, createLoadoutHud, type HudPanel } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
-import { drawShop } from '../ui/shop';
+import { legendary,drawShop } from '../ui/shop';
 import { button, gold, label } from '../ui/style';
 
 const markerColors = [0x49ddff, 0xffcb39, 0xff72bd, 0x77f572];
@@ -45,6 +45,8 @@ export class CoopArenaScene extends GameScene {
   private loadout!: ReturnType<typeof createLoadoutHud>;
   private bossHud?: ReturnType<typeof createBossHud>;
   private stairs!: Phaser.GameObjects.Text;
+  private watching='';
+  private spectate!:Phaser.GameObjects.Container;
   private status!: Phaser.GameObjects.Text;
   private motion = new CoopMotion();
   private previous?: CoopState;
@@ -78,12 +80,16 @@ export class CoopArenaScene extends GameScene {
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
-      return { hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
+      return { hexes:player?.loadout?.hexes,clock:player?.loadout?.clock,shield:player?.loadout?.shield,hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
         xp: player?.loadout?.xp, level: player?.loadout?.level,
         gold: player?.loadout?.gold ?? -1 };
     });
     this.loadout = createLoadoutHud(this);
     this.stairs = label(this, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
+    this.watching='';
+    this.spectate=button(this,240,54,206,'Spectate',()=>{
+      this.watching=watchTarget(this.state.players,this.room.sessionId,this.watching,true);
+    }).setDepth(61).setScrollFactor(0).setVisible(false);
     this.status = label(this, 240, 220, '', 11, gold).setDepth(60).setScrollFactor(0);
     this.controls = combatControls(this, () => this.toggleLeave());
     const template = createRun();
@@ -112,6 +118,8 @@ export class CoopArenaScene extends GameScene {
     const reconnect = () => { this.status.setText(''); this.room.send('snapshot'); };
     const close = () => this.finish('CONNECTION LOST');
     const snapshot = this.room.onMessage('snapshot', (state: CoopState) => this.renderState(state));
+    const offLegend=this.room.onMessage('legendary',(name:string)=>legendary(this,name));
+
     const cue = this.room.onMessage('shopCue', (key:string) => playSfx(this,key));
     const shop = this.room.onMessage('shop', (view: ShopView) => this.renderShop(view));
     this.room.onDrop(drop);
@@ -121,6 +129,7 @@ export class CoopArenaScene extends GameScene {
       window.removeEventListener('blur', blur);
       progress();
       snapshot();
+      offLegend();
       cue();
       shop();
       this.room.onDrop.remove(drop);
@@ -172,7 +181,11 @@ export class CoopArenaScene extends GameScene {
       return [session, { ...view, aim: from.aim + Math.atan2(Math.sin(turn), Math.cos(turn)) * blend }];
     }));
     const entities = this.state.entities.filter(e=>!e.owner || e.owner===player?.loadout?.runId).map(entity => interpolatePosition(this.previousEntities.get(entity.id), entity, blend));
-    if (players[id]) trackPlayer(this, players[id]);
+    this.watching=this.state.phase==='playing'?watchTarget(players,id,this.watching):'';
+    const focus=players[this.watching]??players[id];
+    if(focus)trackPlayer(this,focus);
+    this.spectate.setVisible(!!this.watching && !this.leavePanel);
+    if(this.watching)(this.spectate.list[2] as Phaser.GameObjects.Text).setText('Watching '+focus.name.slice(0,16)+'  ›');
     this.combatView.render(players, entities, this.state.phase === 'cleared');
     this.markers.clear();
     for (const [session, name] of this.names) {
@@ -185,7 +198,7 @@ export class CoopArenaScene extends GameScene {
     for (const [session, player] of Object.entries(players)) {
       const camera = this.cameras.main;
       const color = markerColor(player.slot);
-      if (session !== id && edgeArrow(this.markers, camera, player, color, arrows)) continue;
+      if (session !== (this.watching||id) && edgeArrow(this.markers, camera, player, color, arrows)) continue;
       const x = Math.round(player.x);
       const y = Math.round(player.y) + (player.y - camera.scrollY < 41 ? 13 : -26);
       if (!player.down) health(this.markers, player, color, camera.scrollY);
@@ -245,6 +258,7 @@ export class CoopArenaScene extends GameScene {
     this.roomPanel?.destroy();this.roomPanel=undefined;this.roomKey='';
     this.statButton.setVisible(this.state.phase === 'playing' || this.state.phase === 'cleared');
     this.shop?.destroy();
+    this.spectate.setVisible(false);
     this.shopView = this.shop = undefined;
     this.cameras.main.setScroll(0, 0);
     this.board.removeAll(true);
@@ -270,14 +284,29 @@ export class CoopArenaScene extends GameScene {
     playMusic(this, stageMusic(floor, !!boss));
   }
 
+  private builds(){
+    const menu=this.add.container(0,0).setDepth(120);
+    menu.add([this.add.rectangle(240,135,480,270,0x110e21,.98).setInteractive(),
+      label(this,240,28,'TEAM BUILDS',15,gold)]);
+    this.shopView?.team?.forEach(({name,slot,build},i)=>{
+      menu.add(button(this,240,66+i*39,300,name+'  •  '+(build.evolution??heroes[build.hero].name)+'  •  Lv '+build.level,()=>{
+        menu.destroy();
+        showStats(this,build,undefined,name);
+      },false,true,markerText(slot)));
+    });
+    menu.add(button(this,240,237,110,'Close',()=>menu.destroy()));
+    this.shop?.once('destroy',()=>menu.destroy());
+  }
+
   private renderShop(view: ShopView) {
     if (!view.run.choices) see(view.stock.offers, view.run);
     if (this.leaving || this.state.phase !== 'shop') return;
-    if (this.shopView?.revision === view.revision && !view.ready) return;
+    if (this.shopView?.revision === view.revision && !view.ready) { this.shopView=view;return; }
     this.shopView = view;
     this.shop?.destroy();
     if (view.ready) {
       this.shop = this.add.container(0, 0, [
+        button(this,240,228,145,'Team builds',()=>this.builds()),
         label(this, 240, 58, 'READY', 16, gold),
         label(this, 240, 82, `WAITING FOR ${view.waiting} TEAMMATE${view.waiting === 1 ? '' : 'S'}`, 10),
         ...(view.team ?? []).flatMap(({name, slot, ready, purchases}, i) => [
@@ -293,7 +322,7 @@ export class CoopArenaScene extends GameScene {
     };
     this.shop = drawShop(this, view.floor, {
       ...view.stock, sold: new Set(view.sold.map(i => view.stock.offers[i])),
-    }, () => {}, () => {}, () => send({ type: 'ready' }), () => this.toggleLeave(), { run: view.run, send });
+    }, () => {}, () => {}, () => send({ type: 'ready' }), () => this.toggleLeave(), { run: view.run, send,team:()=>this.builds() });
   }
 
   private renderState(state: CoopState) {
@@ -403,16 +432,23 @@ export class CoopResultScene extends GameScene {
     if (floor) label(this, 240, 51, 'FLOOR ' + floor, 10);
     const rows = Object.entries(players).filter(([, p]) => p.score);
     if (rows.length) {
-      const columns = [94, 184, 257, 330, 405];
-      ['PLAYER', 'DAMAGE', 'KILLS', 'HEALING', 'REVIVES'].forEach((name, i) =>
-        label(this, columns[i], 78, name, 9, gold));
-      rows.forEach(([id, player], index) => {
-        const y = 100 + index * 27;
-        this.add.rectangle(240, y, 418, 24, id === local ? 0x403452 : 0x231e39);
-        this.add.rectangle(41, y, 4, 16, markerColor(player.slot));
-        const { damage, kills, healing, revives } = player.score!;
-        [player.name, damage, kills, healing, revives].forEach((value, i) =>
-          label(this, columns[i], y, String(value), i === 0 ? 9 : 11));
+      const columns=[66,157,211,254,302,354,422];
+      ['PLAYER','DAMAGE','KILLS','HEAL','REVIVES','TAKEN','GOLD'].forEach((name,i)=>label(this,columns[i],70,name,9,gold));
+      const awards = [['revives','Lifesaver'],['healing','Medic'],['kills','Crowd Control'],['damage','Heavy Hitter'],['earned','Treasure Hunter']] as const;
+      rows.forEach(([id,player],index)=>{
+        const y=91+index*33;
+        const s=player.score!;
+        this.add.rectangle(240,y,450,30,id===local?0x403452:0x231e39);
+        this.add.rectangle(18,y,3,24,markerColor(player.slot));
+        const badges:string[]=awards.filter(([key])=>s[key]>0 && rows.every(([,p])=>p.score![key]<=s[key])).map(([,name])=>name);
+        if(rows.every(([,p])=>p.score!.taken>=s.taken))badges.push('Survivor');
+        if(s.taken>0 && badges.includes('Heavy Hitter') && rows.every(([,p])=>p.score!.taken<=s.taken))badges.push('Glass Cannon');
+        [player.name,s.damage,s.kills,s.healing,s.revives,s.taken,s.earned].forEach((v,i)=>{
+          const text=label(this,columns[i],y-5,String(v),10);
+          text.setScale(Math.min(1,(i===0?82:i===1?66:42)/text.width));
+        });
+        const award=label(this,240,y+7,badges.join('  •  ')||'Tower Climber',8,'#ffde81');
+        award.setScale(Math.min(1,425/award.width));
       });
     }
     if (run) button(this, 158, 229, 140, 'FINAL BUILD', () => showStats(this, run));

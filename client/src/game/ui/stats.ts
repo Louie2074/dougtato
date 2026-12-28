@@ -73,11 +73,11 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
   ];
 }
 
-export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunState | undefined) {
+export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunState | undefined, inspected?:string) {
   closeStats(scene);
   const root = scene.add.container(0, 0).setDepth(130).setScrollFactor(0);
   panels.set(scene, root);
-  let tab = 0, page = 0;
+  let tab = inspected?2:0, page = 0;
   const sources: Record<string, (keyof RunState['items'])[]> = {
     'Hit damage':['whet','gloves','rounds','core','evolution','glass','skull','titan','blood','crown'],
     'Shots / sec':['spring','trigger','drink','overclock','adrenaline','magazine'],
@@ -126,9 +126,9 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     const hero = heroes[run.hero];
     root.add([
       scene.add.rectangle(240, 135, 480, 270, 0x100e20, 0.98).setScrollFactor(0).setInteractive(),
-      scene.add.image(25, 19, hero.name).setDisplaySize(25, 25),
-      label(scene, 46, 13, hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
-      label(scene, 46, 28, hero.desc, 9, muted).setOrigin(0, 0.5),
+      scene.add.image(25, 19, run.evolution??hero.name).setDisplaySize(25, 25),
+      label(scene, 46, 13, run.evolution??hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 46, 28, inspected ? inspected+" • "+hero.name : hero.desc, 9, muted).setOrigin(0, 0.5),
       label(scene, 345, 19, live ? 'CO-OP LIVE' : 'FLOOR ' + (run.floor || 1), 9, live ? pink : muted),
       button(scene, 434, 19, 70, 'Close', () => root.destroy()),
     ]);

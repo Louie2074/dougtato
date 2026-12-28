@@ -12,6 +12,7 @@ import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import type { CombatEffect, EntityView, PlayerView } from '../campaign';
+import { evolutions } from '../evolutions';
 import { heroTexture } from '../run';
 
 const bossSeals = Object.values(minibosses);
@@ -88,7 +89,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     walks.set(id, walk);
     const lift = walk.distance % 18 >= 8;
     const foot = walk.distance < 18 ? '-left' : '-right';
-    return { key: heroTexture(player.hero) + (lift ? foot : ''), y: y - Number(lift) };
+    return { key: (player.loadout?.evolution??heroTexture(player.hero)) + (lift ? foot : ''), y: y - Number(lift) };
   }
 
   const views = new Map<string, Shape>();
@@ -223,12 +224,14 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if (!calm && to && kind === 'kill') {
       if (effect.xp && !lowFX) {
         const mote = scene.add.rectangle(x+4,y-6,4,4,0x66d6ff).setAngle(45).setDepth(16);
-        scene.tweens.add({targets:mote,x:to.x,y:to.y,scale:0.5,duration:460,
+        scene.tweens.add({targets:mote,x:to.x,y:to.y,angle:225,scale:0.5,duration:460,
           ease:'Quad.in',onComplete:()=>mote.destroy()});
       }
       if (!text) return;
+      if(!text)return;
       const coin = scene.add.circle(x, y, 3, 0xffc42b).setStrokeStyle(1, 0xfff4a5).setDepth(16);
-      scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, duration: 350,
+      scene.tweens.add({targets:coin,y:y-10,scaleX:.35,duration:100,ease:'Quad.out'});
+      scene.tweens.add({ targets: coin, x: to.x, y: to.y, scale: 0.35, delay:100, duration: 350,
         ease: 'Quad.in', onComplete: () => coin.destroy() });
     }
     if (to && (kind === 'chain' || kind === 'rail')) {
@@ -259,10 +262,15 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         onComplete: () => ring.destroy() });
     }
     if (text && (kind !== 'damage' || preference('numbers') !== 'off')) {
-      const caption = scene.add.text(x, y + (kind === 'kill' ? 11 : -8), text, {
-        ...textStyle, fontSize: kind === 'revive' ? '12px' : color === 0xff667a ? '10px' : '8px',
+      const crit=kind==='damage' && color===0xff667a;
+      const caption = scene.add.text(x, y + (kind === 'kill' ? 11 : -8), crit?'✦ '+text+'!':text, {
+        ...textStyle, fontSize: kind === 'revive' ? '12px' : crit ? '12px' : '8px',
         color: '#' + (color ?? 0xffdb86).toString(16).padStart(6, '0'),
       }).setOrigin(0.5).setDepth(17);
+      if(crit){
+        caption.setColor('#ffdb65').setFontStyle('bold').setStroke('#671735',2);
+        if(!calm)scene.tweens.add({targets:caption,scale:{from:1.45,to:1},duration:160});
+      }
       scene.tweens.add({ targets: caption, y: caption.y - 17, alpha: 0, duration: 620,
         onComplete: () => caption.destroy() });
     }
@@ -373,6 +381,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
       // Keep the pointed nose on small rounds, but grow toward the circular hitbox.
+      view.setBlendMode(entity.flash && !lowFX ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
       if (round && entity.scale > 1) view.setScale(1 + (entity.scale - 1) * 0.4, entity.scale * 0.85);
     } else {
       view.setAlpha(entity.alpha ?? 1);
@@ -430,6 +439,18 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         } else trail.lineStyle(3,hue,0.62).lineBetween(x,y,x-dx*18,y-dy*18);
       }
     }
+    if(hostile && entity.speed){
+      const camera=scene.cameras.main;
+      const x=entity.x-camera.scrollX,y=entity.y-camera.scrollY;
+      const dx=Math.cos(entity.angle??0),dy=Math.sin(entity.angle??0);
+      const reach=entity.speed*.5;
+      if((x<0 || x>480 || y<15 || y>255) && x+dx*reach>0 && x+dx*reach<480 && y+dy*reach>15 && y+dy*reach<255){
+        const px=camera.scrollX+Math.max(6,Math.min(474,x));
+        const py=camera.scrollY+Math.max(21,Math.min(249,y));
+        warning.fillStyle(0xff5639,.95).fillTriangle(px+dx*6,py+dy*6,px-dx*4-dy*4,py-dy*4+dx*4,px-dx*4+dy*4,py-dy*4-dx*4);
+        warning.fillStyle(0xfff3ac).fillCircle(px,py,1.6);
+      }
+    }
     if (hostile || round) {
       const { x, y, angle = 0 } = entity;
       const color = !hostile ? entity.trailColor! :
@@ -484,8 +505,18 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         const pose = stride(id, player);
         entries.push(['p' + id, { ...player, ...pose, scale: 1.6, flip: Math.cos(player.aim) < 0,
           tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : 0xffffff,
-          alpha: player.down ? 0.55 : 1 }]);
+          alpha: player.down ? 0.55 : player.vanished?.25:1 }]);
         if (!player.down) {
+          const path=player.loadout?.evolution;
+          if(path){
+            const color=parseInt(evolutions[path][0].slice(1),16);
+            shadows.lineStyle(1,color,.72).strokeEllipse(player.x,player.y+10,24,8);
+            if(player.loadout?.shield)shadows.lineStyle(1,color,.76).strokeCircle(player.x,player.y,16);
+            if(!calm)for(let i=0;i<3;i++){
+              const phase=(scene.time.now/960+i/3)%1;
+              trail.fillStyle(color,1-phase).fillRect(Math.round(player.x+Math.sin(i*2+phase*3)*13),Math.round(player.y+9-phase*24),2,2);
+            }
+          }
           if (player.flaming) flameJet(trail, player, scene.time.now, calm);
           const recoil = !calm && player.firing ? 2 : 0;
           const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
