@@ -78,8 +78,8 @@ Start a new game or join a co-op lobby to open character select. Heads sit in a 
 | Scout | 106 speed and 18% critical chance | 75 starting HP |
 | Tank | 130 HP and 2 armor | 58 speed |
 | Engineer | Seven mod slots | 20% less damage |
-| Vampire | Steal 1.5% of actual damage as HP | Cannot buy healing, still receives free shop-entry healing |
-| Merchant | 20% off cards, rerolls and healing | 75 starting HP |
+| Vampire | Steal 1.5% of actual damage as HP | Base lifesteal capped at 3 HP per second |
+| Merchant | 20% off cards and rerolls | 75 starting HP |
 | Gunslinger | +35% fire rate | 20% less damage |
 | Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
 | Gambler | +10 Luck | Roll 75–125 HP, 63–93 speed and 7–13 damage once per run |

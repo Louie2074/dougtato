@@ -45,7 +45,7 @@ test('Engineer can sacrifice a seventh mod to Broken Crown exactly once', () => 
   assert.equal(r.gold, 50);
 });
 
-test('Vampire drains actual damage and cannot buy healing', () => {
+test('Vampire drains actual damage', () => {
   const r = character('Vampire');
   r.hp = 50;
   const p = createFighter(r);
@@ -59,7 +59,6 @@ test('Vampire drains actual damage and cannot buy healing', () => {
   c.cast(p, 0, 0);
   assert.equal(r.hp, 51);
   assert.ok(Math.abs(r.healCredit - 0.05) < 1e-9);
-  assert.equal(applyShopAction(r, rollStock(r), { type: 'heal' }), undefined);
 });
 
 test('Merchant discounts cards and services, cards only spend gold', () => {

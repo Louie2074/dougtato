@@ -1,7 +1,7 @@
 import { MODIFIER_BY_ID } from './modifiers';
 import { items, itemIds, isCurse, type Ability } from './gear';
 import { rerollCost, upgrades, levelCost, applyLevelBonus, rollStock, type Stock, type Offer } from './stock';
-import { heroName, modLimit, shopPrice, buyModifier, equipAbility, healPlayer, refreshMaxHp, spendGold, type RunState } from '../run';
+import { heroName, modLimit, buyModifier, equipAbility, refreshMaxHp, spendGold, type RunState } from '../run';
 
 import { paths } from '../evolutions';
 export type ShopAction =
@@ -12,7 +12,7 @@ export type ShopAction =
   | { type: 'sell'; index: number }
   | { type: 'lock'; index: number }
   | { type: 'equip'; id: Ability; slot: number }
-  | { type: 'reroll' | 'heal' | 'ready' | 'undo' };
+  | { type: 'reroll' | 'ready' | 'undo' };
 
 // Keep random grants tied to the original card, even through undo and locks.
 const grants = new WeakMap<Offer, ReturnType<typeof pickLegendaries>>();
@@ -101,10 +101,6 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
         return rollStock(run, stock.refreshes + 1);
       }
       return;
-    case 'heal':
-      if (heroName(run) === 'Vampire' || run.hp >= run.maxHp || !spendGold(shopPrice(run, 15), run)) return;
-      healPlayer(20, run);
-      return stock;
     case 'sell': {
       const id = run.modifiers[action.index];
       if (!Number.isInteger(action.index) || !id) return;

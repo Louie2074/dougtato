@@ -22,14 +22,15 @@ test('report covers existing saves and caps healing at missing HP', () => {
   assert.equal(valuable(r)?.id, 'boots');
 });
 
-test('shop undo removes the corresponding report credit', () => {
+test('old shop heal requests cannot restore HP, spend gold or create undo credit', () => {
   const r = createRun();
   r.hp = 52;
   const stock = rollStock(r);
-  assert.ok(applyShopAction(r, stock, { type: 'heal' }));
-  assert.ok(r.healingSources?.Shop);
-  assert.ok(applyShopAction(r, stock, { type: 'undo' }));
-  assert.equal(r.healingSources, undefined);
+  const before = structuredClone(r);
+  const legacyAction = JSON.parse('{"type":"heal"}');
+  assert.equal(applyShopAction(r, stock, legacyAction), undefined);
+  assert.deepEqual(r, before);
+  assert.equal(applyShopAction(r, stock, { type: 'undo' }), undefined);
 });
 
 test('damage totals reconcile per attachment, excluding overkill', () => {

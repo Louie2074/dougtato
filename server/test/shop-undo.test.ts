@@ -15,7 +15,7 @@ function fixture(run: RunState, id: Item) {
   return stock;
 }
 
-test('undo restores locks, purchases, HP, healing, card status and prices', () => {
+test('undo restores locks, purchases, HP, card status and prices', () => {
   const r = createRun();
   r.hp = 40;
   r.items = { aid: 2 };
@@ -25,11 +25,6 @@ test('undo restores locks, purchases, HP, healing, card status and prices', () =
   applyShopAction(r, stock, { type: 'buy', index: 0 });
   assert.equal(r.hp, 60);
   assert.equal(r.purchases.vitality, 1);
-  const purchased = structuredClone(r);
-  applyShopAction(r, stock, { type: 'heal' });
-  assert.equal(r.hp, 86);
-  applyShopAction(r, stock, { type: 'undo' });
-  assert.deepEqual(r, purchased);
   assert.ok(stock.sold.has(stock.offers[0]));
   applyShopAction(r, stock, { type: 'undo' });
   assert.equal(r.locks[0], stock.offers[0]);
