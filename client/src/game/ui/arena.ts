@@ -22,7 +22,7 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   const { stage, index } = theme;
   const air = stage <= 5;
   const snow = index === 2;
-  const water = air && ((index === 3 && stage === 4) || stage === 3 || (stage === 2 && (snow || index === 3)));
+  const water = theme.waterfalls;
   const color = air ? [0xe5c75c, 0xffdd83, 0xe9fcff, 0xb9f579, 0xf9adff, 0xa4eaff][index]
     : parseInt(theme.boss.color.slice(1), 16);
   const motes = Array.from({ length: 44 }, () => ({

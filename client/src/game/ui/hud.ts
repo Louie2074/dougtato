@@ -1,7 +1,6 @@
 import { reducedEffects, touchControls } from '../preferences';
 import { playSfx } from '../audio/sfx';
 import { icon } from '../art/icons';
-import { statusEffects } from '../evolutions';
 import { levelCost } from '../data/stock';
 import { textStyle } from '../display';
 import Phaser from 'phaser';
@@ -47,7 +46,6 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   const hpText = label(scene, 88, 7, '', 9).setOrigin(0, 0.5).setFontStyle('bold');
   const goldText = label(scene, 156, 7, '', 9, '#ffd56b').setOrigin(0, 0.5).setFontStyle('bold');
   const floorText = label(scene, 204, 7, '', 9, '#b8dfff').setOrigin(0, 0.5);
-  const effects = label(scene, 240, 24, '', 9, '#ffe392').setStroke('#130e23', 3);
   const alert = label(scene, 133, 7, '', 8).setFontStyle('bold');
   const location = label(scene, 7, 263, '', 9, '#b9e5ff').setOrigin(0, 0.5).setFontStyle('bold');
   const route = scene.add.graphics();
@@ -61,7 +59,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   root.add([
     frame, border, xp, level, heart, barBack, loss, barFill, glass, hpText,
     scene.add.image(148, 7, 'hud-coin'), goldText,
-    scene.add.image(197, 7, 'hud-floor'), floorText, wave, alert, location, route, effects,
+    scene.add.image(197, 7, 'hud-floor'), floorText, wave, alert, location, route,
   ]);
   const rim = scene.add.graphics().setDepth(38).setScrollFactor(0);
   for (let i = 0; i < 16; i++) {
@@ -113,7 +111,6 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
       }
       lastSecond = waveSeconds;
     }
-    effects.setText(statusEffects(run));
     if (boss) {
       bossHud ??= createBossHud(scene, run.floor);
       bossHud.refresh(boss.hp, boss.maxHp, boss.partnerHp);
