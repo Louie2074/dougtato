@@ -117,7 +117,7 @@ export function camp(scene:Phaser.Scene,hero:number,best:number){
  const { totals, badges } = readCollection();
  const earned = regions.filter(({floor}) => totals['boss'+floor] || badges['boss'+floor]);
  earned.forEach(({boss}, i) => {
-   const x = 360 + (i - (earned.length - 1)/2) * 29;
+   const x = 133 + (i - (earned.length - 1)/2) * 29;
    const c = parseInt(boss.color.slice(1),16);
    scene.add.rectangle(x,261,23,5,0x502e2a).setStrokeStyle(1,0xefa753);
    scene.add.rectangle(x,256,7,5,0xffca53);
