@@ -1,9 +1,10 @@
+import { scenery } from './scenery';
 import { haptic } from '../mobile';
 import { battleDetails } from './details';
 import {glow,tracks} from './atmosphere';
 import {quality} from '../preferences';
 import {isAttachment} from '../data/modifiers';
-import { TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
+import { LEFT, WIDTH, TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
 import { fireTrail, flameJet } from './fire';
 import { GRENADE_MS } from '../data/modifiers';
 import { mixer } from '../audio/mix';
@@ -77,6 +78,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   // Shade only the scenery, beneath terrain warnings, players and shots.
   const traces=tracks(scene);
   const details=battleDetails(scene,floor);
+  const props = scenery(scene);
   const kit=scene.add.graphics().setDepth(11.5);
   const hues:Record<string,number>={sidecar:0xffd978,spark:0x45ffff,dart:0x99ff69,pocket:0xc57dff,scatter:0xff9558,acid:0xadff22,wavegun:0xff8ed5,cryo:0x8dedff,tesla:0x51bcff,missile:0xff4233,mortar:0xa99887,plasma:0xe46eff,flamethrower:0xff7821,grenade:0x97c947,rail:0x4ef4f4};
   let lights=0,bursts=0;
@@ -162,6 +164,16 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     lifespan: 145, scale: { start: 1, end: 0 }, tint: [0xff9942, 0xffec8c, 0xffffff],
   }).setDepth(15);
   let lastEffect = -1;
+  let localRun: string | undefined;
+  const message = scene.add.text(240, 47, '', { ...textStyle, fontSize: '11px', stroke: '#171226', strokeThickness: 3 })
+    .setOrigin(.5).setDepth(39).setScrollFactor(0).setVisible(false);
+  let messageUntil = 0;
+  function announce(text: string, color: string, duration = 1100) {
+    message.setY(47).setText(text).setColor(color).setVisible(true);
+    messageUntil = scene.time.now + duration;
+  }
+  const lanes = scene.add.graphics().setDepth(2);
+  let lanesUntil = 0;
 
   function finishTween(target: Phaser.GameObjects.GameObject, config: Omit<Phaser.Types.Tweens.TweenBuilderConfig, 'targets'>) {
     scene.tweens.add({ ...config, targets: target, onComplete: () => target.destroy() });
@@ -173,6 +185,31 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     details.event(effect);
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (kind === 'stampede') {
+      const dir = x === LEFT ? 1 : -1;
+      if (!lanesUntil) {
+        announce(dir > 0 ? 'STAMPEDE  >>>' : '<<<  STAMPEDE', '#ffb973', 1800);
+        playSfx(scene, 'phase', .25);
+      }
+      lanesUntil = scene.time.now + 1750;
+      lanes.fillStyle(0xff7840, .17).fillRect(LEFT, y - 10, WIDTH, 20);
+      for (let i = LEFT + 24; i < LEFT + WIDTH; i += 68)
+        lanes.lineStyle(2, 0xffb06a, .85).lineBetween(i, y - 4, i + dir * 6, y).lineBetween(i, y + 4, i + dir * 6, y);
+      return;
+    }
+    if (kind === 'graze') {
+      if (to && effect.owner === localRun) {
+        playSfx(scene, 'graze', .18);
+        if (!calm) {
+          const angle = Math.atan2(y - to.y, x - to.x);
+          const line = scene.add.rectangle(x, y, 22, 1, 0xffffff).setRotation(angle).setDepth(16);
+          finishTween(line, { alpha: 0, scaleX: .1, duration: 155 });
+        }
+      }
+      return;
+    }
+    if (!wasClear && effect.streak && effect.owner === localRun && !lanesUntil)
+      announce(effect.streak + ' KILL STREAK', '#ffdc70');
     if (kind === 'pool') {
       const pool = scene.add.graphics().setDepth(3);
       pool.fillStyle(0xa8ff39, 0.24).fillCircle(x,y,25).lineStyle(1,0xb0ff4a,0.75).strokeCircle(x,y,25);
@@ -252,14 +289,15 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           alpha: 0,
           duration: 230 + n * 4,
         });
-        for (let i = 0; i < 4; i++) {
-          const a = n * 0.72 + (i * Math.PI) / 2;
+        const pieces = effect.overkill ? (quality === 2 ? 10 : 6) : 4;
+        for (let i = 0; i < pieces; i++) {
+          const a = n * .72 + i * 2 * Math.PI / pieces;
           const bit = scene.add
             .rectangle(x, y, armor ? 7 : 3, armor ? 5 : 3, key === 'mimic' ? 0xffcf42 : armor ? 0xbbcde2 : shards)
             .setDepth(14);
           finishTween(bit, {
-            x: x + Math.cos(a) * (burst ? 25 : 17),
-            y: y + (rise ? -27 : sink ? 11 : Math.sin(a) * (burst ? 24 : 15)),
+            x: x + Math.cos(a) * (effect.overkill ? 32 : burst ? 25 : 17),
+            y: y + (rise ? -27 : sink ? 11 : Math.sin(a) * (effect.overkill ? 29 : burst ? 24 : 15)),
             angle: n * 24,
             alpha: 0,
             duration: 290,
@@ -340,7 +378,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       if (depth !== undefined) view = scene.add.graphics().setDepth(depth);
       else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2);
       else {
-        const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key);
+        const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
         view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       }
       if (!lowFX && entity.boosted !== undefined && entity.wear === undefined && entity.alpha !== 0 && entity.tell !== 'chest') {
@@ -467,6 +505,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       if(!lowFX && entity.impact!==undefined){
         view.x+=Math.cos(entity.impact)*2;view.y+=Math.sin(entity.impact)*2;
         view.setScale(view.scaleX*1.08,view.scaleY*.91);
+      }
+      if (entity.golden && entity.alpha !== 0 && entity.tell !== 'chest') {
+        const x = entity.x, y = entity.y - 16;
+        kit.fillStyle(0x713014).fillRect(x-6,y,12,5).fillStyle(0xffd348).fillRect(x-5,y,10,4);
+        for (const d of [-4,0,4]) kit.fillRect(x+d-1,y-3,2,4);
+        kit.fillStyle(0xfffee5).fillRect(x-1,y,2,2);
+        if (!lowFX) glow(shadows, x, entity.y, 0xffc337, 20 + pulse * 3, .22);
       }
       if(entity.wear!==undefined && entity.wear<=50 && entity.alpha!==0){
         const size=entity.scale;
@@ -606,6 +651,13 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       kit.clear();lights=bursts=0;dark.clear();
       traces(floor(),players);
       const me=players[localId];
+      localRun = me?.loadout?.runId;
+      if (message.visible && scene.time.now >= messageUntil) message.setVisible(false);
+      if (lanesUntil && scene.time.now >= lanesUntil) { lanes.clear(); lanesUntil = 0; }
+      if (cleared && !wasClear && me && me.hp > 0 && me.hp < me.maxHp * .05) {
+        announce('BARELY ALIVE', '#ff9280', 1700);
+        message.setY(me.y - scene.cameras.main.scrollY > 155 ? 52 : 188);
+      }
       if(cleared&&!wasClear&&me&&!minimal()){
         for(let i=0;i<8;i++){
           const a=i*2.4;
@@ -622,6 +674,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       }
       dusk.setVisible(!cleared && ambush());
       lowFX = minimal();
+      props.frame(floor(), entities);
       details.frame(players,entities,cleared);
       pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
       const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
@@ -668,7 +721,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       play(sounds, effects);
     },
     clear(preserveFloor = false) {
-      if (!preserveFloor) details.reset();
+      if (!preserveFloor) { details.reset(); props.clear(); }
+      message.setVisible(false);
+      lanes.clear();
+      lanesUntil = 0;
       edge.clear();
       faces.forEach(face => face.setVisible(false));
       for (const view of views.values()) view.destroy();

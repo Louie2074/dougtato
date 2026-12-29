@@ -1,3 +1,4 @@
+import { readCollection, regions } from '../collection';
 import Phaser from 'phaser';
 
 // Anchor the hoist and increase the ripple toward the tip.
@@ -112,6 +113,18 @@ import {heroTexture} from '../run';
 
 export function camp(scene:Phaser.Scene,hero:number,best:number){
  const g=scene.add.graphics();
+ const { totals, badges } = readCollection();
+ const earned = regions.filter(({floor}) => totals['boss'+floor] || badges['boss'+floor]);
+ earned.forEach(({boss}, i) => {
+   const x = 360 + (i - (earned.length - 1)/2) * 29;
+   const c = parseInt(boss.color.slice(1),16);
+   scene.add.rectangle(x,261,23,5,0x502e2a).setStrokeStyle(1,0xefa753);
+   scene.add.rectangle(x,256,7,5,0xffca53);
+   const trophy = scene.add.image(x,248,boss.key).setTint(0xffe7ad);
+   trophy.setScale(17 / Math.max(trophy.width,trophy.height));
+   scene.add.rectangle(x,261,7,2,c);
+ });
+ const fox = earned.length ? scene.add.image(419,227,'fox').setScale(2) : undefined;
  const tint=[0xffad65,0xffd249,0x83eaff,0x86fcaf,0xd488ff,0xff8cc8,0xffef97][Math.min(6,Math.floor(best/10))];
  scene.add.image(307,211,heroTexture(hero)).setScale(3.5);
  scene.add.image(319,221,'gun').setScale(2).setAngle(14);
@@ -133,6 +146,10 @@ export function camp(scene:Phaser.Scene,hero:number,best:number){
      if(lit)glow(g,x+1,y+4,tint,10,.18);
    }
    pennant(g, t);
+   if(fox){
+     fox.setPosition(417+Math.round(Math.sin(t*.8)*5),227-Math.round(Math.max(0,Math.sin(t*2))*2));
+     fox.setFlipX(Math.cos(t*.8)>.55);
+   }
    glow(g,370,222,0xff6a24,68+Math.sin(t*9)*4,.13);
    for(const d of [-1,1])g.lineStyle(6,0x4a2634).lineBetween(370+d*19,238,370-d*16,230).lineStyle(2,0xc96b42).lineBetween(370+d*19,236,370-d*16,228);
    for(let i=-5;i<=5;i++){

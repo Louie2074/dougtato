@@ -23,7 +23,7 @@ export class EndScene extends GameScene {
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
     if (data.won) {
-      finale(this,[getRun().hero],()=>this.results(true));
+      finale(this,[{ hero: getRun().hero, name: '', loadout: getRun() }],()=>this.results(true));
       return;
     }
     const { x, y } = data;

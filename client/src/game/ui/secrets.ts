@@ -7,7 +7,7 @@ import { button, fitLabel, label, gold } from './style';
 import { reducedEffects } from '../preferences';
 import { minibosses, finalBoss, partnerAt } from '../data/minibosses';
 import { muralPoint } from '../art/arena';
-import { heroTexture } from '../run';
+import { lineup, type Victor } from './victory';
 import { skyline } from '../art/skyline';
 
 const colors = [0xff4159, 0x44d6ff, 0xad68ff, 0xff8e42, 0xffce49, 0x64ffbd, 0xaff45e, 0x96adff];
@@ -387,7 +387,7 @@ export function intro(s: Phaser.Scene, floor: number) {
   });
 }
 
-export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
+export function finale(s: Phaser.Scene, party: Victor[], done: () => void) {
   document.body.classList.add('tower-finale');
   const restore = () => document.body.classList.remove('tower-finale');
   s.events.once('shutdown', restore);
@@ -450,11 +450,9 @@ export function finale(s: Phaser.Scene, heroes: number[], done: () => void) {
     root.add(s.children.list.slice(start));
     root.add(s.add.rectangle(240, 236, 480, 68, 0x171328));
     for (let j = 0; j < 24; j++) root.add(s.add.rectangle(j * 21, 207, 20, 10, 0x564266));
-    heroes.forEach((h, i) =>
-      root.add(s.add.image(240 + (i - (heroes.length - 1) / 2) * 44, 180, heroTexture(h)).setScale(3)),
-    );
-    const title = label(s, 240, 76, 'TOWER CONQUERED', 24, gold).setShadow(2, 3, '#431835');
-    root.add([s.add.rectangle(240, 76, 300, 42, 0x160c24, 0.82).setStrokeStyle(1, 0xffbd56), title]);
+    lineup(s,root,party,60);
+    const title = label(s, 282, 76, 'TOWER CONQUERED', 24, gold).setShadow(2, 3, '#431835');
+    root.add([s.add.rectangle(282, 76, 300, 42, 0x160c24, 0.82).setStrokeStyle(1, 0xffbd56), title]);
     s.tweens.add({
       targets: title,
       y: { from: 20, to: 76 },

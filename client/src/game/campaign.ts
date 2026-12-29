@@ -5,6 +5,7 @@ import type { Stock } from './data/stock';
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
   objectKind?: import('./breakables').ObjectKind;
+  golden?: boolean;
   boosted?:boolean;
   owner?: string; food?: number;
   flash?:boolean; casting?:boolean; poisoned?:boolean; burning?:boolean; charged?:boolean;
@@ -26,7 +27,8 @@ export type EntityView = Position & {
 };
 export type CombatEffect = Position & {
   id: number;
-  kind: 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
+  owner?: string; streak?: number; overkill?: boolean;
+  kind: 'graze' | 'stampede' | 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
   heal?: string;
   xp?: boolean;
   species?: string;

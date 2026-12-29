@@ -1,3 +1,4 @@
+import { bossPhoto } from '../ui/victory';
 import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
 import { setActivity } from '../../playerAuth';
@@ -270,7 +271,8 @@ export class TowerScene extends GameScene {
       if (result === 'cleared') {
         if (combat.mini) {
           this.phase = 'ending';
-          this.afterBoss(() => this.scene.restart({ reward: true }));
+          this.afterBoss(() => bossPhoto(this, player.run.floor, [fighterView(player,'',combat.time)],
+            () => this.scene.restart({ reward: true })));
           return;
         }
         this.clearFloor();

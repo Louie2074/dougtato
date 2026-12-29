@@ -121,6 +121,8 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 type Enemy = Position & {
+  golden?: boolean;
+  charge?: number;
   burningUntil?:number; chargedUntil?:number;
   boosted?:boolean; reflectedAt?:number; flashUntil?:number; impact?:number;
   chilled?: number; shred?: number; bleed?: {player:Fighter; until:number; dps:number};
@@ -215,6 +217,12 @@ export class Combat {
 
   readonly top: number;
 
+  private streaks = new Map<Fighter, { count: number; time: number }>();
+  private grazed = new Map<Fighter, number>();
+  private goldSpawn = -1;
+  private rushAt = Infinity;
+  private lanes: number[] = [];
+  private direction = 1;
   private damaged = new Set<Fighter>();
 
   private damageSource(enemy: Enemy) {
@@ -258,6 +266,18 @@ export class Combat {
       this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
     }
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
+    // Use the host run seed so resuming a floor can't reroll its events.
+    if (!ambush && !training && this.pending) {
+      const seed = players()[0]?.run.runId ?? '';
+      let roll = floor;
+      for (const c of seed) roll = Math.imul(roll ^ c.charCodeAt(0), 16777619) >>> 0;
+      if (roll % 5 === 0) this.goldSpawn = 3 + ((roll >>> 7) % Math.floor(this.plan.size * .55));
+      // Keep the two dodging gaps clear of dungeon hazards.
+      if (floor > 10 && outdoors(floor) && (roll >>> 12) % 5 === 0) {
+        this.rushAt = this.plan.duration * .44;
+        this.direction = (roll & 1) ? 1 : -1;
+      }
+    }
     if (training && floor === 1 && players().length === 1 && players()[0].run.testing) {
       this.practice = { samples: [], crit: 0 };
       this.objects = [];
@@ -364,7 +384,29 @@ export class Combat {
     return 'playing';
   }
 
+  private stampede() {
+    if (this.time < this.rushAt - 1800) return;
+    if (!this.lanes.length) {
+      const step = (BOTTOM - this.top) / 12;
+      for (let i = 0; i < 12; i++) {
+        if (i === 3 || i === 8) continue;
+        const y = this.top + (i + .5) * step;
+        this.lanes.push(y);
+        this.effect({ x: this.direction > 0 ? LEFT : RIGHT, y }, { kind: 'stampede' });
+      }
+    }
+    if (this.time < this.rushAt) return;
+    const x = this.direction > 0 ? LEFT + 12 : RIGHT - 12;
+    for (const y of this.lanes) {
+      if (this.players().some(p => activeFighter(p) && distance(p, { x, y }) < 45)) continue;
+      // Unpaid runners leave the arena after crossing it once.
+      this.spawn('runner', { x, y }).charge = this.direction;
+    }
+    this.rushAt = Infinity;
+  }
+
   private advanceArena() {
+    this.stampede();
     if (this.boss && this.floor >= 20) {
       const exposed = this.time >= (this.mini ? 55000 : 90000);
       const phase = !this.mini && this.time >= 120000 ? meltdown : exposedCore;
@@ -405,7 +447,10 @@ export class Combat {
         this.warnArrival(this.safeEdge());
       } else if (this.plan.ambush) {
         this.spawnCursed({ x, y });
-      } else this.spawn(pickEnemy(this.floor).id, { x, y }, true);
+      } else {
+        const enemy = this.spawn(pickEnemy(this.floor).id, { x, y }, true);
+        if (this.goldSpawn > 0 && --this.goldSpawn === 0) enemy.golden = true;
+      }
     }
   }
 
@@ -1235,6 +1280,15 @@ export class Combat {
       if (enemy.hp <= 0) return;
     }
     if (this.practice) return;
+    if (enemy.charge) {
+      if (enemy.frozen <= this.time) enemy.x += enemy.charge * ms * ((enemy.chilled ?? 0) > this.time ? .08 : .16);
+      if (enemy.x < LEFT || enemy.x > RIGHT) enemy.hp = 0;
+      else for (const player of this.players()) {
+        if (activeFighter(player) && distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run))
+          this.hurt(player, enemy.def.damage, 'Stampede');
+      }
+      return;
+    }
     if (enemy.key === 'pod') {
       if (this.time >= enemy.next) {
         enemy.hp = 0;
@@ -1686,6 +1740,16 @@ export class Combat {
       if (victim) {
         this.hurt(victim, shot.damage, shot.source ?? 'Enemy projectile');
         shot.expires = 0;
+      } else {
+        const dx = shot.x - from.x, dy = shot.y - from.y;
+        for (const p of this.players()) {
+          if (!activeFighter(p) || this.time < (this.grazed.get(p) ?? 0)) continue;
+          // Only signal a miss as the bullet passes the closest point.
+          if ((from.x-p.x)*dx + (from.y-p.y)*dy >= 0 || (shot.x-p.x)*dx + (shot.y-p.y)*dy < 0) continue;
+          if (!hitAlongPath(from, shot, p, hitbox(p.run) + 8)) continue;
+          this.grazed.set(p, this.time + 450);
+          this.effect(shot, { kind: 'graze', owner: p.run.runId, to: { x: from.x, y: from.y } });
+        }
       }
     }
   }
@@ -2026,6 +2090,9 @@ export class Combat {
       this.graves.push({ kind: enemy.def.id, x: enemy.x, y: enemy.y });
     }
     run.kills++;
+    const prev = this.streaks.get(owner);
+    const count = prev && this.time - prev.time <= 2500 ? prev.count + 1 : 1;
+    this.streaks.set(owner, { count, time: this.time });
     if (enemy.elite) run.defeats[enemy.elite] = (run.defeats[enemy.elite] ?? 0) + 1;
     const species = this.species(enemy.def.id);
     run.defeats[species] = (run.defeats[species] ?? 0) + 1;
@@ -2048,9 +2115,12 @@ export class Combat {
       reward = earned - this.goldPaid;
       this.goldPaid = earned;
     }
+    if (enemy.golden) reward += 5;
     if (reward) this.pay(reward, bossClear);
     this.effect(enemy, {
       kind: 'kill',
+      ...([10, 25, 50].includes(count) ? { streak: count, owner: run.runId } : {}),
+      overkill: -enemy.hp >= Math.max(12, this.maxHealth(enemy) * .5) || undefined,
       species: enemy.key,
       xp: !!enemy.wave && !this.plan.ambush,
       text: reward ? '+' + reward + 'g' : undefined,
@@ -2123,7 +2193,7 @@ export class Combat {
       })),
       ...this.enemies.filter(enemy => enemy.hp > 0).map(enemy => ({
         ...view(enemy, this.practice ? 'dummy' : enemy.key, enemy.def.id === 'boss' ? enemy.def.scale : enemy.def.scale * 1.45),
-        boosted: enemy.boosted,
+        boosted: enemy.boosted, golden: enemy.golden,
         casting: (enemy.frozen <= time && ((['spitter','warlord','hexEye'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
           || (enemy.elite === 'volley' && enemy.eliteNext > time && enemy.eliteNext - time < 330))) || undefined,
         poisoned: (enemy.poison?.until ?? 0) > time || undefined,

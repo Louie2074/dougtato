@@ -185,6 +185,7 @@ const patches: Record<string, Patch> = {
   secret: [...voidPull, ...coin],
   reward: [...coin, [205, 2100, 1780, 0.12, 'sine', 96]],
   rifle,
+  graze: [[115, 2900, 480, 0.35, 'dust']],
   hit: [[34, 860, 175, 0.16], snap],
   crit: [...metal, [76, 1608, 950, 0.11, 'pulse']],
   revive: heal,

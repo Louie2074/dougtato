@@ -234,7 +234,11 @@ export function drawShop(
       label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 79, 25, floor > 60 ? 'Joined by ' + partnerAt(floor)!.name : hints[map.index], 8, muted).setOrigin(0, 0.5)]);
   } else {
-    const keeper = scene.add.image(222,18,'Merchant').setScale(1.8);
+    const hat = ['forgeCap','hiveCap','frostCap','marshCap','voidCap','prismCap'][map.index];
+    const keeper = scene.add.container(222,18,[
+      scene.add.image(0,0,'Merchant').setScale(1.8),
+      scene.add.image(0,-10,hat).setScale(1.8),
+    ]);
     root.add(keeper);
     if (!reducedEffects()) {
       const nod = scene.tweens.add({ targets:keeper, angle:6, duration:360, yoyo:true, repeat:-1, repeatDelay:1850 });

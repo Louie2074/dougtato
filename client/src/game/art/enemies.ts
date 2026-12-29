@@ -319,11 +319,11 @@ const wildColors = [
   ['#ae69ed', '#6438a5', '#ffa3e4'], ['#fc799f', '#673b9b', '#fff5c0'],
 ];
 
-export function enemyTexture(scene: Phaser.Scene, floor: number, key: string) {
+export function enemyTexture(scene: Phaser.Scene, floor: number, key: string, golden = false) {
   if (!Object.hasOwn(ENEMIES, key)) return key;
   const { boss, index, stage } = mapForFloor(floor);
   const outside = stage <= 5;
-  const textureKey = boss.key + (outside ? '-wild-' : '-') + key;
+  const textureKey = boss.key + (outside ? '-wild-' : '-') + key + (golden ? '-gold' : '');
   if (scene.textures.exists(textureKey)) return textureKey;
 
   const [start, ...equipment] = gear[key as EnemyId];
@@ -341,6 +341,7 @@ export function enemyTexture(scene: Phaser.Scene, floor: number, key: string) {
   const ctx = texture.context;
   const pixels: [number, number, string][] = [];
   if (outside) [palette.c, palette.s, palette.l] = wildColors[index];
+  if (golden) [palette.c, palette.s, palette.l, palette.a] = ['#ffc237', '#a35416', '#fff5ae', '#ffe174'];
   const body = outside ? wild : bodies;
   body[boss.key].forEach((row, y) => {
     for (let x = 0; x < 8; x++) {
