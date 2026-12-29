@@ -1,3 +1,4 @@
+import { connectionDelay } from '../clientDiagnostics';
 import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
 import {record} from '../records';
@@ -33,6 +34,8 @@ const markerText = (slot?: number) => '#' + markerColor(slot).toString(16).padSt
 export class CoopArenaScene extends GameScene {
   private shrineView?: { key: string; root: Phaser.GameObjects.Container; draw?: ReturnType<typeof trialView>['draw'] };
   private room!: CoopRoom;
+  private latency!: Phaser.GameObjects.Text;
+  private lastDelay = 0;
   private state!: CoopState;
   private markers!: Phaser.GameObjects.Graphics;
   private names = new Map<string, Phaser.GameObjects.Text>();
@@ -75,6 +78,9 @@ export class CoopArenaScene extends GameScene {
 
   create() {
     keepAwake(this);
+    this.lastDelay = 0;
+    this.latency = label(this, 475, 24, '', 9).setOrigin(1, .5).setDepth(61)
+      .setScrollFactor(0).setBackgroundColor('#171328').setPadding(3, 2).setVisible(false);
     this.markers = this.add.graphics().setDepth(20);
     this.combatView = createCombatView(this, () => this.state.floor, this.room.sessionId, () => !!this.state.ambush);
     this.board = this.add.container(0, 0).setDepth(-5);
@@ -144,6 +150,13 @@ export class CoopArenaScene extends GameScene {
   }
 
   update(_time: number, delta: number) {
+    const delay = connectionDelay(this.room, performance.now());
+    if (delay !== this.lastDelay) {
+      this.lastDelay = delay;
+      this.latency.setVisible(delay < 0 || delay >= 150)
+        .setColor(delay < 0 || delay >= 300 ? '#ff7272' : '#ffda63')
+        .setText(delay < 0 ? '! STALLED' : '! ' + delay + ' ms');
+    }
     if(this.state.phase==='won'||this.state.shrine||this.state.introMs)return;
     if (Phaser.Input.Keyboard.JustDown(this.escape) && !closeStats(this)) this.toggleLeave();
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
@@ -302,8 +315,13 @@ export class CoopArenaScene extends GameScene {
     this.shopView = view;
     this.shop?.destroy();
     if (view.ready) {
+      const canReturn = !view.stock.reward && view.waiting > 0;
+      const phase = this.state.revision;
       this.shop = this.add.container(0, 0, [
-        button(this,240,228,145,'Team builds',()=>this.builds()),
+        button(this,canReturn ? 160 : 240,228,145,'Team builds',()=>this.builds()),
+        ...(canReturn ? [button(this, 320, 228, 145, 'Unready', () => {
+          if (this.room.connection.isOpen) this.room.send('unready', { phase, revision: view.revision });
+        }, true)] : []),
         label(this, 240, 58, 'READY', 16, gold),
         label(this, 240, 82, `WAITING FOR ${view.waiting} TEAMMATE${view.waiting === 1 ? '' : 'S'}`, 10),
         ...(view.team ?? []).flatMap(({name, slot, ready, purchases}, i) => [

@@ -255,6 +255,15 @@ export class CoopRoom extends Room {
       player.ready = true;
       this.advanceEndless();
     },
+    unready(client: Client, message?: { phase: number; revision: number }) {
+      const player = this.connectedPlayer(client, message?.phase);
+      const shop = player?.shop;
+      if (this.phase !== 'shop' || !player?.ready || !shop || shop.stock.reward ||
+          message?.revision !== shop.revision) return;
+      player.ready = false;
+      shop.revision++;
+      this.publishShop();
+    },
     shop(client: Client, message?: { action: ShopAction; phase: number; revision: number }) {
       const player = this.connectedPlayer(client, message?.phase);
       const action = message?.action;

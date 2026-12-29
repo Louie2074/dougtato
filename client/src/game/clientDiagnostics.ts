@@ -25,20 +25,35 @@ export function reportClient(report: Report) {
   });
 }
 
+const samples = new WeakMap<Room<CampaignState>, { last: number; rtt: number }>();
+
+export function connectionDelay(room: Room<CampaignState>, now: number) {
+  const sample = samples.get(room);
+  if (!sample) return 0;
+  // During a stall there may be no ping reply to display.
+  return now - sample.last >= 1000 ? -1 : sample.rtt;
+}
+
 export function observeConnection(room: Room<CampaignState>, requestId?: string) {
   let roomId: string | undefined;
   let playing = false;
-  let lastSnapshot: number | undefined;
+  const sample = { last: 0, rtt: 0 };
+  let lastReport = performance.now();
   let maxGap = 0;
   let pingSent = false;
-  const reset = () => { lastSnapshot = undefined; maxGap = 0; };
+  const reset = () => {
+    samples.delete(room);
+    sample.rtt = sample.last = maxGap = 0;
+    playing = false;
+  };
   const unsubscribe = room.onMessage('snapshot', (state: CampaignState) => {
     roomId = state.diagnosticsId;
     playing = state.phase === 'playing' && !state.shrine && !state.introMs && !document.hidden;
     if (!playing) return reset();
     const now = performance.now();
-    if (lastSnapshot !== undefined) maxGap = Math.max(maxGap, now - lastSnapshot);
-    lastSnapshot = now;
+    if (sample.last) maxGap = Math.max(maxGap, now - sample.last);
+    sample.last = now;
+    samples.set(room, sample);
   });
   document.addEventListener('visibilitychange', reset);
   room.onDrop(reset);
@@ -49,13 +64,17 @@ export function observeConnection(room: Room<CampaignState>, requestId?: string)
     room.ping((rttMs) => {
       pingSent = false;
       if (playing && !document.hidden && maxGap && rttMs >= 0 && rttMs <= 30_000) {
+        sample.rtt = Math.round(rttMs);
+        if (performance.now() - lastReport < 30_000) return;
+        lastReport = performance.now();
         reportClient({ stage: 'network_sample', rttMs: Math.round(rttMs), snapshotGapMs: Math.min(30_000, Math.round(maxGap)) });
       }
       maxGap = 0;
     });
-  }, 30_000);
+  }, 2000);
   room.onDrop(() => { pingSent = false; });
   room.onLeave((closeCode) => {
+    reset();
     clearInterval(timer);
     unsubscribe();
     document.removeEventListener('visibilitychange', reset);

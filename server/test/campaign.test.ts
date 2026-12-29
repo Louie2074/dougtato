@@ -100,6 +100,17 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     await waitFor(() => shops.get(guest.sessionId)?.waiting === 1);
     assert.deepEqual(shops.get(guest.sessionId)!.team?.map(player => player.ready), [true, false]);
     assert.equal(match.phase, 'shop');
+    const ready = shops.get(host.sessionId)!;
+    const undoReady = { phase: view(host).revision, revision: ready.revision };
+    host.send('unready', undoReady);
+    await waitFor(() => !shops.get(host.sessionId)?.ready && shops.get(guest.sessionId)?.waiting === 2);
+    const resumed = shops.get(host.sessionId)!;
+    assert.deepEqual(resumed.sold, ready.sold);
+    assert.deepEqual(resumed.stock, ready.stock);
+    assert.deepEqual(resumed.run, ready.run);
+    send(host, { type: 'ready' });
+    await waitFor(() => shops.get(host.sessionId)?.ready === true);
+    host.send('unready', undoReady); // Stale click must not undo the second confirmation.
     send(guest, { type: 'ready' });
     await waitFor(() => view(host).floor === 1 && view(host).phase === 'playing');
     await assert.rejects(sdk.joinById(host.roomId));
@@ -203,6 +214,10 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           const slot = first.kind === 'mod' && attachmentFull(run.modifiers, first.id)
             ? run.modifiers.findIndex(isAttachment) : 0;
           send(room, stock.reward ? { type: 'buy', index: 0, slot } : { type: 'ready' });
+          if (stock.reward && room === host) {
+            await waitFor(() => !!shops.get(host.sessionId)?.ready);
+            host.send('unready', { phase: match.revision, revision: shops.get(host.sessionId)!.revision });
+          }
         }
         await waitFor(() => match.phase !== 'shop');
         continue;
