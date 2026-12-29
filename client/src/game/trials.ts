@@ -22,7 +22,7 @@ export function startTrial(k: number, r: RunState) {
     misses: 0,
     hits: 0,
     immune: 0,
-    player: { x: 240, y: 164 },
+    player: { x: 240, y: k === 30 ? 208 : 164 },
     aim: { x: 240, y: 164 },
     target: { x: 240, y: 75 },
     hp: k === 8 ? 5 : 18,
@@ -53,17 +53,38 @@ export function stepTrial(t: Trial) {
       t.hits++;
     }
   };
-  if (k === 30 || k === 31 || k === 8) {
-    if (k === 30) {
-      const i = t.score + Math.floor(n / 42);
-      q.x = 45 + ((i * 137) % 385) + 20 * Math.sin(n / 10);
-      q.y = 65 + ((i * 67) % 132);
-    } else {
-      q.x = 240 + 181 * Math.sin(n / 34);
-      q.y = 133 + 67 * Math.sin(n / 15);
+  if (k === 30) {
+    // A fixed firing line with staggered lanes. A hit switches lanes.
+    const lane = t.score % 3;
+    q.x = 240 + 177 * Math.sin(n / 34 + lane * 2.1);
+    q.y = 69 + lane * 40;
+    if (t.shot && n >= t.next) {
+      const angle = Math.atan2(Math.min(-1, a.y - p.y), a.x - p.x);
+      const speed = Math.max(15, t.speed * 2.5);
+      add('shot', p.x, p.y, speed * Math.cos(angle), speed * Math.sin(angle));
+      t.next = n + t.rate;
     }
+    t.shot = false;
+    t.tokens = tokens.filter(b => {
+      b.x += b.dx;
+      b.y += b.dy;
+      if (dist(b, q) <= 22) {
+        t.score++;
+        return false;
+      }
+      if (b.x < 10 || b.x > 470 || b.y < 40 || n >= t.duration) {
+        t.misses++;
+        return false;
+      }
+      return true;
+    });
+    return n >= t.duration;
+  }
+  if (k === 31 || k === 8) {
+    q.x = 240 + 181 * Math.sin(n / 34);
+    q.y = 133 + 67 * Math.sin(n / 15);
     if (t.shot && n >= t.next && t.hp > 0) {
-      t.next = n + (k === 30 ? 4 : 7);
+      t.next = n + 7;
       if (dist(a, q) <= 23) {
         t.score++;
         if (k === 8) t.hp--;

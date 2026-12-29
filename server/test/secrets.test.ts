@@ -305,3 +305,19 @@ test('direct playtest supplies missing room prerequisites only in testing', () =
     assert.ok(trial(k) || choices(r, k).some(Boolean), name);
   });
 });
+
+test('gallery scores rifle collisions, not pointer position, and counts misses', () => {
+  const t = startTrial(30, createRun());
+  while (t.tick < 0) stepTrial(t);
+  steer(t, 270, 69, true);
+  stepTrial(t);
+  assert.equal(t.score, 0);
+  assert.equal(t.tokens[0].type, 'shot');
+  assert.ok(t.tokens[0].y < t.player.y);
+  while (t.tokens.length) stepTrial(t);
+  assert.equal(t.score, 1);
+  steer(t, 10, 205, true);
+  stepTrial(t);
+  while (t.tokens.length) stepTrial(t);
+  assert.equal(t.misses, 1);
+});
