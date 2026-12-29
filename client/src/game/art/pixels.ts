@@ -1,3 +1,4 @@
+import { keepsakes } from './keepsakes';
 import { rounds } from './rounds';
 import {paths,evolutions} from '../evolutions';
 import { portraits, heroPalette, walkingFrame } from './heroes';
@@ -164,6 +165,7 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
 
 export function createPixelTextures(scene: Phaser.Scene): void {
   paintExplosionSheet(scene);
+  for (const [key, rows] of Object.entries(keepsakes)) paint(scene, key, rows);
   paint(scene, 'dummy', [
     '.....kkkkk.....',
     '...kkRRRRRkk...',

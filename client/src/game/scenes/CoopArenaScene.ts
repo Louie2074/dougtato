@@ -1,3 +1,4 @@
+import { bossPhoto } from '../ui/victory';
 import { connectionDelay } from '../clientDiagnostics';
 import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
@@ -342,21 +343,26 @@ export class CoopArenaScene extends GameScene {
 
   private renderState(state: CoopState) {
     if (this.leaving) return;
-    const changed = state.revision !== this.state.revision;
-    if (changed && this.state.phase === 'playing' && this.state.boss && (state.phase === 'shop' || state.phase === 'won')) {
-      bossAftermath(this,this.state.floor,this.state.entities);
+    const previous = this.state;
+    const changed = state.revision !== previous.revision;
+    this.state = state;
+    if (changed && previous.phase === 'playing' && previous.boss && (state.phase === 'shop' || state.phase === 'won')) {
+      const floor = previous.floor;
+      bossAftermath(this, floor, previous.entities, () => {
+        if (state.phase === 'shop' && this.state.phase === 'shop' && this.state.revision === state.revision)
+          bossPhoto(this, floor, Object.values(state.players));
+      });
     }
-    this.previous = changed ? undefined : this.state;
+    this.previous = changed ? undefined : previous;
     this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
     this.received = performance.now();
-    this.state = state;
     if (state.phase === 'defeated') return this.finish(state.floor > 60 ? 'ENDLESS COMPLETE' : 'TEAM DOWN');
     if (state.phase === 'won') {
       if (changed) {
         this.leavePanel?.destroy();
         this.leavePanel = undefined;
         this.setPhase();
-        finale(this, Object.values(state.players).map(p => p.hero), () => {});
+        finale(this, Object.values(state.players), () => {});
       }
       this.endlessPanel?.destroy();
       const votes = state.endlessReady ?? [];

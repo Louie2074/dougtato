@@ -10,8 +10,10 @@ import { rollStock } from '../../client/src/game/data/stock';
 import { createRun } from '../../client/src/game/run';
 
 test('fast clears still face a full wave and every player earns the same base payout', () => {
-  for (const size of [1, 2, 3, 4]) {
+  // Exercise the base wave and a seeded golden spawn for each party size.
+  for (const [seed, bonus] of [['base', 0], ['first', 5]] as const) for (const size of [1, 2, 3, 4]) {
     const players = Array.from({ length: size }, () => createFighter(createRun()));
+    players[0].run.runId = seed;
     const fight = new Combat(1, () => players);
     // Isolate wave timing and payouts from fire targeting the stationary test party.
     for (const player of players) player.invuln = Infinity;
@@ -29,8 +31,9 @@ test('fast clears still face a full wave and every player earns the same base pa
     assert.equal(fight.remaining, 0);
     assert.ok(Math.abs(fight.time - plan.duration) < 0.001);
     assert.equal(shooter.run.kills, plan.size);
+    const payout = plan.gold + bonus;
     for (const p of players)
-      assert.equal(p.run.gold, 100 + plan.gold + (p === shooter ? Math.floor(plan.gold / 5) : 0));
+      assert.equal(p.run.gold, 100 + payout + (p === shooter ? Math.floor(payout / 5) : 0));
     const boss = new Combat(60, () => players).boss!;
     assert.equal(boss.hp, Math.round(finalBoss.hp * [1, 2.15, 3.6, 5][size - 1]));
     assert.equal(boss.def.hp, boss.hp);
