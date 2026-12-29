@@ -137,21 +137,23 @@ export function drawShop(
       armor:'Each point cuts remaining damage by 4%. Up to 5 from levels.',luck:'Improve rarity and food drops. Maximum 100.',
       regen:'Each point restores 1 HP every 16 seconds.',drain:'Heal from damage dealt, up to 3 HP per second before bonuses.',
       reach:'Collect healing drops from farther away.',xp:'Increase shared XP. Team bonuses are averaged.',gold:'Earn more gold from enemies.'};
-    const width = 152;
+    const pageSize = touchControls() ? 4 : 3;
+    const width = 456 / pageSize;
+    const paged = choices.length > pageSize;
     const cards:Phaser.GameObjects.Container[]=[];
     let offset=0;
     const more=button(scene,240,41,172,'More choices  ›',()=>{
-      offset=offset===0?3:0;
+      offset=offset===0?pageSize:0;
       selected=-1;confirm.setAlpha(.45);info.setText('Select a card to inspect it');
       frames.forEach(f=>f.setStrokeStyle(1,0x564e70));
-      cards.forEach((card,i)=>card.setVisible(i>=offset&&i<offset+3));
-      (more.list[2] as Phaser.GameObjects.Text).setText(offset?'‹  First three':'More choices  ›');
+      cards.forEach((card,i)=>card.setVisible(i>=offset&&i<offset+pageSize));
+      (more.list[2] as Phaser.GameObjects.Text).setText(offset?'‹  Back':'More choices  ›');
     });
-    panel.add(more.setVisible(choices.length>3));
+    panel.add(more.setVisible(paged));
     choices.forEach(({stat,tier,amount},i)=>{
-      const count=i<3?3:choices.length-3;
-      const x = 240 + width*((i%3)-(count-1)/2), tint = tiers[tier];
-      const card=scene.add.container(x,0).setVisible(i<3);
+      const count = i < pageSize ? Math.min(pageSize, choices.length) : choices.length - pageSize;
+      const x = 240 + width*((i%pageSize)-(count-1)/2), tint = tiers[tier];
+      const card=scene.add.container(x,0).setVisible(i<pageSize);
       cards.push(card);panel.add(card);
       const frame = scene.add.rectangle(0,118,width-6,110,0x292541).setStrokeStyle(1,0x564e70)
         .setInteractive({useHandCursor:true}).on('pointerup',()=>{
@@ -164,18 +166,18 @@ export function drawShop(
         });
       frames.push(frame);
       const value=label(scene,0,144,levelPreview(run,choices[i]),10,'#86e9c7');
-      fitLabel(value, 137);
+      fitLabel(value, width - 15);
       card.add([frame,scene.add.rectangle(0,65,width-8,3,parseInt(tint.slice(1),16)),
         icon(scene,icons[stat],0,90,tint).setScale(1.6),
-        label(scene,0,118,upgradesByStat[stat][0]+' +'+amount,11,tint).setFontStyle('bold'),value,
+        fitLabel(label(scene,0,118,upgradesByStat[stat][0]+' +'+amount,11,tint).setFontStyle('bold'),width-12),value,
         label(scene,0,162,['','COMMON','RARE','EPIC','LEGENDARY'][tier],8,tint)]);
-      for(const d of [-1,1])for(let j=0;j<tier;j++)card.add(scene.add.rectangle(d*(39+j*7),90,4,4,parseInt(tint.slice(1),16)).setAngle(45));
-      if(!reducedEffects())scene.tweens.add({targets:card,y:{from:12,to:0},alpha:{from:.2,to:1},delay:55*(i%3),duration:210,ease:'Cubic.Out'});
+      for(const d of [-1,1])for(let j=0;j<tier;j++)card.add(scene.add.rectangle(d*((pageSize===4?27:39)+j*7),90,4,4,parseInt(tint.slice(1),16)).setAngle(45));
+      if(!reducedEffects())scene.tweens.add({targets:card,y:{from:12,to:0},alpha:{from:.2,to:1},delay:55*(i%pageSize),duration:210,ease:'Cubic.Out'});
     });
     const key=(e:KeyboardEvent)=>{
       if(!panel.scene||e.repeat||statsOpen(scene))return;
-      if(['1','2','3'].includes(e.key))frames[offset+Number(e.key)-1]?.emit('pointerup');
-      if(e.key==='ArrowRight'||e.key==='ArrowLeft') (more.list[1] as Phaser.GameObjects.Rectangle).emit('pointerup');
+      if(Number(e.key)>=1 && Number(e.key)<=pageSize)frames[offset+Number(e.key)-1]?.emit('pointerup');
+      if(paged && (e.key==='ArrowRight'||e.key==='ArrowLeft')) (more.list[1] as Phaser.GameObjects.Rectangle).emit('pointerup');
       if(e.key==='Enter'&&selected>=0)act({type:'level',index:selected});
     };
     window.addEventListener('keydown',key);
