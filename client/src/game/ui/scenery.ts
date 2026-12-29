@@ -37,19 +37,11 @@ export function scenery(scene: Phaser.Scene) {
         helm.setCrop(0,0,helm.width,Math.floor(helm.height*.38)).setAngle(-24).setAlpha(.82);
         root.add([bones, helm, scene.add.image(x+40,y+8,'gun').setAngle(-18).setAlpha(.6)]);
       }
-      const key = outside ? (map.index === 3 || map.index === 0 ? 'fungi' : 'lamp') : i % 2 ? 'lamp' : 'pennon';
-      if (key !== 'fungi') {
-        const post = scene.add.graphics();
-        const h = key === 'pennon' ? 25 : 20;
-        post.fillStyle(0x100d21,.5).fillEllipse(x-5,y+h,18,5)
-          .fillStyle(0x342334).fillRect(x-10,y-3,4,h+3).fillRect(x-10,y-3,17,3)
-          .fillStyle(0x947055).fillRect(x-10,y-3,1,h+3).fillRect(x-10,y-3,17,1);
-        root.add(post);
+      if (outside && (map.index === 3 || map.index === 0)) {
+        const prop = scene.add.image(x, y, 'fungi').setOrigin(.5, 1).setScale(1.55).setAlpha(.8);
+        props.push(prop);
+        root.add(prop);
       }
-      const prop = scene.add.image(x, y, key).setOrigin(.5, key === 'fungi' ? 1 : 0).setScale(1.55).setAlpha(.8);
-      if (key === 'pennon') prop.setTint(parseInt(map.boss.color.slice(1), 16));
-      props.push(prop);
-      root.add(prop);
     }
   }
   function frame(floor: number, entities: EntityView[]) {
@@ -63,7 +55,7 @@ export function scenery(scene: Phaser.Scene) {
       const last = prop.getData('last') ?? -1000;
       const age = scene.time.now - last;
       if (age >= 400 && entities.some(e => e.trailColor !== undefined && Math.abs(e.x - prop.x) < 11 &&
-        Math.abs(e.y - prop.y - (prop.originY ? -6 : 8)) < 12)) {
+        Math.abs(e.y - prop.y + 6) < 12)) {
         prop.setData('last',scene.time.now);
       }
       prop.setAlpha(age < 140 ? 1 : .78);

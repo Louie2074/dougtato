@@ -105,7 +105,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
       if (region === 2 && !layer) box(x, y, 1, roll(3) + 1, '#dbfbff');
     }
   }
-  const water = stage === 3 || (stage === 2 && [2, 3].includes(region));
+  const water = theme.waterfalls && !jungle;
   const ruins = region === 5 || (region === 4 && stage === 2);
   for (let x = 6; x < 360; x += 16 + roll(8)) {
     const h = 6 + roll(9);

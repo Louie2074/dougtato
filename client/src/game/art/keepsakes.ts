@@ -91,15 +91,6 @@ export const keepsakes = {
     '.t..s.s....t.s..',
     '...s.t......t...',
   ],
-  pennon: [
-    'kkkkkkkkkkk','tyyyyyyyyyt','.krRRRRRrk.','.krRRyRRrk.',
-    '.krRysyRrk.','.krysssyyk.','.krRysyRrk.','.krRRyRRrk.',
-    '.krRRRRRrk.','.krRrkrRrk.','.krk...krk.','.kk.....kk.',
-  ],
-  lamp: [
-    '...uU....','...Uk....','...uU....','..kUUk...','.kdookk..',
-    'kkttttkk.','.kRyyok..','.koywok..','.koyyRk..','kkttttkk.','...kk....',
-  ],
   fungi: [
     '...kkk.....','..kRwook....','.kwRRRRk...', 'kRRRwRRRk..',
     'krrrrrrrk..','..ktssk.kk.','..ktsk.kRwk','..ktsk.krRk','..ktssk.ktk',

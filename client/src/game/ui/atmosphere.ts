@@ -27,6 +27,7 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
     }
     // Each successive terrace lights another pair of district sigils.
     for(let i=0;i<stage;i++)for(const side of [-1,1]){
+      if (theme.waterfalls && i === 1) continue;
       const x=WIDTH/2+side*(46+54*i);
       g.fillStyle(ink,.8).fillRect(x-2,45,5,3).fillRect(x-1,42,3,8);
       glow(g,x,46,ink,8+stage,.12);
