@@ -91,6 +91,10 @@ export function drawObject(g: Phaser.GameObjects.Graphics, e: Omit<EntityView, '
           );
       }),
     );
+    if (e.tell === 'chest') {
+      g.fillStyle(0x39212a).fillRect(-5, -6, 10, 3);
+      g.fillStyle(0xffaf46).fillRect(-4, -6, 2, 2).fillRect(2, -6, 2, 2);
+    }
     if (t < 1)
       g.fillStyle(0x160e21)
         .fillRect(-11, -17, 22, 4)

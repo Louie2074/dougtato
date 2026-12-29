@@ -410,7 +410,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
         view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       }
-      if (!lowFX && entity.boosted !== undefined && entity.wear === undefined && entity.alpha !== 0 && entity.tell !== 'chest') {
+      if (!lowFX && entity.boosted !== undefined && entity.wear === undefined && entity.alpha !== 0) {
         view.setData('arrival', scene.time.now);
       }
       views.set(id, view);
@@ -535,7 +535,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         view.x+=Math.cos(entity.impact)*2;view.y+=Math.sin(entity.impact)*2;
         view.setScale(view.scaleX*1.08,view.scaleY*.91);
       }
-      if (entity.golden && entity.alpha !== 0 && entity.tell !== 'chest') {
+      if (entity.golden && entity.alpha !== 0) {
         const x = entity.x, y = entity.y - 16;
         kit.fillStyle(0x713014).fillRect(x-6,y,12,5).fillStyle(0xffd348).fillRect(x-5,y,10,4);
         for (const d of [-4,0,4]) kit.fillRect(x+d-1,y-3,2,4);
@@ -588,17 +588,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           .lineBetween(x, y, x + range * dx, y + range * dy);
       }
       if (tell === 'buried') warning.lineStyle(2, 0xffab55).strokeCircle(x, y, 12 + pulse * 3);
-      if (tell === 'chest') {
-        view.setAlpha(0);
-        warning
-          .fillStyle(0x692e20)
-          .fillRect(x - 10, y - 7, 20, 15)
-          .lineStyle(2, 0xffbf45)
-          .strokeRect(x - 10, y - 7, 20, 15)
-          .lineBetween(x - 10, y, x + 10, y)
-          .fillStyle(0xffeb92)
-          .fillRect(x - 2, y - 2, 4, 5);
-      }
+
     }
     if (entity.key === 'plague' || entity.key === 'pod') {
       view.setScale(entity.scale * (1 - 0.03 * pulse), entity.scale * (1 + 0.05 * pulse));
@@ -706,7 +696,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       props.frame(floor(), entities);
       details.frame(players,entities,cleared);
       pulse = lowFX ? 0 : Math.sin(scene.time.now / 180);
-      const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity => ['e' + entity.id, entity]);
+      const entries: [string, Omit<EntityView, 'id'>][] = entities.map(entity =>
+        // A separate view ID swaps the crate graphics for the enemy sprite on wake.
+        entity.tell === 'chest'
+          ? ['disguise' + entity.id, { ...entity, objectKind: 'crate', state: 'idle', phase: 1 }]
+          : ['e' + entity.id, entity]);
       shadows.clear();
       trail.clear();
       if (cleared && !wasClear) playSfx(scene, 'clear');

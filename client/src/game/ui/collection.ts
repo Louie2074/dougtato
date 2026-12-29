@@ -98,7 +98,7 @@ const tactics:Record<EnemyId,string>={
   shield: 'Circle around its locked shield or wait for it to lower.',
   digger: 'Step out of the dirt ring before it surfaces.',
   sniper: 'Move across the red sight line before it fires.',
-  mimic: 'Approach the gold chest and retreat as it opens.',
+  mimic: 'Look for amber eyes in a crate. Back away as it opens.',
   caller: 'Destroy the caller to stop its pairs of hatchlings.',
   shade: 'Sidestep its violet shadow before it lunges.',
   lich: 'Kill it first. Raised foes give no wave gold.',
