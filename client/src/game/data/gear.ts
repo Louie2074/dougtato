@@ -67,7 +67,7 @@ export const items = {
   penny: ['Lucky Penny', '+5% enemy gold', 35, 1],
   drink: ['Energy Drink', '+6 speed, +4% fire rate', 30, 1],
   goggles: ['Safety Goggles', '-1 floor hazard damage', 20, 1],
-  aid: ['First Aid Kit', '+15% healing received', 39, 2],
+  aid: ['First Aid Kit', '+15% healing, less per stack', 39, 2],
   stone: ['Sharpening Stone', '+8 damage vs elites', 43, 2],
   rabbit: ['Rabbit Foot', '4% dodge per roll', 54, 2],
   adrenaline: ['Adrenaline', '+15% fire rate below half HP', 36, 2],

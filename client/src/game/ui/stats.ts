@@ -3,7 +3,7 @@ import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
-import { heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
+import { healingFactor, heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
 import { armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, fitLabel, label, muted, cream, gold } from './style';
 import { icon } from '../art/icons';
@@ -37,8 +37,8 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
     ]],
     ['DEFENSE', mint, [
       ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor+' ('+(s.armor<0?'+':'-')+fmt(Math.abs(100*armorReduction(s.armor)))+'%)'], ['Dodge', fmt(dodge(run)) + '%'],
-      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 16s', fmt(regen(run) * (1 + n('aid') * 0.15))],
-      ['Healing', 100 + 15 * n('aid') + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
+      ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 16s', fmt(regen(run) * healingFactor(run))],
+      ['Healing', fmt(100 * healingFactor(run)) + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
       ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
     ]],
     ['UTILITY', violet, [
@@ -106,9 +106,9 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     Health:'Max HP includes level choices, gear, shrines and curses.',
     Armor:'Each point cuts remaining damage by 4%. Minimum 1 damage per hit.',
     Dodge:'Chance to avoid a hit and gain brief immunity.',
-    Lifesteal:'Heal from damage dealt. Up to 3 HP per second before healing bonuses.',
+    Lifesteal:'Heal from damage dealt. Capped at 3 HP/s including healing bonuses.',
     'Regen / 16s':'Average over 16 seconds, including healing bonuses and gear.',
-    Healing:'Multiplies recovered HP. Fractions carry over to the next heal.',
+    Healing:'Each kit adds 75% of the previous bonus. Fractions carry over.',
     'Hit radius':'Smaller hitboxes make hostile projectiles easier to dodge.',
     'Revives left':'Phoenix Feathers revive you at half health.',
     'Hazard resist':'Reduces fire and poison damage from the floor.',

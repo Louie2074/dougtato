@@ -78,7 +78,7 @@ Start a new game or join a co-op lobby to open character select. Heads sit in a 
 | Scout | 106 speed and 18% critical chance | 75 starting HP |
 | Tank | 130 HP and 2 armor | 58 speed |
 | Engineer | Seven mod slots | 20% less damage |
-| Vampire | Steal 1.5% of actual damage as HP | Base lifesteal capped at 3 HP per second |
+| Vampire | Steal 1.5% of actual damage as HP | Lifesteal capped at 3 HP per second including bonuses |
 | Merchant | 20% off cards and rerolls | 75 starting HP |
 | Gunslinger | +35% fire rate | 20% less damage |
 | Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
@@ -117,7 +117,7 @@ Each run starts at level 1. Survival pays 60% of each regular floor's XP budget.
 
 The blue strip fills as you earn XP and turns gold when a level is available. Spend banked levels before shopping or choosing a boss reward. The first costs 340 XP and each subsequent one costs 40 more. Pick one of four different stats and confirm, or spend 15 gold to redraw. Each Ancient Tome adds a choice up to six. Progress in the Stats menu shows your current bonuses and rarity odds.
 
-Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Each HP regen point restores 1 HP over 16 seconds, including points from Bandage and Dragon Heart. Lifesteal restores at most 3 HP per second before healing bonuses.
+Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Each HP regen point restores 1 HP over 16 seconds, including points from Bandage and Dragon Heart. Lifesteal restores at most 3 HP per second including healing bonuses. One First Aid Kit adds 15% healing. Each extra kit adds 75% of the preceding bonus, approaching +60% total.
 
 ## Shop rolls
 
@@ -169,7 +169,11 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 waves take 29 minutes and 27 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional Cursed Chest ambushes last 20 seconds and award each player a legendary item on a clear.
 
-Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Boss HP scales to 1×, 2.15×, 3.6× and 5× for one through four players. Starting on floor 11, regular enemies move and shoot faster as you climb. Co-op arrivals favor opposite edges in pairs. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget. Starting with floor 20, mini-bosses expose their core after 55 seconds. They take four times as much damage and their projectiles deal 7 more damage. The extra damage you deal does not grant extra lifesteal.
+Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9 and 19. On floors 19 and 20, honey wears off 250 ms after leaving a puddle. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Starting on floor 11, regular enemies move and shoot faster as you climb. Arrivals favor opposite edges in pairs. Starting on floor 31, some existing arrivals can intercept a moving player. Look for the warning ahead of you. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget.
+
+Solo boss HP stays fixed. For two, three and four players respectively, boss HP scales by 2.15×, 3.6× and 5× on floors 10 and 20, by 2.65×, 4.4× and 5.6× on floors 30 through 50, and by 2.45×, 4.05× and 5.4× on floor 60. In co-op, bosses on floors 30–60 can resist rapid opening damage after losing 10% HP. The health bar shows the current reduction, up to 65%. It fades with time and always ends within 26 seconds, or 55 seconds for the Convergence. Endless bosses retain their original scaling.
+
+Starting with floor 20, mini-bosses expose their core after 55 seconds. They take four times as much damage and their projectiles deal 7 more damage. The extra damage you deal does not grant extra lifesteal.
 
 A regular floor pays up to 22–48 base gold per player. Around 30% is reserved for surviving. Defeating scheduled enemies earns the rest. Summons and enemies left alive pay no kill gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 
@@ -188,8 +192,8 @@ On floors 6–10 of each region, stage hazards are active through the boss fight
 | 10 | The Butcher | Sidestep the marked rush and landing blast. Four shots fan out on impact, doubling below half health. |
 | 20 | Hive Mother | Dodge seven-stinger fans and swarms from both the queen and hive walls. Wall waves accelerate below half health. |
 | 30 | The Warden | Turn across the predicted icicle fan, steer through shifting gaps and leave the marked ice fractures. |
-| 40 | The Plagueheart | Slip through spore gaps, sidestep roots, dodge the breath sweep, destroy pods and lead contagion trails away from teammates. Overgrowth begins at 30% HP. |
-| 50 | Void Walker | Evade portal crossfire, slip through the collapsing ring and reverse with the spiral. |
+| 40 | The Plagueheart | Slip through spore gaps and sidestep root strikes. Destroy pods before they fire. Change direction when blight appears ahead and lead contagion away from teammates. Overgrowth begins at 30% HP. |
+| 50 | Void Walker | Change direction after the predicted portals lock. Slip through the collapsing ring and dodge the extra gate during the spiral. |
 
 Floor 60 pits you against **The Convergence**. Its 41,700 solo HP doubles the sum of the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, ice intercepts, spores, root eruptions and portal crossfire. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls. After 90 seconds, CORE EXPOSED makes the boss take quadruple damage and raises its projectile damage from 14 to 21. At two minutes, MELTDOWN raises the multiplier to 24× and projectile damage to 42. Lifesteal uses the damage before this bonus.
 

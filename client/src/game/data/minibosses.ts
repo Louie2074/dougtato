@@ -122,7 +122,7 @@ export const minibosses = {
 } as const;
 
 export function bossSpeed(floor: number) {
-  return floor === 10 ? 56 : floor === 60 ? 39 : 43;
+  return floor === 10 ? 56 : floor === 20 || floor === 60 ? 39 : 43;
 }
 
 export function minibossAt(floor: number) {

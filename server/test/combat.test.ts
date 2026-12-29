@@ -387,7 +387,7 @@ test('Void Walker aims extra portals only at active teammates and slows solo spi
     fight['voidWalker'](boss, party[0]);
     fight.step(COMBAT_STEP);
     assert.equal(fight.shots.length, 3);
-    assert.ok(fight.shots.every(s => s.speed === (size === 1 ? 122 : 136)));
+    assert.ok(fight.shots.every(s => s.speed === (size === 1 ? 140 : 154)));
   }
 });
 

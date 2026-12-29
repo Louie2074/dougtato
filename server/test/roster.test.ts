@@ -163,3 +163,18 @@ test('Fire Dash applies three full seconds of the displayed base DPS', () => {
   assert.match(abilityPreview('dash', run).desc, /32 base DPS/);
   assert.equal(hp - fight.boss!.hp, 32 * 3);
 });
+
+test('First Aid Kit previews and Mend share diminishing healing bonuses', () => {
+  const r = character('Doug');
+  assert.equal(preview('aid', r), 'Healing % 100 > 115');
+  r.items.aid = 1;
+  assert.equal(preview('aid', r), 'Healing % 115 > 126.3');
+  r.items.aid = 2;
+  r.equipped[0] = 'heal';
+  r.hp = 10;
+  assert.equal(abilityPreview('heal', r).desc, 'Restore 37.9 HP');
+  const player = createFighter(r);
+  new Combat(31, () => [player]).cast(player, 0, 0);
+  assert.equal(r.hp, 47);
+  assert.equal(r.healCredit, .875);
+});

@@ -126,15 +126,16 @@ const bossTips=[
   'Dodge across the charge line. Below half health, expect six shots at the end of a charge.',
   'Cut down the swarm, then weave through gaps in the stinger fan.',
   'Slip through a gap in the first ring, then adjust for the rotating follow-up.',
-  'Destroy pods before they hatch, weave between spores and get behind the sweeping breath. Keep moving over marked roots.',
-  'Move beyond the gravity pull and watch the opposite corner for a teleport.',
+  'Sidestep roots and spore fans. Destroy pods before they fire. Turn when blight appears ahead.',
+  'Change direction after portals lock on. Watch for a portal ahead of you during the spiral.',
   'Watch the seals to identify the next attack. Save your escape for a charge or sweeping breath.'
 ];
 const notes: Record<string,string>={
   tiny:'Each stack multiplies the hitbox radius by 0.7 down to 1.6px.',
   overclock:'Each stack multiplies shot damage by 0.85.',
   glass:'Each stack multiplies maximum HP by 0.6, rounded to at least 1.',
-  vampire:'Teeth grant 10 × (1 − 0.8ⁿ)% at n stacks, plus the Vampire’s 1.5%.',
+  aid:'The first kit adds 15% healing. Each extra kit adds 75% of the last bonus, approaching 60% total.',
+  vampire:'Teeth grant 10 × (1 − 0.85ⁿ)% at n stacks, plus the Vampire’s 1.5%.',
   clover:'Critical chance stops at 100%, including Scout’s bonus.',
   rabbit:'Each stack rolls independently. Two stacks give 7.84% dodge.',
   dice:'Rare or better gains up to 30 percentage points, including Gambler’s 10.',
@@ -228,7 +229,7 @@ function atlas(scene:Phaser.Scene,p:Collection) {
   }
   regions.forEach(({floor,boss},i)=>{
     enemies.push(entry('boss'+floor,boss.name,'Bosses',texture(boss.key),
-      'F'+floor+' · '+boss.hp+' HP per player · Speed '+bossSpeed(floor)+
+      'F'+floor+' · '+boss.hp+' solo HP · Speed '+bossSpeed(floor)+
       ' · Contact '+(floor===60?18:10+floor/5),bossTips[i]));
   });
   return {awards,gear,enemies};

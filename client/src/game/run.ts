@@ -8,7 +8,7 @@ export const heroes = [
   { name: 'Scout', desc: 'Fast / +8% crit chance / 75 HP', hp: 75, speed: 106, damage: 10 },
   { name: 'Tank', desc: '+2 armor / slow', hp: 130, speed: 58, damage: 10 },
   { name: 'Engineer', desc: '7 slots / -20% damage', hp: 100, speed: 78, damage: 10 },
-  { name: 'Vampire', desc: '1.5% lifesteal / 3 HP/s base cap', hp: 100, speed: 78, damage: 10 },
+  { name: 'Vampire', desc: '1.5% lifesteal / 3 HP/s cap', hp: 100, speed: 78, damage: 10 },
   { name: 'Merchant', desc: '20% off shop / -25 HP', hp: 75, speed: 78, damage: 10 },
   { name: 'Gunslinger', desc: '+35% fire rate / -20% damage', hp: 100, speed: 78, damage: 10 },
   { name: 'Demolitionist', desc: '+50% blast size / slow', hp: 100, speed: 63, damage: 10 },
@@ -188,9 +188,12 @@ export function spendGold(amount: number, state: RunState = run): boolean {
   return true;
 }
 
+// Each kit adds 75% of the previous kit's bonus, approaching +60%.
+export const healingFactor = (state: RunState) => 1 + .6 * (1 - .75 ** stacks('aid', state));
+
 export function healPlayer(amount: number, state: RunState = run, source='Shop'): number {
   if (amount <= 0) return 0;
-  const total = state.healCredit + (hex(state,10)?0.5:1) * amount * (1 + stacks('aid', state) * 0.15);
+  const total = state.healCredit + (hex(state,10)?0.5:1) * amount * healingFactor(state);
   if (state.hp >= state.maxHp && state.evolution !== 'Blood Lord') return Math.floor(total);
   const shieldBefore = state.shield ?? 0;
   state.healCredit = total % 1;

@@ -9,7 +9,7 @@ import { districtFor, outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { bossSpeed, finalBoss, minibossAt, minibosses, partnerAt } from './data/minibosses';
-import { hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, refreshMaxHp, stacks, type RunState } from './run';
+import { hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, healingFactor, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, refreshMaxHp, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -187,6 +187,8 @@ export class Combat {
   private goldPaid = 0;
   private charge?: { angle: number; start: number; from: Position; to: Position };
   private hiveAt = 2400;
+  private burstWindow = 0;
+  private guardShown = false;
   private stingerAt = 900;
   private attackIndex = 0;
   private plagueIndex = 0;
@@ -207,9 +209,16 @@ export class Combat {
     return enemy === this.boss || enemy === this.partner;
   }
 
+  private get burstGuard() {
+    if (!this.boss || this.time >= this.burstWindow) return 0;
+    const lead = .9 - this.boss.hp / this.boss.def.hp - this.time / this.burstWindow;
+    return clamp(lead * 2.5, 0, .65);
+  }
+
   get bossHealth() {
     return { hp: Math.max(0, this.boss!.hp) + Math.max(0, this.partner?.hp ?? 0),
       maxHp: this.boss!.def.hp + (this.partner?.def.hp ?? 0),
+      guard: Math.round(this.burstGuard * 100) || undefined,
       partnerHp: this.partner && Math.max(0, this.partner.hp) };
   }
 
@@ -288,7 +297,12 @@ export class Combat {
     }
     if (this.mini || floor === 60) {
       const mini = this.mini;
-      const multiplier = [1, 2.15, 3.6, 5][party - 1];
+      // Give late co-op guardians time to complete their patterns. Keep the
+      // opening pair, solo, Endless and the core exposure timers unchanged.
+      const scaling = floor >= 30 && floor <= 50 ? [1, 2.65, 4.4, 5.6]
+        : floor === 60 ? [1, 2.45, 4.05, 5.4] : [1, 2.15, 3.6, 5];
+      const multiplier = scaling[party - 1];
+      if (party > 1 && floor >= 30 && floor <= 60) this.burstWindow = floor === 60 ? 55000 : 26000;
       const hp = Math.round((mini?.hp ?? finalBoss.hp) * multiplier);
       const boss: Enemy = {
         id: ++this.id,
@@ -428,7 +442,7 @@ export class Combat {
         this.cursedPack(this.plan.pack, false);
         this.spawnAt = this.time + this.plan.interval;
       } else {
-        this.warnArrival(this.safeEdge());
+        this.warnArrival(this.waveArrival());
         this.pending--;
         // Ease into the wave, then tighten the gaps. Never dump a backlog after a crowded spell.
         const progress = (this.plan.size - this.pending) / (this.plan.size - 1);
@@ -641,6 +655,25 @@ export class Combat {
     this.arrivals.push({ ...position, id: ++this.id, at: this.time + 420 });
   }
 
+  // Replace a scheduled edge spawn with a telegraphed interception. Never
+  // spawn directly on another fighter or increase the wave's XP/gold budget.
+  private waveArrival() {
+    const index = this.plan.size - this.pending;
+    const spacing = this.floor >= 51 ? 4 : this.floor >= 41 ? 5 : 6;
+    if (this.floor >= 31 && index % spacing === spacing - 1) {
+      const party = this.players().filter(activeFighter);
+      if (!party.length) return this.safeEdge();
+      const player = party[Math.floor(index / spacing) % party.length];
+      const input = freshInput(player, this.time);
+      if (input && Math.hypot(input.x, input.y) > .1) {
+        const point = coordinates(player);
+        move(point, Math.atan2(input.y, input.x), 126, this.top);
+        if (party.every(p => distance(p, point) >= 85)) return point;
+      }
+    }
+    return this.safeEdge();
+  }
+
   private safeEdge() {
     const players = this.players().filter((p) => p.run.hp > 0);
     // Across the arena from the previous warning, with the usual safety checks.
@@ -666,7 +699,7 @@ export class Combat {
 
   private enemyHealth(def: Enemy['def'], elite?: Enemy['elite']) {
     const hiveBee = this.floor === 20 && def.id === 'swarmling';
-    return Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) * (hiveBee ? 0.65 : 1));
+    return Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) * (hiveBee ? 0.57 : 1));
   }
 
   private spawn(id: EnemyId, position: Position, wave = false, pod = false) {
@@ -756,7 +789,7 @@ export class Combat {
           player.ground??='ice';
           break;
         case 'honey':
-          player.stickyUntil=this.time+550;
+          player.stickyUntil = this.time + (this.floor === 19 || this.floor === 20 ? 250 : 550);
           player.ground='honey';
           break;
         case 'lava':
@@ -1463,6 +1496,15 @@ export class Combat {
     });
   }
 
+  private leadPoint(player: Fighter, seconds: number, fallback?: number) {
+    const input = freshInput(player, this.time);
+    const point = coordinates(player);
+    if (input && Math.hypot(input.x, input.y) > .1)
+      move(point, Math.atan2(input.y, input.x), Math.min(100, moveSpeed(player, this.time)) * seconds, this.top);
+    else if (fallback !== undefined) move(point, fallback, Math.min(100, moveSpeed(player, this.time)) * seconds, this.top);
+    return point;
+  }
+
   private plague(boss: Enemy, target: Fighter, angle: number) {
     const party = this.players().filter(activeFighter);
     const n = this.plagueIndex++;
@@ -1470,19 +1512,14 @@ export class Combat {
     const enraged = this.overgrown;
     // The Convergence borrows the original bloom and roots.
     const marsh = this.floor === 40;
-    const intercept = (p: Fighter, seconds: number) => {
-      const direction = freshInput(p, this.time);
-      const point = coordinates(p);
-      const heading = direction && Math.hypot(direction.x, direction.y) > .1
-        ? Math.atan2(direction.y, direction.x) : angleTo(boss, p);
-      move(point, heading, Math.min(100, moveSpeed(p, this.time)) * seconds, this.top);
-      return point;
-    };
+    const intercept = (p: Fighter, seconds: number) => this.leadPoint(p, seconds, angleTo(boss, p));
     const name = ['SPORE BLOOM', 'ROOT ERUPTIONS', 'TOXIC BREATH', 'SEED PODS', 'CONTAGION'][cast];
     this.effect(boss, { kind: 'aura', color: 0xd8ff69, text: name });
     switch (cast) {
       case 0: {
         this.zone('bloom', boss, 29, 750, 60, angle);
+        // Telegraph a pocket of blight in each runner's path before the second ring.
+        if (marsh) for (const p of party) this.zone('blight', this.leadPoint(p, .9), 25, 900, 1700);
         for (let j = 0; j < (enraged ? 3 : 2); j++)
           this.later(750 + 450 * j, () => {
             // Rotate the safe lanes between rings so a straight retreat is risky.
@@ -1494,6 +1531,13 @@ export class Combat {
         break;
       }
       case 1:
+        // Cross the escape route with a delayed spore fan as roots erupt.
+        if (marsh) for (const delay of [540, 1230]) this.later(delay, () => {
+          const prey = nearest(boss, this.players().filter(activeFighter));
+          if (!prey) return;
+          const bearing = angleTo(boss, this.leadPoint(prey, .5));
+          for (let i = -3; i <= 3; i++) this.enemyShot(boss, bearing + i * .24, 155, 'spore');
+        });
         for (const p of party) {
           this.zone('root', p, marsh ? 21 : 18, 900, 550);
           for (let i = 1; i <= (enraged ? 2 : 1); i++) {
@@ -1509,6 +1553,7 @@ export class Combat {
         // Far players can dodge the cone for free, so telegraph a separate interception.
         if (marsh) for (const p of party) {
           if (distance(boss, p) > reach + 25) this.zone('root', intercept(p, 1), 22, 1000, 700);
+          else this.zone('blight', p, 23, 750, 1850);
         }
         boss.next = Math.max(boss.next, this.time + 2600);
         break;
@@ -1519,6 +1564,13 @@ export class Combat {
           pod.key = 'pod';
           pod.hp = 45 + party.length * 10;
           pod.next = this.time + (enraged ? 3000 : 3900);
+          // Destroying a pod before it opens also prevents its spore bursts.
+          if (marsh) for (const delay of [900, 2200]) this.later(delay, () => {
+            if (pod.hp <= 0) return;
+            const prey = nearest(pod, this.players().filter(activeFighter));
+            if (prey) for (const offset of [-.2, 0, .2])
+              this.enemyShot(boss, angleTo(pod, prey) + offset, 150, 'spore', pod);
+          });
         }
         break;
       case 4: {
@@ -1526,7 +1578,10 @@ export class Combat {
         this.effect(marked, { kind: 'aura', color: 0xd8ff69, text: 'KEEP MOVING', radius: 14 });
         for (let i = 0; i < (enraged ? 8 : 6); i++)
           this.later(i * 310, () => {
-            if (marked.run.hp && marked.connected) this.zone('blight', marked, marsh ? 17 : 13, 540, marsh ? 2600 : 2000);
+            if (!activeFighter(marked)) return;
+            // Alternate the trail with a predicted patch, leaving room to turn back.
+            const point = marsh && i % 2 ? this.leadPoint(marked, .7) : marked;
+            this.zone('blight', point, marsh ? 21 : 13, marsh ? 680 : 540, marsh ? 2600 : 2000);
           });
         break;
       }
@@ -1557,13 +1612,13 @@ export class Combat {
     const angle = angleTo(boss, target);
     if (mini?.key === 'hive' && this.time >= this.hiveAt) {
       this.swarm(boss, true);
-      this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3400 : 4700);
+      this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3900 : 5200);
     }
     if ((!mini || mini.key === 'hive') && this.time >= this.stingerAt) {
       if (!mini) this.seals.set(1, this.time + 640);
       const spread = mini ? 3 : 2;
       for (let i = -spread; i <= spread; i++) this.enemyShot(boss, angle + i * 0.27, mini ? 125 : 140, 'stinger');
-      this.stingerAt = this.time + (mini ? 1550 : 2000);
+      this.stingerAt = this.time + (mini ? 1700 : 2000);
     }
     if (boss === this.boss && this.charge) {
       const { start, from, to, angle: heading } = this.charge;
@@ -1655,10 +1710,24 @@ export class Combat {
   private voidWalker(boss: Enemy, target: Fighter) {
     const phase = this.mini ? boss.shot++ % 3 : 0;
     const rage = boss.hp <= boss.def.hp / 2;
-    const center = coordinates(target);
+    // Lock the warning to a predicted position. Changing direction beats the trap.
+    const center = this.floor === 50 ? this.leadPoint(target, phase === 1 ? .85 : .55) : coordinates(target);
     const heading = angleTo(boss, center);
     if (phase === 2) {
-      const speed = this.players().filter(p => p.connected).length === 1 ? 122 : 136;
+      const solo = this.players().filter(p => p.connected).length === 1;
+      const speed = (solo ? 122 : 136) + (this.floor === 50 ? 18 : 0);
+      // A delayed portal punishes orbiting the entire spiral in one direction.
+      if (this.floor === 50) this.later(500, () => {
+        const prey = nearest(boss, this.players().filter(activeFighter));
+        if (!prey) return;
+        const point = this.leadPoint(prey, 1.6);
+        if (distance(point, prey) < 75) return;
+        const aim = angleTo(point, prey);
+        this.zone('rift', point, 14, 700, 150, aim);
+        this.later(700, () => {
+          for (let i = -2; i <= 2; i++) this.enemyShot(boss, aim + i * .24, 180, 'umbra', point);
+        });
+      });
       // Rotating spiral arms change handedness halfway through the cast.
       for (let i = 0; i < 14; i++) this.later(i * 115, () => {
         const a = heading + Math.min(i, 13 - i) * 0.34;
@@ -1670,7 +1739,9 @@ export class Combat {
     const allies = phase === 0 && this.mini
       ? this.players().filter(p => p !== target && activeFighter(p))
       : [];
-    const count = phase === 0 ? 4 + 2 * allies.length : rage ? 14 : 11;
+    // Keep two adjacent portals open as an exit even in the denser second phase.
+    const ring = this.floor === 50 ? (rage ? 18 : 15) : (rage ? 14 : 11);
+    const count = phase === 0 ? 4 + 2 * allies.length : ring;
     for (let i = 0; i < count; i++) {
       if (phase === 1 && i < 2) continue;
       // Keep the primary cross intact. Each teammate gets a lighter opposing pair.
@@ -1686,8 +1757,8 @@ export class Combat {
       this.zone('rift', point, 14, delay, 150, aim);
       this.later(delay, () => {
         const spread = pair >= 0 ? 1 : phase === 0 ? (rage ? 3 : 2) : 0;
-        for (let j = -spread; j <= spread; j++)
-          this.enemyShot(boss, aim + j * 0.2, phase === 0 ? 166 : distance(point, center) / 0.85, 'umbra', point);
+        const speed = phase === 0 ? (this.floor === 50 ? 188 : 166) : distance(point, center) / .72;
+        for (let j = -spread; j <= spread; j++) this.enemyShot(boss, aim + j * .2, speed, 'umbra', point);
       });
     }
   }
@@ -2055,7 +2126,18 @@ export class Combat {
       run.evolution==='High Roller' && Math.random()<.25 ? 2 : 1;
     const effective = amount * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const exposure = this.isGuardian(enemy) ? this.core?.multiplier ?? 1 : 1;
-    const damage = round ? Math.round(effective * exposure) : effective * exposure;
+    let damage = round ? Math.round(effective * exposure) : effective * exposure;
+    // Late co-op only. The first 10% is always unguarded, then resistance
+    // ramps with the lead over a steady clear and fades as the clock catches up.
+    const guard = enemy === this.boss ? this.burstGuard : 0;
+    if (guard && damage > 0) {
+      damage *= 1 - guard;
+      if (round) damage = Math.max(1, Math.round(damage));
+      if (!this.guardShown) {
+        this.guardShown = true;
+        this.effect(enemy, { kind: 'aura', text: 'BURST GUARD', color: 0x96d9ff, radius: 36 });
+      }
+    }
     if (source === 'flamethrower') enemy.burningUntil = this.time + 340;
     if (source === 'tesla' || source === 'spark') enemy.chargedUntil = this.time + 230;
     if(damage>0){enemy.flashUntil=this.time+75;enemy.impact=angleTo(owner,enemy);}
@@ -2078,7 +2160,9 @@ export class Combat {
         owner.drainStart = this.time;
         owner.drained = 0;
       }
-      const amount = Math.min(dealt * drain / exposure, Math.max(0,3-(owner.drained ?? 0)));
+      // Apply the cap after equipment bonuses. Healing penalties still apply.
+      const remaining = Math.max(0, 3 / healingFactor(run) - (owner.drained ?? 0));
+      const amount = Math.min(dealt * drain / exposure, remaining);
       owner.drained = (owner.drained ?? 0) + amount;
       if (amount) this.healing(owner, amount, 'Lifesteal');
     }

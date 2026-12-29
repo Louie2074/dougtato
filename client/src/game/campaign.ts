@@ -64,7 +64,7 @@ export type CampaignState = {
   entities: EntityView[];
   ambush?: boolean;
   waveSeconds?: number;
-  boss?: { name: string; partnerHp?: number; hp: number; maxHp: number; color: string };
+  boss?: { name: string; partnerHp?: number; guard?: number; hp: number; maxHp: number; color: string };
   sounds?: string[];
   effects?: CombatEffect[];
 };

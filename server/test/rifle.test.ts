@@ -50,7 +50,8 @@ test('stacked health, damage, healing, armor and low-health fire rate', () => {
   run.hp = 50;
   assert.ok(gunStats(run).fireDelay < 250);
   healPlayer(20, run);
-  assert.equal(run.hp, 76);
+  assert.equal(run.hp, 75);
+  assert.ok(Math.abs(run.healCredit - .25) < 1e-8);
 });
 
 test('side shots, speed, growth, spiral, orbit and return change flight', () => {
