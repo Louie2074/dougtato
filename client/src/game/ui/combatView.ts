@@ -528,7 +528,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         kit.fillStyle(0xfffee5).fillRect(x-1,y,2,2);
         if (!lowFX) glow(shadows, x, entity.y, 0xffc337, 20 + pulse * 3, .22);
       }
-      if(entity.wear!==undefined && entity.wear<=50 && entity.alpha!==0){
+      if(entity.wear!==undefined && entity.wear<=50 && entity.alpha!==0 &&
+        entity.key !== finalBoss.key && !bossSeals.some(b => b.key === entity.key)){
         const size=entity.scale;
         for(const sign of entity.wear<=25?[-1,1]:[-1]){
           const x=view.x+sign*size*3,y=view.y-size*3;

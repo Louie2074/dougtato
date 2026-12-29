@@ -268,7 +268,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           continue;
         }
         // Force both room types so socket coverage is independent of the room ID.
-        match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : combat.floor===7 ? 30 : combat.floor===8 ? 27 : -1;
+        match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : combat.floor===7 ? 30 : combat.floor===8 ? 27 : combat.floor===12 ? 31 : combat.floor===18 ? 8 : -1;
         // Exercise a downed guest entering both a normal floor and a shop.
         if (combat.floor === 1 || combat.floor === 9) {
           const ally = match.players.get(guest.sessionId)!;
@@ -290,11 +290,29 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         if (kind >= 0) {
           visits++;
           await waitFor(() => rooms.every(r => view(r).shrine?.kind === kind));
-          if(kind===30){
+          if([8,30,31].includes(kind)){
             match.step(SECRET_START_MS + 50);
             await waitFor(()=>rooms.every(r=>view(r).shrine?.trials?.[r.sessionId]));
-            for(const r of rooms)r.send('trial',{revision:match.revision,x:100,y:105,fire:true});
-            match.step(18100);
+            const trials = match.shrine!.trials!;
+            const before = rooms.map(r => match.players.get(r.sessionId)!.run.gold);
+            const hero = trials[host.sessionId];
+            const ally = trials[guest.sessionId];
+            host.send('trial',{revision:match.revision,x:100,y:105});
+            await waitFor(() => hero.aim.x === 100);
+            assert.equal(ally.aim.x,240);
+            match.step(3000);
+            for (let i = 0; i < hero.duration && !match.shrine!.resolved; i++) {
+              // Exercise a moving player alongside a stationary one.
+              const goal = hero.tokens.find(token => token.type === 'coin') ?? hero.target;
+              hero.aim = {x:goal.x,y:goal.y};
+              match.step(50);
+            }
+            for(const [i,attempt] of [hero,ally].entries()){
+              const reward = kind===8 ? (attempt.hp ? -Math.floor(before[i]*.15) : 12) :
+                kind===30 ? Math.min(72,8*attempt.score) : 3*attempt.score;
+              assert.equal(match.players.get(rooms[i].sessionId)!.run.gold,before[i]+reward);
+            }
+            assert.ok(hero.score>0);
             assert.equal(Object.keys(match.shrine!.answers).length,2);
             match.step(4600);
             continue;
@@ -330,7 +348,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         healing: player.run.healing, revives: player.run.revives,
       });
     }
-    assert.equal(visits,4);
+    assert.equal(visits,6);
     assert.equal(rewards, 5);
     assert.deepEqual(stops, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
     assert.deepEqual([...bosses], ['butcher', 'hive', 'warden', 'plague', 'void', 'boss']);

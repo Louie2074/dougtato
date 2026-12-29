@@ -121,6 +121,10 @@ export const minibosses = {
   },
 } as const;
 
+export function bossSpeed(floor: number) {
+  return floor === 10 ? 56 : floor === 60 ? 39 : 43;
+}
+
 export function minibossAt(floor: number) {
   if (floor > 60 && floor % 10 === 0) return minibosses[10];
   return Object.hasOwn(minibosses, floor) ? minibosses[floor as keyof typeof minibosses] : undefined;

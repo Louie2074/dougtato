@@ -134,7 +134,6 @@ export const masks: Record<Offer['id'], string> = {
   guard: '245a99ff7e7e4200',
   purge: '3c428181995a3c18',
   sprint: '0024120909122400',
-  renew: '183c7e1818ff1818',
   rear: '00182442ff422418',
   burst: '000e70ee00700e00',
   wide: '003c7effff7e3c00',

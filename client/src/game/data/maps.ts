@@ -39,7 +39,7 @@ export function mapForFloor(floor: number) {
   const stage = (Math.max(1, floor) - 1) % 10 + 1;
   const { track, chamber, terraces, ...map } = districts[index];
   const name = stage === 10 ? chamber : terraces[stage - 1] ?? map.name;
-  const waterfalls = stage === 3 || (stage === 2 && (index === 2 || index === 3)) || (index === 3 && stage === 4);
+  const waterfalls = index === 1 && stage === 3 ? [79] : index === 3 && stage === 4 ? [73, 271] : [];
   return { ...map, index, name, stage, waterfalls };
 }
 

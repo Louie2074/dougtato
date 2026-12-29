@@ -1,4 +1,4 @@
-import { prepareSecretTest, category, remember, trial, rooms, descriptions } from '../../client/src/game/secrets';
+import { districtRooms, prepareSecretTest, category, remember, trial, rooms, descriptions } from '../../client/src/game/secrets';
 import { finishTrial, startTrial, stepTrial, steer } from '../../client/src/game/trials';
 import { gunStats, hasMod, pact, hex } from '../../client/src/game/run';
 import { itemIds, items, isCurse } from '../../client/src/game/data/gear';
@@ -26,7 +26,7 @@ test('regular exits roll stable rooms before both shops and ordinary floors', ()
     seen.add(k);
   }
   // Checkpoint seeds must still resolve to the same room IDs after a refactor.
-  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [24, -1, -1, 9, 15, -1]);
+  assert.deepEqual([1, 4, 7, 18, 34, 56].map(floor => secretAt('checkpoint-v1', floor)), [4, -1, -1, 8, 17, -1]);
   assert.equal(seen.size,38);
   assert.ok(visits>520 && visits<660 && beforeShop>0 && beforeShop<visits);
 });
@@ -100,10 +100,20 @@ test('checkpoints preserve stock identity, cleared floor, and exclude playtest',
   assert.ok(saved.stage.stock!.sold.has(saved.stage.stock!.offers[0]));
   assert.equal(saved.stage.stock!.offers[1], saved.run.locks[1]);
   const legacy = JSON.parse(raw);
+  legacy.run.abilities = ['renew'];
+  legacy.run.equipped = [null, 'renew'];
+  legacy.stage.stock.offers[2].id = 'renew';
+  raw = JSON.stringify(legacy);
+  assert.deepEqual(resume()!.run.equipped,[null,'heal']);
+  legacy.run.abilities.push('heal');
+  legacy.run.equipped[0] = 'heal';
   legacy.run.items.bloodMoney = 1;
   legacy.run.locks[1].id = legacy.stage.stock.offers[1].id = 'bloodMoney';
   raw = JSON.stringify(legacy);
   const migrated = resume()!;
+  assert.deepEqual(migrated.run.abilities,['heal']);
+  assert.deepEqual(migrated.run.equipped,['heal',null]);
+  assert.notEqual(migrated.stage.stock!.offers[2].id,'renew');
   assert.ok(!('bloodMoney' in migrated.run.items));
   assert.equal(migrated.run.locks[1],null);
   assert.notEqual(migrated.stage.stock!.offers[1].id,'bloodMoney');
@@ -180,7 +190,7 @@ test('new rooms have valid trades, challenges resolve and danger cannot kill',()
     if(trial(k)){
       const t=startTrial(k,r);
       for(let i=0;i<400;i++){
-        steer(t,240,135,true);
+        steer(t,240,135);
         if(stepTrial(t)) break;
       }
       assert.ok(t.tick>=t.duration || t.hp<=0 || t.hits===5);
@@ -234,12 +244,18 @@ test('all 38 rooms can roll with a real inventory and fresh offers avoid repeats
   for(const id of itemIds) if(!isCurse(id))r.items[id]=3;
   const seen=new Set<number>();
   for(let i=0;i<5000;i++){
-    const k=secretAt('exit'+i,7,[r]);
-    if(k>=0)seen.add(k);
+    r.floor=7+10*(i%6);
+    const k=secretAt('exit'+i,r.floor,[r]);
+    if(k>=0) {
+      assert.ok(districtRooms[i%6].includes(k));
+      if (r.floor < 41) assert.ok(![0,2,24,26,36].includes(k));
+      seen.add(k);
+    }
   }
   assert.equal(seen.size,38);
+  r.floor=27;
   remember(r,30);
-  for(let i=0;i<500;i++)assert.notEqual(secretAt('exit'+i,7,[r]),30);
+  for(let i=0;i<500;i++)assert.notEqual(secretAt('exit'+i,27,[r]),30);
 });
 
 test('secret item rewards show the exact item, effect, rarity and new stack count', () => {
@@ -306,18 +322,30 @@ test('direct playtest supplies missing room prerequisites only in testing', () =
   });
 });
 
-test('gallery scores rifle collisions, not pointer position, and counts misses', () => {
-  const t = startTrial(30, createRun());
-  while (t.tick < 0) stepTrial(t);
-  steer(t, 270, 69, true);
-  stepTrial(t);
-  assert.equal(t.score, 0);
-  assert.equal(t.tokens[0].type, 'shot');
-  assert.ok(t.tokens[0].y < t.player.y);
-  while (t.tokens.length) stepTrial(t);
-  assert.equal(t.score, 1);
-  steer(t, 10, 205, true);
-  stepTrial(t);
-  while (t.tokens.length) stepTrial(t);
-  assert.equal(t.misses, 1);
+test('chases and sentries require closing distance and actual rifle hits', () => {
+  for (const k of [8,30,31]) {
+    const t=startTrial(k,createRun());
+    while(t.tick<0) stepTrial(t);
+    assert.equal(t.tokens.length,0);
+    const idle=structuredClone(t);
+    while(!stepTrial(idle)) {}
+    assert.equal(idle.score,0,rooms[k]+' should require movement');
+    const start={...t.player};
+    steer(t,t.target.x,t.target.y);
+    stepTrial(t);
+    assert.notDeepEqual(t.player,start);
+    assert.equal(t.score,0);
+    let fired=false;
+    while(t.tick<t.duration && t.hp>0) {
+      const coin=t.tokens.find(e=>e.type==='coin');
+      const goal=coin ?? t.target;
+      steer(t,goal.x,goal.y);
+      if(stepTrial(t))break;
+      if(t.tokens.some(e=>e.type==='shot')) fired=true;
+    }
+    assert.ok(fired,rooms[k]);
+    assert.ok(t.score>0,rooms[k]);
+    if(k===8) assert.equal(t.hp,0);
+    if(k===31) assert.ok(t.score<=20);
+  }
 });

@@ -145,11 +145,11 @@ export class CoopRoom extends Room {
       const player = this.connectedPlayer(client, revision);
       if (player && player.run.hp > 0 && this.phase === 'cleared' && !this.shrine) this.takeStairs();
     },
-    trial(client: Client, msg?: { revision: number; x: number; y: number; fire: boolean }) {
+    trial(client: Client, msg?: { revision: number; x: number; y: number }) {
       const room = this.shrine;
       const trial = room?.trials?.[client.sessionId];
       if (room && trial && msg?.revision === this.revision && !room.answers[client.sessionId]) {
-        steer(trial, msg.x, msg.y, msg.fire === true);
+        steer(trial, msg.x, msg.y);
       }
     },
     rewardReady(client: Client, revision: unknown) {

@@ -14,7 +14,7 @@ const roomData: Room[] = [
   ['Forgotten Library', 'Learn one free ability. Full slots? Equip it later in a shop.', 0],
   ['Moonlit Orchard', 'Eat a pear to heal now or plant its seed for more max HP this run.', 0],
   ['Observatory', 'Read the stars for better rolls this run or sell the star chart.', 0],
-  ['Tax Collector', 'Hit the thief 5 times in 10s for 12 gold. Miss and lose 15%.', 2, 10],
+  ['Tax Collector', 'Chase the thief into rifle range. Land 5 hits for 12 gold or lose 15%.', 2, 10],
   ['Mimic Nest', 'Survive 15s of biting chests. Dodge or blast them.', 2, 15],
   ['Plague Chamber', 'Healing is halved for two floors or until the next boss.', 2],
   ['Armory Saboteur', 'One random fitted mod fails for two floors or until a boss.', 2],
@@ -36,8 +36,8 @@ const roomData: Room[] = [
   ['The Timekeeper', 'Next 3 regular waves last 10s longer. Gain 35% more gold and XP.', 1],
   ['Golden Vault', 'Collect the falling coins before time runs out.', 0, 10],
   ['Mirror Chamber', 'Duplicate one of these items for free.', 0],
-  ['Shooting Gallery', 'Fire your rifle at moving targets for 15s. Hits and accuracy earn gold.', 0, 15],
-  ['Treasure Goblin', 'Shoot the fleeing goblin for gold. Each hit pays 2 gold.', 0, 10],
+  ['Sentry Run', 'Close in on sentries for 8 gold each. Dodge bolts or lose fire time.', 0, 15],
+  ['Treasure Goblin', 'Chase the goblin. Your rifle knocks loose coins worth 3 gold each.', 0, 10],
   ['Lucky Shrine', 'Choose extra Luck or three free shop rerolls.', 0],
   ['The Workshop', 'Permanently upgrade one random fitted mod for free.', 0],
   ['Fountain of Youth', 'Restore all HP or increase base health by 12.', 0],
@@ -52,7 +52,16 @@ export const descriptions = roomData.map(([, description]) => description);
 export const category = (k: number) => roomData[k]?.[2] ?? -1;
 export const trialSeconds = (k: number) => roomData[k]?.[3];
 export const trial = (k: number) => trialSeconds(k) !== undefined;
-const groups = [0, 1, 2].map(group => rooms.map((_, id) => id).filter(id => category(id) === group));
+// Stable room IDs are also used by saves, art, and playtest selection.
+// Keep at least one unconditional option in each category per district.
+export const districtRooms = [
+  [1, 4, 6, 7, 8, 14, 28, 35],                         // Foundry
+  [1, 3, 5, 6, 8, 9, 13, 19, 28, 31, 32, 35],           // Hive
+  [3, 5, 7, 9, 11, 12, 14, 18, 20, 21, 30, 31, 34],     // Citadel
+  [5, 10, 13, 15, 17, 19, 22, 23, 27, 29, 31, 34, 37],  // Marsh
+  [0, 2, 11, 12, 16, 17, 21, 24, 25, 26, 29, 30, 33, 36],
+  [0, 2, 10, 14, 15, 16, 17, 18, 23, 24, 25, 26, 33, 34, 36, 37],
+];
 
 // A separate deterministic draw per exit survives checkpoint reloads.
 function roll(seed: string, floor: number) {
@@ -76,8 +85,9 @@ export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   const safe = floor <= 5 || category(history.at(-1) ?? -1) === 2;
   const good = 0.35 + quality / 500;
   const n = roll(seed + '/category', floor) * (safe ? good + 0.4 : 1);
-  const group = groups[n < good ? 0 : n < good + 0.4 ? 1 : 2];
-  const eligible = group.filter((k) => {
+  const group = n < good ? 0 : n < good + 0.4 ? 1 : 2;
+  const eligible = districtRooms[Math.floor((floor - 1) / 10)].filter((k) => {
+    if (category(k) !== group) return false;
     if (floor % 10 === 9 && [10, 11, 12, 15].includes(k)) return false;
     if (k === 27 && floor >= 57) return false;
     if (!team.length) return true;
@@ -162,7 +172,7 @@ export function choices(r: RunState, k: number) {
     case 4:
       return r.gold >= 25 ? ['Bet 25 gold'] : [];
     case 5: {
-      const pool = abilityIds.filter((id) => !r.abilities.includes(id));
+      const pool = abilityIds.filter((id) => !r.abilities.includes(id) && abilities[id][4] <= (r.floor <= 20 ? 2 : 3));
       const offer = pool[Math.floor(roll(r.runId + '/library', r.floor) * pool.length)];
       return abilityIds.map((id) => (id === offer ? 'Learn ' + abilities[id][0] : ''));
     }

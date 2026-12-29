@@ -131,7 +131,6 @@ const powers: Record<Ability, Patch> = {
   guard: [...lock, bolt],
   purge: [...wind, ...metal],
   sprint: wind,
-  renew: [...heal, [236, 1000, 1372, 0.1, 'sine', 110]],
 };
 export const deaths: Record<EnemyId, string> = {
   shambler: 'crumble',

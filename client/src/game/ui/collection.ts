@@ -1,3 +1,4 @@
+import { bossSpeed } from '../data/minibosses';
 import { pets } from '../pets';
 import { isAttachment } from '../data/modifiers';
 import Phaser from 'phaser';
@@ -227,7 +228,7 @@ function atlas(scene:Phaser.Scene,p:Collection) {
   }
   regions.forEach(({floor,boss},i)=>{
     enemies.push(entry('boss'+floor,boss.name,'Bosses',texture(boss.key),
-      'F'+floor+' · '+boss.hp+' HP per player · Speed '+(floor===10?30:floor===60?22:24)+
+      'F'+floor+' · '+boss.hp+' HP per player · Speed '+bossSpeed(floor)+
       ' · Contact '+(floor===60?18:10+floor/5),bossTips[i]));
   });
   return {awards,gear,enemies};

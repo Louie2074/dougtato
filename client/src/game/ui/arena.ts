@@ -43,11 +43,11 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
       if (air && index >= 2 && i >= 40) {
         const side = i % 2 ? WIDTH - 18 : 16;
         g.fillStyle(color, 0.45 + wave * 0.4).fillRect(side - 2, 71 + (i % 3) * 62, 6, 2);
-      } else if (air && index === 1 && i < 5) {
+      } else if (air && index === 1 && !water.length && i < 5) {
         const h = 2 + Math.round(1.5 * Math.sin(t * 14 + i));
         g.fillRect(x - 3, y, 2, h).fillRect(x, y, 2, h);
-      } else if (water && i < 8) {
-        g.fillRect((i % 2 ? 262 : 458) + i - 4, 28 + Math.floor((t * 50 + i * 7) % 33), 2, 4);
+      } else if (water.length && i < 8) {
+        g.fillRect(water[i % water.length] * 2 + i - 4, 29 + Math.floor((t * 50 + i * 7) % 27), 2, 4);
       } else if (index >= 4 && i < 6) {
         g.fillRect(x - 2, y, 5, 1).fillRect(x, y - 2, 1, 5);
       } else g.fillRect(x, y, fall && !snow ? 4 : 2, 2);
