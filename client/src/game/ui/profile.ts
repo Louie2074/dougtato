@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { avatar, chooseAvatar, playerName } from '../../playerAuth';
 import { avatarOptions, portraitKeys } from '../avatars';
-import { readCollection } from '../collection';
+import { pets } from '../pets';
+import { readCollection, choosePet, selectedPet, earnedPets, regions } from '../collection';
 import './profile.css';
 
 export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
@@ -23,12 +24,15 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
   panel.innerHTML = `
     <header><h2></h2><button aria-label="Close profile">Close</button></header>
     <div class="identity"><img alt=""><div><strong></strong><p></p></div></div>
-    <p>Choose your avatar</p><section aria-label="Avatars"></section>
-    <small role="status">Your avatar is separate from your playable hero.</small>`;
+    <nav><button aria-pressed="true">Avatars</button><button aria-pressed="false">Pets</button></nav>
+    <div class="pet-picker" hidden><p></p><section aria-label="Pets"></section>
+      <small role="status"></small><button>Hide pets</button></div>
+    <div class="avatars"><section aria-label="Avatars"></section>
+    <small role="status">Your avatar is separate from your playable hero.</small></div>`;
   menu.append(open, panel);
   panel.querySelector('h2')!.textContent = 'Edit profile';
   panel.querySelector('strong')!.textContent = playerName || 'Local player';
-  const status = panel.querySelector('small')!;
+  const status = panel.querySelector('.avatars small')!;
   function preview() {
     panel.querySelector('img')!.src = portraits[avatar];
     panel.querySelector('p')!.textContent = choices[avatar].name;
@@ -60,7 +64,52 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
     };
     return button;
   });
-  panel.querySelector('section')!.append(...buttons);
+  panel.querySelector('.avatars section')!.append(...buttons);
+  const picker = panel.querySelector<HTMLElement>('.pet-picker')!;
+  const tabs = panel.querySelectorAll('nav button');
+  tabs.forEach((tab,i) => tab.addEventListener('click', () => {
+    picker.hidden = i === 0;
+    panel.querySelector<HTMLElement>('.avatars')!.hidden = i === 1;
+    tabs.forEach(t => t.setAttribute('aria-pressed', String(t === tab)));
+  }));
+  const earned = earnedPets(readCollection());
+  const hint = picker.querySelector('small')!;
+  function refreshPet() {
+    const current = readCollection();
+    const pet = selectedPet(current);
+    picker.querySelector('p')!.textContent = current.hidePets ? 'Pets hidden' :
+      pet ? 'Following you • ' + pet.name : 'Beat The Butcher on Floor 10 to earn the Ember Fox';
+    picker.querySelectorAll('section button').forEach((b,i) =>
+      b.setAttribute('aria-pressed', String(pets[i] === pet)));
+    hide.textContent = current.hidePets ? 'Show pets' : 'Hide pets';
+    hint.textContent = 'Cosmetic only • Tap a locked pet for its boss.';
+  }
+  function select(floor?: number) {
+    choosePet(floor);
+    scene.events.emit('pet-change');
+    refreshPet();
+  }
+  const hide = picker.querySelector('button')!;
+  hide.className = 'hide';
+  hide.onclick = () => select(readCollection().hidePets ? undefined : 0);
+  for (const pet of pets) {
+    const button = document.createElement('button');
+    const img = document.createElement('img');
+    img.src = (scene.textures.get(pet.key).getSourceImage() as HTMLCanvasElement).toDataURL();
+    img.alt = '';
+    button.append(img, 'Floor ' + pet.floor);
+    const locked = !earned.includes(pet);
+    const boss = regions.find(r => r.floor === pet.floor)!.boss.name;
+    button.title = pet.name + (locked ? ' • Beat ' + boss + ' on Floor ' + pet.floor : '');
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-disabled', String(locked));
+    button.onclick = () => {
+      if (locked) hint.textContent = button.title;
+      else select(pet.floor);
+    };
+    picker.querySelector('section')!.append(button);
+  }
+  refreshPet();
   open.onclick = () => panel.showModal();
   panel.querySelector('button')!.onclick = () => panel.close();
 }

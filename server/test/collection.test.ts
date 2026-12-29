@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRun} from '../../client/src/game/run';
-import {achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../client/src/game/collection';
+import {choosePet,selectedPet,earnedPets,achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../client/src/game/collection';
 
 function storage(){
   const data=new Map<string,string>();
@@ -128,4 +128,32 @@ test('endless preserves the floor 60 win and records the highest floor once', ()
   assert.deepEqual(after.history, win.history);
   assert.equal(after.totals.coopWins, 1);
   assert.equal(after.totals.fastest, 1800000);
+});
+
+test('boss pets require clears, honor old saves and remember a hidden choice',()=>{
+  storage();
+  const run = createRun();
+  run.floor = 10;
+  run.encounters = {boss10:1};
+  track(run);
+  choosePet(10);
+  assert.equal(selectedPet(),undefined);
+  run.flags.push('boss10');
+  track(run,2);
+  assert.equal(selectedPet()?.key,'fox');
+  choosePet(60);
+  assert.equal(selectedPet()?.key,'fox');
+  for (const {floor} of regions.slice(1)) {
+    run.floor = floor;
+    run.flags.push('boss'+floor);
+    track(run,2);
+  }
+  assert.equal(earnedPets(readCollection()).length,6);
+  choosePet(50);
+  choosePet(0);
+  assert.equal(selectedPet(),undefined);
+  choosePet();
+  assert.equal(selectedPet()?.key,'petBat');
+  restoreCollection('{"version":1,"totals":{},"badges":{"boss20":1}}');
+  assert.equal(selectedPet()?.key,'petBee');
 });

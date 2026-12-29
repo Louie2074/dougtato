@@ -1,3 +1,4 @@
+import { selectedPet, readCollection } from './collection';
 import { playerAccessToken } from '../playerAuth';
 import { Client, type Room } from '@colyseus/sdk';
 import { observeConnection, reportClient } from './clientDiagnostics';
@@ -27,7 +28,7 @@ async function connect(action: 'create' | 'join', code = '') {
     headers,
   });
   try {
-    const options = { requestId };
+    const options = { requestId, pet: readCollection().hidePets ? 0 : selectedPet()?.floor };
     const room = action === 'create' ? await client.create<CoopState>('coop', options)
       : await client.joinById<CoopState>(code.trim(), options);
     observeConnection(room, requestId);

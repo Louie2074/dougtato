@@ -38,6 +38,7 @@ export type CombatEffect = Position & {
   to?: Position;
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  pet?: number;
   slot?: number;
   connected?:boolean;
   vanished?:boolean;
