@@ -55,7 +55,7 @@ body {
 
 #main-menu .selection {
   position: absolute;
-  top: 46%;
+  top: 42%;
   width: 50%;
   left: 2.7%;
   font-size: 2cqw;
@@ -91,7 +91,7 @@ body {
 #main-menu button:hover { filter: brightness(1.18); }
 #main-menu button:focus-visible { outline: .35cqw solid white; outline-offset: .25cqw; }
 #main-menu button:active { translate: 0 .3cqw; }
-#best { margin-top: 2cqw; color: #ddd4ed; white-space: pre; font-size: 1.8cqw; }
+#best { margin-top: 1.25cqw; color: #ddd4ed; white-space: pre; font-size: 1.8cqw; }
 
 #main-menu dialog {
   width: 52cqw;

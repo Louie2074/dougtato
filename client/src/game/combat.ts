@@ -1473,6 +1473,16 @@ export class Combat {
     const n = this.plagueIndex++;
     const cast = this.mini ? n % 5 : n % 2;
     const enraged = this.overgrown;
+    // The Convergence borrows the original bloom and roots.
+    const marsh = this.floor === 40;
+    const intercept = (p: Fighter, seconds: number) => {
+      const direction = freshInput(p, this.time);
+      const point = coordinates(p);
+      const heading = direction && Math.hypot(direction.x, direction.y) > .1
+        ? Math.atan2(direction.y, direction.x) : angleTo(boss, p);
+      move(point, heading, Math.min(100, moveSpeed(p, this.time)) * seconds, this.top);
+      return point;
+    };
     const name = ['SPORE BLOOM', 'ROOT ERUPTIONS', 'TOXIC BREATH', 'SEED PODS', 'CONTAGION'][cast];
     this.effect(boss, { kind: 'aura', color: 0xd8ff69, text: name });
     switch (cast) {
@@ -1480,28 +1490,34 @@ export class Combat {
         this.zone('bloom', boss, 29, 750, 60, angle);
         for (let j = 0; j < (enraged ? 3 : 2); j++)
           this.later(750 + 450 * j, () => {
-            // Four open lanes. Offset successive rings by half a shot interval.
+            // Rotate the safe lanes between rings so a straight retreat is risky.
             const count = 16 + (party.length >= 3 ? 4 : 0);
             for (let i = 0; i < count; i++)
               if (i % (count / 4))
-                this.enemyShot(boss, angle + ((i + j * 0.5) * Math.PI * 2) / count, 75, 'spore');
+                this.enemyShot(boss, angle + ((i + j * (marsh ? 1.5 : 0.5)) * Math.PI * 2) / count, marsh ? (enraged ? 140 : 120) : 75, 'spore');
           });
         break;
       }
       case 1:
         for (const p of party) {
-          const a = angleTo(boss, p);
-          for (let i = 0; i <= (enraged ? 2 : 1); i++) {
-            const point = { x: p.x, y: p.y };
-            move(point, a, i * 35, this.top);
-            if (i === 0 || distance(point, p) > 25) this.zone('root', point, 18, 900 + i * 200, 550);
+          this.zone('root', p, marsh ? 21 : 18, 900, 550);
+          for (let i = 1; i <= (enraged ? 2 : 1); i++) {
+            const point = marsh ? intercept(p, i === 1 ? 1 : 1.55) : coordinates(p);
+            if (!marsh) move(point, angleTo(boss, p), i * 35, this.top);
+            if (distance(point, p) > 25) this.zone('root', point, marsh ? 21 : 18, 900 + i * 200, 550);
           }
         }
         break;
-      case 2:
-        this.zone('breath', boss, enraged ? 150 : 128, 1050, 1400, angle - 0.75);
+      case 2: {
+        const reach = marsh ? (enraged ? 205 : 175) : (enraged ? 150 : 128);
+        this.zone('breath', boss, reach, 1050, 1400, angle - 0.75);
+        // Far players can dodge the cone for free, so telegraph a separate interception.
+        if (marsh) for (const p of party) {
+          if (distance(boss, p) > reach + 25) this.zone('root', intercept(p, 1), 22, 1000, 700);
+        }
         boss.next = Math.max(boss.next, this.time + 2600);
         break;
+      }
       case 3:
         for (let i = 0; i < 2 + Math.floor(party.length / 2) && this.enemies.length < 9; i++) {
           const pod = this.spawn('swarmling', this.safeEdge(), false, true);
@@ -1515,7 +1531,7 @@ export class Combat {
         this.effect(marked, { kind: 'aura', color: 0xd8ff69, text: 'KEEP MOVING', radius: 14 });
         for (let i = 0; i < (enraged ? 8 : 6); i++)
           this.later(i * 310, () => {
-            if (marked.run.hp && marked.connected) this.zone('blight', marked, 13, 540, 2000);
+            if (marked.run.hp && marked.connected) this.zone('blight', marked, marsh ? 17 : 13, 540, marsh ? 2600 : 2000);
           });
         break;
       }

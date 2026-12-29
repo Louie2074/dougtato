@@ -89,3 +89,26 @@ test('a player walking onto a spawn warning gets a new warning elsewhere', () =>
   const next = advance(650).find(e => e.key === 'arrival')!;
   assert.ok(Math.hypot(original.x - next.x, original.y - next.y) >= 45);
 });
+
+test('Floor 40 roots lead lateral movement and warn distant players during breath', () => {
+  for (const size of [1, 4]) {
+    const {fight, players, advance} = arena(40, size);
+    const p = players[0];
+    advance(3700);
+    p.x = -80;
+    p.y = 40;
+    while (fight.time < 4200) {
+      p.input = {x:0, y:1, aim:0, fire:false, at:fight.time};
+      fight.step(COMBAT_STEP);
+    }
+    const roots = fight.entities().filter(e => e.key === 'root' && e.state === 'warning' && e.x === p.x);
+    assert.equal(roots.length, 2);
+    assert.ok(roots[1].y - roots[0].y > 60);
+    advance(6300);
+    p.x = 550;
+    p.y = 40;
+    const sweep = advance(7000);
+    assert.ok(sweep.some(e => e.key === 'breath' && e.radius === 175));
+    assert.ok(sweep.some(e => e.key === 'root' && e.state === 'warning' && e.x > 500));
+  }
+});
