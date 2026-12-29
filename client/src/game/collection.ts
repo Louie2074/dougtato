@@ -1,3 +1,4 @@
+import { pets } from './pets';
 import { readStored, writeStored } from './playerStorage';
 import { heroName, heroes, gunStats, type RunState } from './run';
 import { abilityIds, isCurse, itemCount, itemIds } from './data/gear';
@@ -15,7 +16,7 @@ type Result = {
   stats: Counts; build: Counts; equipped: string[];
 };
 export type Collection = {
-  version: 1; totals: Counts; badges: Counts; history: Result[];
+  hidePets?: boolean; pet?: number; version: 1; totals: Counts; badges: Counts; history: Result[];
   // Keep high-water marks across reconnects and page reloads.
   active: { id: string; counted: Counts }[]; finished: string[];
 };
@@ -38,7 +39,11 @@ export function parseCollection(raw: string): Collection {
     Array.isArray(r.equipped) && r.equipped.every(validText)) ||
     !Array.isArray(active) || active.length > 8 || !active.every(a => a && validText(a.id) && validCounts(a.counted)) ||
     !Array.isArray(finished) || finished.length > 100 || !finished.every(validText)) throw Error('Invalid history');
-  return {version: 1, totals, badges, history, active, finished};
+  const result: Collection = {version: 1, totals, badges, history, active, finished};
+  const {pet, hidePets} = p as Collection;
+  if (pets.some(choice => choice.floor === pet)) result.pet = pet;
+  if (hidePets === true) result.hidePets = true;
+  return result;
 }
 
 let session: Collection | undefined;
@@ -236,4 +241,18 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
   save(p);
   if(unlocked.length && typeof window!=='undefined')
     window.dispatchEvent(new CustomEvent('dougtato-unlock',{detail:unlocked}));
+}
+
+// Zero explicitly hides pets. An absent preference equips the first earned pet.
+export function earnedPets(p: Collection) {
+  return pets.filter(({floor}) => p.totals['boss'+floor] || p.badges['boss'+floor]);
+}
+export function selectedPet(p = readCollection()) {
+  const earned = earnedPets(p);
+  return p.hidePets ? undefined : earned.find(pet => pet.floor === p.pet) ?? earned[0];
+}
+export function choosePet(floor?: number) {
+  const p = readCollection();
+  if (floor && !earnedPets(p).some(pet => pet.floor === floor)) return;
+  save({...p, pet: floor || p.pet, hidePets: floor === 0});
 }

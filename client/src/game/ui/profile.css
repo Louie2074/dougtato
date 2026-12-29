@@ -25,3 +25,9 @@
   width:1.2cqw; height:1.6cqw; background:#ffd872;
   clip-path:polygon(0 40%,15% 40%,15% 0,85% 0,85% 40%,65% 40%,65% 20%,35% 20%,35% 40%,100% 40%,100% 100%,0 100%);
 }
+#profile-panel nav { display:flex; gap:1cqw; margin-bottom:1cqw }
+#main-menu #profile-panel nav button, #main-menu #profile-panel .hide { font-size:1.9cqw; width:15cqw; height:5cqw }
+#profile-panel .pet-picker section { grid-template-columns:repeat(6,1fr) }
+#main-menu #profile-panel .pet-picker section button { height:10cqw; font-size:1.45cqw; padding:.3cqw; color:#ffe4a2 }
+#profile-panel .pet-picker img { width:8cqw; height:6cqw }
+#profile-panel .pet-picker small { margin:1.4cqw 0; font-size:1.7cqw }

@@ -1,3 +1,5 @@
+import { pets } from '../pets';
+import { selectedPet, readCollection } from '../collection';
 import { scenery } from './scenery';
 import { haptic } from '../mobile';
 import { battleDetails } from './details';
@@ -130,6 +132,33 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       y: y - Number(lift), grip: idle ? 1 : 0 };
   }
 
+  const collection = readCollection();
+  const own = selectedPet(collection);
+  const companions = new Map<string, Phaser.GameObjects.Image>();
+  function follow(id: string, player: PlayerView) {
+    if (collection.hidePets || player.down || player.vanished || player.connected === false) return;
+    const pet = id === localId ? own ?? pets.find(p => p.floor === player.pet)
+      : pets.find(p => p.floor === player.pet);
+    if (!pet) return;
+    let sprite = companions.get(id);
+    if (!sprite) {
+      sprite = scene.add.image(player.x - 18, player.y, pet.key).setDepth(7);
+      companions.set(id, sprite);
+    }
+    const dx = player.x - sprite.x, dy = player.y - sprite.y;
+    const distance = Math.hypot(dx,dy);
+    const flying = [20,50,60].includes(pet.floor);
+    const beat = lowFX ? 0 : Math.sin(scene.time.now / (flying ? 155 : 85));
+    if (distance > 20) {
+      const step = (1 - 20 / distance) * (distance > 90 ? 1 : 1 - Math.exp(-scene.game.loop.delta / 70));
+      sprite.x += dx * step;
+      sprite.y += dy * step;
+    }
+    if (Math.abs(dx) > 3) sprite.setFlipX(dx > 0);
+    sprite.setVisible(true).setAlpha(id === localId ? 1 : .75);
+    sprite.setDisplayOrigin(9, Math.round(flying ? 11 + beat * 2 : 1 + (distance > 21 ? Math.abs(beat)*3 : 0)));
+    shadows.fillStyle(0x100b1e,.33).fillEllipse(sprite.x,sprite.y+10,12,4);
+  }
   const views = new Map<string, Shape>();
   let localHurt = false, wasClear = false;
   const shadows = scene.add.graphics().setDepth(4);
@@ -682,7 +711,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       trail.clear();
       if (cleared && !wasClear) playSfx(scene, 'clear');
       wasClear = cleared;
+      for (const [id, sprite] of companions) {
+        if (!players[id]) { sprite.destroy(); companions.delete(id); }
+        else sprite.setVisible(false);
+      }
       for (const [id, player] of Object.entries(players)) {
+        follow(id, player);
         if (id === localId) {
           if (player.hurt && !localHurt) haptic('damage');
           if (player.hurt && !localHurt && !lowFX && preference('shake') !== 'off')
@@ -731,6 +765,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       kit.clear();lights=bursts=0;dark.clear();
       dusk.setVisible(false);
       views.clear();
+      for (const pet of companions.values()) pet.destroy();
+      companions.clear();
       walks.clear(); traces(1,{});wasClear=false;
       shadows.clear();
       localHurt = wasClear = false;

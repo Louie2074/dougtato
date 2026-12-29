@@ -1,3 +1,4 @@
+import { pets } from '../client/src/game/pets';
 import { shopCue } from '../client/src/game/audio/mix';
 import { startTrial, stepTrial, finishTrial, steer } from '../client/src/game/trials';
 import { trial, category, offering, remember, rewardPreviews, SECRET_START_MS, SECRET_REVEAL_MS, choices, deal, grant, secretAt } from '../client/src/game/secrets';
@@ -17,6 +18,7 @@ import type { CampaignState, Position, ShopView } from '../client/src/game/campa
 type Player = Fighter & {
   name: string;
   slot: number;
+  pet?: number;
   accountId?: string;
   ready: boolean;
   shop?: { stock: Stock; revision: number };
@@ -54,7 +56,7 @@ export class CoopRoom extends Room {
   private returnParty() {
     if (!this.terminal() || !this.players.size || ![...this.players.keys()].every(id => this.rematch.has(id))) return;
     for (const [id, p] of this.players) {
-      this.players.set(id, { ...createFighter(createRun(p.run.hero)), name:p.name, slot:p.slot,
+      this.players.set(id, { ...createFighter(createRun(p.run.hero)), name:p.name, slot:p.slot, pet:p.pet,
         accountId:p.accountId, ready:false, ack:0 });
     }
     this.rematch.clear();
@@ -308,7 +310,7 @@ export class CoopRoom extends Room {
     }, COMBAT_STEP);
   }
 
-  onJoin(client: Client, options?: { requestId?: unknown }) {
+  onJoin(client: Client, options?: { requestId?: unknown; pet?: unknown }) {
     const requestId = diagnosticId(options?.requestId);
     if (this.phase !== 'lobby') {
       log('seat_rejected', { ...this.logContext(), requestId, reason: 'run_already_started' });
@@ -326,6 +328,7 @@ export class CoopRoom extends Room {
     const slot = [0, 1, 2, 3].find(index => !slots.has(index))!;
     this.players.set(client.sessionId, {
       name: account?.username ?? 'P' + (slot + 1),
+      pet: options?.pet === 0 ? 0 : pets.find(p => p.floor === options?.pet)?.floor,
       slot,
       accountId: account?.user_id,
       ...createFighter(createRun()),
@@ -658,6 +661,7 @@ export class CoopRoom extends Room {
       revision: this.revision,
       players: this.playerRecord<CampaignState['players'][string]>(player => ({
         ...fighterView(player, player.name, combat?.time ?? 0),
+        pet: player.pet ?? (player.run.flags.includes("boss10") ? 10 : undefined),
         connected: player.connected,
         slot: player.slot,
         lobbyStatus: this.phase !== 'lobby' ? undefined : !player.connected ? 'offline' : player.ready ? 'ready' : 'choosing',

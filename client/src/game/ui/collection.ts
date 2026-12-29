@@ -1,3 +1,4 @@
+import { pets } from '../pets';
 import { isAttachment } from '../data/modifiers';
 import Phaser from 'phaser';
 import { achievements, catalog, foes, parseCollection, readCollection, regions, restoreCollection, type Badge, type Collection } from '../collection';
@@ -75,13 +76,14 @@ export function listenForBadges(scene:Phaser.Scene) {
     const notice=el('div','','achievement-toast');
     notice.setAttribute('role','status');
     const id=achievements(readCollection()).findIndex(a=>a.id===b.id);
-    const copy=el('div','Achievement unlocked');
-    copy.append(el('strong',b.name));
-    notice.append(picture(medal(id)),copy);
+    const pet=pets.find(p=>'boss'+p.floor===b.id);
+    const copy=el('div',pet ? pet.name+' unlocked • Floor '+pet.floor : 'Achievement unlocked');
+    copy.append(el('strong',pet ? 'Change in Profile → Pets' : b.name));
+    notice.append(picture(pet ? (scene.textures.get(pet.key).getSourceImage() as HTMLCanvasElement).toDataURL() : medal(id)),copy);
     document.body.append(notice);
     const current=scene.game.scene.getScenes(true)[0];
     if(current) playSfx(current,'chain',0.25);
-    window.setTimeout(()=>{notice.remove();queue.shift();announce();},2300);
+    window.setTimeout(()=>{notice.remove();queue.shift();announce();},pet ? 4500 : 2300);
   }
   const unlocked=(e:Event)=>{
     const busy=queue.length;
