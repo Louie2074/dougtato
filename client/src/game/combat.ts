@@ -8,7 +8,7 @@ import { armorReduction, luck, reach, regen, xpBonus, blastRadius, goldPercent, 
 import { districtFor, outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
-import { finalBoss, minibossAt, minibosses, partnerAt } from './data/minibosses';
+import { bossSpeed, finalBoss, minibossAt, minibosses, partnerAt } from './data/minibosses';
 import { hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, refreshMaxHp, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
@@ -58,7 +58,6 @@ export type Fighter = Position & {
   volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
   nextRam?:number; nextBonus?:number; vanished?:number;
   drainStart?: number; drained?: number;
-  renew: number; healTicks: number;
   reviveMs?: number; rescued: boolean;
   drift?: Position;
   stickyUntil?:number; coldUntil?:number; ground?: Terrain;
@@ -83,7 +82,7 @@ export function returnTeammate(run: RunState, shop = false) {
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
   return { run, x, y, volley:0, rounds:0, hitCount:0, nextTesla:0, nextWave:0, firedAt:undefined, flameAt:undefined,
     drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, rescued: false, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
-    invuln: 0, guard: 0, sprint: 0, renew: 0, healTicks: 0 };
+    invuln: 0, guard: 0, sprint: 0 };
 }
 
 function fortified(p:Fighter){
@@ -103,7 +102,6 @@ export function fighterView(player: Fighter, name: string, time: number): Player
       (player.coldUntil??0)>time?'CHILLED':'',
       player.guard>time?'Guard '+Math.ceil((player.guard-time)/1000)+'s':'',
       player.sprint>time?'Sprint '+Math.ceil((player.sprint-time)/1000)+'s':'',
-      player.healTicks?'Renew '+player.healTicks+'s':'',
       fortified(player)?'Fortress +10':'',
     ].filter(Boolean).join('  '), shield:run.shield,evolution:run.evolution,hexes:run.hexes, pacts:run.pacts, clock:run.clock, freeRolls:run.freeRolls, level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
@@ -301,7 +299,7 @@ export class Combat {
         def: {
           id: 'boss',
           hp,
-          speed: floor === 10 ? 48 : mini ? 34 : 30,
+          speed: bossSpeed(floor),
           damage: mini ? 10 + floor / 5 : 18,
           scale: mini ? 5.4 : 4.8,
         },
@@ -317,10 +315,10 @@ export class Combat {
         const life = Math.round(finalBoss.hp * multiplier * (0.55 + (floor - 70) * 0.009));
         boss.hp = boss.def.hp = life;
         boss.x = 100;
-        boss.def.speed = 43;
+        boss.def.speed = 49;
         boss.def.damage = 22;
         this.partner = { ...boss, id: ++this.id, x: 380, next: 1100, key: partner.key,
-          def: { ...boss.def, speed: 30 } };
+          def: { ...boss.def, speed: 36 } };
         this.enemies.push(this.partner);
       }
       this.encounter('boss');
@@ -775,11 +773,6 @@ export class Combat {
     }
     if (run.hp <= 0) return;
     if (Math.floor(previous/1000) < Math.floor(run.time/1000)) this.healing(player, regen(run)/16, 'Regen');
-    if (player.healTicks && this.time >= player.renew) {
-      this.healing(player, 10, 'Abilities');
-      player.healTicks--;
-      player.renew += 1000;
-    }
     for (const zone of this.zones) {
       if (zone.begins > this.time || zone.ends <= this.time || distance(zone, player) > zone.radius) continue;
       if (zone.kind === 'rift') continue; // Portal mouths only telegraph projectile origins.
@@ -1200,10 +1193,6 @@ export class Combat {
       case 'sprint':
         player.sprint = this.time + 4000;
         break;
-      case 'renew':
-        player.healTicks = 5;
-        player.renew = this.time + 1000;
-        break;
     }
     run.casts[id] = (run.casts[id] ?? 0) + 1;
     player.cooldown[slot] = this.time + abilitySeconds(id, run) * 1000;
@@ -1211,7 +1200,7 @@ export class Combat {
     this.effect(player, {
       kind: 'aura',
       radius: effectRadius,
-      color: id === 'heal' || id === 'renew' ? 0x78e4b4 : 0x98baff,
+      color: id === 'heal' ? 0x78e4b4 : 0x98baff,
     });
     this.sounds.add('cast-' + id);
   }
@@ -1431,7 +1420,13 @@ export class Combat {
           move(enemy, angleTo(enemy,target) + hook, speed * 1.62 * seconds, this.top);
         } else if (id === 'shade' && enemy.until && this.time < enemy.until + 340)
           move(enemy, enemy.facing!, 240 * seconds, this.top);
-        else move(enemy, angleTo(enemy, target), speed * seconds, this.top);
+        else {
+          // Alternate pursuers and interceptors. Commit to direct pursuit up close.
+          const cutOff = enemy.id % 3 === 0 && this.floor >= 4 && distance(enemy, target) > 55;
+          const lead = cutOff ? freshInput(target, this.time) : undefined;
+          const goal = lead ? { x: target.x + lead.x * 46, y: target.y + lead.y * 46 } : target;
+          move(enemy, angleTo(enemy, goal), speed * seconds, this.top);
+        }
       }
     }
     if (this.isGuardian(enemy)) {
@@ -1584,7 +1579,9 @@ export class Combat {
       }
       return;
     }
-    move(boss, angle, boss.def.speed * seconds, this.top);
+    // Close large gaps faster, easing back into normal speed in melee range.
+    const pursuit = 1 + Math.min(.38, Math.max(0, distance(boss, target) - 100) / 380);
+    move(boss, angle, boss.def.speed * pursuit * seconds, this.top);
     if (this.time < boss.next) return;
     const attack = mini ?? powers[this.attackIndex++ % powers.length];
     boss.next = this.time + (mini ? attack.cooldown : 1400 + (600 * boss.hp) / boss.def.hp);

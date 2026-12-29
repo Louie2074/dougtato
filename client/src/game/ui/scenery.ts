@@ -9,11 +9,9 @@ export function scenery(scene: Phaser.Scene) {
   const root = scene.add.container(0, 0).setDepth(-.35);
   const props: Phaser.GameObjects.Image[] = [];
   let level = 0;
-  let silhouette: Phaser.GameObjects.Image | undefined;
   function clear() {
     props.length = 0;
     level = 0;
-    silhouette = undefined;
     root.removeAll(true);
   }
   function build(floor: number) {
@@ -22,11 +20,6 @@ export function scenery(scene: Phaser.Scene) {
     const map = mapForFloor(floor);
     const outside = map.stage <= 5;
     const rng = new Phaser.Math.RandomDataGenerator(['relics', String(floor)]);
-    if (map.stage === 4 || map.stage === 5 || map.stage === 9) {
-      silhouette = scene.add.image(240, TOP + 25, map.boss.key).setTint(0x140f28).setTintMode(Phaser.TintModes.FILL);
-      silhouette.setScale((map.stage === 4 ? 21 : 32) / silhouette.height);
-      root.add(silhouette);
-    }
     if (map.stage === 10) return;
     for (let i = 0; i < 4; i++) {
       const x = LEFT + 86 + i * (WIDTH - 172) / 3;
@@ -37,7 +30,7 @@ export function scenery(scene: Phaser.Scene) {
         helm.setCrop(0,0,helm.width,Math.floor(helm.height*.38)).setAngle(-24).setAlpha(.82);
         root.add([bones, helm, scene.add.image(x+40,y+8,'gun').setAngle(-18).setAlpha(.6)]);
       }
-      if (outside && (map.index === 3 || map.index === 0)) {
+      if ((map.index === 3 && [1, 4].includes(map.stage)) || (map.index === 0 && map.stage <= 2)) {
         const prop = scene.add.image(x, y, 'fungi').setOrigin(.5, 1).setScale(1.55).setAlpha(.8);
         props.push(prop);
         root.add(prop);
@@ -47,10 +40,6 @@ export function scenery(scene: Phaser.Scene) {
   function frame(floor: number, entities: EntityView[]) {
     if (level !== floor) build(floor);
     const calm = reducedEffects();
-    if (silhouette) {
-      const t = calm ? 0 : scene.time.now / 1200;
-      silhouette.setX(240 + Math.sin(t) * 36).setAlpha(.4 + .28 * Math.cos(t));
-    }
     for (const prop of props) {
       const last = prop.getData('last') ?? -1000;
       const age = scene.time.now - last;

@@ -98,7 +98,6 @@ export const abilities = {
   guard: ['Iron Skin', 'Take 8 less damage for 6s', 9, 68, 2],
   purge: ['Deflect', 'Clear nearby shots, guard for 1s', 6, 36, 1],
   sprint: ['Sprint', 'Double move speed for 4s', 10, 46, 1],
-  renew: ['Renew', 'Heal 10 HP per second for 5s', 15, 98, 3],
 } as const;
 export type Ability = keyof typeof abilities;
 export const abilityIds = Object.keys(abilities) as Ability[];

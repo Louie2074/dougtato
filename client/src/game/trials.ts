@@ -16,18 +16,22 @@ export function startTrial(k: number, r: RunState) {
   return {
     k,
     hero: r.hero,
+    evolution: r.evolution,
+    floor: r.floor,
+    stride: Math.max(4, Math.min(9, stats.moveSpeed / 14)),
+    range: k === 8 ? 74 : 100,
+    lastDrop: -10,
+    facing: 0,
     tick: -60,
     duration: (trialSeconds(k) ?? 15) * 20,
     score: 0,
-    misses: 0,
     hits: 0,
     immune: 0,
-    player: { x: 240, y: k === 30 ? 208 : 164 },
-    aim: { x: 240, y: 164 },
+    player: { x: 240, y: k === 8 ? 218 : 164 },
+    aim: { x: 240, y: k === 8 ? 218 : 164 },
     target: { x: 240, y: 75 },
-    hp: k === 8 ? 5 : 18,
+    hp: k === 8 ? 5 : k === 30 ? 3 : 18,
     tokens: [] as Token[],
-    shot: false,
     next: 0,
     mods: r.modifiers,
     speed: Math.min(10, stats.bulletSpeed / 24),
@@ -36,10 +40,9 @@ export function startTrial(k: number, r: RunState) {
   };
 }
 const dist = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
-export function steer(t: Trial, x: number, y: number, fire: boolean) {
+export function steer(t: Trial, x: number, y: number) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-  t.aim = { x: Math.max(10, Math.min(470, x)), y: Math.max(40, Math.min(232, y)) };
-  if (fire && t.tick >= 0) t.shot = true;
+  t.aim = { x: Math.max(18, Math.min(462, x)), y: Math.max(60, Math.min(228, y)) };
 }
 export function stepTrial(t: Trial) {
   const n = ++t.tick;
@@ -53,49 +56,74 @@ export function stepTrial(t: Trial) {
       t.hits++;
     }
   };
-  if (k === 30) {
-    // A fixed firing line with staggered lanes. A hit switches lanes.
-    const lane = t.score % 3;
-    q.x = 240 + 177 * Math.sin(n / 34 + lane * 2.1);
-    q.y = 69 + lane * 40;
-    if (t.shot && n >= t.next) {
-      const angle = Math.atan2(Math.min(-1, a.y - p.y), a.x - p.x);
-      const speed = Math.max(15, t.speed * 2.5);
-      add('shot', p.x, p.y, speed * Math.cos(angle), speed * Math.sin(angle));
+  const d = Math.max(t.stride, dist(p, a));
+  p.x += ((a.x - p.x) * t.stride) / d;
+  p.y += ((a.y - p.y) * t.stride) / d;
+  if (k === 8 || k === 31 || k === 30) {
+    if (k === 30) {
+      // Each destroyed sentry moves the fight to another section of the room.
+      const stations = [
+        [92, 85],
+        [378, 171],
+        [243, 64],
+        [76, 192],
+        [381, 82],
+        [220, 197],
+      ];
+      [q.x, q.y] = stations[t.score % stations.length];
+      if (n % 25 === 18) {
+        const aim = Math.atan2(p.y - q.y, p.x - q.x);
+        for (const offset of [-0.38, 0, 0.38])
+          add('bolt', q.x, q.y, 5 * Math.cos(aim + offset), 5 * Math.sin(aim + offset));
+      }
+    } else {
+      // Cut corners to intercept the courier along a figure eight.
+      const phase = n / (k === 8 ? 38 : 32);
+      q.x = 240 + 168 * Math.cos(phase);
+      q.y = k === 8 ? 108 + 38 * Math.sin(2 * phase) : 135 + 66 * Math.sin(2 * phase);
+    }
+    t.facing = Math.atan2(q.y - p.y, q.x - p.x);
+    if (n >= t.next && dist(p, q) <= t.range && n >= t.immune) {
+      const speed = Math.max(13, t.speed * 2);
+      add('shot', p.x, p.y, speed * Math.cos(t.facing), speed * Math.sin(t.facing));
       t.next = n + t.rate;
     }
-    t.shot = false;
-    t.tokens = tokens.filter(b => {
-      b.x += b.dx;
-      b.y += b.dy;
-      if (dist(b, q) <= 22) {
+    for (const e of tokens) {
+      e.x += e.dx;
+      e.y += e.dy;
+      e.age++;
+      if (e.type === 'coin' && dist(p, e) < 22) {
         t.score++;
-        return false;
+        e.hp = 0;
+      } else if (e.type === 'bolt' && dist(p, e) < 10) {
+        t.immune = n + 14;
+        e.hp = 0;
+      } else if (
+        e.type === 'shot' &&
+        Math.min(dist(e, q), Math.hypot(e.x - e.dx - q.x, e.y - e.dy - q.y)) < (mods.includes('wide') ? 20 : 16)
+      ) {
+        e.hp = 0;
+        if (k === 31) {
+          // A high fire rate helps land hits but cannot empty the whole purse in one burst.
+          if (n - t.lastDrop >= 10) {
+            add('coin', q.x, q.y);
+            t.lastDrop = n;
+          }
+        } else if (k === 8) {
+          t.score++;
+          if (--t.hp === 0) break;
+        } else if (--t.hp === 0) {
+          t.score++;
+          t.hp = 3;
+          t.next = n + 6;
+          if (t.score === 9) return true;
+          break;
+        }
       }
-      if (b.x < 10 || b.x > 470 || b.y < 40 || n >= t.duration) {
-        t.misses++;
-        return false;
-      }
-      return true;
-    });
-    return n >= t.duration;
-  }
-  if (k === 31 || k === 8) {
-    q.x = 240 + 181 * Math.sin(n / 34);
-    q.y = 133 + 67 * Math.sin(n / 15);
-    if (t.shot && n >= t.next && t.hp > 0) {
-      t.next = n + 7;
-      if (dist(a, q) <= 23) {
-        t.score++;
-        if (k === 8) t.hp--;
-      } else t.misses++;
     }
-    t.shot = false;
-    return !t.hp || n >= t.duration;
+    t.tokens = tokens.filter((e) => e.hp > 0 && e.age < 85 && e.x > 0 && e.x < 480 && e.y > 30 && e.y < 240);
+    return t.hp <= 0 || n >= t.duration;
   }
-  const d = Math.max(7, dist(p, a));
-  p.x += ((a.x - p.x) * 7) / d;
-  p.y += ((a.y - p.y) * 7) / d;
   if (k === 17) t.inset = Math.floor((72 * n) / t.duration);
   if (k === 28 && n % 6 === 0) add('coin', 24 + ((n * 31) % 431), 35, 0, 3);
   if (k === 14 && n % (n < 80 ? 15 : n < 160 ? 10 : 6) === 0) {
@@ -136,6 +164,8 @@ export function stepTrial(t: Trial) {
     const target = k === 16 ? q : foes.sort((a, b) => dist(a, p) - dist(b, p))[0];
     if (target) {
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
+      t.facing = angle;
+      t.next = n + t.rate;
       for (const offset of mods.includes('split') ? [0, 0.22] : [0])
         add('shot', p.x, p.y, 12 * Math.cos(angle + offset), 12 * Math.sin(angle + offset));
     }
@@ -215,9 +245,9 @@ export function finishTrial(r: RunState, t: Trial) {
     k === 28
       ? score * 4
       : k === 30
-        ? Math.min(72, score * 3 + Math.floor((15 * score) / Math.max(1, score + t.misses)))
+        ? Math.min(72, score * 8)
         : k === 31
-          ? score * 2
+          ? score * 3
           : k === 8
             ? 12
             : hits >= 5

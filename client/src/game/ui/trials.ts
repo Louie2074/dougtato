@@ -1,4 +1,8 @@
-import type Phaser from 'phaser';
+import { enemyTexture } from '../art/enemies';
+import Phaser from 'phaser';
+import { paintArena } from '../art/arena';
+import { paintTerrace } from '../art/terraces';
+import { mapForFloor } from '../data/maps';
 import { resolution } from '../display';
 import { heroTexture } from '../run';
 import { rooms } from '../secrets';
@@ -6,27 +10,40 @@ import type { Trial } from '../trials';
 import { label, gold } from './style';
 import { playSfx } from '../audio/sfx';
 
-export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number, fire: boolean) => void) {
+export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number) => void) {
   const root = s.add.container(0, 0).setDepth(95).setScrollFactor(0);
   const g = s.add.graphics();
-  const gallery = t.k === 30;
-  const touch = [8, 31].includes(t.k);
+  const chase = t.k === 8 || t.k === 31;
+  const sentry = t.k === 30;
   const color = t.k < 18 ? 0xff5677 : 0xffcf62;
-  const bg = s.add.rectangle(240, 135, 480, 270, 0x110e21).setScrollFactor(0).setInteractive();
+  const theme = mapForFloor(Math.max(1, t.floor));
+  const key = 'trial-floor';
+  const board = s.textures.createCanvas(key, 360, 203)!;
+  const paint = theme.stage <= 5 ? paintTerrace : paintArena;
+  paint(board.context, theme, new Phaser.Math.RandomDataGenerator(['trial', String(t.floor), String(t.k)]));
+  board.refresh();
+  const bg = s.add.rectangle(240, 135, 480, 270, 0x110e21).setInteractive();
+  const map = s.add.image(240, 135, key).setDisplaySize(480, 214);
+  root.once('destroy', () => s.textures.remove(key));
   const status = label(s, 240, 16, '', 11, gold);
   const intro = label(s, 240, 130, '', 11);
-  const hero = s.add.image(0, 0, heroTexture(t.hero)).setScale(1.6).setVisible(!touch);
-  const gun = gallery ? s.add.image(0, 0, 'gun').setScale(1.4) : undefined;
+  const skin = t.evolution ?? heroTexture(t.hero);
+  const hero = s.add.image(0, 0, skin).setScale(1.6);
+  const foes: Phaser.GameObjects.Image[] = [];
+  const gun = s.add.image(0, 0, 'gun').setScale(1.25).setVisible(![14, 28].includes(t.k));
+  const quarry = s.add.image(0, 0, sentry ? 'trialSentry' : t.k === 8 ? 'trialThief' : 'trialGoblin').setScale(2);
   const clone = s.add
-    .image(0, 0, heroTexture(t.hero))
+    .image(0, 0, skin)
     .setTint(0xaa55ff)
     .setScale(1.8)
     .setVisible(t.k === 16);
   root.add([
     bg,
+    map,
     g,
+    quarry,
     hero,
-    ...(gun ? [gun] : []),
+    gun,
     clone,
     status,
     intro,
@@ -34,91 +51,104 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
       s,
       240,
       255,
-      gallery ? 'Hold to fire • Drag to aim • Lead the target for bonus gold' : touch
-        ? 'Tap the moving target'
-        : t.k === 28
-          ? 'Drag or move to collect coins'
-          : 'WASD or drag • Auto-fire • Each hit costs 4% HP • Max 5 hits',
+      t.k === 31
+        ? 'Chase • Auto-fire in range • Pick up coins for 3g each'
+        : t.k === 8
+          ? 'Chase • Auto-fire in range • Land 5 hits on the thief'
+          : sentry
+            ? 'Hunt sentries • Bolts jam your rifle • 8g per sentry'
+            : t.k === 28
+              ? 'Collect the coins before they fall away'
+              : 'Dodge • Each hit costs 4% HP • Max 5 hits',
       10,
     ),
   ]);
-  const point = (p: Phaser.Input.Pointer, fire: boolean) => send(p.x / resolution, p.y / resolution, fire);
   let trigger: Phaser.Input.Pointer | undefined;
-  bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
-    trigger = p;
-    point(p, true);
+  bg.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
+    trigger = pointer;
+    send(pointer.x / resolution, pointer.y / resolution);
   });
-  let last = 0;
-  bg.on('pointermove', (p: Phaser.Input.Pointer) => {
-    if (!gallery && !touch && s.time.now - last >= 32) {
-      point(p, false);
-      last = s.time.now;
-    }
-  });
-  const keys = s.input.keyboard?.addKeys('W,A,S,D') as Record<string, Phaser.Input.Keyboard.Key> | undefined;
-  let lastShot = 0;
-  let hits = 0,
-    score = 0;
+  const keys = s.input.keyboard?.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT') as
+    Record<string, Phaser.Input.Keyboard.Key> | undefined;
+  let lastShot = 0,
+    last = -100,
+    hits = 0,
+    score = 0,
+    hp = t.hp,
+    flashUntil = -1;
   function draw(v: Trial) {
     if (!root.active) return;
-    if (gallery && trigger?.isDown && s.time.now - last >= 70) {
-      point(trigger, true);
+    if (s.time.now - last >= 45) {
+      const x = keys ? Number(keys.D.isDown || keys.RIGHT.isDown) - Number(keys.A.isDown || keys.LEFT.isDown) : 0;
+      const y = keys ? Number(keys.S.isDown || keys.DOWN.isDown) - Number(keys.W.isDown || keys.UP.isDown) : 0;
+      if (x || y) send(v.player.x + 18 * x, v.player.y + 18 * y);
+      else if (trigger?.isDown) send(trigger.x / resolution, trigger.y / resolution);
       last = s.time.now;
-    }
-    if (!gallery && !touch && keys) {
-      const x = Number(keys.D.isDown) - Number(keys.A.isDown);
-      const y = Number(keys.S.isDown) - Number(keys.W.isDown);
-      if (x || y) send(v.player.x + 14 * x, v.player.y + 14 * y, false);
     }
     if (v.hits > hits) playSfx(s, 'hurt');
     if (v.score > score) playSfx(s, 'clear', 0.1);
+    if (v.hp < hp) flashUntil = v.tick + 2;
+    if (v.k === 31) flashUntil = v.lastDrop + 2;
+    quarry.setAlpha(v.tick >= 0 && v.tick < flashUntil ? .55 : 1);
+    hp = v.hp;
     hits = v.hits;
     score = v.score;
     const i = v.inset;
-    g.clear()
-      .fillStyle(0x241c34)
-      .fillRect(10 + 2 * i, 40 + i, 460 - 4 * i, 192 - 2 * i);
-    for (let x = 16; x < 470; x += 16)
-      for (let y = 48; y < 232; y += 16) g.fillStyle(0x625681, 0.3).fillRect(x, y, 2, 2);
-    g.lineStyle(2, color, 0.8).strokeRect(10 + 2 * i, 40 + i, 460 - 4 * i, 192 - 2 * i);
-    const stat = gallery ? 'Hits ' + score + '  Misses ' + v.misses : touch || v.k === 28 ? 'Score ' + score : v.k === 16 ? 'Shadow ' + v.hp + ' HP' : 'Hits ' + hits + '/5';
+    g.clear();
+    if (i) g.lineStyle(2, color).strokeRect(10 + 2 * i, 40 + i, 460 - 4 * i, 192 - 2 * i);
+    const stat = sentry
+      ? Math.min(72, score * 8) + 'g'
+      : v.k === 8
+        ? score + '/5 hits'
+        : v.k === 31 || v.k === 28
+          ? 'Coins ' + score
+          : v.k === 16
+            ? 'Shadow ' + v.hp + ' HP'
+            : 'Hits ' + hits + '/5';
     status.setText(rooms[v.k] + '   ' + Math.ceil((v.duration - Math.max(0, v.tick)) / 20) + 's   ' + stat);
-    intro.setText(v.tick < 0 ? 'Get ready  ' + Math.ceil(-v.tick / 20) : '');
-    hero.setPosition(v.player.x, v.player.y).setAlpha(v.immune > v.tick && v.tick > 0 ? 0.45 : 1);
-    const { x, y } = v.target;
+    intro.setText(
+      v.tick < 0
+        ? 'WASD or drag to move  •  ' + Math.ceil(-v.tick / 20)
+        : sentry && v.tick < v.immune
+          ? 'Rifle jammed'
+          : '',
+    );
+    const { x, y } = v.target,
+      p = v.player;
+    const dx = Math.cos(v.facing),
+      dy = Math.sin(v.facing);
+    const walking = Math.hypot(v.aim.x - p.x, v.aim.y - p.y) > 1 && v.tick >= 0;
+    const foot = walking && v.tick % 6 < 3 ? (v.tick % 12 < 6 ? '-left' : '-right') : '';
+    hero
+      .setTexture(skin + foot)
+      .setPosition(p.x, p.y)
+      .setFlipX(dx < 0)
+      .setAlpha(v.immune > v.tick && v.tick > 0 ? 0.45 : 1);
+    const grip = v.next && v.tick < v.next - v.rate + 2 ? 6 : 10;
+    gun
+      .setPosition(p.x + dx * grip, p.y + dy * grip)
+      .setRotation(v.facing)
+      .setFlipY(dx < 0);
+    if (v.next > lastShot) playSfx(s, 'rifle', 0.23);
+    lastShot = v.next;
     clone.setPosition(x, y);
-    if (gun) {
-      const angle = Math.atan2(Math.min(-1, v.aim.y - v.player.y), v.aim.x - v.player.x);
-      const dx = Math.cos(angle), dy = Math.sin(angle);
-      const grip = v.tick < v.next - v.rate + 2 && v.next ? 6 : 10;
-      hero.setFlipX(dx < 0);
-      gun.setPosition(v.player.x + dx * grip, v.player.y + dy * grip).setRotation(angle).setFlipY(dx < 0);
-      if (v.next > lastShot) playSfx(s, 'rifle', .28);
-      lastShot = v.next;
-      for (let lane = 0; lane < 3; lane++) {
-        const y = 69 + lane * 40;
-        g.fillStyle(0x110e21).fillRect(20, y - 3, 440, 7)
-          .fillStyle(0x736086).fillRect(20, y - 3, 440, 2);
+    quarry
+      .setVisible((chase || sentry) && v.tick >= 0)
+      .setPosition(x, y)
+      .setFlipX(p.x > x);
+    g.fillStyle(0x080717, 0.45).fillEllipse(p.x, p.y + 11, 23, 6);
+    if (chase || sentry) {
+      g.lineStyle(1, 0xffedb4, 0.36).strokeCircle(p.x, p.y, v.range);
+      if (v.tick >= 0) {
+        g.fillStyle(0x110e21, 0.65).fillEllipse(x, y + 12, 30, 8);
+        if (sentry || v.k === 8)
+          g.fillStyle(0x160e21)
+            .fillRect(x - 15, y - 22, 30, 5)
+            .fillStyle(color)
+            .fillRect(x - 14, y - 21, (28 * v.hp) / (sentry ? 3 : 5), 3);
       }
-      for (let d = 30; d < 85; d += 10)
-        g.fillStyle(0xffdc84, .55).fillRect(v.player.x + dx * d, v.player.y + dy * d, 2, 2);
     }
-    if ((touch || gallery) && v.tick >= 0) {
-      g.fillStyle(0xff526d)
-        .fillCircle(x, y, 21)
-        .fillStyle(0xfff4cd)
-        .fillCircle(x, y, 15)
-        .fillStyle(0xe24961)
-        .fillCircle(x, y, 8);
-      if (v.k !== 30)
-        g.fillStyle(0x8ad653)
-          .fillRect(x - 11, y - 9, 22, 18)
-          .fillRect(x - 17, y - 9, 34, 7)
-          .fillStyle(0x201932)
-          .fillRect(x - 8, y - 3, 5, 4)
-          .fillRect(x + 3, y - 3, 5, 4)
-          .fillRect(x - 3, y + 5, 6, 2);
-    }
+    let used = 0;
     for (const e of v.tokens) {
       const { x, y } = e;
       if (e.type === 'blast')
@@ -131,27 +161,29 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
           .fillRect(x - 5, y - 6, 10, 12)
           .fillStyle(0xfff991)
           .fillRect(x - 3, y - 5, 4, 8);
-      else if (e.type === 'chest')
-        g.fillStyle(0xbb5345)
-          .fillRect(x - 10, y - 8, 20, 16)
-          .fillStyle(0xffcd49)
-          .fillRect(x - 10, y - 2, 20, 4)
-          .fillStyle(0xffffff)
-          .fillRect(x - 6, y, 3, 6)
-          .fillRect(x + 3, y, 3, 6);
-      else if (e.type === 'bug')
-        g.fillStyle(0xe466ff)
-          .fillRect(x - 4, y - 4, 8, 8)
-          .fillRect(x - 7, y - 2, 14, 3);
-      else if (e.type === 'bolt')
-        g.fillStyle(0xf477ff)
-          .fillCircle(x, y, v.mods.includes('wide') ? 7 : 4)
+      else if (e.type === 'chest' || e.type === 'bug') {
+        if (!foes[used]) {
+          const key = enemyTexture(s, t.floor, e.type === 'chest' ? 'mimic' : 'swarmling');
+          foes[used] = s.add.image(0, 0, key).setScale(e.type === 'chest' ? 2 : 1.35);
+          root.addAt(foes[used], root.getIndex(hero));
+        }
+        foes[used++]
+          .setPosition(x, y)
+          .setFlipX(x > p.x)
+          .setVisible(true);
+      } else if (e.type === 'bolt')
+        g.fillStyle(sentry ? 0xff4358 : 0xf477ff)
+          .fillCircle(x, y, !sentry && v.mods.includes('wide') ? 7 : 4)
           .fillStyle(0xffffff)
           .fillCircle(x, y, 2);
-      else if (gallery) g.lineStyle(3, 0xffb135).lineBetween(x, y, x - e.dx * .55, y - e.dy * .55)
-        .fillStyle(0xfff9ce).fillCircle(x, y, 3);
+      else if (sentry || chase)
+        g.lineStyle(3, 0xffb135)
+          .lineBetween(x, y, x - e.dx * 0.55, y - e.dy * 0.55)
+          .fillStyle(0xfff9ce)
+          .fillCircle(x, y, v.mods.includes('wide') ? 5 : 3);
       else g.fillStyle(0xffed8c).fillRect(x - 2, y - 2, 5, 5);
     }
+    for (; used < foes.length; used++) foes[used].setVisible(false);
   }
   draw(t);
   return { root, draw };

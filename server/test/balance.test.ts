@@ -189,7 +189,7 @@ test('pressure preserves the opening district, boss damage rules and optional am
   assert.equal(wavePlan(9, 4).pressure, 0);
   assert.equal(wavePlan(9, 4).flank, false);
   assert.equal(wavePlan(11, 4).flank, true);
-  assert.equal(wavePlan(59, 1).flank, false);
+  assert.equal(wavePlan(59, 1).flank, true);
   assert.equal(wavePlan(59, 4, true).pressure, 0);
   assert.equal(finalBoss.hp, 41700);
   const player = createFighter(createRun());
@@ -257,4 +257,41 @@ test('meltdown requires a hit to finish the fight and only affects the final bos
     fight['enemyShot'](boss, 0, 108);
     assert.equal(fight.shots.at(-1)?.damage, floor === 60 ? 42 : 20);
   }
+});
+
+test('bosses close long gaps faster without accelerating through the player', () => {
+  for (const floor of [10,20,30,40,50,60]) {
+    const player = createFighter(createRun());
+    const fight = new Combat(floor, () => [player]);
+    const boss = fight.boss!;
+    const travel = (gap: number) => {
+      boss.x = 100;
+      boss.y = player.y = 132;
+      player.x = boss.x + gap;
+      fight['stepBoss'](boss, player, .1);
+      return boss.x - 100;
+    };
+    const near = travel(60);
+    assert.ok(Math.abs(near - boss.def.speed / 10) < .001);
+    assert.ok(Math.abs(travel(300) - near * 1.38) < .001);
+  }
+});
+
+test('interceptors cut across live input but stop leading up close or on stale input', () => {
+  const player = createFighter(createRun());
+  const fight = new Combat(11, () => [player]);
+  fight['spawn']('shambler', {x:100, y:130});
+  const foe = fight.enemies[0];
+  foe.id = 3;
+  function drift(gap: number, age: number) {
+    foe.x = 100;
+    foe.y = player.y = 130;
+    player.x = foe.x + gap;
+    player.input = {x:0, y:1, fire:false, aim:0, at:fight.time-age};
+    fight['stepEnemy'](foe, 100);
+    return foe.y - 130;
+  }
+  assert.ok(drift(160, 0) > 0);
+  assert.equal(drift(160, 260), 0);
+  assert.equal(drift(50, 0), 0);
 });

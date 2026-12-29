@@ -124,7 +124,13 @@ export function paintArena(
       for (let row = -1; row <= 15; row++) {
         const x = col * 12,
           y = row * 14 + (col % 2) * 7;
-        const honey = rand(50) < stage + 2;
+        // Rivers of nectar, vaults, wax diamonds, then the queen's spiral.
+        const dx = x - 180, dy = y - 100;
+        const honey = stage === 6 ? Math.abs(dy - 41 * Math.sin(x / 38)) < 16 :
+          stage === 7 ? Math.hypot(Math.abs(dx) - 88, Math.abs(dy) - 43) < 34 :
+          stage === 8 ? (Math.abs(dx) + Math.abs(dy)) % 78 < 18 :
+          stage === 9 ? Math.cos(Math.hypot(dx, dy) / 9 + 3 * Math.atan2(dy, dx)) > .5 :
+          rand(50) < stage + 2;
         for (let j = -6; j <= 6; j++) {
           const span = 7 - Math.floor(Math.abs(j) * 0.55);
           rect(x - span, y + j, 2 * span + 1, 1, edge);
@@ -135,7 +141,17 @@ export function paintArena(
   } else if (key === 'void' || key === 'boss') {
     for (let i = 0; i < 990; i++) rect(rand(359), rand(202), 1, 1, rand(4) ? tile : edge);
     if (key === 'boss') {
-      // Each pair of floors lights another seal of the five conquered bosses.
+      // Converging spectral beams frame the seals of the five conquered bosses.
+      if (stage < 10) {
+        ctx.globalAlpha = .23;
+        for (let i = 0; i < 5; i++) for (let x = 0; x < 360; x++) {
+          const y = 100 + (stage === 6 ? 72 * Math.sin(x/47 + i) :
+            stage === 7 ? (i-2) * Math.abs(x-180) * .42 :
+            stage === 8 ? (i-2)*36 + 14*Math.sin(x/14) : (i-2)*17 + 60*Math.cos(x/50));
+          rect(x,y,1,3,spectrum[i]);
+        }
+        ctx.globalAlpha = 1;
+      }
       Object.values(minibosses).forEach((mini, i) => {
         const { dx, dy } = muralPoint(i, stage === 10);
         const lit = stage > 2 * i;
@@ -152,12 +168,15 @@ export function paintArena(
       gem(180, 101, 9, tile);
       gem(180, 101, 4, '#705638');
     } else {
+      const orbit = stage === 10;
+      const lobes = [2, 3, 5, 8][stage - 6];
       for (let ring = 1; ring <= 4; ring++) {
         const radius = ring * 20;
         for (let i = 0; i < radius * 7; i++) {
           const a = (2 * Math.PI * i) / (radius * 7);
           if (Math.sin(8 * a) < -0.75) continue;
-          rect(180 + Math.cos(a) * radius, 101 + Math.sin(a) * radius, 1, 1, ring % 2 ? tile : edge);
+          const r = orbit ? radius : radius * (1 + .44 * Math.sin(lobes * a + ring * .55));
+          rect(180 + Math.cos(a) * r * (orbit ? 1 : 1.5), 101 + Math.sin(a) * r, 1, 1, ring % 2 ? tile : edge);
         }
       }
       for (let i = 0; i < 10; i++) {
@@ -183,6 +202,47 @@ export function paintArena(
           for (const dx of [2, 20]) rect(x + dx, y + 2, 1, 1, base);
         } else for (let j = 0; j < 6; j++) rect(x + rand(20), y + rand(10), 2, 1, edge);
       }
+  }
+  // Inlays are baked once. Keep silhouette contrast below live threats.
+  if (stage < 10 && key === 'butcher') {
+    for (let y = 0; y < 203; y += 6) for (let x = 0; x < 360; x += 6) {
+      const u = Math.abs(x - 180), v = Math.abs(y - 102);
+      const grate = stage === 6 ? u % 90 < 18 : stage === 7 ? Math.abs(u - 2*v) < 20 :
+        stage === 8 ? Math.hypot(u - 88, v - 44) < 35 : v % 60 < 13;
+      if (!grate) continue;
+      rect(x,y,6,6,base);
+      rect(x+1,y,4,5,'#702d29');
+      rect(x+2,y,2,4,'#ad4831');
+      rect(x,y+5,6,1,edge);
+    }
+  }
+  if (stage < 10 && key === 'warden') {
+    const centers = stage === 6 ? [[96,104],[264,104]] :
+      stage === 7 ? [[74,54],[180,140],[286,54]] :
+      stage === 8 ? [[72,48],[72,155],[288,48],[288,155]] : [[180,101]];
+    ctx.globalAlpha = .35;
+    for (const [x,y] of centers) for (let i = 0; i < 6; i++) {
+      const angle = (i + stage / 4) * Math.PI / 3;
+      const r = stage === 9 ? 98 : 48;
+      for (let j = 0; j < r; j++) {
+        const u = x + j * Math.cos(angle), v = y + j * Math.sin(angle);
+        rect(u,v,2,2,color);
+        if (j % 16 === 9) for (const side of [-1,1]) {
+          for (let d = 0; d < 12; d++) rect(u + d*Math.cos(angle+side),v + d*Math.sin(angle+side),1,1,color);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (stage < 10 && key === 'plague') {
+    for (let x = 0; x < 360; x++) for (const dir of [-1,1]) {
+      const y = 102 + dir * (stage === 6 ? 42 + 18*Math.sin(x/32) : stage === 7 ? 72*Math.sin(x/56) :
+        stage === 8 ? 25 + Math.abs(x-180)*.36 : 66*Math.cos(x/25));
+      rect(x,y-10,1,21,base);
+      rect(x,y-8,1,16,'#154343');
+      if (rand(4) === 0) rect(x,y+rand(12)-6,rand(5)+1,1,edge);
+      if (x % 14 === 0) gem(x,y+dir*7,rand(3)+2,'#406134');
+    }
   }
   for (let i = 0; i < 2025; i++) rect(rand(359), rand(202), 1, 1, rand(1) ? '#ffffff09' : '#06051422');
 
@@ -296,6 +356,5 @@ export function paintArena(
       }
     }
   }
-  // A faint boss crest grows stronger toward the end of the district.
-  if ('art' in boss) crest(boss.art, 180, 101, 3, color, 0.05 + 0.011 * stage);
+  if (stage === 10 && 'art' in boss) crest(boss.art, 180, 101, 3, color, .16);
 }

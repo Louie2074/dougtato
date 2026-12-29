@@ -98,7 +98,7 @@ The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 - **Weapon mods** include 40 bullet mods (gold) and 15 attachments (orange). Up to three attachments can occupy weapon slots, including on Engineer. At the cap, swap an existing attachment to equip another. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
 - **Items** (green) add passive stats. The 75 standard items stack without a copy limit or slot cost, including health, armor and boots.
-- **Abilities** (purple) unlock for the run. Equip two at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
+- **Abilities** (purple) unlock for the run. Mend is the only direct heal and restores 30 HP on a 16-second base cooldown. Equip two abilities at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 Each armor point reduces remaining incoming damage by 4%. Five points block about 18.5%. Fractional reductions carry over between hits, with a minimum of 1 damage.
 
@@ -177,7 +177,7 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 ## Mini-boss floors
 
-Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. Outdoor window ledges block movement and shots. Other decorations are walkable. The room code seeds shared co-op scenery.
+Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. The upper skyline is outside the playable area. Other decorations are walkable. The room code seeds shared co-op scenery.
 
 The upper strip shows health, gold, floor and the survival countdown or boss health. The lower strip shows the area, local floor and ability cooldowns. Settings offers fullscreen on supported browsers.
 
@@ -207,11 +207,11 @@ Starting a new run clears all rifle mods, items and abilities.
 
 Solo runs save in this browser after combat clears, shop changes and shrine decisions. Continue shows the character and floor, with health, wallet and time below the menu. Leaving mid-fight restarts that fight. Starting a new campaign replaces the checkpoint after confirmation. Death and victory clear it. Playtest and online games leave it untouched. Undo history ends when reloading a shop.
 
-The normal stairs roll an 18% chance of a secret room after each regular floor (about ten visits over a complete climb). Bosses and ambushes never roll a room. Reloading keeps the same encounter. The 38 rooms have three categories. Each point of Luck up to 75 shifts 0.2 percentage points from danger to benefits, using average Luck in co-op. The first five floors and the first room after danger draw only from the two safer categories. Each category cycles through its eligible rooms before repeating.
+The normal stairs roll a 12% chance of a secret room after each eligible floor, skipping the next floor after a room. Each ten-floor district has its own pool. Legendary trades, the Cursed Chest and the Royal Treasury start in the fifth district (Floor 41). Bosses and ambushes never roll a room. Reloading keeps the same encounter. The 38 rooms have three categories. Each point of Luck up to 75 shifts 0.2 percentage points from danger to benefits, using average Luck in co-op. The first five floors and the first room after danger draw only from the two safer categories. Each category cycles through its eligible rooms before repeating.
 
-- Green (35% at zero Luck) offers equipment, upgrades and bonus games. Tap targets in the Shooting Gallery and Treasure Goblin or collect coins in the Golden Vault.
+- Green (35% at zero Luck) offers equipment, upgrades and bonus games. Move your hero with WASD, the arrow keys or touch. Chase the Treasure Goblin and collect dropped coins, dodge rifle-jamming bolts in Sentry Run, or collect falling coins in the Golden Vault. Your rifle fires automatically within range.
 - Gold (40%) offers optional trades. In co-op, the Cursed Chest and Timekeeper require a majority vote within 12 seconds. Timekeeper extends the next three regular waves and increases their XP and gold. Other offers are personal and allow 30 seconds in co-op.
-- Red (25% at zero Luck) automatically starts a challenge or applies a curse. Curses expire before bosses. Each player handles their own challenge. Move with WASD or drag to dodge while firing automatically. Each hit costs 4% of max HP up to five hits and cannot kill you. Tap the Tax Collector five times to save your gold.
+- Red (25% at zero Luck) automatically starts a challenge or applies a curse. Curses expire before bosses. Each player handles their own challenge. Move with WASD or drag to dodge while firing automatically. Each hit costs 4% of max HP up to five hits and cannot kill you. Intercept the Tax Collector and land five rifle hits to save your gold.
 
 The Blacksmith adds 10% damage per upgraded mod while equipped. The Forgotten Library offers one random unlearned ability for free and keeps both equipped abilities if slots are full. Room results show the reward or cost, including your new item count when applicable.
 

@@ -425,7 +425,7 @@ export class CoopArenaScene extends GameScene {
     this.shrineView?.root.destroy();
     this.controls.show(false);
     if (attempt) {
-      const view = trialView(this, attempt, (x, y, fire) => this.room.send('trial', { revision, x, y, fire }));
+      const view = trialView(this, attempt, (x, y) => this.room.send('trial', { revision, x, y }));
       this.shrineView = { key, ...view };
       view.draw(attempt);
       return;

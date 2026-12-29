@@ -1,5 +1,26 @@
 // Pixel rows use the shared game palette.
 export const keepsakes = {
+  trialGoblin: [
+    '.....kkkkkk.....','....kRooRRrk....','...kRoyyyRRrk...',
+    '..kkrrrrrrrkk...','kkkzzzzzzzzmk.kk','kmGmkkmmkkmGkkmk',
+    '.kGmykmmkymGmmk.','..kmGGGGGGGkkk..','...kzwkkwzkkook.',
+    '...kkmzzmkoyyok.','..kRRoyorRoook..','..kGkdddkkGkk...',
+    '...kktttkkk.....','...kdk.kdk......','...kkk.kkk......',
+  ],
+  trialThief: [
+    '......kkkk......','.....kUUuukk....','....kUBBuuutk...',
+    '...kUBuuutttk...','..kUuttkkkkttk..','..kUtkkykkyktk..',
+    '..kutkkkkkkktk..','...ktuuuuuttkk..','...kRRrrRRrkyyk.',
+    '..kukttttkkooyok','..kkdddddkoywyok','..ktutyyukoyoook',
+    '..ktttttttkoook.','.kkkkdkkdkkkkk..','...kkk..kkk.....',
+  ],
+  trialSentry: [
+    '.......y.......','..kk..kyk..kk..','..kUkkkokkkUk..',
+    '..kUuttuuttUk..','..kutkkkkktuk..','.kkukRRRRRkukk.',
+    '.kUtkRywyRktUk.','.kuukRyyyRkuuk.','.kkukRRRRRkukk.',
+    '..kUukkkkkuUk..','...kktttttkk...','....kkdudkk....',
+    '...kUutttuUk...','..kUuuuuuuuUk..','..kkkkkkkkkkk..',
+  ],
   fox: [
     '..kk.....kk....k..',
     '..kRk...kRk...kyk.',

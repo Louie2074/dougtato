@@ -37,7 +37,14 @@ export function resume() {
       return;
     // Retire legacy HP payments without discarding the rest of a saved run.
     delete r.items.bloodMoney;
-    r.locks = r.locks.map((o?: {id:string}) => o?.id === 'bloodMoney' ? null : o);
+    // Existing Renew owners keep one Mend, including their preferred slot.
+    if (r.abilities.includes('renew')) {
+      r.abilities = [...new Set(r.abilities.map((id: string) => id === 'renew' ? 'heal' : id))];
+      const hasMend = r.equipped.includes('heal');
+      r.equipped = r.equipped.map((id: string | null) => id === 'renew' ? (hasMend ? null : 'heal') : id);
+    }
+    const retired = (id?: string) => id === 'bloodMoney' || id === 'renew';
+    r.locks = r.locks.map((o?: {id:string}) => retired(o?.id) ? null : o);
     const valid = (id: string) => catalog.some((o) => o.id === id);
     if (
       attachmentCount(r.modifiers) > 3 ||
@@ -59,10 +66,9 @@ export function resume() {
       return;
     const stock = stage.stock as Stock | undefined;
     if (stock) {
-      const retired = stock.offers.findIndex(o => String(o.id) === 'bloodMoney');
-      if (retired >= 0) {
+      if (stock.offers.some(o => retired(o.id))) {
         const fresh = rollStock(r, stock.refreshes, stock.reward);
-        stock.offers[retired] = fresh.offers[retired];
+        stock.offers = stock.offers.map((o,i) => retired(o.id) ? fresh.offers[i] : o);
       }
       if (!Array.isArray(sold) || !stock.offers.every((o) => valid(o.id))) return;
       stock.refreshCost = rerollCost(r, stock.refreshes);

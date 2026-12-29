@@ -77,7 +77,6 @@ export function abilityPreview(id: Ability, run: RunState) {
   const desc = id === 'pulse' ? `Base ${pulseDamage(run)} dmg within ${pulseRadius(run)}px`
     : id === 'dash' ? `Dash, burn trail ${4 * dashTickDamage(run)} base DPS for 3s`
     : id === 'heal' ? 'Restore ' + Number((30 * (1 + 0.15 * stacks('aid', run))).toFixed(1)) + ' HP'
-    : id === 'renew' ? 'Heal ' + Number((10 * (1 + 0.15 * stacks('aid', run))).toFixed(1)) + ' HP/s for 5s'
     : abilities[id][1];
   return { cooldown, desc };
 }

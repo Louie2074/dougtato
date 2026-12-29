@@ -113,7 +113,7 @@ export class TowerScene extends GameScene {
         if (!isTrial) return finish(deal(r, k, 0));
         this.room?.destroy();
         const t = startTrial(k, r);
-        const screen = trialView(this, t, (x, y, fire) => steer(t, x, y, fire));
+        const screen = trialView(this, t, (x, y) => steer(t, x, y));
         this.room = screen.root;
         let elapsed = 0;
         this.challenge = (delta) => {
