@@ -83,6 +83,9 @@ export class CoopArenaScene extends GameScene {
       return { hexes:player?.loadout?.hexes,clock:player?.loadout?.clock,shield:player?.loadout?.shield,hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
         xp: player?.loadout?.xp, level: player?.loadout?.level,
         gold: player?.loadout?.gold ?? -1 };
+    }, () => {
+      if (this.state.phase === 'cleared' && !this.state.shrine && !this.leavePanel && !statsOpen(this) && this.room.connection.isOpen)
+        this.room.send('takeStairs', this.state.revision);
     });
     this.watching='';
     this.spectate=button(this,240,54,206,'Spectate',()=>{
@@ -357,7 +360,10 @@ export class CoopArenaScene extends GameScene {
       this.setPhase();
     }
     if (state.phase === 'shop') return;
-    if (state.shrine) return this.renderShrine(state.shrine, state.revision);
+    if (state.shrine) {
+      this.hud.hideContinue();
+      return this.renderShrine(state.shrine, state.revision);
+    }
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
     let message = '';

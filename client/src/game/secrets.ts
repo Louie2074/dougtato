@@ -36,7 +36,7 @@ const roomData: Room[] = [
   ['The Timekeeper', 'Next 3 regular waves last 10s longer. Gain 35% more gold and XP.', 1],
   ['Golden Vault', 'Collect the falling coins before time runs out.', 0, 10],
   ['Mirror Chamber', 'Duplicate one of these items for free.', 0],
-  ['Shooting Gallery', 'Hit moving targets in 15s. Earn gold for hits and accuracy.', 0, 15],
+  ['Shooting Gallery', 'Fire your rifle at moving targets for 15s. Hits and accuracy earn gold.', 0, 15],
   ['Treasure Goblin', 'Shoot the fleeing goblin for gold. Each hit pays 2 gold.', 0, 10],
   ['Lucky Shrine', 'Choose extra Luck or three free shop rerolls.', 0],
   ['The Workshop', 'Permanently upgrade one random fitted mod for free.', 0],

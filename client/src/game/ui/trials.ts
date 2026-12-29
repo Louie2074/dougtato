@@ -9,12 +9,14 @@ import { playSfx } from '../audio/sfx';
 export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number, fire: boolean) => void) {
   const root = s.add.container(0, 0).setDepth(95).setScrollFactor(0);
   const g = s.add.graphics();
-  const touch = [8, 30, 31].includes(t.k);
+  const gallery = t.k === 30;
+  const touch = [8, 31].includes(t.k);
   const color = t.k < 18 ? 0xff5677 : 0xffcf62;
   const bg = s.add.rectangle(240, 135, 480, 270, 0x110e21).setScrollFactor(0).setInteractive();
   const status = label(s, 240, 16, '', 11, gold);
   const intro = label(s, 240, 130, '', 11);
   const hero = s.add.image(0, 0, heroTexture(t.hero)).setScale(1.6).setVisible(!touch);
+  const gun = gallery ? s.add.image(0, 0, 'gun').setScale(1.4) : undefined;
   const clone = s.add
     .image(0, 0, heroTexture(t.hero))
     .setTint(0xaa55ff)
@@ -24,6 +26,7 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
     bg,
     g,
     hero,
+    ...(gun ? [gun] : []),
     clone,
     status,
     intro,
@@ -31,7 +34,7 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
       s,
       240,
       255,
-      touch
+      gallery ? 'Hold to fire • Drag to aim • Lead the target for bonus gold' : touch
         ? 'Tap the moving target'
         : t.k === 28
           ? 'Drag or move to collect coins'
@@ -40,20 +43,29 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
     ),
   ]);
   const point = (p: Phaser.Input.Pointer, fire: boolean) => send(p.x / resolution, p.y / resolution, fire);
-  bg.on('pointerdown', (p: Phaser.Input.Pointer) => point(p, true));
+  let trigger: Phaser.Input.Pointer | undefined;
+  bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    trigger = p;
+    point(p, true);
+  });
   let last = 0;
   bg.on('pointermove', (p: Phaser.Input.Pointer) => {
-    if (!touch && s.time.now - last >= 32) {
+    if (!gallery && !touch && s.time.now - last >= 32) {
       point(p, false);
       last = s.time.now;
     }
   });
   const keys = s.input.keyboard?.addKeys('W,A,S,D') as Record<string, Phaser.Input.Keyboard.Key> | undefined;
+  let lastShot = 0;
   let hits = 0,
     score = 0;
   function draw(v: Trial) {
     if (!root.active) return;
-    if (!touch && keys) {
+    if (gallery && trigger?.isDown && s.time.now - last >= 70) {
+      point(trigger, true);
+      last = s.time.now;
+    }
+    if (!gallery && !touch && keys) {
       const x = Number(keys.D.isDown) - Number(keys.A.isDown);
       const y = Number(keys.S.isDown) - Number(keys.W.isDown);
       if (x || y) send(v.player.x + 14 * x, v.player.y + 14 * y, false);
@@ -69,13 +81,29 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
     for (let x = 16; x < 470; x += 16)
       for (let y = 48; y < 232; y += 16) g.fillStyle(0x625681, 0.3).fillRect(x, y, 2, 2);
     g.lineStyle(2, color, 0.8).strokeRect(10 + 2 * i, 40 + i, 460 - 4 * i, 192 - 2 * i);
-    const stat = touch || v.k === 28 ? 'Score ' + score : v.k === 16 ? 'Shadow ' + v.hp + ' HP' : 'Hits ' + hits + '/5';
+    const stat = gallery ? 'Hits ' + score + '  Misses ' + v.misses : touch || v.k === 28 ? 'Score ' + score : v.k === 16 ? 'Shadow ' + v.hp + ' HP' : 'Hits ' + hits + '/5';
     status.setText(rooms[v.k] + '   ' + Math.ceil((v.duration - Math.max(0, v.tick)) / 20) + 's   ' + stat);
     intro.setText(v.tick < 0 ? 'Get ready  ' + Math.ceil(-v.tick / 20) : '');
     hero.setPosition(v.player.x, v.player.y).setAlpha(v.immune > v.tick && v.tick > 0 ? 0.45 : 1);
     const { x, y } = v.target;
     clone.setPosition(x, y);
-    if (touch && v.tick >= 0) {
+    if (gun) {
+      const angle = Math.atan2(Math.min(-1, v.aim.y - v.player.y), v.aim.x - v.player.x);
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const grip = v.tick < v.next - v.rate + 2 && v.next ? 6 : 10;
+      hero.setFlipX(dx < 0);
+      gun.setPosition(v.player.x + dx * grip, v.player.y + dy * grip).setRotation(angle).setFlipY(dx < 0);
+      if (v.next > lastShot) playSfx(s, 'rifle', .28);
+      lastShot = v.next;
+      for (let lane = 0; lane < 3; lane++) {
+        const y = 69 + lane * 40;
+        g.fillStyle(0x110e21).fillRect(20, y - 3, 440, 7)
+          .fillStyle(0x736086).fillRect(20, y - 3, 440, 2);
+      }
+      for (let d = 30; d < 85; d += 10)
+        g.fillStyle(0xffdc84, .55).fillRect(v.player.x + dx * d, v.player.y + dy * d, 2, 2);
+    }
+    if ((touch || gallery) && v.tick >= 0) {
       g.fillStyle(0xff526d)
         .fillCircle(x, y, 21)
         .fillStyle(0xfff4cd)
@@ -120,6 +148,8 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
           .fillCircle(x, y, v.mods.includes('wide') ? 7 : 4)
           .fillStyle(0xffffff)
           .fillCircle(x, y, 2);
+      else if (gallery) g.lineStyle(3, 0xffb135).lineBetween(x, y, x - e.dx * .55, y - e.dy * .55)
+        .fillStyle(0xfff9ce).fillCircle(x, y, 3);
       else g.fillStyle(0xffed8c).fillRect(x - 2, y - 2, 5, 5);
     }
   }

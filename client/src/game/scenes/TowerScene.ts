@@ -60,6 +60,15 @@ export class TowerScene extends GameScene {
     checkpoint(r, { cleared: true, shopped: true });
   }
 
+  private takeStairs() {
+    if (this.phase !== 'cleared' || this.room || statsOpen(this) || !this.scene.isActive()) return;
+    this.hud.hideContinue();
+    const r = this.player.run;
+    const entrance = this.ambush || r.flags.includes('room' + r.floor) ? -1 : secretAt(r.runId, r.floor, [r]);
+    if (entrance < 0) this.advance();
+    else this.enter(entrance);
+  }
+
   private advance() {
     this.phase = 'ending';
     this.player.run.floor++;
@@ -141,7 +150,7 @@ export class TowerScene extends GameScene {
       return;
     }
 
-    this.hud = createHud(this);
+    this.hud = createHud(this, getRun, () => this.takeStairs());
     checkpoint(run, { shopped: true, ambush, cleared });
     drawArena(this, run.floor, run.floor % 10 !== 0 && !cleared);
     this.player = createFighter(run);
@@ -248,10 +257,7 @@ export class TowerScene extends GameScene {
         combat.time += COMBAT_STEP;
         combat.movePlayer(player, input, COMBAT_STEP);
         if (touchesStairs(player)) {
-          const r = player.run;
-          const entrance = this.ambush || r.flags.includes('room' + r.floor) ? -1 : secretAt(r.runId, r.floor, [r]);
-          if (entrance < 0) this.advance();
-          else this.enter(entrance);
+          this.takeStairs();
           return;
         }
         continue;
@@ -307,7 +313,7 @@ export class TowerScene extends GameScene {
     this.hud.refresh({
       waveSeconds: combat.waveSeconds,
       loadout: player.loadout,
-      cleared: this.phase === 'cleared',
+      cleared: this.phase === 'cleared' && !this.room,
       boss: combat.boss ? combat.bossHealth : undefined,
     });
   }

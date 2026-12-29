@@ -1,4 +1,4 @@
-import { reducedEffects } from '../preferences';
+import { reducedEffects, touchControls } from '../preferences';
 import { playSfx } from '../audio/sfx';
 import { icon } from '../art/icons';
 import { statusEffects } from '../evolutions';
@@ -24,7 +24,7 @@ type CombatHudState = {
   boss?: { hp: number; maxHp: number; partnerHp?: number };
 };
 
-export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
+export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, proceed: () => void) {
   const root = scene.add.container(0, 0).setDepth(40).setScrollFactor(0);
   const frame = scene.add.graphics();
   frame.fillStyle(0x151124).fillRect(0, 0, 480, 14).fillRect(0, 256, 480, 14);
@@ -78,13 +78,19 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
   let lastFloor = -1;
   let lastSecond: number | undefined;
   const gear = createLoadoutHud(scene);
-  const stairs = label(scene, 240, 175, 'Stairs unlocked', 8, '#f0d060').setDepth(40).setVisible(false);
+  const next = scene.add.container(240, 215).setDepth(62).setScrollFactor(0).setVisible(false);
+  const box = scene.add.rectangle(0, 0, 142, 25, 0xffcf62).setStrokeStyle(1, 0xffedac).setScrollFactor(0).setInteractive({ useHandCursor: true });
+  next.add([scene.add.rectangle(0, 3, 142, 25, 0xb65d38), box,
+    label(scene, 0, 0, touchControls() ? 'CONTINUE  >' : 'CONTINUE  [ENTER]', 11, '#241633').setFontStyle('bold')]);
+  const go = () => { if (next.visible) proceed(); };
+  box.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, go);
+  scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on(Phaser.Input.Keyboard.Events.DOWN, go);
   let bossHud: ReturnType<typeof createBossHud> | undefined;
   const refresh = ({ waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
     if (loadout) gear.refresh(loadout);
     gear.setVisible(!!loadout);
-    stairs.setVisible(cleared);
     const run = read();
+    next.setVisible(cleared && run.hp > 0);
     if (lastFloor !== run.floor || waveSeconds !== lastSecond) {
       wave.setVisible(waveSeconds !== undefined);
       if (waveSeconds !== undefined) {
@@ -182,11 +188,12 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun) {
   refresh();
   return {
     refresh,
+    hideContinue: () => next.setVisible(false),
     reset(visible: boolean) {
       root.setVisible(visible);
       rim.setVisible(visible);
       gear.setVisible(false);
-      stairs.setVisible(false);
+      next.setVisible(false);
       bossHud?.destroy();
       bossHud = undefined;
     },

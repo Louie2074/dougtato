@@ -264,7 +264,14 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         shooter.y = 154;
         shooter.input = { x: 0, y: 1, aim: 0, fire: false, at: combat.time };
         const kind = match.entrance;
-        match.step(1000 / 60);
+        if (kind === 30 || combat.floor === 2) {
+          shooter.x = 100;
+          const revision = match.revision;
+          host.send('takeStairs', revision);
+          guest.send('takeStairs', revision);
+          await waitFor(() => !!match.shrine || match.revision !== revision);
+          if (combat.floor === 2) assert.equal(match.combat?.floor, 3);
+        } else match.step(1000 / 60);
         if (kind >= 0) {
           visits++;
           await waitFor(() => rooms.every(r => view(r).shrine?.kind === kind));

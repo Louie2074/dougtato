@@ -139,6 +139,10 @@ export class CoopRoom extends Room {
       this.chatTimes.set(client.sessionId, Date.now());
       this.broadcast('chat', { name: player.name, text: value.trim() });
     },
+    takeStairs(client: Client, revision: unknown) {
+      const player = this.connectedPlayer(client, revision);
+      if (player && player.run.hp > 0 && this.phase === 'cleared' && !this.shrine) this.takeStairs();
+    },
     trial(client: Client, msg?: { revision: number; x: number; y: number; fire: boolean }) {
       const room = this.shrine;
       const trial = room?.trials?.[client.sessionId];
@@ -574,11 +578,15 @@ export class CoopRoom extends Room {
       if (player.run.hp <= 0 || !input) continue;
       combat.movePlayer(player, input, dt);
       if (!touchesStairs(player)) continue;
-      if (this.entrance >= 0) this.openShrine(this.entrance);
-      else this.openFloor();
+      this.takeStairs();
       return true;
     }
     return false;
+  }
+
+  private takeStairs() {
+    if (this.entrance >= 0) this.openShrine(this.entrance);
+    else this.openFloor();
   }
 
   private openShrine(kind: number) {
