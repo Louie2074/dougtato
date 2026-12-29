@@ -1,3 +1,4 @@
+import { foodPalette, foodSprites } from './food';
 import { keepsakes } from './keepsakes';
 import { rounds } from './rounds';
 import {paths,evolutions} from '../evolutions';
@@ -165,6 +166,7 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
 
 export function createPixelTextures(scene: Phaser.Scene): void {
   paintExplosionSheet(scene);
+  foodSprites.forEach((rows, i) => paint(scene, 'food-' + i, rows, foodPalette));
   for (const [key, rows] of Object.entries(keepsakes)) paint(scene, key, rows);
   paint(scene, 'dummy', [
     '.....kkkkk.....',
