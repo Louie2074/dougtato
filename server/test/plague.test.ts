@@ -24,7 +24,9 @@ function arena(floor: number, size = 1) {
 test('Plagueheart warns, sweeps, hatches destructible pods and clears its attacks on death', () => {
   for (const size of [1, 2, 3, 4]) {
     const { fight, advance, shoot, players } = arena(40, size);
-    assert.ok(advance(1300).some(e => e.key === 'bloom' && e.state === 'warning'));
+    const opening = advance(1300);
+    assert.ok(opening.some(e => e.key === 'bloom' && e.state === 'warning'));
+    assert.equal(opening.filter(e => e.key === 'blight' && e.state === 'warning').length, size);
     assert.equal(advance(2000).filter(e => e.key === 'spore').length, size >= 3 ? 16 : 12);
     assert.ok(advance(4200).some(e => e.key === 'root' && e.state === 'warning'));
     assert.ok(advance(5100).some(e => e.key === 'root' && e.state === 'active'));
@@ -111,4 +113,39 @@ test('Floor 40 roots lead lateral movement and warn distant players during breat
     assert.ok(sweep.some(e => e.key === 'breath' && e.radius === 175));
     assert.ok(sweep.some(e => e.key === 'root' && e.state === 'warning' && e.x > 500));
   }
+});
+
+test('live pods fire at the party while destroyed pods cancel both bursts', () => {
+  const {fight,players,shoot,advance} = arena(40);
+  const boss = fight.boss!;
+  boss.next = Infinity;
+  fight['plagueIndex'] = 3;
+  fight['plague'](boss,players[0],0);
+  const pods = fight.enemies.filter(e => e.key === 'pod');
+  assert.equal(pods.length,2);
+  shoot(pods[0]);
+  advance(850);
+  assert.equal(fight.shots.length,0);
+  advance(920);
+  assert.equal(fight.shots.filter(s => s.key === 'spore').length,3);
+  shoot(pods[1]);
+  fight.shots = [];
+  advance(2300);
+  assert.equal(fight.shots.length,0);
+});
+
+test('moving away from a predicted Void Walker gate does not drag the portal', () => {
+  const {fight,players,advance,shoot} = arena(50);
+  const boss = fight.boss!, p = players[0];
+  boss.next = Infinity;
+  boss.shot = 2;
+  fight['voidWalker'](boss,p);
+  advance(450);
+  p.input = {x:1,y:0,fire:false,aim:0,at:fight.time};
+  const gate = advance(550).find(e=>e.key==='rift')!;
+  assert.ok(gate.x > p.x + 90);
+  p.input.x = -1;
+  assert.equal(advance(800).find(e=>e.key==='rift')!.x,gate.x);
+  shoot(boss);
+  assert.equal(fight['jobs'].length,0);
 });

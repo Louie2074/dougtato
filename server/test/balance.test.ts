@@ -35,7 +35,7 @@ test('fast clears still face a full wave and every player earns the same base pa
     for (const p of players)
       assert.equal(p.run.gold, 100 + payout + (p === shooter ? Math.floor(payout / 5) : 0));
     const boss = new Combat(60, () => players).boss!;
-    assert.equal(boss.hp, Math.round(finalBoss.hp * [1, 2.15, 3.6, 5][size - 1]));
+    assert.equal(boss.hp, Math.round(finalBoss.hp * [1, 2.45, 4.05, 5.4][size - 1]));
     assert.equal(boss.def.hp, boss.hp);
   }
 });
@@ -77,8 +77,8 @@ test('party size increases pressure while preserving wave duration and income', 
     }
   }
   assert.equal(total, 1767000);
-  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 41, 40, 63]);
-  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 106, 103, 168]);
+  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 1).size), [30, 38, 40, 63]);
+  assert.deepEqual([1, 19, 21, 59].map(f => wavePlan(f, 4).size), [77, 98, 103, 168]);
 });
 
 test('one survivor can clear a crowded dungeon without killing or collecting full gold', () => {
@@ -294,4 +294,54 @@ test('interceptors cut across live input but stop leading up close or on stale i
   assert.ok(drift(160, 0) > 0);
   assert.equal(drift(160, 260), 0);
   assert.equal(drift(50, 0), 0);
+});
+
+test('burst guard cushions fast late co-op openings, then expires before core exposure', () => {
+  for (const floor of [10, 20, 30, 40, 50, 60, 70]) for (const size of [1, 2, 3, 4]) {
+    const team = Array.from({length:size}, () => createFighter(createRun()));
+    const fight = new Combat(floor, () => team);
+    const boss = fight.boss!;
+    const hit = () => {
+      const before = boss.hp;
+      fight['damage'](boss, 100, team[0]);
+      return before - boss.hp;
+    };
+    const guarded = size > 1 && floor >= 30 && floor <= 60;
+    assert.equal(hit(), 100);
+    boss.hp = boss.def.hp / 2;
+    assert.equal(fight.bossHealth.guard, guarded ? 65 : undefined);
+    assert.equal(hit(), guarded ? 35 : 100);
+    fight.time = floor === 60 ? 55000 : 26000;
+    assert.equal(hit(), 100);
+    assert.equal(fight.bossHealth.guard, undefined);
+  }
+});
+
+test('a late interception replaces one arrival, respects teammates and uses live movement', () => {
+  const p = createFighter(createRun(), 240, 140);
+  const ally = createFighter(createRun(), 100, 100);
+  for (const [floor, spacing] of [[31,6],[41,5],[51,4]]) {
+    const fight = new Combat(floor, () => [p,ally]);
+    fight['pending'] = wavePlan(floor,2).size - spacing + 1;
+    p.input = {x:1,y:0,at:0,fire:false,aim:0};
+    ally.x = 100;
+    assert.deepEqual(fight['waveArrival'](), {x:366,y:140});
+    ally.x = 365;
+    assert.notDeepEqual(fight['waveArrival'](), {x:366,y:140});
+    ally.x = 100;
+    fight.time = 300;
+    assert.notDeepEqual(fight['waveArrival'](), {x:366,y:140});
+  }
+});
+
+test('healing bonuses cannot bypass the lifesteal ceiling', () => {
+  const player = createFighter(createRun(4));
+  player.run.items.aid = 5;
+  player.run.hp = 20;
+  const fight = new Combat(40, () => [player]);
+  for (const t of [0, 100, 999, 1000, 1100]) {
+    fight.time = t;
+    fight['damage'](fight.boss!, 400, player);
+    assert.equal(player.run.hp, t < 1000 ? 23 : 26);
+  }
 });

@@ -135,7 +135,7 @@ export function drawShop(
     const tips = {hp:'Raises maximum health and heals the difference.',damage:'Boosts your damage this run.',
       rate:'Fire faster, up to the rifle speed limit.',speed:'Move faster in combat.',crit:'Increase critical hit chance.',
       armor:'Each point cuts remaining damage by 4%. Up to 5 from levels.',luck:'Improve rarity and food drops. Maximum 100.',
-      regen:'Each point restores 1 HP every 16 seconds.',drain:'Heal from damage dealt, up to 3 HP per second before bonuses.',
+      regen:'Each point restores 1 HP every 16 seconds.',drain:'Heal from damage dealt, up to 3 HP/s including bonuses.',
       reach:'Collect healing drops from farther away.',xp:'Increase shared XP. Team bonuses are averaged.',gold:'Earn more gold from enemies.'};
     const pageSize = touchControls() ? 4 : 3;
     const width = 456 / pageSize;

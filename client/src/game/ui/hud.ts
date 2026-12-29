@@ -20,7 +20,7 @@ type CombatHudState = {
   waveSeconds?: number;
   loadout?: PlayerView['loadout'];
   cleared?: boolean;
-  boss?: { hp: number; maxHp: number; partnerHp?: number };
+  boss?: { hp: number; maxHp: number; guard?: number; partnerHp?: number };
 };
 
 export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, proceed: () => void) {
@@ -113,7 +113,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
     }
     if (boss) {
       bossHud ??= createBossHud(scene, run.floor);
-      bossHud.refresh(boss.hp, boss.maxHp, boss.partnerHp);
+      bossHud.refresh(boss.hp, boss.maxHp, boss.partnerHp, boss.guard);
     } else if (bossHud) {
       bossHud.destroy();
       bossHud = undefined;
@@ -311,9 +311,10 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
   if(mini)for(const fraction of mini.key==='plague'?[.3,.5]:[.5])
     root.add(scene.add.rectangle(323+150*fraction,11,1,6,0xfff8dc));
   return {
-    refresh(health: number, total = max) {
+    refresh(health: number, total = max, _other?: number, guard = 0) {
       const hp = Math.max(0, Math.ceil(health));
-      title.setText(`${name}   ${hp}/${total}`);
+      title.setText(`${guard ? 'Guard ' + guard + '%' : name}   ${hp}/${total}`);
+      frame.setStrokeStyle(1, guard ? 0x96d9ff : ink);
       const ratio=hp/total;
       fracture(ratio);
       if(!reducedEffects()&&[.5,.25].some(c=>last>c&&ratio<=c))scene.tweens.add({targets:portrait,angle:15,yoyo:true,repeat:2,duration:90});

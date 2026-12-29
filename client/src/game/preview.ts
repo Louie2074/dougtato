@@ -1,4 +1,4 @@
-import { abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, modLimit, spendGold, refreshMaxHp, stacks } from './run';
+import { healingFactor, abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, modLimit, spendGold, refreshMaxHp, stacks } from './run';
 import { armorReduction, regen, blastRadius, bullets, dodge, goldPercent, hitbox, luck, reach, rifle, targets, xpBonus } from './stats';
 import { attachmentFull, type ModifierId } from './data/modifiers';
 import { items, abilities, type Ability, type Item } from './data/gear';
@@ -19,6 +19,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
   const next = withItem(run, id, price);
   const after = rifle(next);
   switch (id) {
+    case 'aid': return delta('Healing %', 100 * healingFactor(run), 100 * healingFactor(next));
     case 'magazine': return after.fireDelay === 75 ? 'Rate cap! Half dmg' : delta('Shots/s', before.rate, after.rate);
     case 'bandage': return delta('HP/16s', regen(run), regen(next));
     case 'broken': return delta('Slots', modLimit(run), modLimit(next));
@@ -55,7 +56,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
       const details = (
         {
           boxing: ['Close +', 0, 4], lens: ['Far +', 0, 4],
-          goggles: ['Resist', 0, 1], aid: ['Healing %', 100, 15], stone: ['Elite +', 0, 8],
+          goggles: ['Resist', 0, 1], stone: ['Elite +', 0, 8],
           adrenaline: ['Rush %', 0, 15], bounty: ['Boss gold', 0, 10], axe: ['Finish %', 0, 25],
           feather: ['Lives', 0, 1],
           powder: ['Velocity', 180, 20],
@@ -76,7 +77,7 @@ export function abilityPreview(id: Ability, run: RunState) {
   const cooldown = Number(abilitySeconds(id, run).toFixed(2)) + 's cooldown';
   const desc = id === 'pulse' ? `Base ${pulseDamage(run)} dmg within ${pulseRadius(run)}px`
     : id === 'dash' ? `Dash, burn trail ${4 * dashTickDamage(run)} base DPS for 3s`
-    : id === 'heal' ? 'Restore ' + Number((30 * (1 + 0.15 * stacks('aid', run))).toFixed(1)) + ' HP'
+    : id === 'heal' ? 'Restore ' + Number((30 * healingFactor(run)).toFixed(1)) + ' HP'
     : abilities[id][1];
   return { cooldown, desc };
 }

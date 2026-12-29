@@ -121,3 +121,21 @@ test('only loot crates appear outdoors, including Endless', () => {
    else assert.ok(objects.some(o=>o.kind!=='crate'));
  }
 });
+
+test('the last Hive floors give control back sooner after leaving honey', () => {
+  for (const floor of [18, 19, 20]) {
+    const p = createFighter(createRun());
+    const c = new Combat(floor, () => [p]);
+    const h = terrainFor(floor, 0, 0, [p])[0];
+    c.patches = [h];
+    p.x = h.x;
+    p.y = h.y;
+    c.time = h.begins;
+    c.step(COMBAT_STEP);
+    assert.equal(p.ground, 'honey');
+    c.patches = [];
+    c.time += 260;
+    c.step(COMBAT_STEP);
+    assert.equal(p.ground, floor === 18 ? 'honey' : undefined);
+  }
+});

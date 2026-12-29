@@ -75,7 +75,7 @@ function campaignPlan(floor: number, party: number, ambush: boolean) {
   const pressure = ambush ? 0 : Math.max(0, floor - 10) / 50;
   // Keep early density and scale the spawn budget with time, never the timer with party size.
   const budget = Math.round(baseSize * (floor <= 20 ? 1.15 : 1) * baseDuration / (29000 + 200 * floor));
-  const density = floor >= 41 ? 1.15 : floor >= 21 ? 1.1 : floor >= 6 && floor <= 9 ? 0.92 : 1;
+  const density = floor >= 41 ? 1.15 : floor >= 21 ? 1.1 : (floor >= 6 && floor <= 9) || floor === 19 ? 0.92 : 1;
   // Three packs on entry, then one per second through second 19.
   const pack = ambush ? [4, 5, 6, 8][extra] : 1;
   const size = ambush ? 22 * pack : Math.round(budget * density);
