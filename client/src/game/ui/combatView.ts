@@ -28,7 +28,7 @@ import { heroTexture } from '../run';
 const bossSeals = Object.values(minibosses);
 const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal']);
 const graphicsDepth = new Map([
-  ['food', 6], ['icicle', 18], ['umbra', 18], ['rift', 3], ['iceGate', 3], ['frost', 3],
+  ['icicle', 18], ['umbra', 18], ['rift', 3], ['iceGate', 3], ['frost', 3],
   ['arrival', 3], ['root', 3], ['breath', 3], ['blight', 3], ['bloom', 3], ['seal', 0],
   ['charge', 3], ['trail', 3],
 ]);
@@ -404,7 +404,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     let view = views.get(id);
     if (!view) {
       const depth = entity.objectKind ? 2 : graphicsDepth.get(entity.key) ?? (entity.terrain ? 1 : undefined);
-      if (depth !== undefined) view = scene.add.graphics().setDepth(depth);
+      if (entity.key === 'food') view = scene.add.image(0, 0, 'food-' + (entity.food ?? 0)).setDepth(6);
+      else if (depth !== undefined) view = scene.add.graphics().setDepth(depth);
       else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2);
       else {
         const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
@@ -419,21 +420,6 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if(entity.objectKind && entity.state==='idle')shadows.fillStyle(0x090724,.3).fillEllipse(entity.x+2,entity.y+10,24,7);
     if (view instanceof Phaser.GameObjects.Graphics) {
       if(entity.objectKind)return drawObject(view,entity,lowFX);
-      if (entity.key === 'food') {
-        const food = entity.food ?? 0;
-        view.setAlpha(entity.alpha ?? 1);
-        if (view.name === 'drop') return;
-        view.name = 'drop';
-        const mask = ['00183c7e7e7e3c00','387c7c38180c0603','18183c427e7e7e3c','00183c7e7e7e3c00'][food];
-        view.fillStyle(0x181228,0.75).fillCircle(0,0,8);
-        for (let y=0;y<8;y++) for (let x=0;x<8;x++) {
-          if (!(parseInt(mask.slice(2*y,2*y+2),16) & (128>>x))) continue;
-          const color = food===1 && y>4 ? 0xffedc5 : food===2 && y<4 ? 0xa1efff :
-            food!==1 && y===1 ? 0x76e775 : x===2 && y===3 ? 0xffffff : [0xff4551,0xc87448,0xff4196,0xffd143][food];
-          view.fillStyle(color).fillRect(x*2-8,y*2-8,2,2);
-        }
-        return;
-      }
       if (shard || mark) {
         const ice = entity.key !== 'rift' && entity.key !== 'umbra';
         const bright = ice ? 0x85faff : 0xff80ff;
