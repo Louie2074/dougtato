@@ -14,7 +14,7 @@ import { floorKind } from '../data/floors';
 import { MODIFIER_BY_ID, isAttachment, attachmentCount, attachmentFull } from '../data/modifiers';
 import { gearPanel } from './gear';
 import { isCurse, abilities, items, gearColors, itemCount } from '../data/gear';
-import { heroName, shopPrice, canBuy, modLimit, getRun } from '../run';
+import { heroName, canBuy, modLimit, getRun } from '../run';
 import { button, fitLabel, gold, label, muted } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
@@ -214,8 +214,6 @@ export function drawShop(
   }
   const offers = stock.offers;
   const limit = modLimit(run);
-  const vampire = heroName(run) === 'Vampire';
-  const healCost = shopPrice(run, 15);
   const price = (o: Offer) => o.cost ? o.cost + 'g' : 'FREE';
   const root = scene.add.container(0, 0).setDepth(50);
   root.add([
@@ -509,9 +507,9 @@ export function drawShop(
   root.add([
     button(
       scene,
-      65,
+      88,
       243,
-      98,
+      144,
       'Reroll ' + stock.refreshCost + 'g',
       () => {
         act({ type: 'reroll' });
@@ -519,19 +517,7 @@ export function drawShop(
       false,
       run.gold >= stock.refreshCost && !run.locks.every(Boolean),
     ),
-    button(
-      scene,
-      179,
-      243,
-      114,
-      vampire ? 'No paid heals' : run.hp >= run.maxHp ? 'Full health' : 'Heal +' + Math.min(run.maxHp - run.hp, Math.floor(run.healCredit + 20 * (1 + (run.items.aid ?? 0) * 0.15))) + '  ' + healCost + 'g',
-      () => {
-        act({ type: 'heal' });
-      },
-      false,
-      !vampire && run.hp < run.maxHp && run.gold >= healCost,
-    ),
-    button(scene, 276, 243, 64, 'Undo', () => act({ type: 'undo' }), false, stock.canUndo, '#81edc1'),
+    button(scene, 238, 243, 140, 'Undo', () => act({ type: 'undo' }), false, stock.canUndo, '#81edc1'),
     button(
       scene,
       390,

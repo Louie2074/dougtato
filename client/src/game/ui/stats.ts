@@ -116,7 +116,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     'Move speed':'Movement speed before ice, honey and active abilities.',
     'Enemy gold':'Multiplier on enemy gold and wave survival payouts.',
     'Boss bonus':'Extra gold after a boss defeat.',
-    'Shop discount':'Discount on normal cards, shop rerolls and paid heals.',
+    'Shop discount':'Discount on normal cards and shop rerolls.',
     Luck:'Affects rarity and healing drops. See Progress for current odds.',
     'Ability power':'Extra damage for Shockwave and Fire Dash.',
     Recharge:'Higher recharge reduces the time between casts.',

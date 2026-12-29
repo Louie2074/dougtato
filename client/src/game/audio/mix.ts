@@ -5,7 +5,6 @@ export function shopCue(action: ShopAction['type'], reward: boolean) {
   if (action === 'evolve' || action === 'level') return 'level';
   if (action === 'redraw') return 'reroll';
   if (reward && action === 'buy') return 'reward';
-  if (action === 'heal') return 'revive';
   if (action === 'sell') return 'buy';
   return action === 'ready' ? 'confirm' : action;
 }
