@@ -38,6 +38,7 @@ function syncViewport(game: Phaser.Game) {
 
   function alignMenu() {
     const bounds = game.canvas.getBoundingClientRect();
+    document.body.style.setProperty("--canvas-margin", "0");
     for (const key of ['left', 'top', 'width', 'height'] as const) {
       document.body.style.setProperty(`--canvas-${key}`, `${bounds[key]}px`);
     }

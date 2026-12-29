@@ -43,10 +43,10 @@ body {
 #main-menu {
   -webkit-tap-highlight-color: transparent;
   position: fixed;
-  left: var(--canvas-left);
-  top: var(--canvas-top);
-  width: var(--canvas-width);
-  height: var(--canvas-height);
+  inset: var(--canvas-top, 0) 0 0 var(--canvas-left, 0);
+  margin: var(--canvas-margin, auto);
+  width: var(--canvas-width, min(100vw, 177.7778vh));
+  height: var(--canvas-height, min(100vh, 56.25vw));
   container-type: inline-size;
   color: #fff3d5;
   font-family: "Courier New", monospace;
