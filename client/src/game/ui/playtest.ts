@@ -1,3 +1,5 @@
+import { waveIds, waveRules } from '../waves';
+import { ENEMIES, ENEMY_IDS } from '../data/enemies';
 import { biography, characterGrid } from './select';
 import { applyPathBonus, type Evolution } from '../evolutions';
 import { weaponPicker } from './weaponPicker';
@@ -25,6 +27,10 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   const root = scene.add.container(0, 0);
   const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false) => {
     run.testing = true;
+    run.practiceWave = draft.practiceWave;
+    run.practiceEnemy = draft.practiceEnemy;
+    run.practiceBossHp = draft.practiceBossHp;
+    run.waveSeed = 'training';
     run.locks.fill(null);
     if (draft.items.broken && !run.items.broken) grantLegendaries(draft);
     run.hero = draft.hero;
@@ -53,6 +59,11 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   const floors = Array.from({ length: MAX_FLOOR }, (_, i) => i + 1).filter(f => f % 10);
   let index = Math.max(0, floors.indexOf(run.floor));
   let page = 0;
+  let depth=Math.min(60,Math.max(1,draft.floor));
+  const waveOptions=['normal',...waveIds] as const;
+  const enemyOptions=['mixed',...ENEMY_IDS] as const;
+  let waveIndex=0, enemyIndex=0, phaseIndex=0;
+  const phases=[1,.49,.24];
   const pages = Math.ceil(MODIFIERS.length / 16);
   function show(tab: string) {
     root.removeAll(true);
@@ -110,12 +121,31 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
     root.add(fitLabel(label(scene, 231, 248, summary, 9, gold), 226));
     root.add(button(scene, 410, 248, 120, 'Training room', () => start(1, true, undefined, false, true), false, true, '#7ce9ce'));
 
-    if (tab === 'FLOORS') {
+    if(tab==='ENCOUNTER'){
+      const cycle=(y:number,title:string,text:string,fn:(step:number)=>void)=>{
+        root.add([label(scene,75,y,title,10,gold),fitLabel(label(scene,283,y,text,11),210)]);
+        for(const step of [-1,1])root.add(button(scene,283+step*138,y,42,step<0?'<':'>',()=>{fn(step);show(tab);}));
+      };
+      const wrap=(v:number,n:number)=>(v+n)%n;
+      const wave=waveOptions[waveIndex], enemy=enemyOptions[enemyIndex];
+      cycle(57,'Depth','Floor '+depth+' • '+mapForFloor(depth).name,d=>depth=wrap(depth-1+d,60)+1);
+      cycle(90,'Event',wave==='normal'?'Standard':waveRules[wave].name,d=>waveIndex=wrap(waveIndex+d,waveOptions.length));
+      cycle(123,'Enemy',enemy==='mixed'?'Mixed':ENEMIES[enemy].name,d=>enemyIndex=wrap(enemyIndex+d,enemyOptions.length));
+      cycle(156,'Boss phase',Math.round(phases[phaseIndex]*100)+'% HP',d=>phaseIndex=wrap(phaseIndex+d,phases.length));
+      root.add([label(scene,240,185,depth%10?'Enemy selection overrides the event roster.':'Boss floors ignore event and enemy selection.',10),
+        button(scene,145,209,140,'Reset',()=>{waveIndex=enemyIndex=phaseIndex=0;show(tab);}),
+        button(scene,320,209,175,'Start floor '+depth,()=>{
+          draft.practiceEnemy=enemy==='mixed'?undefined:enemy;
+          draft.practiceWave=wave;
+          draft.practiceBossHp=phases[phaseIndex];
+          start(depth,true);
+        },true)]);
+    } else if (tab === 'FLOORS') {
       root.add([
         label(scene, 198, 43, 'OUTDOORS', 9),
         label(scene, 360, 43, 'DUNGEON', 9),
         label(scene, 450, 43, 'BOSS', 9, gold),
-        label(scene, 240, 226, 'Gold underline = shop before combat', 9, gold),
+        button(scene,240,219,300,'Encounter lab • Waves, enemies and phases',()=>show('ENCOUNTER'),true),
       ]);
       const colors = ['#ff8970', '#ffcd54', '#7edfff', '#8beb83', '#d593ff', '#ffaddd'];
       for (let i = 0; i < MAX_FLOOR; i++) {
@@ -156,7 +186,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
         button(scene, 395, 218, 144, 'Ambush now', () => start(floors[index], true, undefined, true), false, true, '#ff8b83'),
       ]);
     } else if (tab === 'BOSSES') {
-      root.add(label(scene, 240, 54, 'Choose a boss to start immediately. Shops are skipped.', 10));
+      root.add(button(scene,240,49,289,'Encounter lab • Waves, enemies and phases',()=>show('ENCOUNTER'),true));
       const fights = [...Object.values(minibosses), finalBoss];
       fights.forEach((boss, i) => {
         const x = 130 + (i % 2) * 220,

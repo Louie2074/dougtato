@@ -113,6 +113,15 @@ const bodies: Record<District, string[]> = {
 
 // A space preserves the body underneath. A dot cuts the silhouette.
 const gear: Record<EnemyId, [number, ...string[]]> = {
+  // Crests and helmets leave the regional ears, legs and wings visible.
+  swordsman: [0, '       r', '      ry', '     rrk', '    lwww', '   llasc', '   kwwac', '    kkkc', '    rwkk', '     kkk', '     laa', '     kca'],
+  spearman: [0, '       w', '      wl', '     wlc', '    wlcs', '   kcccc', '   yyooo', '    kkkk', '    yyrk', '     kks', '    lllc', '    lscs'],
+  mauler: [0, '  w     ', '  lw  ll', '  alllcc', '  ccascc', '   aaass', '  wcclll', '  aakkkk', '  ckkrrr', '  ssakkk', '   aakww', '  laakws', '  lcskks', '  cssaka'],
+  archer: [1, '  y     ', '  ry  ll', '  or llc', '   olccs', '   lcsss', '  lcckkk', '  lckwwk', '   ckyyk', '   sskkk', '  yclccc', '  o sccl', '     sol'],
+  rifleman: [1, '     sss', '    llcc', '   llccc', '  lsssss', '  awwwww', '  skkkkk', '  krryrr', '  kkrork', '    kkaa', '   cckka', '    lacc', '    yssa'],
+  grenadier: [0, '       y', '     y o', '      rk', '     sss', '   lwwcc', '  llaccc', '  kkkkaa', '  kyykks', '  kyokkl', '   kkkls', '   sokak', '    rswa', '    sokk'],
+  flanker: [1, '  r     ', '  wr    ', '   ar  s', '    lcll', '   ccccs', ' rssskkk', '  rskkyk', '   skrok', '   sskkk', ' rrroooo', '  r sccs', '      sl'],
+  mason: [1, '      yy', '   yyoyo', '  yolool', '  oollol', ' ooyyyyy', ' okskkks', '   kwwka', '   krrka', '   sskka', '   sllss', '  wooscc', '   ooyyo'],
   shield: [7, "  klllll", "  klccca", "  klcaaa", "  kscaaa", "   kscsa", "    kssc", "      ks"],
   digger: [7, "  o  rrr", "  wo kkk", "   wo ll", "    wols", "   ooowl", "  w  oow"],
   sniper: [5, "   kkkkk", "  kssrrr", "  klkrwr", "   kksrr", "     kkk", "  klls  ", " kwwcs  "],

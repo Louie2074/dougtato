@@ -1,3 +1,5 @@
+import { specialWaveHud } from './specialWave';
+import { waveRules, type WaveView } from '../waves';
 import { reducedEffects, touchControls } from '../preferences';
 import { playSfx } from '../audio/sfx';
 import { icon } from '../art/icons';
@@ -17,6 +19,7 @@ const BAR_H = 7;
 
 type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level' | 'clock' | 'shield' | 'hexes'>;
 type CombatHudState = {
+  wave?:WaveView;
   waveSeconds?: number;
   loadout?: PlayerView['loadout'];
   cleared?: boolean;
@@ -84,7 +87,9 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   box.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, go);
   scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on(Phaser.Input.Keyboard.Events.DOWN, go);
   let bossHud: ReturnType<typeof createBossHud> | undefined;
-  const refresh = ({ waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
+  const event=specialWaveHud(scene);
+  const refresh = ({ wave:special, waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
+    event(waveSeconds && !cleared ? special : undefined);
     if (loadout) gear.refresh(loadout);
     gear.setVisible(!!loadout);
     const run = read();
@@ -97,8 +102,10 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
         const ink = parseInt(color.slice(1), 16);
         band.setFillStyle(!waveSeconds ? 0x16373a : urgent ? 0x522337 : 0x33263c);
         const warning = run.floor % 10 === 9;
-        objective.setText(warning ? 'BOSS NEXT' : waveSeconds ? 'SURVIVE' : 'SURVIVED')
+        const name=special && waveSeconds ? waveRules[special.id].name.toUpperCase() : undefined;
+        objective.setText(name ?? (warning ? 'BOSS NEXT' : waveSeconds ? 'SURVIVE' : 'SURVIVED'))
           .setColor(warning ? '#ffaf83' : color);
+        fitLabel(objective,60);
         clock.setText(Math.floor(waveSeconds / 60) + ':' + String(waveSeconds % 60).padStart(2, '0'))
           .setColor(urgent ? '#fff0d2' : color);
         dial.clear().fillStyle(ink).fillRect(-3, -5, 7, 11).fillRect(-5, -3, 11, 7);
@@ -187,6 +194,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
     refresh,
     hideContinue: () => next.setVisible(false),
     reset(visible: boolean) {
+      event();
       root.setVisible(visible);
       rim.setVisible(visible);
       gear.setVisible(false);

@@ -314,6 +314,7 @@ export class TowerScene extends GameScene {
     );
     combat.sounds.clear();
     this.hud.refresh({
+      wave: combat.special?.view(combat.time),
       waveSeconds: combat.waveSeconds,
       loadout: player.loadout,
       cleared: this.phase === 'cleared' && !this.room,

@@ -68,6 +68,7 @@ test('one crowned wave enemy gives the party five extra base gold', () => {
 
 test('events repeat on resume and never add rush lanes to hazards, bosses, ambush or training', () => {
   const p = createFighter(createRun());
+  delete p.run.waveSeed; // Legacy runs retain the original ambient stampede schedule.
   let rush = 0, gold = 0;
   for (let i=0;i<100;i++) {
     p.run.runId = 'event-' + i;

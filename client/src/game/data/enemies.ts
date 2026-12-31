@@ -34,6 +34,14 @@ const enemies = [
   { id: 'blinker', name: 'Blinker', hp: 22, speed: 38, damage: 10, unlock: 36, scale: 1 },
   { id: 'bulwark', name: 'Bulwark', hp: 55, speed: 23, damage: 13, unlock: 42, scale: 1.2 },
   { id: 'warlord', name: 'Warlord', hp: 80, speed: 33, damage: 16, unlock: 48, scale: 1.25 },
+  { id: 'swordsman', name: 'Swordsman', hp: 19, speed: 37, damage: 10, unlock: 2, scale: 1 },
+  { id: 'spearman', name: 'Spearman', hp: 22, speed: 33, damage: 11, unlock: 6, scale: 1 },
+  { id: 'archer', name: 'Archer', hp: 16, speed: 29, damage: 8, unlock: 7, scale: 1 },
+  { id: 'mauler', name: 'Hammer Brute', hp: 45, speed: 25, damage: 15, unlock: 9, scale: 1.2 },
+  { id: 'rifleman', name: 'Rifleman', hp: 23, speed: 28, damage: 7, unlock: 12, scale: 1 },
+  { id: 'grenadier', name: 'Grenadier', hp: 25, speed: 26, damage: 12, unlock: 16, scale: 1 },
+  { id: 'flanker', name: 'Flanker', hp: 23, speed: 56, damage: 11, unlock: 18, scale: .95 },
+  { id: 'mason', name: 'Mason', hp: 35, speed: 30, damage: 8, unlock: 22, scale: 1.1 },
 ] as const satisfies readonly EnemyDefinition[];
 
 export type EnemyId = (typeof enemies)[number]['id'];
@@ -45,7 +53,9 @@ export function pickEnemy(floor: number): EnemyDef {
   const pool = enemies.filter(enemy => enemy.unlock <= floor);
   const weighted = pool.flatMap((enemy) => {
     const age = Math.max(1, floor - enemy.unlock + 1);
-    const weight = enemy.unlock < 5 ? Math.max(1, 6 - Math.floor(floor / 10)) : Math.min(8, 1 + Math.floor(age / 4));
+    // Limit persistent cover and overlapping blast zones, especially in Endless.
+    const weight = enemy.id === 'mason' ? 2 : enemy.id === 'grenadier' ? 3 :
+      enemy.id === 'swordsman' && floor < 6 ? 3 : enemy.unlock < 5 ? Math.max(1, 6 - Math.floor(floor / 10)) : Math.min(8, 1 + Math.floor(age / 4));
     return Array.from({ length: weight }, () => enemy);
   });
   return weighted[Math.floor(Math.random() * weighted.length)];

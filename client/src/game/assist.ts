@@ -6,7 +6,7 @@ export function assistedTarget(player:Position, targets:readonly (EntityView|Ene
   let nearest:Position|undefined, best=Infinity;
   for (const e of targets) {
     if (e.tell==='buried' || e.tell==='chest') continue;
-    if ('hp' in e ? e.hp<=0 || (e.key==='mimic' && !e.awake) : e.flash===undefined) continue;
+    if ('def' in e ? e.hp<=0 || (e.key==='mimic' && !e.awake) : e.flash===undefined) continue;
     const d=Math.hypot(e.x-player.x,e.y-player.y);
     if (d<best) { best=d; nearest=e; }
   }

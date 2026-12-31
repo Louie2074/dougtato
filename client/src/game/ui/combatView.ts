@@ -1,3 +1,4 @@
+import { drawBarrier, enemyArms, mutationMark } from './enemyTells';
 import { meleePoses } from './strikes';
 import { meleeWeapon, weaponKey, weapons } from '../data/weapons';
 import { pets } from '../pets';
@@ -27,12 +28,14 @@ import type { CombatEffect, EntityView, PlayerView } from '../campaign';
 import { evolutions } from '../evolutions';
 import { heroTexture } from '../run';
 
+// Give each biome a pitch range without duplicating decoded audio.
+const enemyPitch = [.94,1.08,1.14,.88,.99,1.04];
 const bossSeals = Object.values(minibosses);
 const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal']);
 const graphicsDepth = new Map([
-  ['icicle', 18], ['umbra', 18], ['rift', 3], ['iceGate', 3], ['frost', 3],
-  ['arrival', 3], ['root', 3], ['breath', 3], ['blight', 3], ['bloom', 3], ['seal', 0],
-  ['charge', 3], ['trail', 3],
+  ['icicle', 18], ['umbra', 18], ['rift', 4.5], ['iceGate', 4.5], ['frost', 4.5],
+  ['arrival', 4.5], ['root', 4.5], ['breath', 4.5], ['blight', 4.5], ['bloom', 4.5], ['seal', 0],
+  ['charge', 4.5], ['trail', 4.5], ['barrier', 5],
 ]);
 
 
@@ -83,6 +86,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   const traces=tracks(scene);
   const details=battleDetails(scene,floor);
   const props = scenery(scene);
+  const arms = enemyArms(scene);
   const kit=scene.add.graphics().setDepth(11.5);
   const hues:Record<string,number>={sidecar:0xffd978,spark:0x45ffff,dart:0x99ff69,pocket:0xc57dff,scatter:0xff9558,acid:0xadff22,wavegun:0xff8ed5,cryo:0x8dedff,tesla:0x51bcff,missile:0xff4233,mortar:0xa99887,plasma:0xe46eff,flamethrower:0xff7821,grenade:0x97c947,rail:0x4ef4f4};
   let lights=0,bursts=0;
@@ -209,7 +213,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     message.setY(47).setText(text).setColor(color).setVisible(true);
     messageUntil = scene.time.now + duration;
   }
-  const lanes = scene.add.graphics().setDepth(2);
+  const lanes = scene.add.graphics().setDepth(4.5);
   let lanesUntil = 0;
 
   function finishTween(target: Phaser.GameObjects.GameObject, config: Omit<Phaser.Types.Tweens.TweenBuilderConfig, 'targets'>) {
@@ -310,12 +314,12 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           .image(x, y, enemyTexture(scene, floor(), key))
           .setScale(1.4)
           .setDepth(12);
-        const sink = ['digger', 'shield', 'brute', 'bulwark'].includes(key);
+        const sink = ['digger', 'shield', 'brute', 'bulwark', 'mauler', 'mason'].includes(key);
         const rise = ['lich', 'caller', 'mender', 'shade'].includes(key);
         const burst = ['bomber', 'bloater', 'splitter', 'nest'].includes(key);
-        const slide = ['runner', 'charger', 'swarmling'].includes(key);
+        const slide = ['runner', 'charger', 'swarmling', 'flanker', 'spearman'].includes(key);
         const vanish = key === 'blinker' || key === 'shade';
-        const armor = ['shield', 'plated', 'bulwark', 'warlord'].includes(key);
+        const armor = ['shield', 'plated', 'bulwark', 'warlord', 'swordsman', 'mauler', 'rifleman'].includes(key);
         if (key === 'lich') ghost.setTint(0x91ffad);
         if (key === 'mimic') ghost.setTint(0xffdd77);
         if (key === 'sniper' || key === 'spitter') {
@@ -422,7 +426,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const depth = entity.objectKind ? 2 : graphicsDepth.get(entity.key) ?? (entity.terrain ? 1 : undefined);
       if (entity.key === 'food') view = scene.add.image(0, 0, 'food-' + (entity.food ?? 0)).setDepth(6);
       else if (depth !== undefined) view = scene.add.graphics().setDepth(depth);
-      else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2);
+      else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(4.5);
       else {
         const texture = round && entity.weapon && entity.weapon !== 'rifle' && !meleeWeapon(entity) ? 'shot-' + entity.weapon : round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
         view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
@@ -435,6 +439,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     view.setPosition(entity.x, entity.y);
     if(entity.objectKind && entity.state==='idle')shadows.fillStyle(0x090724,.3).fillEllipse(entity.x+2,entity.y+10,24,7);
     if (view instanceof Phaser.GameObjects.Graphics) {
+      if (entity.key==='barrier') return drawBarrier(view,entity);
       if(entity.objectKind)return drawObject(view,entity,lowFX);
       if (shard || mark) {
         const ice = entity.key !== 'rift' && entity.key !== 'umbra';
@@ -564,6 +569,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       shadows.fillStyle(0x66ffda,.95).fillTriangle(x-3,y-10,x+3,y-10,x,y-7);
       if (entity.radius) shadows.lineStyle(1,0x66ffda,.62).strokeCircle(x,y,entity.radius);
     }
+    if (entity.mutation) mutationMark(warning,entity);
+    arms.draw(warning,shadows,entity,floor());
     if(entity.boosted)shadows.lineStyle(2,0xffcc52,.85).strokeEllipse(entity.x,entity.y+9,22,6);
     if(entity.key==='commander')shadows.lineStyle(1,0xffcc52,.5).strokeCircle(entity.x,entity.y,90);
     if (entity.tell) {
@@ -655,7 +662,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
 
   const mix = mixer();
   function play(sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
-    mix(sounds, scene.time.now, (key, gain) => playSfx(scene, key, gain));
+    mix(sounds, scene.time.now, (key, gain) => {
+      const hostile = key.startsWith('windup-') || key.startsWith('release-');
+      playSfx(scene, key, gain, hostile ? enemyPitch[districtFor(floor())] : 1);
+    });
     for (const effect of effects) animate(effect);
   }
 
@@ -758,6 +768,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const present = new Set(entries.map(([id]) => id));
       for (const [id, view] of views) if (!present.has(id)) { view.destroy(); views.delete(id); }
       warning.clear();
+      arms.reset();
       for (const [id, entry] of entries) renderEntity(id, entry);
       play(sounds, effects);
     },
@@ -779,6 +790,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       localHurt = wasClear = false;
       trail.clear();
       warning.clear();
+      arms.reset();
       sparks.killAll();
       chips.killAll();
       lastEffect = -1;

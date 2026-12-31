@@ -694,6 +694,7 @@ export class CoopRoom extends Room {
       entities: combat?.entities() ?? [],
       ambush: this.ambush,
       waveSeconds: combat?.waveSeconds,
+      wave: combat?.special?.view(combat.time),
       boss: boss && {
         name: bossDefinition.name,
         ...combat!.bossHealth,

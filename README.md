@@ -136,7 +136,7 @@ Pink cards require confirmation. Each curse lasts for the run and can be taken o
 
 ## Progression and healing
 
-Each run starts at level 1. Survival pays 60% of each regular floor's XP budget. Scheduled enemies share the other 40%, with double XP for elites. Mini-bosses pay a larger bonus. Summons and optional ambushes grant no XP. Co-op splits no rewards between players. Everyone receives the same XP, boosted by the average of the team's XP bonuses.
+Each run starts at level 1. Survival pays 60% of each regular floor's XP budget. Scheduled enemies share the other 40%, with double XP for elites outside special waves. Mini-bosses pay a larger bonus. Summons and optional ambushes grant no XP. Co-op splits no rewards between players. Everyone receives the same XP, boosted by the average of the team's XP bonuses.
 
 The blue strip fills as you earn XP and turns gold when a level is available. Spend banked levels before shopping or choosing a boss reward. The first costs 340 XP and each subsequent one costs 40 more. Pick one of four different stats and confirm, or spend 15 gold to redraw. Each Ancient Tome adds a choice up to six. Progress in the Stats menu shows your current bonuses and rarity odds.
 
@@ -190,13 +190,17 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 ## Elites and boss rewards
 
-Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 waves take 29 minutes and 27 seconds in total. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional Cursed Chest ambushes last 20 seconds and award each player a legendary item on a clear.
+Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 standard timers total 29 minutes and 27 seconds before event adjustments. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional Cursed Chest ambushes last 20 seconds and award each player a legendary item on a clear.
+
+A new climb includes ten special events across its 54 regular floors. The Swarm sends packs of smaller enemies. Elite Hunt and Double Trouble prioritize dangerous targets. Stampede warns before charging, Last Stand contracts the arena and Treasure Rush rewards breaking crates. Siege uses shield formations, Nightfall dims the arena, Mutations changes enemy traits and Survival shortens the timer by nine seconds. The opening banner explains the rule before enemies arrive. Existing runs keep their former event schedule.
+
+Read the attack marks. Sidestep blades, spears and flankers. Move out of the hammer circle. Interrupt archers and riflemen up close. Dodge marked bombs, strike shields from the side and break a mason's wall or use it as cover. Weapons on enemies don't replace yours. Settings → Playtest → Encounter lab lets you choose an enemy, event, floor and boss phase.
 
 Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9 and 19. On floors 19 and 20, honey wears off 250 ms after leaving a puddle. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Starting on floor 11, regular enemies move and shoot faster as you climb. Arrivals favor opposite edges in pairs. Starting on floor 31, some existing arrivals can intercept a moving player. Look for the warning ahead of you. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget.
 
 Solo boss HP stays fixed. For two, three and four players respectively, boss HP scales by 2.15×, 3.6× and 5× on floors 10 and 20, by 2.65×, 4.4× and 5.6× on floors 30 through 50, and by 2.45×, 4.05× and 5.4× on floor 60. In co-op, bosses on floors 30–60 can resist rapid opening damage after losing 10% HP. The health bar shows the current reduction, up to 65%. It fades with time and always ends within 26 seconds, or 55 seconds for the Convergence. Endless bosses retain their original scaling.
 
-Starting with floor 20, mini-bosses expose their core after 55 seconds. They take four times as much damage and their projectiles deal 7 more damage. The extra damage you deal does not grant extra lifesteal.
+Mini-bosses expose their core after 55 seconds from floor 20 onward, and on floor 10 for melee parties. They take four times as much damage and their projectiles deal 7 more damage. The extra damage you deal does not grant extra lifesteal.
 
 A regular floor pays up to 22–48 base gold per player. Around 30% is reserved for surviving. Defeating scheduled enemies earns the rest. Summons and enemies left alive pay no kill gold. From floor 3, regular waves can include elites with 75% more health. Pink outlines warn of six-way volleys. Orange outlines mark enemies that periodically rush you.
 

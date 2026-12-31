@@ -19,6 +19,7 @@ test('only dungeon floors and boss chambers spawn stage hazards', () => {
   const names = new Set<string>();
   for (let floor = 1; floor <= MAX_FLOOR; floor++) {
     const player = createFighter(createRun());
+    delete player.run.waveSeed; // Check the baseline hazard schedule.
     const fight = new Combat(floor, () => [player]);
     const outside = (floor - 1) % 10 < 5;
     if (outside) names.add(mapForFloor(floor).name);

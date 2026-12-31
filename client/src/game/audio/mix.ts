@@ -43,6 +43,8 @@ function channel(key: string): [string, number, number] {
   if (key.startsWith('mod-') && isAttachment(key.slice(4) as ModifierId)) return [key, 110, 0.23];
   if (key.startsWith('mod-')) return [onImpact.has(key.slice(4) as ModifierId) ? 'contact' : 'mod', 90, 0.25];
   if (key.startsWith('cast-')) return ['ability', 90, 0.39];
+  if (key.startsWith('windup-')) return ['windup', 115, 0.41];
+  if (key.startsWith('release-')) return ['release', 80, 0.34];
   if (key.startsWith('attack-')) return ['attack', 170, 0.36];
   if (['laser', 'buried', 'veil', 'hurt', 'revive', 'block'].includes(key)) return [key, 120, 0.42];
   if (key === 'crit') return ['crit', 125, 0.28];
