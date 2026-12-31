@@ -1,3 +1,6 @@
+import {progressFromTotals,heroGate,weaponGate} from '../unlocks';
+import {heroes} from '../run';
+import {modeNames,tierNames,floorNumber} from '../modes';
 import { itemLimit } from '../data/eligibility';
 import { itemEffect, weaponKey, weaponIds, weapons, weaponOf, weaponStats, weaponMod } from '../data/weapons';
 import { fusionTexture } from '../art/fusion';
@@ -83,9 +86,9 @@ export function listenForBadges(scene:Phaser.Scene) {
     notice.setAttribute('role','status');
     const id=achievements(readCollection()).findIndex(a=>a.id===b.id);
     const pet=pets.find(p=>'boss'+p.floor===b.id);
-    const copy=el('div',pet ? pet.name+' unlocked' : 'Achievement unlocked');
+    const copy=el('div',b.id==='mastery'?'View in Mastery':pet ? pet.name+' unlocked' : 'Achievement unlocked');
     copy.append(el('strong',pet ? 'Change in Profile → Pets' : b.name));
-    notice.append(picture(pet ? (scene.textures.get(pet.key).getSourceImage() as HTMLCanvasElement).toDataURL() : medal(id)),copy);
+    notice.append(picture(pet ? (scene.textures.get(pet.key).getSourceImage() as HTMLCanvasElement).toDataURL() : medal(Math.max(0,id))),copy);
     document.body.append(notice);
     const current=scene.game.scene.getScenes(true)[0];
     if(current) playSfx(current,'chain',0.25);
@@ -234,6 +237,7 @@ type Entry={
 };
 function atlas(scene:Phaser.Scene,p:Collection) {
   const t=p.totals;
+  const access=progressFromTotals(t);
   function texture(key:string,tint?:string){
     const source=scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
     if(!tint) return source.toDataURL();
@@ -268,6 +272,8 @@ function atlas(scene:Phaser.Scene,p:Collection) {
   const gear=catalog.map((g):Entry=>{
     const owner=signatures[g.id];
     const requirement=owner ? [owner.hero,owner.evolution].filter(Boolean).join(' · ') : '';
+    const ownerId=heroes.findIndex(h=>h.name===owner?.hero);
+    const lock=ownerId>=0&&!access.heroes.includes(ownerId) ? 'Reach floor '+heroGate(ownerId)+' to unlock '+requirement+'.' : '';
     const mask=gearIcons[g.id];
     const technique = g.kind === 'mod' ? weaponMod(g.id, { weapon: 'sword' }) : undefined;
     const melee = technique ? technique.name + ' · ' + technique.desc : g.kind === 'item' ? itemEffect(g.id, { weapon: 'sword' }) : '';
@@ -279,14 +285,14 @@ function atlas(scene:Phaser.Scene,p:Collection) {
       seen,done, tier:seen?g.tier:0, subtitle:seen?rarity[g.tier]+' · '+g.cost+'g base':'Undiscovered',
       lines:seen?[...(owner?['Exclusive to '+requirement]:[]),g.desc,...(done && melee && melee !== g.desc ? ['Melee · ' + melee] : []),done?rule(g):'Acquire this upgrade to reveal its interactions.',
         ...(done?['Purchased '+(t['buy:'+g.id]??0)+' times · Highest stack '+(t['stack:'+g.id]??1)]:[])]:
-        [owner?'Play as '+requirement+' to discover this card.':'Find this card in a shop or boss reward.'], owner:requirement, demo:done?g.id:undefined
+        [lock || (owner?'Play as '+requirement+' to discover this card.':'Find this card in a shop or boss reward.')], owner:requirement, demo:done?g.id:undefined
     };
   });
   for (const weapon of weaponIds) {
     const w = weapons[weapon];
     const runs = t['weapon:' + weapon] ?? 0;
     gear.push({name:w.name, category:w.reach ? 'Melee weapons' : 'Ranged weapons',
-      image:texture(weaponKey({weapon})), seen:true, done:runs > 0, subtitle:'Starting weapon',
+      image:texture(weaponKey({weapon})), seen:true, done:runs > 0, subtitle:access.weapons.includes(weapon)?'Starting weapon':'Reach floor '+weaponGate(weapon),
       lines:[w.desc, weaponStats(weapon), runs + ' finished runs']});
   }
   function entry(id:string,name:string,category:string,image:string,stats:string,tip:string,alt?:string):Entry {
@@ -396,8 +402,11 @@ function showHistory(body:HTMLElement,p:Collection) {
     const [key,index]=r.cause.split(':');
     const cause=regions.find(o=>'boss'+o.floor===key)?.boss.name??
       (Object.hasOwn(ENEMIES,key)?ENEMIES[key as EnemyId].name+' · '+(regions[+index]?.name??''):r.cause);
-    d.append(el('summary',(r.won?'Victory':'Defeat')+' · '+r.hero+' · '+weaponOf(r).name+' · F'+r.floor+' · '+clock(s.time??0)+' · '+
+    const rules={mode:r.mode??'tower',tier:r.tier??1};
+    const n=floorNumber({rules,floor:r.floor});
+    d.append(el('summary',modeNames[rules.mode]+' T'+rules.tier+' · '+(r.won?'Victory':'Defeat')+' · '+r.hero+' · '+weaponOf(r).name+(rules.mode==='rush'?' · Boss ':' · F')+n+' · '+clock(s.time??0)+' · '+
       (r.party===1?'Solo':r.party+' players')+' · '+new Date(r.date).toLocaleDateString()));
+    d.append(el('p',tierNames[rules.tier]+(r.day?' · '+r.day+' UTC':'')+(r.points!==undefined?' · Personal score '+r.points.toLocaleString():'')));
     const last=r.visited?.[Math.ceil(r.floor/10)-1];
     const theme=last?regionEnd(last)-9+(r.floor-1)%10:r.floor;
     if(r.visited)d.append(el('p',[...r.visited,...(r.floor>50?[60]:[])].map(id=>regions.find(g=>g.floor===id)?.name).join(' → ')));
@@ -467,7 +476,7 @@ function showStats(body:HTMLElement,p:Collection,refresh:()=>void){
   }),button('Import',()=>file.click()),button('Restore backup',()=>{
     try{load();}catch{msg.textContent='No valid local backup available.';}
   }),msg);
-  content.append(backup,el('p','Saved on this device. Unfinished runs count toward totals, but only completed runs affect win rates. Playtests are excluded.'),cards);
+  content.append(backup,el('p','Saved on this device. Unfinished runs count toward totals, but only completed runs affect win rates. Custom and playtest runs are excluded.'),cards);
   body.append(content);
 }
 export function openCollection(scene:Phaser.Scene){
@@ -499,7 +508,7 @@ export function openCollection(scene:Phaser.Scene){
     body.replaceChildren();
     if(index<3)showEntries(body,books[index],index);
     else if(index===3)showHistory(body,p);
-    else showStats(body,p,()=>{p=readCollection();pages=atlas(scene,p);render(index);});
+    else showStats(body,p,()=>{p=readCollection();pages=atlas(scene,p);scene.events.emit("style-change");render(index);});
   }
   render(0);
   dialog.showModal();

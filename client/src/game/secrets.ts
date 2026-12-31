@@ -1,3 +1,4 @@
+import { advanceFloor, floorNumber } from './modes';
 import { biomeAt, random } from './route';
 import { abilityIds, abilities, items, itemIds, isCurse } from './data/gear';
 import { canAcquire, rewardItems } from './data/eligibility';
@@ -88,6 +89,7 @@ export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   // Replay the seeded rolls since the last boss so a reload cannot erase the cooldown.
   let visit = false;
   for (let f = floor - floor % 10 + 1; f <= floor; f++) {
+    if(team[0]?.rules?.mode==='blitz' && advanceFloor({floor:f-1,rules:team[0].rules})!==f)continue;
     visit = !visit && roll(seed, f) < 0.12;
   }
   if (!visit) return -1;
@@ -100,8 +102,8 @@ export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   const district = team.length ? biomeAt(team[0],floor)/10-1 : Math.floor((floor - 1)/10);
   const eligible = districtRooms[district].filter((k) => {
     if (category(k) !== group) return false;
-    if (floor % 10 === 9 && [10, 11, 12, 15].includes(k)) return false;
-    if (k === 27 && floor >= 57) return false;
+    if (advanceFloor({floor,rules:team[0]?.rules})%10===0 && [10, 11, 12, 15].includes(k)) return false;
+    if (k === 27 && floor >= (team[0]?.rules?.mode==='blitz'?52:57)) return false;
     if (!team.length) return true;
     if (k === 11) return team.every((r) => r.modifiers.length);
     return trial(k) || team.some(r => choices(r, k).some(Boolean));
@@ -191,7 +193,7 @@ export function choices(r: RunState, k: number) {
       return abilityIds.map((id) => (id === offer ? 'Learn ' + abilities[id][0] : ''));
     }
     case 6:
-      return [r.hp > 0 && r.hp < r.maxHp ? 'Heal 30 HP' : '', '+8 base HP'];
+      return r.rules?.rule==='fragile'?['','+8 shield']:[r.rules?.rule!=='famine' && r.hp > 0 && r.hp < r.maxHp ? 'Heal 30 HP' : '', '+8 base HP'];
     case 7:
     case 32: {
       const amount = Math.min(k === 7 ? 5 : 8, 100 - luck(r));
@@ -209,7 +211,7 @@ export function choices(r: RunState, k: number) {
       return id ? [MODIFIER_BY_ID[id].name] : [];
     }
     case 34:
-      return [r.hp > 0 && r.hp < r.maxHp ? 'Full heal' : '', '+12 base HP'];
+      return r.rules?.rule==='fragile'?['','+8 shield']:[r.rules?.rule!=='famine' && r.hp > 0 && r.hp < r.maxHp ? 'Full heal' : '', '+12 base HP'];
     case 37:
       return ['+8% damage', '+10% fire rate', '+6% speed'];
     case 21:
@@ -293,6 +295,7 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
     case 6:
     case 34: {
       if (index) {
+        if(r.rules?.rule==='fragile'){r.shield=(r.shield??0)+8;return '+8 shield';}
         r.base.hp += k === 6 ? 8 : 12;
         refreshMaxHp(r);
         return k === 6 ? 'Base health increased by 8' : note;
@@ -313,10 +316,13 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
     case 11:
     case 12:
     case 15: {
-      const end = Math.min(r.floor + (k === 12 ? 1 : 2), r.floor + 9 - (r.floor % 10));
+      const start=advanceFloor(r);
+      if(!(start%10))return '';
+      const next=advanceFloor({floor:start,rules:r.rules});
+      const end=k===12||!(next%10)?start:next;
       const mod = k === 11 ? sample(r, [...r.modifiers], 1)[0] : undefined;
-      (r.hexes ??= []).push({ k, start: r.floor + 1, end, mod });
-      return (mod ? MODIFIER_BY_ID[mod].name + ' disabled' : rooms[k]) + ' through floor ' + end;
+      (r.hexes ??= []).push({ k, start, end, mod });
+      return (mod ? MODIFIER_BY_ID[mod].name + ' disabled' : rooms[k]) + ' through floor ' + floorNumber({floor:end,rules:r.rules});
     }
     case 18:
     case 19:
@@ -360,8 +366,8 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
     }
     case 27:
       r.clock = [];
-      for (let f = r.floor + 1; f < 60 && r.clock.length < 3; f++) if (f % 10) r.clock.push(f);
-      return 'Extended floors ' + r.clock.join(', ');
+      for (let f = advanceFloor(r); f < 60 && r.clock.length < 3; f=advanceFloor({floor:f,rules:r.rules})) if (f % 10) r.clock.push(f);
+      return 'Extended floors ' + r.clock.map(floor=>floorNumber({floor,rules:r.rules})).join(', ');
     case 7:
     case 32: {
       if (!index) {

@@ -1,3 +1,5 @@
+import { floorNumber, isAssisted, modeNames, score, tierNames, type Mode } from './modes';
+import { cosmetics, type StyleSlot, type Wardrobe } from './wardrobe';
 import { isBiome, type Biome } from './route';
 import { regionEnd } from './journey';
 import { type WeaponId, isWeapon } from './data/weapons';
@@ -16,10 +18,12 @@ type Outcome = 'won' | 'lost' | 'abandoned';
 const metrics = ['kills','damage','time','revives','healing','spent','earned','taken','bosses'] as const;
 type Result = {
   weapon?: WeaponId; visited?:Biome[];
+  mode?:Mode; tier?:number; day?:string; points?:number;
   date: number; floor: number; hero: string; party: number; cause: string; won: boolean;
   stats: Counts; build: Counts; equipped: string[];
 };
 export type Collection = {
+  wardrobe?:Wardrobe;
   hidePets?: boolean; pet?: number; version: 1; totals: Counts; badges: Counts; history: Result[];
   // Keep high-water marks across reconnects and page reloads.
   active: { id: string; counted: Counts }[]; finished: string[];
@@ -41,29 +45,68 @@ export function parseCollection(raw: string): Collection {
     Number.isInteger(r.party) && r.party >= 1 && r.party <= 4 && typeof r.won === 'boolean' &&
     (r.visited===undefined || Array.isArray(r.visited) && r.visited.length>=1 &&
       r.visited.length<=5 && r.visited.every(isBiome) && new Set(r.visited).size===r.visited.length) &&
+    (r.mode===undefined || (typeof r.mode==='string' && Object.hasOwn(modeNames,r.mode) && r.mode!=='custom')) &&
+    (r.day===undefined || typeof r.day==='string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day)) &&
+    (r.points===undefined || validNumber(r.points)) &&
+    (r.tier===undefined || Number.isInteger(r.tier) && r.tier>=0 && r.tier<=5) &&
     (r.weapon === undefined || isWeapon(r.weapon)) && validText(r.cause) && heroes.some(h => h.name === r.hero) && validCounts(r.stats) && validCounts(r.build) &&
     Array.isArray(r.equipped) && r.equipped.every(validText)) ||
     !Array.isArray(active) || active.length > 8 || !active.every(a => a && validText(a.id) && validCounts(a.counted)) ||
     !Array.isArray(finished) || finished.length > 100 || !finished.every(validText)) throw Error('Invalid history');
   const result: Collection = {version: 1, totals, badges, history, active, finished};
-  const {pet, hidePets} = p as Collection;
+  if (totals.wins || totals.soloRuns || totals.coopRuns || heroes.some(h=>totals['win:'+h.name])) migrateMastery(totals);
+  const {pet, hidePets, wardrobe} = p as Collection;
+  for(const {id,slot,earned} of cosmetics) {
+    if(wardrobe?.[slot]===id && earned(totals)) (result.wardrobe??={})[slot]=id;
+  }
   if (pets.some(choice => choice.floor === pet)) result.pet = pet;
   if (hidePets === true) result.hidePets = true;
   return result;
 }
 
+// Legacy campaigns used the Veteran rules. Keep their trophies, without
+// promoting a newer Adventurer or challenge win when reloading.
+function migrateMastery(t:Counts) {
+  if (t['mastery:v1']) return;
+  t['mastery:v1']=1;
+  if(t.wins) t['towerWins:1']=t.wins;
+  for(const h of heroes){
+    if(t['win:'+h.name]) t['trophy:1:'+h.name]=t['win:'+h.name];
+  }
+  t['towerWins:1'] ||= heroes.reduce((sum,h)=>sum+(t['win:'+h.name]??0),0);
+  const runs=(t.soloRuns??0)+(t.coopRuns??0);
+  if(runs || t['towerWins:1']){
+    t['runs:tower:1']=Math.max(runs,t['towerWins:1']);
+    t['wins:tower:1']=t['towerWins:1'];
+    if(t.fastest)t['fastest:tower:1']=t.fastest;
+    if(t['max:floor'])t['best:tower:1']=t['max:floor'];
+  }
+}
 let session: Collection | undefined;
 export function readCollection() {
   if(session) return session;
   try {
     const data = readStored(key);
-    if (data) return parseCollection(data);
+    if (data) {
+      const p=parseCollection(data);
+      const legacy=bests().floor;
+      if(legacy>(p.totals['max:floor']??0))p.totals['max:floor']=legacy;
+      return p;
+    }
   } catch { /* Fall back to legacy maxima. */ }
   const p = empty();
   // Legacy bests are maxima. Never turn them into victories or cumulative counters.
   for (const [k,v] of Object.entries(bests())) p.totals['max:'+k] = Math.max(0,v);
   return p;
 }
+export function equipStyle(slot:StyleSlot,id?:string) {
+  const p=readCollection();
+  if(id&&!cosmetics.some(c=>c.slot===slot && c.id===id && c.earned(p.totals)))return false;
+  (p.wardrobe??={})[slot]=id;
+  save(p);
+  return true;
+}
+
 function save(p: Collection) {
   try { writeStored(key, JSON.stringify(p)); session = undefined; }
   catch { session = p; }
@@ -146,21 +189,25 @@ function markSeen(p: Collection, offers: readonly Offer[]) {
 }
 
 export function see(offers: readonly Offer[], run: RunState) {
-  if (run.testing || !offers.length) return;
+  if (isAssisted(run) || !offers.length) return;
   const p = readCollection();
   if (markSeen(p, offers)) save(p);
 }
 
 export function track(run: RunState, party = 1, outcome?: Outcome, offers: readonly Offer[] = []) {
-  if (run.testing || !run.runId) return;
+  if (isAssisted(run) || !run.runId) return;
   if (!run.floor) return see(offers, run);
   const p = readCollection();
   const discovered = markSeen(p, offers);
   const hero = heroName(run), heroKey = 'floor:' + hero;
+  const game=run.rules?.mode??'tower',tier=run.rules?.tier??1,group=game+':'+tier;
+  const reached=floorNumber(run);
+  migrateMastery(p.totals);
   // The win and its elapsed time are final at 60, even after an Endless defeat.
   if (run.floor > 60) {
-    if (run.floor > (p.totals[heroKey] ?? 0)) {
-      p.totals[heroKey] = run.floor;
+    if (run.floor > (p.totals[heroKey] ?? 0) || run.floor > (p.totals['best:'+group] ?? 0)) {
+      p.totals['best:'+group] = Math.max(p.totals['best:'+group]??0,run.floor);
+      p.totals[heroKey] = Math.max(p.totals[heroKey]??0,run.floor);
       p.totals['max:floor'] = Math.max(run.floor, p.totals['max:floor'] ?? 0);
       save(p);
     } else if (discovered) save(p);
@@ -171,6 +218,8 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
     return;
   }
   const t = p.totals, mode = party>1?'coop':'solo';
+  const priorFloor=t['max:floor']??0;
+  const priorWins=t.wins??0;
   let current = p.active.find(a=>a.id===run.runId);
   if (!current) {
     current = {id:run.runId,counted:{}};
@@ -194,8 +243,10 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
     count(id,run[id]);
     peak('max:'+id,run[id]);
   }
-  peak('max:floor',run.floor);
-  peak(heroKey,run.floor);
+  peak('max:floor',reached);
+  peak('best:'+group,reached);
+  peak('used:'+(run.weapon??'rifle'),1);
+  peak(heroKey,reached);
   peak('hit',run.maxHit);
   peak('rate',Math.floor(1000/gunStats(run).fireDelay));
   peak('gold',run.gold);
@@ -231,15 +282,24 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
     p.active = p.active.filter(a=>a!==current);
     if(outcome!=='abandoned'){
       count(mode+'Runs');
+      count('runs:'+group);
+      if(game==='daily')peak('score:'+group+':'+party,score(run));
       count('weapon:' + (run.weapon ?? 'rifle'));
       const won = outcome==='won';
       if(won){
         count(mode+'Wins');
         count('wins');
         count('win:'+hero);
+        count('wins:'+group);
+        if(game==='tower'){
+          count('towerWins:'+tier);
+          count('trophy:'+tier+':'+hero);
+        }
+        if(run.time>0)t['fastest:'+group]=Math.min(t['fastest:'+group]??Infinity,run.time);
         if(run.time>0) t.fastest=Math.min(t.fastest??Infinity,run.time);
       } else if(run.cause) count('death:'+run.cause);
-      p.history.unshift({date:Date.now(),hero,party,visited:run.route?.visited.slice(),weapon:run.weapon ?? 'rifle',floor:run.floor,cause:won?'':run.cause,won,stats,build,
+      p.history.unshift({date:Date.now(),hero,party,mode:game,tier,day:run.rules?.day,
+        points:game==='daily' ? score(run) : undefined,visited:run.route?.visited.slice(),weapon:run.weapon ?? 'rifle',floor:run.floor,cause:won?'':run.cause,won,stats,build,
         equipped:run.equipped.map(a=>a??'')});
       p.history = p.history.slice(0,10);
     }
@@ -247,6 +307,15 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
   const unlocked = achievements(p).filter(b=>!p.badges[b.id] && b.progress>=b.goal);
   for(const badge of unlocked) p.badges[badge.id]=Date.now();
   save(p);
+  // A single announcement links each milestone to its reward list. These
+  // reminders never change completion percentages or the legacy badge IDs.
+  const milestone=Math.min(6,Math.floor(reached/10));
+  let reminder=milestone*10>priorFloor ? 'Floor '+milestone*10+' rewards' : '';
+  if(outcome==='won'){
+    if(game==='tower'&&tier>0&&tier<5&&t['towerWins:'+tier]===1)reminder=tierNames[tier+1]+' unlocked';
+    else if(!priorWins)reminder='Victory styles unlocked';
+  }
+  if(reminder)unlocked.unshift({category:'Mastery',id:'mastery',name:reminder,hint:'',goal:1,progress:1});
   if(unlocked.length && typeof window!=='undefined')
     window.dispatchEvent(new CustomEvent('dougtato-unlock',{detail:unlocked}));
 }

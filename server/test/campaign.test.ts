@@ -56,7 +56,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
   };
   try {
     const host = add(await sdk.create<CampaignState>('coop'));
-    let guest = add(await sdk.joinById<CampaignState>(host.roomId));
+    let guest = add(await sdk.joinById<CampaignState>(host.roomId,{progress:{floor:60}}));
     const authority = matchMaker.getLocalRoomById(host.roomId) as CoopRoom;
     const match = authority as unknown as MatchInternals;
     authority.setSimulationInterval();
@@ -471,7 +471,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
 
     const lobbyHost = add(await sdk.create<CampaignState>('coop'));
     const bazaarHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
-    const combatHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
+    const combatHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId,{progress:{floor:60}}));
     const survivor = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
     await waitFor(() => Object.keys(view(lobbyHost)?.players ?? {}).length === 4);
     combatHost.send('weapon', 'hammer');

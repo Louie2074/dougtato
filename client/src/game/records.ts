@@ -1,26 +1,42 @@
 import { itemIds, items } from './data/gear';
 import { readStored, writeStored } from './playerStorage';
+import { floorNumber, isAssisted, type Rules } from './modes';
 import type { RunState } from './run';
 const key = 'dougtato.bests.v1';
 export function clock(ms: number) {
   const sec = Math.floor(ms / 1000);
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
-export function bests() {
+function recordKey(rules?:Rules) {
+  return (rules?.mode??'tower')+':'+(rules?.tier??1);
+}
+function allRecords() {
+  try {
+    const data=JSON.parse(readStored(key)??'{}');
+    if (data && typeof data==='object' && !Array.isArray(data)) return data;
+  } catch {}
+  return {};
+}
+export function bests(rules?:Rules) {
   const empty = { floor: 0, kills: 0, damage: 0, time: 0 };
   try {
-    const data = JSON.parse(readStored(key) ?? '{}');
+    const groups=allRecords();
+    const data=recordKey(rules)==='tower:1' ? groups : groups[recordKey(rules)] ?? {};
     for (const k of Object.keys(empty) as (keyof typeof empty)[]) if (Number.isFinite(data[k])) empty[k] = data[k];
   } catch {}
   return empty;
 }
 export function record(run: RunState) {
-  if (run.testing) return [];
-  const best = bests();
-  const records = (['floor', 'kills', 'damage'] as const).filter((k) => Math.floor(run[k]) > best[k]);
-  for (const k of Object.keys(best) as (keyof typeof best)[]) best[k] = Math.max(best[k], Math.floor(run[k]));
+  if (isAssisted(run)) return [];
+  const best = bests(run.rules);
+  const value = (k:keyof typeof best)=>k==='floor' ? floorNumber(run) : Math.floor(run[k]);
+  const records = (['floor', 'kills', 'damage'] as const).filter((k) => value(k) > best[k]);
+  for (const k of Object.keys(best) as (keyof typeof best)[]) best[k] = Math.max(best[k], value(k));
   try {
-    writeStored(key, JSON.stringify(best));
+    const groups=allRecords(), group=recordKey(run.rules);
+    if (group==='tower:1') Object.assign(groups,best);
+    else groups[group]=best;
+    writeStored(key, JSON.stringify(groups));
   } catch {}
   return records;
 }

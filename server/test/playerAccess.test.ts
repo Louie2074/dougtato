@@ -12,6 +12,11 @@ test('matchmaking validates identity and lists a friend’s lobby only before th
     ['guest-token', { user_id: 'guest-account', username: 'GuestHero' }],
   ]);
   const supabase = createServer((req, res) => {
+    if (req.url?.includes('/player_data?')) {
+      res.setHeader('Content-Type','application/json');
+      res.end('[]');
+      return;
+    }
     assert.match(req.url ?? '', /^\/rest\/v1\/player_profiles\?/);
     const profile = profiles.get(req.headers.authorization?.slice('Bearer '.length) ?? '');
     res.setHeader('Content-Type', 'application/json');

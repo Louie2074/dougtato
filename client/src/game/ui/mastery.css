@@ -1,0 +1,73 @@
+#tower-mastery {
+  --cream:#fff2ce;
+  --gold:#ffcf69;
+  --mint:#88edcb;
+  box-sizing:border-box;
+  background:#19162d;
+  color:var(--cream);
+  width:min(95vw,1180px);
+  height:min(93dvh,900px);
+  max-width:none; max-height:none;
+  padding:.8em 1em;
+  border:3px solid #967ab4;
+  box-shadow:0 6px #0c0917,inset 0 0 0 3px #372855;
+  overflow:hidden;
+  font:bold clamp(13px,1.22vw,19px)/1.25 'Courier New',monospace;
+  color-scheme:dark;
+}
+#tower-mastery::backdrop {background:#0b0919de}
+#tower-mastery[open] {display:flex;flex-direction:column;gap:.55em}
+#tower-mastery * {box-sizing:border-box}
+#tower-mastery img {image-rendering:pixelated;object-fit:contain;width:2em;height:2em;vertical-align:middle}
+#tower-mastery header,#tower-mastery nav,#tower-mastery th div {display:flex;align-items:center;gap:.6em}
+#tower-mastery h2 {margin:0;font-size:1.6em;text-transform:uppercase;letter-spacing:.05em;color:var(--gold)}
+#tower-mastery header > img {width:2.2em;height:2.2em}
+#tower-mastery header strong {margin-left:auto;color:var(--mint);padding-right:.6em}
+#tower-mastery button {
+  color:var(--cream);font:inherit;background:#332b4c;border:2px solid #655080;
+  min-height:2.65em;padding:.3em .85em;cursor:pointer;touch-action:manipulation;
+  box-shadow:inset 0 -3px #211936;
+}
+#tower-mastery nav button {flex:1}
+#tower-mastery [aria-pressed=true] {color:var(--gold);background:#4c3247;border-color:var(--gold)}
+#tower-mastery button:hover {border-color:var(--mint)}
+#tower-mastery :focus-visible {outline:2px solid #fff;outline-offset:-3px}
+#tower-mastery p {margin:0;color:#c5b9e7;font-size:.92em}
+#tower-mastery section {flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#987bb7 #16112a}
+#tower-mastery table {width:100%;border-collapse:separate;border-spacing:0;text-align:center}
+#tower-mastery th,#tower-mastery td {padding:.42em .28em;border-right:1px solid #18142d;border-bottom:2px solid #18142d}
+#tower-mastery thead th {position:sticky;top:0;background:#40335c;color:var(--gold);z-index:2}
+#tower-mastery thead th:first-child,#tower-mastery tbody th {text-align:left;padding-left:.65em}
+#tower-mastery tbody tr {background:#2c2545}
+#tower-mastery tbody tr:nth-child(even) {background:#231f38}
+#tower-mastery tbody tr:hover {background:#433358}
+#tower-mastery td span {color:#87779d}
+#tower-mastery td img {margin-right:.35em;width:1.8em;height:1.8em}
+#tower-mastery .trophies th b {display:block}
+#tower-mastery .trophies th:first-child {width:23%}
+#tower-mastery .trophies td {width:12.83%}
+#tower-mastery th small {display:block;color:#ccbfe5}
+#tower-mastery .records td,#tower-mastery .records th {padding:.78em .45em}
+#tower-mastery .records td[colspan] {color:var(--mint)}
+#tower-mastery article {display:grid;align-items:center;gap:.55em;background:#27203e;margin-bottom:.45em;padding:.55em}
+#tower-mastery h3 {font-size:1em;color:var(--gold);margin:0;text-transform:uppercase}
+#tower-mastery h3 small {color:var(--mint);text-transform:none;display:block}
+#tower-mastery .unlocks article {grid-template-columns:7em 1fr}
+#tower-mastery .unlocks article div {display:flex;flex-wrap:wrap;gap:.4em}
+#tower-mastery .unlocks span {display:flex;align-items:center;gap:.45em;padding:.18em .55em;color:#cdc2e5;background:#171328;font-size:.94em}
+#tower-mastery .unlocks .earned {color:var(--mint);background:#163038}
+#tower-mastery .styles {grid-template-columns:13% repeat(4,minmax(0,1fr))}
+#tower-mastery .styles button {display:flex;align-items:center;gap:.35em;padding:.38em;min-height:4.1em;font-size:.93em;text-align:left}
+#tower-mastery .styles img {width:34%;height:2.9em}
+#tower-mastery .styles small {display:block;font-size:.85em;color:#ffcf85;margin-top:.16em}
+#tower-mastery .styles [aria-disabled=true] {background:#211b33;border-color:#493e64;color:#cabfdc}
+@media(max-width:800px),(max-height:440px){
+  #tower-mastery {width:96vw;height:96dvh;font-size:clamp(11.5px,1.9vw,14px);gap:.35em;padding:.48em .6em}
+  #tower-mastery header,#tower-mastery nav {gap:.32em}
+  #tower-mastery button {min-height:2.75em;padding:.25em .6em}
+  #tower-mastery .trophies th span {font-size:.84em}
+  #tower-mastery .styles {gap:.27em;padding:.25em;grid-template-columns:11% repeat(4,minmax(0,1fr))}
+  #tower-mastery .styles button {padding:.2em;min-height:4.5em;font-size:.89em}
+  #tower-mastery .styles img {width:27%}
+  #tower-mastery .styles h3 {font-size:.85em;text-transform:none}
+}

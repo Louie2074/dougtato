@@ -1,3 +1,4 @@
+import { modeNames, floorNumber } from '../modes';
 import { itemEffect, meleeWeapon, weaponKey, weaponMod, weaponOf } from '../data/weapons';
 import { haptic } from '../mobile';
 import { playSfx } from '../audio/sfx';
@@ -234,16 +235,17 @@ export function drawShop(
     label(scene, 355, 18, run.gold + ' GOLD', 10, gold).setFontStyle('bold'),
     button(scene, 431, 17, 64, team ? 'Builds' : 'Stats', team ?? (() => showStats(scene, run))),
   ]);
+  const display=floorNumber(run);
   const map=mapForFloor(themeFloor(run,floor||1));
   if (!stock.reward && map.stage === 10) {
     const portrait = scene.add.image(59,18,floor===60?fusionTexture(scene,guardianKeys(run.route?.visited)):map.boss.key);
     portrait.setScale(27 / Math.max(portrait.width, portrait.height));
     root.add([portrait,
-      label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
+      label(scene, 79, 11, 'F' + display + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
       label(scene, 79, 25, floor > 60 ? 'Joined by ' + partnerAt(floor)!.name : threat[biomeAt(run,floor)], 8, muted).setOrigin(0, 0.5)]);
   } else {
     const hat = ['forgeCap','hiveCap','frostCap','marshCap','voidCap','prismCap'][map.index];
-    const keeper = scene.add.container(222,18,[
+    const keeper = scene.add.container(!online && !floor?150:222,18,[
       scene.add.image(0,0,'Merchant').setScale(1.8),
       scene.add.image(0,-10,hat??'prismCap').setScale(1.8).setTint(hat?0xffffff:parseInt(map.boss.color.slice(1),16)),
     ]);
@@ -252,10 +254,10 @@ export function drawShop(
       const nod = scene.tweens.add({ targets:keeper, angle:6, duration:360, yoyo:true, repeat:-1, repeatDelay:1850 });
       keeper.once(Phaser.GameObjects.Events.DESTROY, () => nod.stop());
     }
-    const title = stock.reward ? 'Boss reward  /  F' + floor : floor ? 'Before floor ' + floor : 'Bazaar';
-    const subtitle = heroName(run) === 'Gambler' ? wager(run).text : map.name;
+    const title = stock.reward ? 'Boss reward  /  F' + display : floor ? 'Before floor ' + display : 'Bazaar';
+    const subtitle = heroName(run) === 'Gambler' ? wager(run).text : !floor && run.rules?modeNames[run.rules.mode]+' · T'+run.rules.tier:map.name;
     root.add([label(scene, 46, 11, title, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
-      label(scene, 46, 25, subtitle, 9, muted).setOrigin(0, 0.5)]);
+      fitLabel(label(scene,46,25,subtitle,9,muted).setOrigin(0,0.5),!online && !floor?87:158)]);
   }
   function buy(offer: Offer) {
     const index = offers.indexOf(offer);
@@ -548,7 +550,7 @@ export function drawShop(
       390,
       243,
       148,
-      !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + floor + '  >' : floor > 60 ? 'Fight duo  >' : 'Fight boss  >',
+      !floor ? 'Enter tower  >' : floorKind(floor) === 'combat' ? 'Start floor ' + display + '  >' : floor > 60 ? 'Fight duo  >' : 'Fight boss  >',
       leave,
       true,
     ),

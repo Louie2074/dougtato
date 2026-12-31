@@ -1,3 +1,4 @@
+import {endlessBiome} from '../route';
 import { guardianArt } from '../art/guardians';
 // Each row is the left half of a 20-pixel sprite, mirrored at texture creation.
 export const minibosses = {
@@ -163,8 +164,9 @@ export const finalBoss = {
   hp: 2 * Object.values(minibosses).reduce((total, boss) => total + boss.hp, 0),
 } as const;
 
-// Endless pairs the charging Butcher with a rotating ranged guardian.
+// Exclude the primary and the Butcher (whose charge is anchored to the lead).
 export function partnerAt(floor: number) {
   if (floor <= 60 || floor % 10) return;
-  return minibossAt(20 + ((floor / 10 - 7) % 4) * 10);
+  const pool=Object.values(guardians).filter(g=>g.key!=='butcher' && g!==guardians[endlessBiome(floor)]);
+  return pool[(floor/10-7)%pool.length];
 }

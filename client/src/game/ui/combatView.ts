@@ -1,3 +1,4 @@
+import { dressed } from '../art/wardrobe';
 import { fusionTexture } from '../art/fusion';
 import { guardianKeys } from '../journey';
 import { drawBarrier, enemyArms, mutationMark } from './enemyTells';
@@ -151,6 +152,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
 
   const collection = readCollection();
   const own = selectedPet(collection);
+  const outfit = collection.wardrobe;
   const companions = new Map<string, Phaser.GameObjects.Image>();
   function follow(id: string, player: PlayerView) {
     if (collection.hidePets || player.down || player.vanished || player.connected === false) return;
@@ -159,7 +161,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if (!pet) return;
     let sprite = companions.get(id);
     if (!sprite) {
-      sprite = scene.add.image(player.x - 18, player.y, pet.key).setDepth(7);
+      sprite = scene.add.image(player.x - 18, player.y, id===localId ? dressed(scene,pet.key,outfit?.pet) : pet.key).setDepth(7);
       companions.set(id, sprite);
     }
     const dx = player.x - sprite.x, dy = player.y - sprite.y;
@@ -748,6 +750,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         }
         shadows.fillStyle(0x100b1e, 0.42).fillEllipse(player.x, player.y + 10, 21, 6);
         const pose = stride(id, player);
+        if(id===localId)pose.key=dressed(scene,pose.key,outfit?.hero);
         entries.push(['p' + id, { ...player, ...pose, scale: 1.6, flip: Math.cos(player.aim) < 0,
           tint: player.down ? 0x646077 : player.hurt ? 0xff6666 : 0xffffff,
           alpha: player.down ? 0.55 : player.vanished?.25:1 }]);
@@ -770,7 +773,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           const recoil = !lowFX && player.firing ? (player.loadout?.modifiers.some(isAttachment) ? 3 : 2) : 0;
           const offset = attack ? attack.length / 2 : -recoil;
           entries.push(['g' + id, { ...player, x: player.x + Math.cos(angle) * offset,
-            y: pose.y + pose.grip + Math.sin(angle) * offset, key: weaponKey(player), angle, radius: attack?.length, scale: 1 }]);
+            y: pose.y + pose.grip + Math.sin(angle) * offset, key: id===localId ? dressed(scene,weaponKey(player),outfit?.weapon) : weaponKey(player), angle, radius: attack?.length, scale: 1 }]);
         }
       }
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);

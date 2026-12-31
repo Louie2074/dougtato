@@ -1,3 +1,4 @@
+import { dressed } from './wardrobe';
 import { selectedPet } from '../collection';
 import { readCollection, regions } from '../collection';
 import Phaser from 'phaser';
@@ -104,7 +105,13 @@ export function skyline(scene: Phaser.Scene, animated = false) {
     ctx.fillRect(0, 0, 290, 270);
     texture.refresh();
   }
-  scene.add.image(240, 135, 'skyline');
+  const backdrop=scene.add.image(240, 135, 'skyline');
+  if(animated){
+    const equip=()=>backdrop.setTexture(dressed(scene,'skyline',readCollection().wardrobe?.sky));
+    equip();
+    scene.events.on('style-change',equip);
+    scene.events.once('shutdown',()=>scene.events.off('style-change',equip));
+  }
   if (!animated) pennant(scene.add.graphics(), 0);
 }
 
@@ -127,17 +134,22 @@ export function camp(scene:Phaser.Scene,hero:number,best:number){
    scene.add.rectangle(x,261,7,2,c);
  });
  const pet = scene.add.image(419,227,'fox').setScale(2);
+ const body = scene.add.image(307,211,heroTexture(hero)).setScale(3.5);
+ const weapon = scene.add.image(319,221,'gun').setScale(2).setAngle(14);
  function equip(){
-   const choice = selectedPet();
+   const p=readCollection(), style=p.wardrobe, choice=selectedPet(p);
+   body.setTexture(dressed(scene,heroTexture(hero),style?.hero));
+   weapon.setTexture(dressed(scene,'gun',style?.weapon));
    pet.setVisible(!!choice);
-   if(choice) pet.setTexture(choice.key);
+   if(choice) pet.setTexture(dressed(scene,choice.key,style?.pet));
  }
  equip();
+ scene.events.on('style-change',equip);
+ scene.events.once('shutdown',()=>scene.events.off('style-change',equip));
  scene.events.on('pet-change',equip);
  scene.events.once('shutdown',()=>scene.events.off('pet-change',equip));
  const tint=[0xffad65,0xffd249,0x83eaff,0x86fcaf,0xd488ff,0xff8cc8,0xffef97][Math.min(6,Math.floor(best/10))];
- scene.add.image(307,211,heroTexture(hero)).setScale(3.5);
- scene.add.image(319,221,'gun').setScale(2).setAngle(14);
+
  let due=0;
  function draw(time:number){
    if(time<due)return;

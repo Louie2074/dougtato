@@ -1,3 +1,6 @@
+import { floorNumber, modeNames, type Rules } from '../modes';
+import { modePicker, standard } from '../ui/modePicker';
+import { openMastery } from '../mastery';
 import { mobileSettings } from '../mobile';
 import { loadSocial, lobbyInvite } from '../coopFriends';
 import { achievements, readCollection } from "../collection";
@@ -29,7 +32,7 @@ export class MenuScene extends GameScene {
     super('MenuScene');
   }
 
-  create() {
+  create(data?:{choose?:Rules}) {
     document.getElementById("launch")?.remove();
     setActivity('menu');
     playMusic(this, 'music-menu');
@@ -50,7 +53,9 @@ export class MenuScene extends GameScene {
       }
     }
     const best = bests();
-    const floor = Math.max(best.floor, readCollection().totals['max:floor'] ?? 0);
+    const totals=readCollection().totals;
+    const floor = Math.max(best.floor,totals['max:floor'] ?? 0);
+    const peak=(id:'kills'|'damage'|'time')=>Math.floor(Math.max(best[id],totals['max:'+id]??0));
     camp(this,Math.max(0,heroes.findIndex(h=>h.name===preference("hero"))),floor);
 
     // Keep type at browser resolution while the scene artwork stays at 480×270.
@@ -59,6 +64,7 @@ export class MenuScene extends GameScene {
     menu.id = 'main-menu';
     menu.innerHTML = `
       <button id="collection">Collection</button>
+      <button id="mastery">Mastery</button>
       <section class="selection">
         <div class="actions">
           <button id="solo" class="primary">Single player</button>
@@ -89,7 +95,11 @@ export class MenuScene extends GameScene {
         <section id="guide">
           <p id="move"></p>
           <p>Pick one weapon, then equip six mods (seven for Engineer). Mods adapt to melee. Watch for special wave banners.</p>
-          <p>Survive until time runs out. Continue or take the stairs. Defeat a boss every 10 floors.</p>
+          <p>Survive the wave, then take the stairs. Defeat six guardians and choose your evolution after the third. Pick a portal after each of the first four boss rewards.</p>
+          <p>Mastery tracks new heroes, weapons and cosmetics. Win the standard Tower on Veteran to unlock Dangerous, then clear each higher tier in order.</p>
+          <p>Blitz has 30 floors. Boss Rush has six fights. Weekly rules rotate on Mondays. Custom and Playtest give no records or unlocks.</p>
+          <p>Daily Tower shares its UTC seed. Enter through Online Co-op for friend scores, even when playing alone. Everyone must sign in and finish together. Solo menu runs stay local.</p>
+          <p>Earn 10,000 per clear. Defeats earn partial points for time survived or boss health removed. Victory adds up to 9,999 points minus combat seconds. Ties share a rank. Retry freely. Your best per party size lasts until midnight UTC or server restart.</p>
         </section>
         <div class="menu-footer"><button id="playtest">Playtest</button><button id="fullscreen">Fullscreen</button><button id="close" class="primary">Back</button></div>
       </dialog>`;
@@ -99,15 +109,15 @@ export class MenuScene extends GameScene {
     profileMenu(this, menu);
     mobileSettings(menu);
     get('best').textContent = floor
-      ? `Best Floor ${floor}\n${best.kills} kills • ${best.damage} dmg • ${clock(best.time)}`
+      ? `Best Floor ${floor}\n${peak('kills')} kills • ${peak('damage')} dmg • ${clock(peak('time'))}`
       : 'No runs yet';
     const saved = resume();
     if (saved) {
       const cont = document.createElement('button');
       cont.id = 'continue';
-      const stage=saved.stage.portal?'Portals':saved.run.floor?'Floor '+saved.run.floor:'Bazaar';
-      cont.textContent='Continue · '+stage+' · '+heroes[saved.run.hero].name;
-      cont.title = saved.run.hp + ' HP · ' + saved.run.gold + 'g · ' + clock(saved.run.time);
+      const stage=saved.stage.portal?'Portals':saved.run.floor?'Floor '+floorNumber(saved.run):'Bazaar';
+      cont.textContent='Continue · '+modeNames[saved.run.rules?.mode??'tower']+' · '+stage;
+      cont.title = heroes[saved.run.hero].name+' · '+saved.run.hp + ' HP · ' + saved.run.gold + 'g · ' + clock(saved.run.time);
       cont.onclick = () => {
         Object.assign(resetRun(saved.run.hero), saved.run);
         this.scene.start('TowerScene', saved.stage);
@@ -115,11 +125,18 @@ export class MenuScene extends GameScene {
       get('solo').before(cont);
       get('best').textContent = cont.title;
     }
-    const start = () => {
+    const previous=data?.choose;
+    if(data)delete data.choose;
+    const start = () => modePicker(this,previous??standard,rules=>{
       if(saved&&!window.confirm('Replace your saved run with a new game?'))return;
-      discard();
-      this.scene.start('SelectScene');
-    };
+      if(rules.mode==='daily'){
+        discard();
+        resetRun(0,rules);
+        this.scene.start('TowerScene',{});
+      }else this.scene.start('SelectScene',{rules});
+    });
+    if(previous)start();
+    get('mastery').onclick=()=>void openMastery(this,()=>get('mastery').focus());
     get('solo').onclick = start;
     get('online').onclick = () => this.scene.start('CoopLobbyScene', {});
     if (playerSignedIn()) {
@@ -270,7 +287,7 @@ export class MenuScene extends GameScene {
       picker = playtest(this, back, options => this.scene.start('TowerScene', options));
     };
     const keydown = (event: KeyboardEvent) => {
-      if (menu.querySelector('dialog[open]') || event.repeat || document.querySelector('#field-book[open]')) return;
+      if (event.repeat || document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (picker) back();

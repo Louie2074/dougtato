@@ -1,3 +1,4 @@
+import type { Rules } from './modes';
 import type { Biome } from './route';
 import type { WeaponId } from './data/weapons';
 import type { Terrain } from './terrain';
@@ -55,12 +56,16 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   revive?: number;
   autoReturnUsed?: boolean;
   flaming?: boolean;
-  score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives' | 'taken' | 'earned'>;
+  score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives' | 'taken' | 'earned'> & { points?:number };
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
   loadout?: Pick<RunState, 'weapon'|'kills'|'evolution'|'shield'|'hexes'|'pacts'|'clock'|'freeRolls'|'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { buffs?:string; cooldowns: number[] };
 };
 export type CampaignState = {
+  rules?: Rules;
+  ruleBlock?: string;
+  partySize?: number;
+  dailyVerified?: boolean;
   diagnosticsId?: string;
   introMs?:number;
   shrine?:{previews?:Record<string,ReturnType<typeof import('./secrets').rewardPreviews>>; trials?:Record<string,import('./trials').Trial>; costs?:Record<string,string>; resolved?:boolean; kind:number; voting:boolean; ack?:string[]; answers:Record<string,import('./secrets').RoomResult>; options:Record<string,string[]>};

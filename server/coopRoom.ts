@@ -1,3 +1,6 @@
+import { bankDaily } from './daily';
+import { modeGate, parseProgress, type Progress } from '../client/src/game/unlocks';
+import { advanceFloor, floorNumber, canEndless, isAssisted, normalizeRules, score, type Rules } from '../client/src/game/modes';
 import { portalOptions, portalWinner, choosePortal, themeFloor } from '../client/src/game/route';
 import { isWeapon } from '../client/src/game/data/weapons';
 import { pets } from '../client/src/game/pets';
@@ -18,6 +21,7 @@ import { createRun, heroes, startCampaign, type RunState } from '../client/src/g
 import type { CampaignState, Position, ShopView } from '../client/src/game/campaign';
 
 type Player = Fighter & {
+  progress: Progress;
   name: string;
   slot: number;
   pet?: number;
@@ -43,7 +47,7 @@ export class CoopRoom extends Room {
       if (![...room.players.values()].some(p => p.connected && p.accountId === accountId)) continue;
       if (room.phase === 'lobby') return { mode: 'lobby' };
       if (room.terminal()) return { mode: 'results' };
-      return { mode: 'coop', floor: room.floor };
+      return { mode: 'coop', floor: floorNumber({floor:room.floor,rules:room.rules}) };
     }
   }
 
@@ -59,9 +63,12 @@ export class CoopRoom extends Room {
     if (!this.terminal() || !this.players.size || ![...this.players.keys()].every(id => this.rematch.has(id))) return;
     for (const [id, p] of this.players) {
       this.players.set(id, { ...createFighter({ ...createRun(p.run.hero), weapon: p.run.weapon }), name:p.name, slot:p.slot, pet:p.pet,
-        accountId:p.accountId, ready:false, ack:0 });
+        accountId:p.accountId, progress:p.progress, ready:false, ack:0 });
     }
     this.rematch.clear();
+    this.partySize = this.combatMs = 0;
+    this.dailyVerified = undefined;
+    this.rules = normalizeRules(this.rules)!;
     this.floor = this.introMs = this.trialMs = this.elapsed = 0;
     this.entrance = -1;
     this.ambush = false;
@@ -99,6 +106,10 @@ export class CoopRoom extends Room {
   seatReservationTimeout = 30;
   private host = '';
   private phase: CampaignState['phase'] = 'lobby';
+  private rules: Rules = {mode:'tower',tier:1};
+  private partySize = 0;
+  private combatMs = 0;
+  private dailyVerified?: boolean;
   private floor = 0;
   private revision = 0;
   private players = new Map<string, Player>();
@@ -192,9 +203,15 @@ export class CoopRoom extends Room {
       client.send('snapshot', this.snapshot());
       this.publishShop([client]);
     },
+    rules(client: Client, value: unknown) {
+      if (this.phase !== 'lobby' || client.sessionId !== this.host || !this.players.get(this.host)?.connected) return;
+      const rules = normalizeRules(value);
+      if (rules && JSON.stringify(rules) !== JSON.stringify(this.rules)) this.setRules(rules);
+    },
     hero(client: Client, hero: number) {
       const player = this.players.get(client.sessionId);
-      if (this.phase !== 'lobby' || !player || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length)
+      if (this.phase !== 'lobby' || !player?.connected || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length ||
+          this.rules.mode === 'daily' || (this.rules.mode !== 'custom' && !player.progress.heroes.includes(hero)))
         return;
       player.ready = false;
       player.run = { ...createRun(hero), weapon: player.run.weapon };
@@ -202,7 +219,8 @@ export class CoopRoom extends Room {
     },
     weapon(client: Client, id: unknown) {
       const player = this.players.get(client.sessionId);
-      if (this.phase !== 'lobby' || !player?.connected || !isWeapon(id)) return;
+      if (this.phase !== 'lobby' || !player?.connected || !isWeapon(id) || this.rules.weapon ||
+          (this.rules.mode !== 'custom' && !player.progress.weapons.includes(id))) return;
       if (id === (player.run.weapon ?? 'rifle')) return;
       player.ready = false;
       player.run.weapon = id;
@@ -215,11 +233,17 @@ export class CoopRoom extends Room {
       this.publish();
     },
     start(client: Client) {
-      if (this.phase !== 'lobby' || client.sessionId !== this.host || this.players.size < 2 ||
-          [...this.players.values()].some(p => !p.connected || !p.ready)) return;
+      if (this.phase !== 'lobby' || client.sessionId !== this.host || this.players.size < (this.rules.mode === 'daily' ? 1 : 2) ||
+          this.ruleBlock() || [...this.players.values()].some(p => !p.connected || !p.ready)) return;
+      // A party readied just before UTC rollover must first see the new rules.
+      const current = normalizeRules(this.rules)!;
+      if (current.day !== this.rules.day) return this.setRules(current);
       void this.lock();
+      this.partySize = this.players.size;
+      this.combatMs = 0;
       const seed = randomUUID();
-      for (const player of this.players.values()) startCampaign(player.run, seed, player.slot);
+      let slot = 0;
+      for (const player of this.players.values()) startCampaign(player.run, seed, slot++, this.rules);
       this.openShop();
     },
     blur(client: Client, revision: unknown) {
@@ -275,7 +299,7 @@ export class CoopRoom extends Room {
     },
     endless(client: Client, revision: unknown) {
       const player = this.connectedPlayer(client, revision);
-      if (this.phase !== 'won' || !player) return;
+      if (this.phase !== 'won' || !player || !canEndless(player.run) || this.rematch.has(client.sessionId)) return;
       player.ready = true;
       this.advanceEndless();
     },
@@ -307,6 +331,29 @@ export class CoopRoom extends Room {
     },
   };
 
+  private setRules(rules: Rules) {
+    this.rules = rules;
+    for (const player of this.players.values()) {
+      player.ready = false;
+      if (rules.mode === 'daily' || (rules.mode !== 'custom' && !player.progress.heroes.includes(player.run.hero))) {
+        player.run = createRun();
+      }
+      if (rules.weapon) player.run.weapon = rules.weapon;
+      else if (rules.mode !== 'custom' && !player.progress.weapons.includes(player.run.weapon ?? 'rifle'))
+        player.run.weapon = 'rifle';
+    }
+    this.publish();
+  }
+
+  private ruleBlock() {
+    if (this.rules.mode === 'custom') return;
+    const gate = modeGate(this.rules.mode);
+    for (const {progress,name} of this.players.values()) {
+      if (progress.floor < gate) return name + ' needs Floor ' + gate;
+      if (progress.tier < this.rules.tier) return name + ' has unlocked up to Tower ' + progress.tier;
+    }
+  }
+
   onCreate(options?: { requestId?: unknown }) {
     const requestId = diagnosticId(options?.requestId);
     CoopRoom.rooms.add(this);
@@ -331,7 +378,7 @@ export class CoopRoom extends Room {
     }, COMBAT_STEP);
   }
 
-  onJoin(client: Client, options?: { requestId?: unknown; pet?: unknown }) {
+  onJoin(client: Client, options?: { requestId?: unknown; pet?: unknown; progress?:unknown }) {
     const requestId = diagnosticId(options?.requestId);
     if (this.phase !== 'lobby') {
       log('seat_rejected', { ...this.logContext(), requestId, reason: 'run_already_started' });
@@ -352,7 +399,8 @@ export class CoopRoom extends Room {
       pet: options?.pet === 0 ? 0 : pets.find(p => p.floor === options?.pet)?.floor,
       slot,
       accountId: account?.user_id,
-      ...createFighter(createRun()),
+      progress: account?.progress ?? parseProgress(options?.progress),
+      ...createFighter({...createRun(),weapon:this.rules.weapon}),
       ready: false,
       ack: 0,
     });
@@ -464,8 +512,13 @@ export class CoopRoom extends Room {
     this.publishShop();
   }
 
-  private openFloor(floor = this.floor + 1, ambush = false) {
-    const needsShop = floor !== this.floor && shopBefore(floor);
+  private nextDepth() {
+    return advanceFloor({floor:this.floor,rules:this.rules});
+  }
+
+  private openFloor(floor = this.nextDepth(), ambush = false) {
+    const bazaar = this.floor === 0;
+    const needsShop = !bazaar && floor !== this.floor && shopBefore(floor);
     this.entrance = -1;
     this.shrine = undefined;
     this.ambush = ambush;
@@ -503,7 +556,12 @@ export class CoopRoom extends Room {
   private progress(outcome?: 'won' | 'lost') {
     for (const client of this.clients) {
       const player = this.players.get(client.sessionId);
-      if (player) client.send('progress', { run: player.run, party: this.players.size, outcome });
+      if (!player) continue;
+      // Keep the local Daily history consistent with the room's score even
+      // for a seat which spent part of the round awaiting a revive.
+      const daily=this.rules.mode==='daily';
+      const run=daily ? {...player.run,time:this.combatMs}:player.run;
+      client.send('progress',{run,party:daily?this.partySize:this.players.size,outcome});
     }
   }
 
@@ -607,6 +665,7 @@ export class CoopRoom extends Room {
   private stepCombat(combat: Combat, dt: number) {
     const before = combat.time;
     const next = combat.step(dt);
+    this.combatMs += combat.time - before;
     if (next === 'playing') {
       if (Math.floor(before / 2000) !== Math.floor(combat.time / 2000)) this.progress();
       return;
@@ -673,13 +732,22 @@ export class CoopRoom extends Room {
 
   private advanceEndless() {
     const team = this.connected();
-    if (!team.length) return;
+    if (!team.length || !canEndless(team[0].run)) return;
     if (team.every(p => p.ready)) this.openFloor(MAX_FLOOR + 1);
     else this.publish();
   }
 
   private finish(phase: 'won' | 'defeated') {
+    if (this.rules.mode === 'daily') {
+      this.dailyVerified = bankDaily([...this.players.values()],this.partySize,this.combatMs,phase === 'won');
+    }
     if (this.floor) this.progress(phase === 'won' ? 'won' : 'lost');
+    for (const player of this.players.values()) if (!isAssisted(player.run)) {
+      const p = player.progress;
+      const tier = phase === 'won' && this.rules.mode === 'tower' && this.rules.tier === p.tier
+        ? Math.min(5,p.tier+1) : p.tier;
+      player.progress = parseProgress({...p,tier,floor:Math.max(p.floor,floorNumber(player.run))});
+    }
     this.phase = phase;
     this.transition('run_ended', { outcome: phase });
     this.revision++;
@@ -704,6 +772,10 @@ export class CoopRoom extends Room {
     const terminal = this.terminal();
     const run = this.players.values().next().value?.run;
     return {
+      rules: this.rules,
+      ruleBlock: this.phase === 'lobby' ? this.ruleBlock() : undefined,
+      partySize: this.partySize || this.players.size,
+      dailyVerified: this.dailyVerified,
       portal: this.portal,
       theme: run && themeFloor(run, this.floor),
       visited: run?.route?.visited,
@@ -723,6 +795,7 @@ export class CoopRoom extends Room {
         lobbyStatus: this.phase !== 'lobby' ? undefined : !player.connected ? 'offline' : player.ready ? 'ready' : 'choosing',
         score: terminal
           ? {
+              ...(this.rules.mode === 'daily' && { points: score({...player.run,time:this.combatMs}) }),
               taken: player.run.taken,
               earned: player.run.earned,
               damage: Math.round(player.run.damage),
@@ -800,7 +873,7 @@ export class CoopRoom extends Room {
         return;
       }
       const replayFloor = this.floor !== 0 && !connected[0].shop?.stock.reward;
-      this.openFloor(replayFloor ? this.floor : this.floor + 1);
+      this.openFloor(replayFloor ? this.floor : this.nextDepth());
     }
   }
 }

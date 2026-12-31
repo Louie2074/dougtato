@@ -1,3 +1,4 @@
+import { normalizeRules, ruleId, canEndless, advanceFloor } from './modes';
 import { validRoute, portalOptions } from './route';
 import { readStored, writeStored } from './playerStorage';
 import { slotConflict, MODIFIER_BY_ID } from './data/modifiers';
@@ -8,7 +9,7 @@ import { gearRules, knownOffer, validOffer } from './data/eligibility';
 import { paths } from './evolutions';
 import { isWeapon } from './data/weapons';
 
-const version = 4;
+const version = 5;
 const key = 'dougtato.checkpoint.v1';
 export type Resume = { portal?: boolean; shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
 export function checkpoint(run: RunState, stage: Resume) {
@@ -39,7 +40,7 @@ export function resume() {
       r.testing ||
       !(r.hp > 0 && r.hp <= r.maxHp) ||
       !Number.isSafeInteger(r.floor) ||
-      (r.floor < 1 && !(r.floor === 0 && savedVersion === 4 && r.route && stage.stock && !stage.stock.reward))
+      (r.floor < 1 && !(r.floor === 0 && savedVersion >= 4 && r.route && stage.stock && !stage.stock.reward))
     )
       return;
     // Retire legacy HP payments without discarding the rest of a saved run.
@@ -57,6 +58,23 @@ export function resume() {
       run.flags = run.flags.map(flag => flag.replace(/^boss(70|80|90|100|110|120|130)$/, 'endless$1'));
     }
     if (run.route !== undefined && !validRoute(run.route,run.floor)) return;
+    if (savedVersion < 5) run.rules = undefined;
+    if (run.rules !== undefined) {
+      // Restore the challenge that was actually started, including across
+      // midnight. Local resumes can never submit a verified score.
+      const {day} = run.rules;
+      if (day !== undefined && (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day))) return;
+      const rules = normalizeRules(run.rules,day ? Date.parse(day) : undefined);
+      if (!rules || !run.route || rules.day !== day || rules.tier !== run.rules.tier ||
+          rules.rule !== run.rules.rule || (rules.weapon && run.weapon !== rules.weapon) ||
+          (rules.mode === 'daily' && run.hero !== 0) ||
+          (day && run.route.seed !== ruleId(rules))) return;
+      run.rules = rules;
+      if ((run.floor > 60 && !canEndless(run)) ||
+          (run.floor > 0 && advanceFloor({floor:run.floor-1,rules}) !== run.floor && rules.mode !== 'rush') ||
+          (rules.mode === 'rush' && run.floor % 10 !== 0)) return;
+    }
+    if (!!run.rules?.classic !== !!run.route?.classic) return;
     if (stage.portal && (!portalOptions(run) || stage.stock || stage.cleared || stage.reward || stage.ambush)) return;
     if (
       (run.weapon !== undefined && !isWeapon(run.weapon)) ||

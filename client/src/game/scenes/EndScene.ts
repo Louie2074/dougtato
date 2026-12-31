@@ -1,3 +1,5 @@
+import { modeLabel, standard } from '../ui/modePicker';
+import { floorNumber, floorCount, canEndless, isAssisted, score } from '../modes';
 import { setActivity } from '../../playerAuth';
 import { finale } from '../ui/secrets';
 import { GameScene } from '../display';
@@ -11,7 +13,7 @@ import { reducedEffects } from '../preferences';
 import { heroName, heroTexture, getRun } from '../run';
 import { playSfx, stopMusic } from '../audio/sfx';
 import { skyline } from '../art/skyline';
-import { button, gold, label } from '../ui/style';
+import { button, gold, label, fitLabel } from '../ui/style';
 
 export class EndScene extends GameScene {
   private records: string[] = [];
@@ -102,7 +104,10 @@ export class EndScene extends GameScene {
       .setShadow(2, 3, '#54152c');
     if (!won)
       this.tweens.add({ targets: title, scale: { from: 0.8, to: 1 }, duration: 280, ease: 'Back.out' });
-    label(this, 135, 99, `${run.floor > 60 ? "Endless " + run.floor : "Floor " + run.floor + "/60"}   /   ${run.gold} gold`, 11);
+    const daily=run.rules?.mode==='daily';
+    const assisted=isAssisted(run);
+    fitLabel(label(this,135,84,modeLabel(run.rules),9,'#aadeff'),222);
+    label(this, 135, 100, `${run.floor > 60 ? "Endless " + run.floor : "Floor " + floorNumber(run) + "/"+floorCount(run)}   /   ${run.gold} gold`, 11);
     label(
       this,
       135,
@@ -112,7 +117,7 @@ export class EndScene extends GameScene {
       gold,
     );
     this.add.rectangle(356, 131, 194, 178, 0x171226, 0.93).setStrokeStyle(1, 0x82658e);
-    label(this, 356, 61, heroName(run).toUpperCase() + '  /  ' + mapForFloor(themeFloor(run)).name, 10, gold);
+    fitLabel(label(this,356,61,heroName(run).toUpperCase()+'  /  '+mapForFloor(themeFloor(run)).name,10,gold),182);
     const cause = sourceName(run.cause);
     const lines = [
       won ? 'Tower conquered' : 'Fell to ' + (cause || 'the tower'),
@@ -123,13 +128,13 @@ export class EndScene extends GameScene {
     ];
     lines.forEach((text, i) => label(this, 356, 85 + 18 * i, text, 9));
     button(this, 356, 192, 145, 'RUN REPORT', () => report(this, run, this.records));
-    const high = bests();
+    const high = bests(run.rules);
     label(
       this,
       135,
       215,
-      run.testing
-        ? 'PLAYTEST   /   No records saved'
+      assisted
+        ? (run.testing?'PLAYTEST':'CUSTOM')+'   /   No records saved'
         : 'BEST   F' +
             high.floor +
             '   ' +
@@ -140,13 +145,14 @@ export class EndScene extends GameScene {
             clock(high.time),
       8,
     );
-    if (won) {
+    if(daily)label(this,135,234,run.rules?.day+' · Local '+score(run)+' pts',10,'#89e9d3');
+    if (won && canEndless(run)) {
       button(this, 135, 149, 165, 'ENDLESS  •  F61', () => {
         run.floor = 61;
         this.scene.start('TowerScene', { shopped: true });
       }, true);
       button(this, 135, 181, 165, 'FINISH RUN', () => this.scene.start('MenuScene'));
-      label(this, 135, 236, 'Win secured  •  Keep your build', 9, gold);
+      label(this, 135, 236, assisted?'Practice only  •  Keep your build':'Win secured  •  Keep your build', 9, gold);
       return;
     }
     button(
@@ -155,7 +161,7 @@ export class EndScene extends GameScene {
       148,
       150,
       'NEW RUN',
-      () => this.scene.start('SelectScene'),
+      () => this.scene.start('MenuScene',{choose:run.testing?standard:run.rules??standard}),
       true,
     );
     button(this, 135, 181, 150, 'MAIN MENU', () => this.scene.start('MenuScene'));

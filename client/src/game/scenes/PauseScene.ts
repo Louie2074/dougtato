@@ -1,3 +1,4 @@
+import { modeLabel } from '../ui/modePicker';
 import {graphicsButton} from '../ui/style';
 import { showStats, closeStats } from '../ui/stats';
 import { GameScene } from '../display';
@@ -6,7 +7,7 @@ import { isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sf
 import { playtest } from '../ui/playtest';
 import { record } from '../records';
 import { getRun, resetRun } from '../run';
-import { button, gold, label } from '../ui/style';
+import { button, gold, label,fitLabel } from '../ui/style';
 
 export class PauseScene extends GameScene {
   private from = 'TowerScene';
@@ -20,6 +21,7 @@ export class PauseScene extends GameScene {
     this.add.rectangle(240, 135, 480, 270, 0x090718, 0.78).setInteractive();
     this.add.rectangle(240, 135, 220, 218, 0x211c36).setStrokeStyle(1, 0x917099);
     label(this, 240, 48, 'PAUSED', 16, gold).setFontStyle('bold');
+    fitLabel(label(this,240,14,modeLabel(getRun().rules),10,'#bde4ff'),422);
     graphicsButton(this,234);
 
     button(this, 240, 78, 160, () => 'AUDIO  ' + (isMusicOn() ? 'ON' : 'OFF'),

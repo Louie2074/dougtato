@@ -1,3 +1,4 @@
+import { floorNumber, modeNames } from '../modes';
 import { itemEffect, meleeWeapon, weaponKey, weaponMod, weaponOf } from '../data/weapons';
 import {abilityPreview} from '../preview';
 import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
@@ -151,8 +152,9 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       scene.add.rectangle(240, 135, 480, 270, 0x100e20, 0.98).setScrollFactor(0).setInteractive(),
       scene.add.image(25, 19, run.evolution??hero.name).setDisplaySize(25, 25),
       label(scene, 46, 13, run.evolution??hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
-      label(scene, 46, 28, inspected ? inspected+" • "+hero.name : hero.desc, 9, muted).setOrigin(0, 0.5),
-      label(scene, 345, 19, 'Lv '+(run.level??1)+' • F'+(run.floor||1), 9, live ? pink : muted),
+      fitLabel(label(scene, 46, 28, inspected ? inspected+" • "+hero.name : hero.desc, 9, muted).setOrigin(0, 0.5),246),
+      fitLabel(label(scene,345,12,(run.testing?'Playtest':modeNames[run.rules?.mode??'tower'])+' · T'+(run.rules?.tier??1),9,gold),96),
+      label(scene,345,26,'Lv '+(run.level??1)+' • '+(run.floor?'F'+floorNumber(run):'Bazaar'),9,live?pink:muted),
       button(scene, 434, 19, 70, 'Close', () => root.destroy()),
     ]);
     ['Overview','Arsenal','Inventory'].forEach((name,i)=>root.add(button(scene,86+i*154,53,145,name,()=>{

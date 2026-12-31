@@ -213,6 +213,8 @@ export const upgradesByStat = {
 } as const;
 export function upgrades(run: RunState): NonNullable<RunState['choices']> {
   const stats = (Object.keys(upgradesByStat) as (keyof typeof upgradesByStat)[]).filter(k =>
+    !(run.rules?.rule==='fragile' && ['regen','hp','drain'].includes(k)) &&
+    !(run.rules?.rule==='famine' && ['regen','drain'].includes(k)) &&
     !(k === 'regen' && heroes[run.hero].name === 'Golem') && !(k === 'armor' && (run.bonuses?.armor ?? 0) >= 5) && !(k === 'luck' && luck(run) >= 100) &&
     !(run.floor === 60 && ['luck','xp','gold','reach'].includes(k)));
   const w = oddsFor(run.floor, luck(run));
