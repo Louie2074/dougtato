@@ -12,6 +12,32 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
   if (reducedEffects()) return;
   const t = time / 1000,
     { index, stage } = theme;
+  if (index >= 6) {
+    const c=parseInt(theme.boss.color.slice(1),16);
+    if(stage<=5){
+      for(let i=0;i<6;i++){
+        const x=Math.floor((t*(6+index)+137*i)%(WIDTH+80))-40;
+        const y=12+Math.round(4*Math.sin(i*7+t));
+        if(index===6){
+          g.fillStyle(0x0c2544,.7).fillEllipse(x,37+y*.18,10,4).fillTriangle(x-3,39,x-8,37,x-8,42);
+        } else if(index===7||index===8||index===10){
+          g.fillStyle(c,.2).fillRect(x,y,33,3).fillRect(x+11,y-3,14,4);
+        } else {
+          const wing=Math.round(Math.sin(t*6+i)*3);
+          g.lineStyle(1,0x190f28,.83).lineBetween(x-4,y+wing,x,y).lineBetween(x,y,x+4,y+wing);
+        }
+      }
+    }
+    for(const side of [21,WIDTH-22])for(let j=0;j<5;j++){
+      const y=70+j*65,u=t*1.65+j;
+      glow(g,side,y,c,16+Math.cos(u)*4,.08);
+      if(index===10)for(let k=0;k<3;k++){
+        const a=u+k*Math.PI/3;
+        g.lineStyle(1,0xffdaad,.45).lineBetween(side-10*Math.cos(a),y-10*Math.sin(a),side+10*Math.cos(a),y+10*Math.sin(a));
+      }
+    }
+    return;
+  }
   if (stage <= 5) {
     const ink=parseInt(theme.boss.color.slice(1),16);
     // Keep silhouettes inside the strip of sky above the playable floor.
@@ -94,6 +120,13 @@ export const surfaces = [
   ['grass', 'water', 'water', 'grass', 'mud'],
   ['violet', 'dust', 'violet', 'violet', 'violet'],
   ['ash', 'pollen', 'ice', 'ash', 'prism'],
+  ['water', 'water', 'water', 'water', 'water'],
+  ['violet', 'ice', 'dust', 'ice', 'violet'],
+  ['dust', 'water', 'dust', 'dust', 'dust'],
+  ['grass', 'grass', 'mud', 'pollen', 'grass'],
+  ['ash', 'dust', 'cinder', 'ash', 'cinder'],
+  ['petal', 'ash', 'petal', 'petal', 'ash'],
+  ['ash', 'ash', 'water', 'dust', 'ash'],
 ] as const;
 export const flecks = {
   dust: 0xd09a75, cinder: 0xff9354, petal: 0xf698ae, pollen: 0xffcf60,

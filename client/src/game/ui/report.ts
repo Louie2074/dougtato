@@ -1,3 +1,6 @@
+import { biomeAt, themeFloor } from '../route';
+import { sourceName, guardianKeys } from '../journey';
+import { fusionTexture } from '../art/fusion';
 import { weaponKey, weaponMod, weaponOf } from '../data/weapons';
 import type Phaser from 'phaser';
 import { breakdown, clock, valuable } from '../records';
@@ -66,7 +69,7 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
     }
     if (tab === 3 && hits?.length) {
       const last = hits[hits.length - 1];
-      const source = (name: string) => name.replace(/:\d+$/, '').replace(/^boss(\d+)$/, 'Floor $1 boss');
+      const source=sourceName;
       text(240, 77, 'Last down  •  ' + source(last.source), 13, '#ff927f');
       text(240, 96, 'Final 5 seconds  •  ' + hits.reduce((n,h) => n + h.amount, 0) + ' HP lost', 10, gold);
       hits.slice().reverse().slice(page * 6, page * 6 + 6).forEach((hit, i) => {
@@ -82,13 +85,15 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
       root.add(ink);
       for (let i = 0; i < 6; i++) {
         const f = 10 * (i + 1),
-          boss = mapForFloor(f).boss,
-          done = r.flags.includes('boss' + f) || (!r.testing && r.floor > f),
+          known = !r.route || (i===5?r.route.visited.length===5:!!r.route.visited[i]),
+          boss = mapForFloor(themeFloor(r,f)).boss,
+          done = known && (r.flags.includes('boss'+biomeAt(r,f)) || (!r.testing && r.floor > f)),
           y = 77 + i * 21;
         const color = parseInt(boss.color.slice(1), 16);
-        const head = s.add.image(24, y, boss.key);
+        const key=i===5?fusionTexture(s,guardianKeys(r.route?.visited)):boss.key;
+        const head = s.add.image(24, y, key).setVisible(known);
         root.add(head.setScale(17 / Math.max(head.width, head.height)).setAlpha(done ? 1 : 0.4));
-        text(99, y, boss.name, 9, done ? boss.color : muted, 116);
+        text(99, y, known?boss.name:'Uncharted', 9, done ? boss.color : muted, 116);
         for (let j = 0; j < 10; j++) {
           const n = i * 10 + j + 1,
             x = 173 + j * 22;

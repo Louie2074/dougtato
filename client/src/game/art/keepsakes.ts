@@ -34,6 +34,41 @@ export const keepsakes = {
     '...krkwskrRkkk....',
     '...kdk..kdk.......',
   ],
+  petLeviathan: [
+    '...k...k.....','..kBk.kBk....','..kbBBBbk....','.kBcBBcBck...',
+    '.kBwkbwkBk.k.','..kcccccBk.Bk','...kkkBckkBck','....kccBBcck.',
+    '...kBwcccck..','....kkkkkk...',
+  ],
+  petRoc: [
+    '....k..k....','...kPkkPk...','..kPPyyPPk..','..kPpPPpPk..',
+    '.kkwkkwkkPk.','kPkyoooykpPk','kPkkwwwwkppk','.kkPPwwPpkk.',
+    '...kkkkkk...','....o..o....',
+  ],
+  petPharaoh: [
+    '...k....k...','...kkkkkk...','..koyyyook..','k.kckcckck.k',
+    '.kkyykkoykk.','kyBBycoyBBok','kBbbycoybbBk','.kkkycoykkk.',
+    '..k.koook.k.','.k...kkk..k.',
+  ],
+  petTreant: [
+    '..kkkk..kkk..','..kmmgkkimk..','...kGmmmgk...','....kknkk....',
+    '...kttttnk...','..ktsktskdk..','..knnnnnndk..','...kttnndk...',
+    '...knkkkkd...','..kdk....kk..',
+  ],
+  petAutomaton: [
+    '.....kk.....','..kkkkkkk...','..kowyyook..','.koyrrrrrok.',
+    'kokoBccBkokk','kokoBwwBkokk','.krokrrkorok','..koyyyookk.',
+    '...kkddkk...','...ok..ko...',
+  ],
+  petBishop: [
+    'k...k..k...k','Rk.krkkrk.kR','RRkkRooRkkRR','rRrkRRRRkrRr',
+    '.rRkwwwwkRr.','.krkRkkRkrk.','..kkRyyRkk..','....krrk....',
+    '.....kk.....',
+  ],
+  petLichKing: [
+    '...y..y..y...','...yyyyyyy...','..ksssssssk..','..kwkkkkkwk..',
+    '..kskikkisk..','...kwkwkwk...','..kcskkksck..','.kccckickcck.',
+    '.kGck.k.kcGk.','..k.......k..',
+  ],
   petBee: [
     '....kk.....kk.....',
     '.....k.k.k.k..kkk.',

@@ -1,3 +1,6 @@
+import { fusionTexture } from '../art/fusion';
+import { signaturesFor, guardianKeys } from '../journey';
+import type { Biome } from '../route';
 import { specialWaveHud } from './specialWave';
 import { waveRules, type WaveView } from '../waves';
 import { reducedEffects, touchControls } from '../preferences';
@@ -10,7 +13,7 @@ import { MAX_FLOOR } from '../data/floors';
 import { mapForFloor } from '../data/maps';
 import { getRun, type RunState } from '../run';
 import { abilities } from '../data/gear';
-import { finalBoss, minibossAt, minibosses, partnerAt } from '../data/minibosses';
+import { finalBoss, minibossAt, partnerAt } from '../data/minibosses';
 import { fitLabel, label } from './style';
 import type { PlayerView } from '../campaign';
 
@@ -19,6 +22,7 @@ const BAR_H = 7;
 
 type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level' | 'clock' | 'shield' | 'hexes'>;
 type CombatHudState = {
+  theme?:number;visited?:Biome[];
   wave?:WaveView;
   waveSeconds?: number;
   loadout?: PlayerView['loadout'];
@@ -76,7 +80,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   let flashUntil = 0;
   let hitAt = -Infinity;
   let lostFrom = 0;
-  let lastFloor = -1;
+  let lastFloor = -1, lastTheme=-1, lastVisited='';
   let lastSecond: number | undefined;
   const gear = createLoadoutHud(scene);
   const next = scene.add.container(240, 215).setDepth(62).setScrollFactor(0).setVisible(false);
@@ -88,7 +92,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on(Phaser.Input.Keyboard.Events.DOWN, go);
   let bossHud: ReturnType<typeof createBossHud> | undefined;
   const event=specialWaveHud(scene);
-  const refresh = ({ wave:special, waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
+  const refresh = ({ theme,visited,wave:special, waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
     event(waveSeconds && !cleared ? special : undefined);
     if (loadout) gear.refresh(loadout);
     gear.setVisible(!!loadout);
@@ -119,7 +123,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
       lastSecond = waveSeconds;
     }
     if (boss) {
-      bossHud ??= createBossHud(scene, run.floor);
+      bossHud ??= createBossHud(scene,run.floor,theme??run.floor,visited);
       bossHud.refresh(boss.hp, boss.maxHp, boss.partnerHp, boss.guard);
     } else if (bossHud) {
       bossHud.destroy();
@@ -133,14 +137,15 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
     xp.setFillStyle(fraction>=1 ? 0xffcf62 : 0x5ec9ff);
     level.setText('Lv ' + (run.level ?? 1) + (fraction >= 1 ? '+' : ''));
     fitLabel(level, 30);
-    if (lastFloor !== run.floor) {
-      lastFloor = run.floor;
-      const map = mapForFloor(run.floor);
+    if (lastFloor!==run.floor || lastTheme!==(theme??run.floor) || lastVisited!==(visited?.join()??'')) {
+      lastFloor=run.floor;
+      lastTheme=theme??run.floor;
+      lastVisited=visited?.join()??'';
+      const map = mapForFloor(theme??run.floor);
       location.setText(map.name + ' ' + map.stage + '/10');
       fitLabel(location, 104);
-      const target = run.floor + 10 - map.stage;
-      const boss = minibossAt(target) ?? finalBoss;
-      nextBoss.setTexture(boss.key).setScale(12 / Math.max(nextBoss.width, nextBoss.height));
+      const boss = map.boss;
+      nextBoss.setTexture(boss===finalBoss?fusionTexture(scene,guardianKeys(visited)):boss.key).setScale(12 / Math.max(nextBoss.width, nextBoss.height));
       root.bringToTop(nextBoss);
       route.clear().fillStyle(0x514467).fillRect(120, 263, 54, 1);
       for (let i = 1; i <= 10; i++) {
@@ -248,8 +253,8 @@ function createLoadoutHud(scene: Phaser.Scene) {
   };
 }
 
-function createBossHud(scene: Phaser.Scene, floor: number) {
-  const mini = minibossAt(floor);
+function createBossHud(scene: Phaser.Scene, floor: number, theme:number, visited?:Biome[]) {
+  const mini = minibossAt(theme);
   const { name, hp: max } = mini ?? finalBoss;
   const root = scene.add.container(0, 0).setDepth(42).setScrollFactor(0);
   function cracks(x:number,width:number){
@@ -291,8 +296,9 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
     };
   }
   const fracture=cracks(323,150);
-  const portrait=scene.add.image(312,7,(mini??finalBoss).key);portrait.setScale(13/Math.max(portrait.width,portrait.height));
-  const ink=parseInt((mini??finalBoss).color.slice(1),16);
+  const keys=guardianKeys(visited);
+  const portrait=scene.add.image(312,7,mini?.key??fusionTexture(scene,keys));portrait.setScale(13/Math.max(portrait.width,portrait.height));
+  let ink=parseInt((mini??finalBoss).color.slice(1),16);
   const frame=scene.add.rectangle(398,10,154,6,0x161027).setStrokeStyle(1,ink);
   root.add([portrait,frame]);
   let last=1,lag=1;
@@ -306,10 +312,10 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
   const points=mini?Math.floor(floor/10):6;
   for(let i=0;i<points;i++)for(const side of [-1,1]){const x=398+side*(75-i*4);trim.fillStyle(ink).fillTriangle(x-2,8,x+2,8,x,4+i%2*2)}
   let left = 323;
-  const parts = mini ? [mini] : Object.values(minibosses).reverse();
-  const totalWeight = parts.reduce((sum, part) => sum + part.hp, 0);
+  const parts = mini ? [mini] : signaturesFor(visited).reverse();
+  const totalWeight=parts.length;
   const bars = parts.map(part => {
-    const width = 150 * part.hp / totalWeight;
+    const width=150/totalWeight;
     const bar = scene.add.rectangle(left, 11, width, 3, parseInt(part.color.slice(1), 16)).setOrigin(0, 0.5);
     root.add(bar);
     if(!mini && left>323)root.add(scene.add.rectangle(left,11,1,6,0xfff8dc));
@@ -321,13 +327,20 @@ function createBossHud(scene: Phaser.Scene, floor: number) {
   return {
     refresh(health: number, total = max, _other?: number, guard = 0) {
       const hp = Math.max(0, Math.ceil(health));
-      title.setText(`${guard ? 'Guard ' + guard + '%' : name}   ${hp}/${total}`);
+      if(!mini){
+        const phase=health<=total*.25?2:health<=total*.5?1:0;
+        portrait.setTexture(fusionTexture(scene,keys,phase));
+        const focus=parts[Phaser.Math.Clamp(Math.ceil(health*parts.length/total)-1,0,parts.length-1)];
+        ink=parseInt(focus.color.slice(1),16);
+        loss.setFillStyle(parseInt(focus.light.slice(1),16));
+      }
+      fitLabel(title.setText(`${guard ? 'Guard ' + guard + '%' : name}   ${hp}/${Math.ceil(total)}`),150);
       frame.setStrokeStyle(1, guard ? 0x96d9ff : ink);
-      const ratio=hp/total;
+      const ratio=Math.max(0,Math.min(1,health/total));
       fracture(ratio);
       if(!reducedEffects()&&[.5,.25].some(c=>last>c&&ratio<=c))scene.tweens.add({targets:portrait,angle:15,yoyo:true,repeat:2,duration:90});
       last=ratio;lag=reducedEffects()?ratio:Math.max(ratio,lag-(lag-ratio)*.055);loss.displayWidth=lag*150;
-      let remaining = 150 * hp / total;
+      let remaining = 150 * ratio;
       for (const bar of bars) {
         bar.displayWidth = Phaser.Math.Clamp(remaining, 0, bar.width);
         remaining -= bar.width;

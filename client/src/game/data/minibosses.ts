@@ -1,3 +1,4 @@
+import { guardianArt } from '../art/guardians';
 // Each row is the left half of a 20-pixel sprite, mirrored at texture creation.
 export const minibosses = {
   10: {
@@ -121,11 +122,38 @@ export const minibosses = {
   },
 } as const;
 
+export const guardians = {
+  ...minibosses,
+  70: {key:'leviathan',name:'Leviathan',color:'#39dcce',shade:'#16638d',light:'#cafff5',
+    hp:1350,cooldown:2900,art:guardianArt.leviathan},
+  80: {key:'roc',name:'Thunder Roc',color:'#ad9bff',shade:'#604ba0',light:'#fff38a',
+    hp:2400,cooldown:3100,art:guardianArt.roc},
+  90: {key:'pharaoh',name:'Pharaoh',color:'#ffd465',shade:'#a34924',light:'#92ffe3',
+    hp:3900,cooldown:3000,art:guardianArt.pharaoh},
+  100: {key:'treant',name:'Elder Treant',color:'#93df69',shade:'#568049',light:'#ffcca2',
+    hp:5600,cooldown:3250,art:guardianArt.treant},
+  110: {key:'automaton',name:'Automaton',color:'#ffa563',shade:'#9c5956',light:'#95efff',
+    hp:7600,cooldown:2800,art:guardianArt.automaton},
+  120: {key:'bishop',name:'Blood Bishop',color:'#ff406f',shade:'#95204e',light:'#ffd08d',
+    hp:7600,cooldown:3060,art:guardianArt.bishop},
+  130: {key:'lichKing',name:'Lich King',color:'#68eaaa',shade:'#327366',light:'#ffe2ba',
+    hp:7600,cooldown:3220,art:guardianArt.lichKing},
+} as const;
+
+export function guardianAt(theme:number,depth:number){
+  const boss=minibossAt(theme);
+  if(!boss)return;
+  const slot=minibossAt(depth);
+  if(!slot || depth>60 || slot===boss)return boss;
+  return {...boss,hp:slot.hp,cooldown:Math.round(boss.cooldown*(1+(30-depth)*.005))};
+}
+
 export function bossSpeed(floor: number) {
   return floor === 10 ? 56 : floor === 20 || floor === 60 ? 39 : 43;
 }
 
 export function minibossAt(floor: number) {
+  if (floor>=1061 && floor<=1130 && floor%10===0)return guardians[(floor-1000) as keyof typeof guardians];
   if (floor > 60 && floor % 10 === 0) return minibosses[10];
   return Object.hasOwn(minibosses, floor) ? minibosses[floor as keyof typeof minibosses] : undefined;
 }

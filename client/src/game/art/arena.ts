@@ -1,8 +1,7 @@
+import { paintLands } from './newLands';
 import type Phaser from 'phaser';
 import type { mapForFloor } from '../data/maps';
-import { minibosses } from '../data/minibosses';
-
-const spectrum = Object.values(minibosses).map((b) => b.color);
+import { components } from './fusion';
 
 // Pixel silhouettes for the fixtures lining each district.
 const fixtures = {
@@ -85,7 +84,11 @@ export function paintArena(
   ctx: CanvasRenderingContext2D,
   theme: ReturnType<typeof mapForFloor>,
   rng: Phaser.Math.RandomDataGenerator,
+  keys: readonly string[] = [],
 ) {
+  if (theme.index >= 6) return paintLands(ctx,theme,rng);
+  const seals = components(keys);
+  const spectrum = seals.map(g => g.color);
   const { boss, base, tile, edge, stage } = theme;
   const { key, color } = boss;
   const rand = (max: number) => rng.between(0, max);
@@ -152,7 +155,7 @@ export function paintArena(
         }
         ctx.globalAlpha = 1;
       }
-      Object.values(minibosses).forEach((mini, i) => {
+      seals.forEach((mini, i) => {
         const { dx, dy } = muralPoint(i, stage === 10);
         const lit = stage > 2 * i;
         ctx.globalAlpha = lit ? 0.22 : 0.08;
@@ -162,7 +165,7 @@ export function paintArena(
         ctx.globalAlpha = 1;
         gem(180 + dx, 101 + dy, 17, tile);
         gem(180 + dx, 101 + dy, 15, base);
-        crest(mini.art, 180 + dx, 101 + dy, 1, mini.color, lit ? 0.45 : 0.14);
+        crest(mini.art, 180 + dx, 101 + dy, 1, mini.color, lit ? 0.64 : 0.14);
       });
       gem(180, 101, 11, edge);
       gem(180, 101, 9, tile);
@@ -277,7 +280,7 @@ export function paintArena(
         for (let k = 0; k < 18; k++) rect(x + rand(21) - 10, y + rand(14) - 7, rand(4) + 1, 2, '#487735');
       }
       if (key === 'void' || key === 'boss') gem(x, y, 8, tile);
-      fixtures[key].forEach((line, j) =>
+      fixtures[key as keyof typeof fixtures].forEach((line, j) =>
         [...line].forEach((p, k) => {
           if (p !== '.') rect(x + k - 5, y + j - 5, 1, 1, palette[p]);
         }),

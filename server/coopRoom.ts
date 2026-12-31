@@ -1,3 +1,4 @@
+import { portalOptions, portalWinner, choosePortal, themeFloor } from '../client/src/game/route';
 import { isWeapon } from '../client/src/game/data/weapons';
 import { pets } from '../client/src/game/pets';
 import { shopCue } from '../client/src/game/audio/mix';
@@ -13,7 +14,7 @@ import { shopBefore, MAX_FLOOR } from '../client/src/game/data/floors';
 import { finalBoss } from '../client/src/game/data/minibosses';
 import { rollStock, type Stock } from '../client/src/game/data/stock';
 import { applyShopAction, leaveShop, type ShopAction } from '../client/src/game/data/shopActions';
-import { createRun, heroes } from '../client/src/game/run';
+import { createRun, heroes, startCampaign, type RunState } from '../client/src/game/run';
 import type { CampaignState, Position, ShopView } from '../client/src/game/campaign';
 
 type Player = Fighter & {
@@ -102,12 +103,14 @@ export class CoopRoom extends Room {
   private revision = 0;
   private players = new Map<string, Player>();
   private combat?: Combat;
+  private encounterRun?: RunState;
   private elapsed = 0;
   private snapshotElapsed = 0;
 
   private entrance = -1;
   private trialMs = 0;
   private shrine?: CampaignState['shrine'];
+  private portal?: CampaignState['portal'];
   private deadline = 0;
   private ambush = false;
   private introMs = 0;
@@ -177,6 +180,14 @@ export class CoopRoom extends Room {
         this.publish();
       }
     },
+    portal(client: Client, msg?: { revision: number; index: number }) {
+      const portal = this.portal;
+      if (!msg || this.phase !== 'portal' || !portal || portal.winner !== undefined ||
+          !this.connectedPlayer(client,msg.revision) || Object.hasOwn(portal.votes,client.sessionId) ||
+          ![-1,0,1].includes(msg.index)) return;
+      portal.votes[client.sessionId] = msg.index;
+      this.publish();
+    },
     snapshot(client: Client) {
       client.send('snapshot', this.snapshot());
       this.publishShop([client]);
@@ -207,6 +218,8 @@ export class CoopRoom extends Room {
       if (this.phase !== 'lobby' || client.sessionId !== this.host || this.players.size < 2 ||
           [...this.players.values()].some(p => !p.connected || !p.ready)) return;
       void this.lock();
+      const seed = randomUUID();
+      for (const player of this.players.values()) startCampaign(player.run, seed, player.slot);
       this.openShop();
     },
     blur(client: Client, revision: unknown) {
@@ -377,6 +390,7 @@ export class CoopRoom extends Room {
   onLeave(client: Client, closeCode?: number) {
     const player = this.players.get(client.sessionId);
     this.players.delete(client.sessionId);
+    if (this.portal && this.portal.winner === undefined) delete this.portal.votes[client.sessionId];
     this.chatTimes.delete(client.sessionId);
     this.rematch.delete(client.sessionId);
     if (!player) return;
@@ -479,6 +493,7 @@ export class CoopRoom extends Room {
         ack: 0,
       });
     }
+    this.encounterRun = this.players.values().next().value?.run;
     this.combat = new Combat(floor, () => [...this.players.values()], ambush);
     this.introMs = this.combat.boss ? 2000 : 0;
     this.transition('floor_started', { ambush });
@@ -492,7 +507,32 @@ export class CoopRoom extends Room {
     }
   }
 
+  private stepPortal(portal: NonNullable<CampaignState['portal']>, dt: number) {
+    // A reserved seat keeps its submitted vote. Missing answers never block
+    // connected players. If everyone dropped, wait for a reconnect.
+    const party = this.connected();
+    if (!party.length) return;
+    this.deadline -= dt;
+    if (portal.winner !== undefined) {
+      if (this.deadline > 0) return;
+      for (const {run} of this.players.values()) choosePortal(run,portal.winner);
+      this.portal = undefined;
+      this.transition('portal_resolved', { winner: portal.options[portal.winner] });
+      this.openFloor();
+      return;
+    }
+    const seconds = Math.max(0, Math.ceil(this.deadline/1000));
+    const pending = [...this.players].some(([id,p]) => p.connected && !Object.hasOwn(portal.votes,id));
+    if (!seconds || !pending) {
+      portal.winner = portalWinner(party[0].run.route!,Object.values(portal.votes));
+      this.deadline = 800;
+    } else if (seconds === portal.seconds) return;
+    portal.seconds = seconds;
+    this.publish();
+  }
+
   private step(dt: number) {
+    if (this.portal) return this.stepPortal(this.portal,dt);
     const combat = this.combat;
     if (!combat) return;
     for (const player of this.connected()) {
@@ -571,6 +611,11 @@ export class CoopRoom extends Room {
       if (Math.floor(before / 2000) !== Math.floor(combat.time / 2000)) this.progress();
       return;
     }
+    // Carry the room's stream to every seat even if the original host left.
+    const encounters = this.encounterRun?.route?.states.encounters;
+    if (encounters !== undefined) for (const {run} of this.players.values())
+      if (run.route) run.route.states.encounters = encounters;
+    this.encounterRun = undefined;
     if (next !== 'cleared') return this.finish(next);
 
     this.progress();
@@ -657,7 +702,11 @@ export class CoopRoom extends Room {
     const boss = combat?.boss;
     const bossDefinition = combat?.mini ?? finalBoss;
     const terminal = this.terminal();
+    const run = this.players.values().next().value?.run;
     return {
+      portal: this.portal,
+      theme: run && themeFloor(run, this.floor),
+      visited: run?.route?.visited,
       diagnosticsId: this.diagnosticsId,
       shrine: this.shrine,
       introMs: this.introMs,
@@ -668,7 +717,7 @@ export class CoopRoom extends Room {
       revision: this.revision,
       players: this.playerRecord<CampaignState['players'][string]>(player => ({
         ...fighterView(player, player.name, combat?.time ?? 0),
-        pet: player.pet ?? (player.run.flags.includes("boss10") ? 10 : undefined),
+        pet: player.pet ?? pets.find(pet => player.run.flags.includes('boss' + pet.floor))?.floor,
         connected: player.connected,
         slot: player.slot,
         lobbyStatus: this.phase !== 'lobby' ? undefined : !player.connected ? 'offline' : player.ready ? 'ready' : 'choosing',
@@ -740,6 +789,16 @@ export class CoopRoom extends Room {
     }
     if (advance && connected.length && !waiting) {
       for (const player of connected) if (player.shop) leaveShop(player.run, player.shop.stock);
+      const options = connected[0].shop?.stock.reward && portalOptions(connected[0].run);
+      if (options) {
+        this.phase = 'portal';
+        this.revision++;
+        this.deadline = 12000;
+        this.portal = {options,votes:{},seconds:12};
+        this.transition('portal_opened');
+        this.publish();
+        return;
+      }
       const replayFloor = this.floor !== 0 && !connected[0].shop?.stock.reward;
       this.openFloor(replayFloor ? this.floor : this.floor + 1);
     }

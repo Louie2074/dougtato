@@ -22,6 +22,7 @@ export function outdoors(floor: number) {
 
 // Keep the real floor number for progress, while remixing existing scenery.
 export function districtFor(floor: number) {
+  if(floor>=1061 && floor<=1130)return districtIndex(floor-1000);
   if (floor <= MAX_FLOOR) return districtIndex(floor);
   if (floor % 10 === 0) return 0;
   return (floor - 61 + Math.floor((floor - 61) / 10)) % 6;

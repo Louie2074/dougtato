@@ -160,6 +160,13 @@ export const deaths: Record<EnemyId, string> = {
   lich: 'spirit',
 };
 const regional: Record<string, Patch> = {
+  leviathan: [...wind,[520,153,47,.33,'sine',38,7]],
+  roc: [...zap,[341,1770,784,.13,'triangle',51,8]],
+  pharaoh: [...lock,[420,312,395,.22,'pulse',25,13]],
+  treant: [...wind,[270,97,60,.18,'dust',84]],
+  automaton: [...metal,...lock,[82,1510,1080,.2,'pulse',223]],
+  bishop: [...heal,[370,232,145,.25,'triangle',110,4]],
+  lichKing: [...voidPull,[630,750,130,.17,'sine',71,9]],
   butcher: metal,
   hive: wing,
   warden: ice,

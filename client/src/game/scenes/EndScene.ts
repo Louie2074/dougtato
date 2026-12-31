@@ -3,6 +3,8 @@ import { finale } from '../ui/secrets';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { record, clock, bests } from '../records';
+import { themeFloor } from '../route';
+import { sourceName } from '../journey';
 import { mapForFloor } from '../data/maps';
 import { report } from '../ui/report';
 import { reducedEffects } from '../preferences';
@@ -23,7 +25,7 @@ export class EndScene extends GameScene {
     stopMusic(this);
     playSfx(this, data.won ? 'win' : 'lose', 0.4);
     if (data.won) {
-      finale(this,[{ hero: getRun().hero, name: '', loadout: getRun() }],()=>this.results(true));
+      finale(this,[{ hero: getRun().hero, name: '', loadout: getRun() }],()=>this.results(true),getRun().route?.visited);
       return;
     }
     const { x, y } = data;
@@ -110,8 +112,8 @@ export class EndScene extends GameScene {
       gold,
     );
     this.add.rectangle(356, 131, 194, 178, 0x171226, 0.93).setStrokeStyle(1, 0x82658e);
-    label(this, 356, 61, heroName(run).toUpperCase() + '  /  ' + mapForFloor(run.floor).name, 10, gold);
-    const cause = run.cause.replace(/:\d+$/, '').replace(/^boss(\d+)$/, 'Floor $1 boss');
+    label(this, 356, 61, heroName(run).toUpperCase() + '  /  ' + mapForFloor(themeFloor(run)).name, 10, gold);
+    const cause = sourceName(run.cause);
     const lines = [
       won ? 'Tower conquered' : 'Fell to ' + (cause || 'the tower'),
       run.bosses + ' bosses  /  ' + run.revives + ' revives',

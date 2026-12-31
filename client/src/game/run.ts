@@ -1,3 +1,4 @@
+import { random, startRoute, type Route, type Biome } from './route';
 import { meleeWeapon, weaponOf } from './data/weapons';
 import { pathArmor, pathDamage, pathHealing, pathRecharge } from './evolutions';
 import { pathBonuses } from './data/signatures';
@@ -37,6 +38,8 @@ export type RunState = {
   altar?:number; tempered?:ModifierId[];
   runId: string;
   waveSeed?:string;
+  route?: Route;
+  practiceBiome?: Biome;
   practiceEnemy?:import('./data/enemies').EnemyId;
   practiceBossHp?:number;
   practiceWave?:import('./waves').WaveId|'normal';
@@ -91,12 +94,17 @@ export type RunState = {
 
 let run = createRun();
 
-export function createRun(hero = 0): RunState {
+function startingStats(hero: number, draw: () => number) {
   const { name, hp, speed, damage } = heroes[hero];
-  const roll = (spread: number) => Math.floor(Math.random() * (2 * spread + 1)) - spread;
-  const base = name === 'Gambler'
+  const roll = (spread: number) => Math.floor(draw() * (2 * spread + 1)) - spread;
+  return name === 'Gambler'
     ? { hp: hp + roll(25), speed: speed + roll(15), damage: damage + roll(3) }
     : { hp, speed, damage };
+}
+
+export function createRun(hero = 0): RunState {
+  const { name } = heroes[hero];
+  const base = startingStats(hero, Math.random);
   const runId = globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random();
   return {
     hero, base,
@@ -124,8 +132,17 @@ export function getRun(): RunState {
   return run;
 }
 
+// Only a fresh playable campaign opts in. Drafts, legacy saves and the
+// original-route playtest can still use the fixed tower.
+export function startCampaign(run: RunState, seed = run.runId, slot = 0) {
+  startRoute(run,seed,slot);
+  run.base = startingStats(run.hero, () => random(run,'events'));
+  run.hp = run.maxHp = run.base.hp;
+}
+
 export function resetRun(hero = 0): RunState {
   run = createRun(hero);
+  startCampaign(run);
   return run;
 }
 
@@ -347,7 +364,7 @@ export function wager(r: RunState) {
   const keys=['speed','might','rapid'] as const;
   const labels=['speed','power','rate'];
   let hash=0;
-  for (const c of r.runId) hash=(hash*31+c.charCodeAt(0))>>>0;
+  for (const c of r.route?.seed ?? r.runId) hash=(hash*31+c.charCodeAt(0))>>>0;
   const i=(hash+Math.floor(r.floor/5))%3, j=(i+1+(hash%2))%3;
   return {up:keys[i], down:keys[j], text:'+'+18+'% '+labels[i]+' / -8% '+labels[j]};
 }

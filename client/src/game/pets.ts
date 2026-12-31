@@ -5,4 +5,11 @@ export const pets = [
   { floor: 40, key: 'petFrog', name: 'Poison Frog' },
   { floor: 50, key: 'petBat', name: 'Void Bat' },
   { floor: 60, key: 'petPrism', name: 'Baby Convergence' },
+  { floor: 70, key:'petLeviathan', name:'Tide Serpent' },
+  { floor: 80, key:'petRoc', name:'Storm Chick' },
+  { floor: 90, key:'petPharaoh', name:'Gold Scarab' },
+  { floor: 100, key:'petTreant', name:'Sapling' },
+  { floor: 110, key:'petAutomaton', name:'Cog Buddy' },
+  { floor: 120, key:'petBishop', name:'Chapel Bat' },
+  { floor: 130, key:'petLichKing', name:'Little Lich' },
 ];

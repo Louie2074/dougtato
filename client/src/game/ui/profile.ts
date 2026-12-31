@@ -78,7 +78,7 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
     const current = readCollection();
     const pet = selectedPet(current);
     picker.querySelector('p')!.textContent = current.hidePets ? 'Pets hidden' :
-      pet ? 'Following you • ' + pet.name : 'Beat The Butcher on Floor 10 to earn the Ember Fox';
+      pet ? 'Following you • ' + pet.name : 'Defeat a guardian to earn its pet';
     picker.querySelectorAll('section button').forEach((b,i) =>
       b.setAttribute('aria-pressed', String(pets[i] === pet)));
     hide.textContent = current.hidePets ? 'Show pets' : 'Hide pets';
@@ -97,10 +97,10 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
     const img = document.createElement('img');
     img.src = (scene.textures.get(pet.key).getSourceImage() as HTMLCanvasElement).toDataURL();
     img.alt = '';
-    button.append(img, 'Floor ' + pet.floor);
+    button.append(img,pet.name);
     const locked = !earned.includes(pet);
     const boss = regions.find(r => r.floor === pet.floor)!.boss.name;
-    button.title = pet.name + (locked ? ' • Beat ' + boss + ' on Floor ' + pet.floor : '');
+    button.title = pet.name + (locked ? ' • Beat ' + boss : '');
     button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-disabled', String(locked));
     button.onclick = () => {

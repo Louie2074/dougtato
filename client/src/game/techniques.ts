@@ -284,19 +284,19 @@ export function castTechnique(c: Combat, p: Fighter, id: keyof typeof techniques
       repeat(8, 90, i => blast(offset(p,aim+i*Math.PI/4,65),30,31+power/4));
       break;
     case 'random': {
-      const boon = ['haste','lucky','fury','focus'][Math.floor(Math.random()*4)];
+      const boon = ['haste','lucky','fury','focus'][Math.floor(c.random()*4)];
       buff(boon,5000);
       ring(p, 28, 0xffcf58, boon.toUpperCase());
       break;
     }
     case 'risk': {
       const e = strongest();
-      if (e && Math.random() < 5/6) { beam(p,e,0xff8f79); hit(e,135+power); }
+      if (e && c.random() < 5/6) { beam(p,e,0xff8f79); hit(e,135+power); }
       else ring(p,18,0xffc680,'MISFIRE');
       break;
     }
     case 'luckRoll': buff('lucky',4500); shield(18); break;
-    case 'bet': repeat(4 + Math.floor(Math.random()*9),70,i => fire(aim+Math.sin(i)*.14,19+power/7)); break;
+    case 'bet': repeat(4 + Math.floor(c.random()*9),70,i => fire(aim+Math.sin(i)*.14,19+power/7)); break;
     case 'beacon':
       c.companions.summon(p,'beacon',10000,1,target ? destination(85) : origin);
       break;

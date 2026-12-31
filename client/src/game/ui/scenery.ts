@@ -24,7 +24,7 @@ export function scenery(scene: Phaser.Scene) {
     for (let i = 0; i < 4; i++) {
       const x = LEFT + 86 + i * (WIDTH - 172) / 3;
       const y = (i % 2 ? BOTTOM - 55 : TOP + 104) + rng.between(-16, 16);
-      if (!outside && i % 2) {
+      if (!outside && map.index < 6 && i % 2) {
         const bones = scene.add.image(x + 32, y, 'remains').setScale(1.7).setAngle(rng.between(-30,30)).setAlpha(.75);
         const helm = scene.add.image(x + 21, y - 6, heroTexture(rng.between(0, heroes.length - 1)));
         helm.setCrop(0,0,helm.width,Math.floor(helm.height*.38)).setAngle(-24).setAlpha(.82);

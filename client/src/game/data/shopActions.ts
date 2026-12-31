@@ -1,3 +1,4 @@
+import { random } from '../route';
 import { MODIFIER_BY_ID } from './modifiers';
 import type { Ability, Item } from './gear';
 import { itemLimit, rewardItems, validOffer } from './eligibility';
@@ -26,9 +27,10 @@ export function grantLegendaries(run: RunState, offer?: Offer, row?: Offer[]) {
   const pool = legendaryPool(run, row);
   if (pool.length < 2) return;
   const saved = offer && grants.get(offer);
+  const rolls = offer?.id === 'broken' ? offer.grantRolls : undefined;
   const rewards = saved?.every(id => pool.includes(id))
     ? saved
-    : [0, 1].map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    : [0, 1].map(i => pool.splice(Math.floor((rolls?.[i] ?? random(run,'shops')) * pool.length), 1)[0]);
   if (offer) grants.set(offer, rewards);
   for (const id of rewards) {
     run.items[id] = (run.items[id] ?? 0) + 1;

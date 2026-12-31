@@ -11,7 +11,7 @@ test('avatar slots stay compatible and prior victories unlock the matching portr
   assert.equal(avatarOptions(save)[15].unlocked, false);
   save.totals.wins++;
   save.badges.cleanBoss = 1;
-  for (const [i, region] of regions.entries()) {
+  for (const [i, region] of regions.slice(0,6).entries()) {
     save.totals['boss'+region.floor] = 1;
     assert.equal(avatarOptions(save)[9+i].name, region.boss.name);
     assert.equal(avatarOptions(save).filter(o => o.unlocked).length, 12+i);

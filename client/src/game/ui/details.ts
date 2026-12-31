@@ -1,3 +1,4 @@
+import { fusionTexture, components } from '../art/fusion';
 import { haptic } from '../mobile';
 import type Phaser from 'phaser';
 import type { CombatEffect, EntityView, PlayerView, Position } from '../campaign';
@@ -8,8 +9,10 @@ import { surfaces, flecks } from './atmosphere';
 
 type Kind = 'chips' | 'case' | 'blast' | 'mark' | 'heal' | 'star' | 'spawn' | 'dust';
 type Dot = Position & { kind: Kind; at: number; life: number; color: number; size: number };
-const materials = [0xf6974b, 0xffc748, 0xabebff, 0x9bda67, 0xc392ff, 0xffdf85];
+const materials = [0xf6974b, 0xffc748, 0xabebff, 0x9bda67, 0xc392ff, 0xffdf85, 0x39dcce, 0xad9bff, 0xffd465, 0x93df69, 0xffa563, 0xff406f, 0x68eaaa];
 const residue = {
+  pearl:0x008884, rod:0x7a5aca, urn:0xb37346, seed:0x3a7e4b,
+  flywheel:0x814e37, chalice:0x992451, ossuary:0x62c89d,
   barrel: 0x28191c,
   furnace: 0x291928,
   comb: 0xe99916,
@@ -21,7 +24,8 @@ const residue = {
 const round = (n: number) => Math.round(n);
 
 // Shared world layers and one screen-edge frost overlay. Never create a GameObject or timer per chip.
-export function battleDetails(scene: Phaser.Scene, floor: () => number) {
+export function battleDetails(scene: Phaser.Scene, floor: () => number, keys: () => readonly string[] = () => []) {
+  let facets:number[]=[];
   const ground = scene.add.graphics().setDepth(0.45),
     air = scene.add.graphics().setDepth(13);
   const frost = scene.add.graphics().setDepth(19).setScrollFactor(0);
@@ -171,6 +175,7 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number) {
       level = floor();
       theme = mapForFloor(level);
       hue = materials[theme.index];
+      if (theme.index===5) facets=components(keys()).map(g=>parseInt(g.color.slice(1),16));
       wall = theme.stage <= 5 ? (theme.stage <= 2 && [0, 1, 3].includes(theme.index) ? 0xc39058 : 0xb2a1a5) : hue;
     }
     now = scene.time.now;
@@ -312,7 +317,15 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number) {
   function reaction(index: number, boss: EntityView | undefined, clear: boolean) {
     const target = clear || !boss ? 0 : (boss.wear ?? 100) <= 25 ? 1 : (boss.wear ?? 100) <= 50 ? 0.7 : 0.3;
     heat += Math.min(1, scene.game.loop.delta / 500) * (target - heat);
-    if (heat < 0.01 || index === 5) return;
+    if (heat < 0.01) return;
+    if (index===5){
+      if (boss) facets.forEach((c,i)=>{
+        const a=now/1200+i*Math.PI*2/5;
+        const r=30+heat*7;
+        ground.fillStyle(c,.54).fillRect(boss.x+r*Math.cos(a),boss.y+r*.65*Math.sin(a),4,4);
+      });
+      return;
+    }
     const count = quality === 2 ? 24 : 12;
     for (let i = 0; i < count; i++) {
       const x = LEFT + 12 + (i * 690) / count,
@@ -323,7 +336,17 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number) {
       const fx = LEFT + 2 * (i % 2 ? 85 : 275),
         fy = TOP + (HEIGHT * (i % 4 < 2 ? 63 : 139)) / ART_HEIGHT;
       ground.fillStyle(hue, heat * (1 - t));
-      if (index === 0) {
+      if (index >= 6) {
+        const intensity = heat * (1-t);
+        if (index===6) ground.lineStyle(1,hue,intensity).strokeEllipse(fx,fy,12+30*t,5+18*t);
+        if (index===7) ground.lineStyle(1,hue,intensity).lineBetween(fx,fy,fx-5,fy-12*t)
+          .lineBetween(fx-5,fy-12*t,fx+3,fy-17*t).lineBetween(fx+3,fy-17*t,fx-4,fy-32*t);
+        if (index===8) ground.fillRect(x+(i%2?1:-1)*t*36,y,8,1);
+        if (index===9) ground.fillEllipse(fx+Math.sin(i+t*8)*12,fy-t*30,4,7);
+        if (index===10) ground.lineStyle(1,hue,intensity).lineBetween(fx,fy,fx+18*t*Math.cos(i),fy+18*t*Math.sin(i));
+        if (index===11) ground.fillEllipse(fx+Math.sin(i)*10,fy-30+30*t,3,6);
+        if (index===12) ground.fillStyle(hue,intensity*.42).fillCircle(fx+Math.sin(i+t*4)*10,fy-t*21,3+t*3);
+      } else if (index === 0) {
         ground.fillRect(fx + 10 * Math.sin(i + 8 * t), fy - t * 34, 2, 4);
         if (i < 4) ground.fillStyle(hue, 0.3 * heat).fillCircle(fx, fy, 21);
       } else if (index === 1) {
@@ -368,6 +391,7 @@ export function bossAftermath(
   floor: number,
   entities: readonly (Position & { key: string })[],
   done?: () => void,
+  keys: readonly string[] = [],
 ) {
   haptic('boss');
   if (reducedEffects()) {
@@ -381,11 +405,13 @@ export function bossAftermath(
   const x = at ? Math.min(434, Math.max(46, at.x - camera.scrollX)) : 240;
   const y = at ? Math.min(211, Math.max(60, at.y - camera.scrollY)) : 130;
   const root = scene.add.container(x, y).setScrollFactor(0).setDepth(125);
-  const glyph = scene.add.image(0, 0, boss.key).setTint(ink).setScale(2);
+  const face = boss.key==='boss' ? fusionTexture(scene,keys,2) : boss.key;
+  const glyph = scene.add.image(0, 0, face).setScale(2);
+  const palette = boss.key==='boss' ? components(keys).map(g=>parseInt(g.color.slice(1),16)) : [ink];
   const ring = scene.add.graphics().lineStyle(2, ink).strokeEllipse(0, 0, 60, 30);
   root.add([ring, glyph]);
   const shards = Array.from({ length: 12 }, (_, i) =>
-    scene.add.rectangle(0, 0, 3 + i % 3, 3, i % 2 ? ink : 0xffefd2));
+    scene.add.rectangle(0, 0, 3 + i % 3, 3, i % 2 ? palette[i%palette.length] : 0xffefd2));
   root.add(shards);
   // Stretch the first 60 ms of impact over 300 ms, without slowing the co-op clock.
   scene.tweens.addCounter({

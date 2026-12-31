@@ -2,8 +2,10 @@ import { weaponKey } from '../data/weapons';
 import type Phaser from 'phaser';
 import type { PlayerView } from '../campaign';
 import { heroTexture } from '../run';
-import { regions } from '../collection';
-import { minibosses, partnerAt } from '../data/minibosses';
+import { fusionTexture } from '../art/fusion';
+import { guardianKeys, originalRoute } from '../journey';
+import type { Biome } from '../route';
+import { minibosses, guardians, finalBoss, partnerAt } from '../data/minibosses';
 import { reducedEffects } from '../preferences';
 import { isAttachment } from '../data/modifiers';
 import { icon } from '../art/icons';
@@ -24,21 +26,26 @@ const poses = {
   Chronomancer: [7,-57,14], Scavenger: [-12,-2,10], Pacifist: [18,36,2],
 } satisfies Record<ReturnType<typeof heroTexture>, [number, number, number]>;
 
-export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, party: Victor[], floor: number) {
+export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, party: Victor[], floor: number,visited:readonly Biome[]=originalRoute) {
   const stage = Math.min(6, Math.floor(floor / 10));
   const tower = s.add.graphics();
   root.add(tower);
   tower.fillStyle(0x100e23).fillRect(18, 35, 65, 198);
   for (let j=0;j<5;j++) tower.fillRect(18+j*14,27,9,10);
-  regions.forEach(({boss}, i) => {
+  for(let i=0;i<6;i++){
+    const boss=i===5?(visited.length===5?finalBoss:undefined):guardians[visited[i]];
     const y = 213 - i * 32;
-    const ink = parseInt(boss.color.slice(1),16);
+    const ink = boss ? parseInt(boss.color.slice(1),16):0x554869;
     tower.fillStyle(ink, i < stage ? .44 : .09).fillRect(22,y-14,57,29)
       .fillStyle(i < stage ? ink : 0x453c5c).fillRect(20,y+12,61,3);
     for (const x of [26,68]) tower.fillStyle(i < stage ? 0xffe099 : 0x433757).fillRect(x,y-6,5,10);
-    const portrait = s.add.image(50,y-1,boss.key).setAlpha(i < stage ? 1 : .32);
+    if(!boss){
+      root.add(label(s,50,y-1,'?',12,'#887895'));
+      continue;
+    }
+    const portrait = s.add.image(50,y-1,boss===finalBoss?fusionTexture(s,guardianKeys(visited)):boss.key).setAlpha(i < stage ? 1 : .32);
     root.add(portrait.setScale(22 / Math.max(portrait.width, portrait.height)));
-  });
+  }
   const marker = s.add.container(12,213-(stage-1)*32);
   party.forEach(({hero},i)=>marker.add(s.add.image(i*7,-i*2,heroTexture(hero)).setScale(.68)));
   root.add(marker);
@@ -82,10 +89,10 @@ export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, part
   });
 }
 
-export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?: () => void) {
+export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?: () => void,visited:readonly Biome[]=originalRoute) {
   const root = s.add.container(0,0).setScrollFactor(0).setDepth(128);
   const back = s.add.rectangle(240,135,480,270,0x110d21,.96).setScrollFactor(0).setInteractive();
-  const boss = floor > 60 ? minibosses[10] : regions[floor/10-1].boss;
+  const boss = floor > 60 ? minibosses[10] : guardians[visited[floor/10-1]]??finalBoss;
   const name = floor > 60 ? boss.name + ' + ' + partnerAt(floor)!.name : boss.name;
   root.add(back);
   const ink = parseInt(boss.color.slice(1),16);
@@ -99,7 +106,7 @@ export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?
   root.add([rays, label(s,282,48,'FLOOR ' + floor + ' CLEARED',17,gold),
     label(s,282,73,name + ' defeated',11,'light' in boss ? boss.light : gold),
     label(s,282,248,'Tap or click to continue',9,'#c8badc')]);
-  lineup(s,root,party,floor);
+  lineup(s,root,party,floor,visited);
   const close = () => {
     if (!root.active) return;
     root.destroy();

@@ -105,7 +105,8 @@ export class MenuScene extends GameScene {
     if (saved) {
       const cont = document.createElement('button');
       cont.id = 'continue';
-      cont.textContent = 'Continue · Floor ' + saved.run.floor + ' · ' + heroes[saved.run.hero].name;
+      const stage=saved.stage.portal?'Portals':saved.run.floor?'Floor '+saved.run.floor:'Bazaar';
+      cont.textContent='Continue · '+stage+' · '+heroes[saved.run.hero].name;
       cont.title = saved.run.hp + ' HP · ' + saved.run.gold + 'g · ' + clock(saved.run.time);
       cont.onclick = () => {
         Object.assign(resetRun(saved.run.hero), saved.run);

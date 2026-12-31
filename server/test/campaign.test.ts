@@ -1,3 +1,5 @@
+import { portalWinner, themeFloor } from '../../client/src/game/route';
+import { guardians } from '../../client/src/game/data/minibosses';
 import { SECRET_START_MS } from '../../client/src/game/secrets';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -54,7 +56,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
   };
   try {
     const host = add(await sdk.create<CampaignState>('coop'));
-    const guest = add(await sdk.joinById<CampaignState>(host.roomId));
+    let guest = add(await sdk.joinById<CampaignState>(host.roomId));
     const authority = matchMaker.getLocalRoomById(host.roomId) as CoopRoom;
     const match = authority as unknown as MatchInternals;
     authority.setSimulationInterval();
@@ -205,6 +207,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     const bosses = new Set<string>();
     let visits=0;
     let rewards = 0;
+    let decisions = 0;
     const stops: number[] = [];
 
     for (let transition = 0; transition < 100 && !['won', 'defeated'].includes(match.phase); transition++) {
@@ -249,6 +252,58 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           }
         }
         await waitFor(() => match.phase !== 'shop');
+        continue;
+      }
+
+      if (match.phase === 'portal') {
+        const revision = match.revision;
+        await waitFor(() => rooms.every(r => view(r).phase === 'portal' && view(r).revision === revision));
+        const state = view(host);
+        const {options} = state.portal!;
+        assert.equal(new Set(options).size,2);
+        assert.ok(options.every(id=>!state.visited?.includes(id)));
+        assert.equal(state.floor,++decisions*10);
+        assert.deepEqual(view(guest).portal!.options,options);
+        const route = match.players.get(host.sessionId)!.run.route!;
+        const original = structuredClone(route);
+        const votes = [[0,1],[-1,1],[0],[]][decisions-1];
+        if (decisions===1) {
+          guest.send('portal',{revision,index:1});
+          await waitFor(()=>view(host).portal?.votes[guest.sessionId]===1);
+          const token=guest.reconnectionToken, id=guest.sessionId;
+          guest.reconnection.enabled=false;
+          guest.connection.close();
+          await waitFor(()=>view(host).players[id].connected===false);
+          match.step(1200);
+          rooms.splice(rooms.indexOf(guest),1);
+          snapshots.delete(id);
+          guest=add(await sdk.reconnect<CampaignState>(token));
+          await waitFor(()=>view(guest)?.phase==='portal' && !!view(guest).players[id]?.connected);
+          assert.equal(guest.sessionId,id);
+          assert.equal(view(guest).portal!.seconds,11);
+          assert.equal(view(guest).portal!.votes[id],1);
+          assert.deepEqual(view(guest).portal!.options,options);
+        }
+        host.send('portal',{revision:revision-1,index:1});
+        host.send('portal',{revision,index:2});
+        host.send('portal',{revision,index:'0'});
+        for (const [i,index] of votes.entries()) {
+          rooms[i].send('portal',{revision,index});
+          rooms[i].send('portal',{revision,index:1-index});
+        }
+        host.send('snapshot');
+        await waitFor(()=>votes.every((v,i)=>view(host).portal?.votes[rooms[i].sessionId]===v));
+        assert.deepEqual(route,original);
+        match.step(votes.length<2?12010:COMBAT_STEP);
+        const winner=portalWinner(route,votes);
+        await waitFor(()=>rooms.every(r=>view(r).portal?.winner===winner));
+        match.step(805);
+        await waitFor(()=>rooms.every(r=>view(r).phase==='playing' && view(r).floor===state.floor+1));
+        for (const [id,player] of match.players) {
+          assert.equal(player.run.route!.visited.at(-1),options[winner]);
+          assert.deepEqual(player.run.route!.visited,view(host).visited,id);
+          assert.equal(themeFloor(player.run),view(guest).theme);
+        }
         continue;
       }
 
@@ -381,7 +436,10 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     assert.equal(visits,6);
     assert.equal(rewards, 5);
     assert.deepEqual(stops, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
-    assert.deepEqual([...bosses], ['butcher', 'hive', 'warden', 'plague', 'void', 'boss']);
+    assert.equal(decisions,4);
+    const route = view(host).visited!;
+    assert.equal(new Set(route).size,5);
+    assert.deepEqual([...bosses], [...route.map(id=>guardians[id].key), 'boss']);
     for (let floor = 1; floor <= 60; floor++)
       assert.ok(visited.has(floor), `missing floor ${floor}`);
 
