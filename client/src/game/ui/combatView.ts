@@ -455,7 +455,9 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(4.5);
       else {
         const texture = round && entity.weapon && entity.weapon !== 'rifle' && !meleeWeapon(entity) ? 'shot-' + entity.weapon : round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
-        view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
+        // Keep the local silhouette and weapon readable when the party stacks for a revive.
+        const depth = id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8;
+        view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : depth + (depth > 8 && id.slice(1) === localId ? 1.5 : 0));
       }
       if (!lowFX && entity.boosted !== undefined && entity.wear === undefined && entity.alpha !== 0) {
         view.setData('arrival', scene.time.now);

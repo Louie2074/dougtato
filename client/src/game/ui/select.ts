@@ -63,7 +63,8 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
     root.add([box, scene.add.image(x, y, heroTexture(i) + '-head').setScale(2)]);
     if(unlocked && !unlocked.includes(i)){
       root.add([scene.add.rectangle(x,y,35,27,0x150f27,.6),
-        label(scene,x,y+6,'F'+heroGate(i),9,'#ffdc93').setFontStyle('bold')]);
+        scene.add.rectangle(x,y+8,35,11,0x160f27,.94),
+        label(scene,x,y+8,'Floor '+heroGate(i),7,'#ffdc93').setFontStyle('bold')]);
     }
     return box;
   });
@@ -88,7 +89,7 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
     line(360, 84, rest.join(' • '), 9, muted, 208);
     line(360, 100, bio.record, 9, gold, 208);
     const tab = (gear: boolean) => button(scene, gear ? 398 : 252, 126, 141,
-      gear ? 'Signature gear' : 'Paths  /  Boss 3', () => { gearOpen = gear; setSelected(i); }, gear === gearOpen);
+      gear ? 'Signature gear' : 'Evolve after boss 3', () => { gearOpen = gear; setSelected(i); }, gear === gearOpen);
     details.add([tab(false), tab(true)]);
     if (!gearOpen) {
       bio.paths.forEach((id, j) => {
@@ -100,6 +101,7 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
       });
       return;
     }
+    details.add(scene.add.rectangle(391,184,155,78,0x211b35));
     const current = card ?? Math.max(0, bio.gear.findIndex(g => g.tier === 4 && !signatures[g.id].evolution));
     bio.gear.forEach((entry, j) => {
       const x = 194 + j % 5 * 26, y = 157 + Math.floor(j / 5) * 27;

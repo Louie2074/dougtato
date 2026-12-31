@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, gunStats } from '../../client/src/game/run';
 import { rifle } from '../../client/src/game/stats';
-import { createFighter, fighterView } from '../../client/src/game/combat';
+import { createFighter, fighterView, moveSpeed, Combat, COMBAT_STEP } from '../../client/src/game/combat';
 import { assistedTarget } from '../../client/src/game/assist';
 import { isWeapon, meleeWeapon, weaponIds, weaponKey, weaponMod, itemEffect, weaponStats, weapons, weaponOf } from '../../client/src/game/data/weapons';
 import { MODIFIERS } from '../../client/src/game/data/modifiers';
@@ -79,4 +79,19 @@ test('each melee choice can land direct hits and collect drops in moving-target 
       assert.ok(id===16 ? t.hp<18 : t.score>0, weapon+' room '+id);
     }
   }
+});
+
+test('minigun preview matches sustained fire and movement penalty', () => {
+  const run = createRun();
+  run.weapon = 'minigun';
+  const p = createFighter(run);
+  const c = new Combat(1, () => [p]);
+  const speed = moveSpeed(p, 0);
+  for (let i = 0; i < 120; i++) {
+    p.input = { x:0, y:0, fire:true, at:c.time, aim:0 };
+    c.step(COMBAT_STEP);
+  }
+  assert.equal(moveSpeed(p, c.time), speed * .75);
+  assert.ok(Math.abs(p.nextFire - p.firedAt! - 95) < COMBAT_STEP);
+  assert.match(weaponStats('minigun'), /5.3 → 10.5\/s/);
 });

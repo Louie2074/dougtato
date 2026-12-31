@@ -9,11 +9,36 @@ export function trackPlayer(scene: Phaser.Scene, player: PlayerView) {
 
 // Markers are drawn in world space so they follow interpolated co-op poses.
 export function health(g: Phaser.GameObjects.Graphics, player: PlayerView, color: number, scrollY: number) {
-  const x = Math.round(player.x);
-  const y = Math.max(scrollY + 15, Math.round(player.y) - 18);
+  healthBar(g, player, color, Math.round(player.x), Math.max(scrollY + 15, Math.round(player.y) - 18));
+}
+
+export function healthBar(g: Phaser.GameObjects.Graphics, player: PlayerView, color: number, x: number, y: number) {
   g.fillStyle(0x110e20).fillRect(x - 9, y, 18, 4);
   g.fillStyle(0x54263b).fillRect(x - 8, y + 1, 16, 2);
   g.fillStyle(color).fillRect(x - 8, y + 1, Math.ceil(16 * player.hp / player.maxHp), 2);
+}
+
+export type Tag = { x: number; y: number; half: number };
+
+// Keep each name and its health or rescue bar together, even against the HUD.
+// Seat the camera target first so its tag stays anchored when allies pass by.
+export function placeTag(player: {x:number; y:number}, width: number,
+  camera: {scrollX:number; scrollY:number}, placed: Tag[]) {
+  const half = Math.max(15, Math.ceil(width / 2) + 1);
+  const x = Math.round(Math.max(camera.scrollX + half, Math.min(camera.scrollX + 480 - half, player.x)));
+  const top = camera.scrollY + 21, bottom = camera.scrollY + 243;
+  for (let lane = 0; lane <= 7; lane++) {
+    for (const offset of [-26 - lane * 18, 18 + lane * 18]) {
+      const y = Math.round(player.y) + offset;
+      if (y < top || y > bottom) continue;
+      if (placed.every(t => Math.abs(t.x - x) >= half + t.half || Math.abs(t.y - y) >= 18)) {
+        const tag = { x, y, half };
+        placed.push(tag);
+        return tag;
+      }
+    }
+  }
+  return { x, y: top, half };
 }
 
 export function edgeArrow(g: Phaser.GameObjects.Graphics, camera: Phaser.Cameras.Scene2D.Camera,
