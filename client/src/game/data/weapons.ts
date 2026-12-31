@@ -13,6 +13,10 @@ function melee(name: string, desc: string, color: number, damage: number, delay:
   return { ...ranged(name, desc, color, damage, delay, 0), reach, arc, windup, active };
 }
 
+export const spinUpMs = 1100;
+export const minigunMove = .75;
+export const spunRate = (delay: number) => 1000 / Math.max(75, delay / 2);
+
 export const weapons = {
   rifle: ranged('Assault Rifle', 'Steady fire • Single target', 0xffdc77, 10, 280, 180),
   revolver: ranged('Revolver', 'Frequent crits • Slow follow-up', 0xffa068, 17, 510, 265, 15),
@@ -21,7 +25,7 @@ export const weapons = {
   sniper: ranged('Sniper Rifle', 'Precision crits • Long recovery', 0xacebff, 32, 1040, 455, 20, 2),
   crossbow: ranged('Crossbow', 'Pierces three • Strong knockback', 0xade071, 22, 680, 235, 0, 3),
   arcRifle: ranged('Arc Rifle', 'Jumps between targets • Weak alone', 0x7edfff, 10, 390, 245),
-  minigun: ranged('Minigun', 'Spins up • Slows you while firing', 0xffca68, 5, 190, 205),
+  minigun: ranged('Minigun', `Spin-up ${spinUpMs/1000}s • Move ${(1-minigunMove)*100}% slower while firing`, 0xffca68, 5, 190, 205),
   plasmaRifle: ranged('Plasma Rifle', 'Charged volleys • Builds heat', 0xd295ff, 13, 340, 210),
   sawblade: ranged('Sawblade Launcher', 'Bounces off walls • Slow blades', 0xffbb92, 14, 445, 152),
   sword: melee("Knight's Sword", 'Every third swing hits harder', 0x89e5ff, 15, 405, 48, 2.15, 65, 125),
@@ -38,7 +42,8 @@ export const meleeWeapon = (run: Loadout) => weaponOf(run).reach > 0;
 export const weaponKey = (run: Loadout) => !run.weapon || run.weapon === 'rifle' ? 'gun' : 'weapon-' + run.weapon;
 export function weaponStats(id: WeaponId) {
   const w = weapons[id];
-  return (w.pellets > 1 ? w.pellets + '×' : '') + w.damage + ' damage · ' + (1000 / w.delay).toFixed(1) + '/s · ' +
+  const rate = (1000 / w.delay).toFixed(1) + (id === 'minigun' ? ' → ' + spunRate(w.delay).toFixed(1) : '');
+  return (w.pellets > 1 ? w.pellets + '×' : '') + w.damage + ' damage · ' + rate + '/s · ' +
     (w.reach ? w.reach + 'px reach · ' + w.windup + 'ms wind-up' : w.speed + 'px/s' + (w.crit ? ' · +' + w.crit + '% crit' : ''));
 }
 

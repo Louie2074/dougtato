@@ -296,7 +296,7 @@ test('interceptors cut across live input but stop leading up close or on stale i
   assert.equal(drift(50, 0), 0);
 });
 
-test('burst guard cushions fast late co-op openings, then expires before core exposure', () => {
+test('burst guard cushions fast late openings, then expires before core exposure', () => {
   for (const floor of [10, 20, 30, 40, 50, 60, 70]) for (const size of [1, 2, 3, 4]) {
     const team = Array.from({length:size}, () => createFighter(createRun()));
     const fight = new Combat(floor, () => team);
@@ -306,12 +306,17 @@ test('burst guard cushions fast late co-op openings, then expires before core ex
       fight['damage'](boss, 100, team[0]);
       return before - boss.hp;
     };
-    const guarded = size > 1 && floor >= 30 && floor <= 60;
+    const guarded = floor >= (size > 1 ? 30 : 40) && floor <= 60;
     assert.equal(hit(), 100);
     boss.hp = boss.def.hp / 2;
     assert.equal(fight.bossHealth.guard, guarded ? 65 : undefined);
     assert.equal(hit(), guarded ? 35 : 100);
-    fight.time = floor === 60 ? 55000 : 26000;
+    fight.time = size === 1 ? (floor === 60 ? 35000 : 16000) : (floor === 60 ? 55000 : 26000);
+    // A steady pace through half the boss health costs no extra damage.
+    fight.time /= 2;
+    assert.equal(fight.bossHealth.guard, undefined);
+    fight.time *= 2;
+    boss.hp = 150;
     assert.equal(hit(), 100);
     assert.equal(fight.bossHealth.guard, undefined);
   }
@@ -343,5 +348,16 @@ test('healing bonuses cannot bypass the lifesteal ceiling', () => {
     fight.time = t;
     fight['damage'](fight.boss!, 400, player);
     assert.equal(player.run.hp, t < 1000 ? 23 : 26);
+  }
+});
+
+test('solo Adventurer and partial-health boss practice skip burst guard', () => {
+  for (const tier of [0,1]) {
+    const p=createFighter(createRun());
+    p.run.rules={mode:'tower',tier};
+    if (tier) { p.run.testing=true; p.run.practiceBossHp=.25; }
+    const fight = new Combat(50,()=>[p]);
+    fight.boss!.hp = fight.boss!.def.hp / 4;
+    assert.equal(fight.bossHealth.guard, undefined);
   }
 });

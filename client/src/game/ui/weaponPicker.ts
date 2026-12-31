@@ -1,4 +1,5 @@
 import { dressed } from '../art/wardrobe';
+import { touchControls } from '../preferences';
 import { readCollection } from '../collection';
 import { weaponGate } from '../unlocks';
 import Phaser from 'phaser';
@@ -23,7 +24,8 @@ export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id
     label(scene, 240, 15, 'CHOOSE YOUR WEAPON', 14, gold).setFontStyle('bold'),
     scene.add.rectangle(370, 127, 198, 192, 0x231d38),
     details, button(scene, 60, 246, 98, 'Back', cancel),
-    label(scene, 188, 246, 'Hold center for auto-aim', 10, muted),
+    label(scene, 188, 240, 'AUTO-AIM', 9, gold),
+    label(scene, 188, 252, touchControls() ? 'Hold FIRE without dragging' : 'Hold click on your hero', 9, muted),
 
   ]);
   const slots = weaponIds.map((weapon, i) => {
@@ -36,7 +38,7 @@ export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id
       fitLabel(label(scene, x, y + 13, name, 9, w.reach ? '#ffac88' : '#96dcff'), 56)]);
     if(!owned(weapon)){
       root.add([scene.add.rectangle(x,y-6,57,30,0x160f27,.6),
-        label(scene,x,y-6,'F'+weaponGate(weapon),10,'#ffdf88').setFontStyle('bold')]);
+        label(scene,x,y-6,'Floor '+weaponGate(weapon),9,'#ffdf88').setFontStyle('bold').setStroke('#160f27',2)]);
     }
     return box;
   });

@@ -7,7 +7,7 @@ import { stepTactics, tactical, tacticalId, attackView, type Attack, type Barrie
 import { Companions } from './companions';
 import { castTechnique } from './techniques';
 import { techniques } from './data/signatures';
-import { meleeWeapon, weaponOf, type WeaponId } from './data/weapons';
+import { meleeWeapon, minigunMove, spinUpMs, weaponOf, type WeaponId } from './data/weapons';
 import { wager, heroName, curses, salvagePower, pathItem, abilityPower } from './run';
 import { meleeReach, meleeArc } from './stats';
 import { scatter,reachOf,type Breakable } from './breakables';
@@ -66,7 +66,7 @@ export function movePosition(player: Position, input: Position, speed: number, m
 export function moveSpeed(player: Fighter, time: number) {
   const {run,buffs}=player;
   const speed=gunStats(run).moveSpeed + (buffs.wings>time ? 25*stacks('batWings',run):0);
-  const spin=run.weapon==='minigun' && player.input?.fire ? .75 : 1;
+  const spin=run.weapon==='minigun' && player.input?.fire ? minigunMove : 1;
   return speed * spin * (1 + (buffs.momentum??0) + (buffs.speed??0)) * ((player.coldUntil??0)>time?.52:1) * (player.sprint > time ? 2 : 1);
 }
 export type Fighter = Position & {
@@ -400,12 +400,15 @@ export class Combat {
     }
     if (this.mini || floor === 60) {
       const mini = this.mini;
-      // Give late co-op guardians time to complete their patterns. Keep the
-      // opening pair, solo, Endless and the core exposure timers unchanged.
+      // Give late guardians time to complete their patterns.
       const scaling = floor >= 30 && floor <= 50 ? [1, 2.65, 4.4, 5.6]
         : floor === 60 ? [1, 2.45, 4.05, 5.4] : [1, 2.15, 3.6, 5];
       const multiplier = scaling[party - 1]*(this.tier===0?.78:1)*(rules?.mode==='blitz'?.82:1);
       if (party > 1 && floor >= 30 && floor <= 60) this.burstWindow = floor === 60 ? 55000 : 26000;
+      // Solo burst builds can skip the last two guardians' attacks entirely.
+      // Keep shorter windows than co-op, with no guard on Adventurer or practice starts.
+      if (party === 1 && this.tier > 0 && !host?.practiceBossHp && floor >= 40 && floor <= 60)
+        this.burstWindow = floor === 60 ? 35000 : 16000;
       if(rules?.mode==='blitz')this.burstWindow*=.72;
       const hp = Math.round((mini?.hp ?? finalBoss.hp) * multiplier);
       const boss: Enemy = {
@@ -1229,7 +1232,7 @@ export class Combat {
     const held = this.time - (player.firedAt ?? -Infinity) < stats.fireDelay+130;
     if (!held) buffs.start = this.time;
     const continuous = this.time-(buffs.start??this.time);
-    const spin = run.weapon==='minigun' ? Math.min(1,continuous/1100) : 0;
+    const spin = run.weapon==='minigun' ? Math.min(1,continuous/spinUpMs) : 0;
     const speed = 1 + bonus + spin + (buffs.rapid??0) + (continuous>=2000?.18*stacks('bandolier',run):0)
       + (this.time<=5000?.4*stacks('quickdrawHolster',run):0) + (buffs.haste>this.time?.35:0)
       + (buffs.adrenaline>this.time?.25*stacks('adrenalineSyringe',run):0) + (buffs.blood>this.time?.15:0);
@@ -2867,7 +2870,7 @@ export class Combat {
     const effective = Math.max(0,amount) * (1 + extra + perks) * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const exposure = this.isGuardian(enemy) ? this.core?.multiplier ?? 1 : 1;
     let damage = round ? Math.round(effective * exposure) : effective * exposure;
-    // Late co-op only. The first 10% is always unguarded, then resistance
+    // The first 10% is always unguarded, then resistance
     // ramps with the lead over a steady clear and fades as the clock catches up.
     const guard = enemy === this.boss ? this.burstGuard : 0;
     if (guard && damage > 0) {

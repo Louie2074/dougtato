@@ -533,7 +533,7 @@ export class CoopRoom extends Room {
     for (const player of this.players.values()) {
       returnTeammate(player.run);
       player.run.floor = floor;
-      const x = 240 + 16 * (i++ - (this.players.size - 1) / 2);
+      const x = 240 + 36 * (i++ - (this.players.size - 1) / 2);
       Object.assign(player, createFighter(player.run, player.run.hp > 0 ? x : 240), {
         connected: player.connected,
         input: undefined,

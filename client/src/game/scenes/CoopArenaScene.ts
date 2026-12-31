@@ -9,7 +9,7 @@ import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
 import {record} from '../records';
 import {report} from '../ui/report';
-import { watchTarget, edgeArrow, health, trackPlayer } from '../ui/tracking';
+import { watchTarget, edgeArrow, healthBar, placeTag, type Tag, trackPlayer } from '../ui/tracking';
 import { shopBefore } from '../data/floors';
 import { trialView } from '../ui/trials';
 import { trial,category } from '../secrets';
@@ -220,28 +220,29 @@ export class CoopArenaScene extends GameScene {
       } else name.setVisible(false);
     }
     const arrows: { x: number; y: number }[] = [];
-    for (const [session, player] of Object.entries(players)) {
-      const camera = this.cameras.main;
+    const tags: Tag[] = [];
+    const camera = this.cameras.main;
+    const target = this.watching || id;
+    const squad = Object.entries(players).sort(([a], [b]) => Number(b === target) - Number(a === target));
+    for (const [session, player] of squad) {
       const color = markerColor(player.slot);
-      if (session !== (this.watching||id) && edgeArrow(this.markers, camera, player, color, arrows)) continue;
-      const x = Math.round(player.x);
-      const y = Math.round(player.y) + (player.y - camera.scrollY < 41 ? 13 : -26);
-      if (!player.down) health(this.markers, player, color, camera.scrollY);
+      if (session !== target && edgeArrow(this.markers, camera, player, color, arrows)) continue;
+      let name = this.names.get(session);
+      if (!name) {
+        name = label(this, 0, 0, session === id ? 'YOU' : player.name, 8, markerText(player.slot))
+          .setStroke('#110e20', 3).setDepth(21);
+        fitLabel(name, 70);
+        this.names.set(session, name);
+      }
+      const {x, y} = placeTag(player, name.displayWidth, camera, tags);
+      name.setPosition(x, y).setVisible(true);
+      if (!player.down) healthBar(this.markers, player, color, x, y + 8);
       if (player.down && player.revive !== undefined && this.state.phase === 'playing') {
         this.markers.fillStyle(0x110e20).fillRect(x - 14, y + 7, 28, 5);
         this.markers.fillStyle(0x78e4b4).fillRect(x - 13, y + 8, Math.floor(26 * player.revive), 3);
-        this.markers.lineStyle(1, 0x78e4b4, 0.7).strokeCircle(x, player.y, RESCUE_RADIUS);
-        this.markers.fillStyle(0x78e4b4).fillRect(x - 4, y + 16, 9, 3).fillRect(x - 1, y + 13, 3, 9);
+        this.markers.lineStyle(1, 0x78e4b4, 0.7).strokeCircle(player.x, player.y, RESCUE_RADIUS);
+        this.markers.fillStyle(0x78e4b4).fillRect(player.x - 4, player.y - 1, 9, 3).fillRect(player.x - 1, player.y - 4, 3, 9);
       }
-      let name = this.names.get(session);
-      if (!name) {
-        name = label(this, x, y, player.name, 8, markerText(player.slot))
-          .setStroke('#110e20', 3).setDepth(21);
-        this.names.set(session, name);
-      }
-      const halfWidth = name.width / 2;
-      const nameX = Phaser.Math.Clamp(x, camera.scrollX + halfWidth, camera.scrollX + 480 - halfWidth);
-      name.setPosition(nameX, y).setVisible(true);
     }
   }
 

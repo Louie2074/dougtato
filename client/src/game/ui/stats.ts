@@ -1,11 +1,11 @@
 import { floorNumber, modeNames } from '../modes';
-import { itemEffect, meleeWeapon, weaponKey, weaponMod, weaponOf } from '../data/weapons';
+import { itemEffect, meleeWeapon, spunRate, weaponKey, weaponMod, weaponOf } from '../data/weapons';
 import {abilityPreview} from '../preview';
 import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
-import { isAttachment } from '../data/modifiers';
-import { criticalMultiplier, badgeDamagePercent, incomingDamageFactor, healingFactor, heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
+import { attachmentCount, attachmentLimit, isAttachment } from '../data/modifiers';
+import { gunStats, criticalMultiplier, badgeDamagePercent, incomingDamageFactor, healingFactor, heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
 import { meleeReach, meleeArc, armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, fitLabel, label, muted, cream, gold, onTap } from './style';
 import { icon } from '../art/icons';
@@ -46,7 +46,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
     ]],
     ['DEFENSE', mint, [
-      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor+' ('+(s.armor<0?'+':'-')+fmt(Math.abs(100*armorReduction(s.armor)))+'%)'], ['Dodge', fmt(dodge(run)) + '%'],
+      ['Health', hp + '/' + max, hp < max / 2 ? pink : mint], ['Armor', s.armor === 0 ? '0 (0%)' : s.armor+' ('+(s.armor<0?'+':'-')+fmt(Math.abs(100*armorReduction(s.armor)))+'%)'], ['Dodge', fmt(dodge(run)) + '%'],
       ['Lifesteal', fmt(lifestealPercent(run)) + '%'], ['Regen / 16s', fmt(regen(run) * healingFactor(run))],
       ['Healing', fmt(100 * healingFactor(run)) + '%'], ['Hit radius', fmt(hitbox(run)) + 'px', cap(hitbox(run) === 1.6)],
       ['Revives left', n('feather')], ['Hazard resist', n('goggles')], ['After-hit guard', 500 + n('charm') * 50 + 'ms'],
@@ -110,7 +110,8 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   };
   const hints: Record<string,string> = {
     'Hit damage':'One weapon hit after damage bonuses, before critical hits and range effects.',
-    'Attacks / sec':fmt(Math.max(75,weaponOf(run).windup+weaponOf(run).active*.6))+' ms minimum interval. Heavy Trigger slows attacks by up to 60%.',
+    'Attacks / sec':run.weapon==='minigun' ? 'Starting rate. Hold fire to reach '+fmt(spunRate(gunStats(run).fireDelay))+' attacks/s before temporary boosts.' :
+      fmt(Math.max(75,weaponOf(run).windup+weaponOf(run).active*.6))+' ms minimum interval. Heavy Trigger slows attacks by up to 60%.',
     'Crit chance':'Chance for a weapon hit to deal critical damage.',
     'Critical hit':'Damage of one critical hit before range and enemy bonuses.',
     'Crit multiplier':'Multiplies hit damage before Wolf Fang adds its flat bonus.',
@@ -152,40 +153,66 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       scene.add.rectangle(240, 135, 480, 270, 0x100e20, 0.98).setScrollFactor(0).setInteractive(),
       scene.add.image(25, 19, run.evolution??hero.name).setDisplaySize(25, 25),
       label(scene, 46, 13, run.evolution??hero.name, 13, gold).setOrigin(0, 0.5).setFontStyle('bold'),
-      fitLabel(label(scene, 46, 28, inspected ? inspected+" • "+hero.name : hero.desc, 9, muted).setOrigin(0, 0.5),246),
+      fitLabel(label(scene, 46, 28, inspected ? inspected+" • "+hero.name : hero.desc, 9, muted).setOrigin(0, 0.5),tab === 4 || tab === 2 ? 246 : 162),
       fitLabel(label(scene,345,12,(run.testing?'Playtest':modeNames[run.rules?.mode??'tower'])+' · T'+(run.rules?.tier??1),9,gold),96),
-      label(scene,345,26,'Lv '+(run.level??1)+' • '+(run.floor?'F'+floorNumber(run):'Bazaar'),9,live?pink:muted),
+      fitLabel(label(scene,345,26,'Lv '+(run.level??1)+' • '+(run.floor?'Floor '+floorNumber(run):'Bazaar'),9,live?pink:muted),96),
       button(scene, 434, 19, 70, 'Close', () => root.destroy()),
     ]);
     ['Overview','Arsenal','Inventory'].forEach((name,i)=>root.add(button(scene,86+i*154,53,145,name,()=>{
       tab=i===1?4:i;page=0;draw();
     },(tab===4?1:tab===2?2:0)===i)));
     if(tab===4){
-      const tip=label(scene,240,249,'Tap a modifier or ability for details',10,muted);
-      function inspect(text:string){tip.setText(text);tip.setScale(Math.min(1,450/tip.width))}
-      const slots=modLimit(run);
-      root.add([scene.add.image(109,148,weaponKey(run)).setScale(3),fitLabel(label(scene,109,174,weaponOf(run).name,9,gold),99),tip]);
-      for(let i=0;i<slots;i++){
-        const a=Math.PI*2*i/slots-Math.PI/2;
-        const x=109+Math.cos(a)*79,y=151+Math.sin(a)*61,id=run.modifiers[i];
-        const c=id&&isAttachment(id)?'#ff9954':'#79d9ff';
+      const slots = modLimit(run), mods = run.modifiers;
+      const weapon = weaponOf(run);
+      const title = label(scene, 240, 241, weapon.name, 10, gold).setFontStyle('bold');
+      const tip = label(scene, 240, 256, weapon.desc, 10, muted);
+      function inspect(name: string, detail: string, color: string) {
+        fitLabel(title.setText(name).setColor(color), 452);
+        fitLabel(tip.setText(detail), 452);
+      }
+      root.add([
+        scene.add.rectangle(338, 147, 260, 158, 0x211b35),
+        scene.add.image(109,148,weaponKey(run)).setScale(3),
+        fitLabel(label(scene,109,174,weapon.name,9,gold),99), title, tip,
+        label(scene,217,79,'MOD SLOTS  '+mods.length+'/'+slots,9,'#9fe1ff').setOrigin(0,.5),
+        label(scene,459,79,'ATTACHMENTS  '+attachmentCount(mods)+'/'+attachmentLimit(run),9,'#ffaf79').setOrigin(1,.5),
+      ]);
+      for (let i=0; i<slots; i++) {
+        const a = Math.PI*2*i/slots-Math.PI/2;
+        const x=109+Math.cos(a)*79,y=151+Math.sin(a)*61,id=mods[i];
+        const c=id&&isAttachment(id)?'#ffaf79':'#9fe1ff';
         const slot=scene.add.circle(x,y,16,0x29233e).setStrokeStyle(2,id?parseInt(c.slice(1),16):0x504765);
         root.add([slot,id?icon(scene,id,x,y,c):label(scene,x,y,String(i+1),10,muted)]);
         if(!id)continue;
-        const mod=weaponMod(id,run);
-        const show=()=>inspect(mod.name+'  •  '+mod.desc);
-        slot.setInteractive().on('pointerdown',show).on('pointerover',show);
-        root.add(label(scene,215,80+i*15,(isAttachment(id)?'ATT  ':'MOD  ')+mod.name+(run.tempered?.includes(id)?' +':''),10,c).setOrigin(0,.5).setInteractive().on('pointerdown',show).on('pointerover',show));
+        const mod = weaponMod(id,run);
+        const name = mod.name+(run.tempered?.includes(id)?' +':'');
+        const show = () => inspect(name,mod.desc,c);
+        const cx = 276 + i%2*124, cy = 98 + Math.floor(i/2)*21;
+        const row = scene.add.rectangle(cx,cy,120,19,0x302944);
+        for (const target of [slot,row]) target.setInteractive({useHandCursor:true}).on('pointerdown',show).on('pointerover',show);
+        root.add([row,label(scene,cx-52,cy,String(i+1),9,muted),
+          fitLabel(label(scene,cx-43,cy,name,9,c).setOrigin(0,.5),100)]);
       }
-      root.add(label(scene,215,188,'ABILITIES',9,gold).setOrigin(0,.5));
-      run.abilities.forEach((id,i)=>{
-        const slot=run.equipped.indexOf(id),a=abilities[id];
-        const show=()=>inspect(a[0]+'  •  '+abilityPreview(id,run).desc);
-        const x=218+(i%8)*31,y=211+Math.floor(i/8)*25;
-        root.add([scene.add.rectangle(x,y,29,23,0x382a4c).setInteractive().on('pointerdown',show).on('pointerover',show),icon(scene,id,x,y,gearColors[2])]);
-        if(slot>=0)root.add(label(scene,x-10,y-6,slot?'E':'Q',8,gold));
+      if (!mods.length) root.add([
+        label(scene,338,118,'No weapon mods yet',11,cream),
+        label(scene,338,139,'Attachments also use a mod slot.',10,muted),
+      ]);
+      root.add(label(scene,217,182,'ABILITIES',9,gold).setOrigin(0,.5));
+      const count = run.abilities.length;
+      const perPage = count > 8 ? 5 : 8;
+      const pages = Math.ceil(count/perPage);
+      if (pages > 1) root.add(button(scene,419,208,81,'Page '+(page+1)+'/'+pages+' >',()=>{
+        page=(page+1)%pages; draw();
+      }));
+      run.abilities.slice(page*perPage,(page+1)*perPage).forEach((id,i)=>{
+        const slot=run.equipped.indexOf(id), a=abilityPreview(id,run);
+        const show=()=>inspect(abilities[id][0]+'  •  '+a.cooldown,a.desc,violet);
+        const x=230+i*31,y=208;
+        root.add([scene.add.rectangle(x,y,28,26,0x382a4c).setStrokeStyle(1,slot>=0?0xffcf62:0x514465)
+          .setInteractive({useHandCursor:true}).on('pointerdown',show).on('pointerover',show),icon(scene,id,x,y,gearColors[2])]);
+        if(slot>=0)root.add(label(scene,x-9,y-7,slot?'E':'Q',8,gold).setStroke('#171328',2));
       });
-      if(!run.abilities.length)root.add(label(scene,264,211,'None equipped',10,muted));
+      if(!count)root.add(label(scene,338,205,'No abilities yet',10,muted));
       return;
     }
     if(tab!==2)root.add(button(scene,256,18,82,['Bonuses','Progress','','Stats'][tab],()=>{tab=tab===0?1:tab===1?3:0;draw()}));
@@ -257,7 +284,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   };
   const switchTab=(e:KeyboardEvent)=>{
     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
-    const tabs=[0,4,2];tab=tabs[(Math.max(0,tabs.indexOf(tab))+(e.key==='ArrowLeft'?2:1))%3];draw();
+    const tabs=[0,4,2];page=0;tab=tabs[(Math.max(0,tabs.indexOf(tab))+(e.key==='ArrowLeft'?2:1))%3];draw();
   };
   window.addEventListener('keydown',switchTab);
   root.once('destroy',()=>window.removeEventListener('keydown',switchTab));

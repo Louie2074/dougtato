@@ -12,6 +12,7 @@ import type { ShopAction } from '../../client/src/game/data/shopActions';
 import { attachmentFull, isAttachment } from '../../client/src/game/data/modifiers';
 import { CoopRoom } from '../coopRoom';
 import { COMBAT_STEP, type Combat, type Fighter, type MoveCommand } from '../../client/src/game/combat';
+import { placeTag, type Tag } from '../../client/src/game/ui/tracking';
 import { CoopMotion } from '../../client/src/game/coopMotion';
 
 type MatchInternals = {
@@ -159,6 +160,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     assert.equal(initial.waveSeconds, 30);
     assert.equal(view(host).waveSeconds, initial.waveSeconds);
     const start = initial.players[guest.sessionId];
+    assert.ok(Math.abs(start.x - initial.players[host.sessionId].x) >= 32);
     assert.ok(start.movement);
     let confirmed = start;
     let sent: MoveCommand | undefined;
@@ -537,5 +539,19 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
   } finally {
     await Promise.all(rooms.filter(room => room.connection.isOpen).map(room => room.leave()));
     await server.gracefullyShutdown(false);
+  }
+});
+
+test('four stacked names stay separate from each other and both HUD strips', () => {
+  const camera = { scrollX:-80, scrollY:33 };
+  for (const x of [-78, 160, 395]) for (const y of [54, 168, 280]) {
+    const tags: Tag[] = [];
+    for (const width of [18, 70, 23, 64]) {
+      const tag = placeTag({x,y}, width, camera, tags);
+      assert.ok(tag.x - tag.half >= -80 && tag.x + tag.half <= 400);
+      assert.ok(tag.y >= 54 && tag.y <= 276);
+      assert.ok(tags.every(t => t === tag || Math.abs(t.y - tag.y) >= 18));
+    }
+    assert.equal(tags.length, 4);
   }
 });
