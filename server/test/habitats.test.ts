@@ -114,6 +114,7 @@ test('magnet pulls both players after warning and commander buffs only nearby al
 
 test('only loot crates appear outdoors, including Endless', () => {
  const p=createFighter(createRun());
+ delete p.run.waveSeed; // Normal floor scatter, without special event overrides.
  for(let f=1;f<=130;f++){
    const objects=new Combat(f,()=>[p]).objects;
    if(! (f%10)) assert.equal(objects.length,0);

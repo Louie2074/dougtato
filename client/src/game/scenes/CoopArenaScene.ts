@@ -405,6 +405,7 @@ export class CoopArenaScene extends GameScene {
     this.status.setText(message);
     this.combatView.play(state.sounds, state.effects);
     this.hud.refresh({
+      wave: state.wave,
       waveSeconds: state.waveSeconds,
       loadout: player?.loadout,
       cleared: state.phase === 'cleared',

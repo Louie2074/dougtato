@@ -1,3 +1,5 @@
+import { SpecialWave, pickWave } from './waves';
+import { stepTactics, tactical, tacticalId, attackView, type Attack, type Barrier } from './tactics';
 import { Companions } from './companions';
 import { castTechnique } from './techniques';
 import { techniques } from './data/signatures';
@@ -139,6 +141,8 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 }
 
 export type Enemy = Position & {
+  attack?:Attack;
+  mutation?:'swift'|'giant';
   markUntil?: number;
   golden?: boolean; midas?: boolean;
   charge?: number;
@@ -220,9 +224,11 @@ export class Combat {
   private overgrown = false;
   private core?: typeof exposedCore;
   private seals = new Map<number, number>();
-  private arrivals: (Position & { id: number; at: number })[] = [];
+  private arrivals: (Position & { order?:number; id: number; at: number })[] = [];
   private won = false;
   objects:Breakable[]=[];
+  barriers:Barrier[]=[];
+  readonly special?:SpecialWave;
   private objectOwners=new Map<Breakable,Fighter>();
   patches: Patch[] = [];
   private nextTerrain = 2200;
@@ -258,7 +264,7 @@ export class Combat {
   private direction = 1;
   private damaged = new Set<Fighter>();
 
-  private damageSource(enemy: Enemy) {
+  damageSource(enemy: Enemy) {
     if (enemy.key === 'riftHound') return 'Rift Hound';
     if (enemy.key === 'graveHook') return 'Grave Hook';
     if (enemy.key === 'hexEye') return 'Hex Eye';
@@ -314,15 +320,27 @@ export class Combat {
       if (run && hex(run,15)) this.plan.size = Math.round(1.25*this.plan.size);
       this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
     }
+    const host=players()[0]?.run;
+    if (!training && !ambush && floor%10) {
+      const wave=host?.testing && host.practiceWave || pickWave(host?.waveSeed, floor);
+      if (wave && wave!=='normal') {
+        this.special=new SpecialWave(wave, floor, party, this.plan, this.top, this.objects);
+        this.spawnAt=2400;
+        if (this.special.suppressTerrain) {
+          this.nextTerrain=Infinity;
+          this.patches=[];
+        }
+      }
+    }
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
     // Use the host run seed so resuming a floor can't reroll its events.
     if (!ambush && !training && this.pending) {
       const seed = players()[0]?.run.runId ?? '';
       let roll = floor;
       for (const c of seed) roll = Math.imul(roll ^ c.charCodeAt(0), 16777619) >>> 0;
-      if (roll % 5 === 0) this.goldSpawn = 3 + ((roll >>> 7) % Math.floor(this.plan.size * .55));
+      if (!this.special && roll % 5 === 0) this.goldSpawn = 3 + ((roll >>> 7) % Math.floor(this.plan.size * .55));
       // Keep the two dodging gaps clear of dungeon hazards.
-      if (floor > 10 && outdoors(floor) && (roll >>> 12) % 5 === 0) {
+      if (this.special?.id==='stampede' || (!host?.waveSeed && floor > 10 && outdoors(floor) && (roll >>> 12) % 5 === 0)) {
         this.rushAt = this.plan.duration * .44;
         this.direction = (roll & 1) ? 1 : -1;
       }
@@ -366,6 +384,7 @@ export class Combat {
       };
       this.enemies.push(boss);
       this.boss = boss;
+      if(host?.testing && host.practiceBossHp)boss.hp=Math.ceil(hp*clamp(host.practiceBossHp,.01,1));
       const partner = partnerAt(floor);
       if (partner) {
         const life = Math.round(finalBoss.hp * multiplier * (0.55 + (floor - 70) * 0.009));
@@ -399,6 +418,7 @@ export class Combat {
     this.objectOwners.clear();
     this.patches = [];
     this.zones = [];
+    this.barriers = [];
     this.trails = [];
     this.wells = [];
     this.jobs = [];
@@ -430,6 +450,10 @@ export class Combat {
     }
     for (const player of this.players()) if (player.run.hp > 0) this.stepPlayer(player, ms);
     for (const enemy of [...this.enemies]) if (enemy.hp > 0) this.stepEnemy(enemy, ms);
+    if(this.barriers.length){
+      for(const p of this.players())if(activeFighter(p))this.avoidWalls(p,hitbox(p.run));
+      for(const enemy of this.enemies)if(targetable(enemy))this.avoidWalls(enemy,this.enemyRadius(enemy));
+    }
     this.companions.step(ms);
     this.advanceProjectiles(ms);
 
@@ -437,6 +461,49 @@ export class Combat {
     if (this.won || (this.boss ? !this.enemies.length : this.waveSeconds === 0)) return this.finishFloor();
     this.rescue(ms);
     return 'playing';
+  }
+
+  addBarrier(at: Position, radius:number, duration:number, hp:number) {
+    // Leave room for an escape even along the parapet and around a downed player.
+    if (this.barriers.length >= 6 || at.x < LEFT+radius+36 || at.x > RIGHT-radius-36 ||
+        at.y < this.top+radius+36 || at.y > BOTTOM-radius-36 ||
+        this.players().some(p=>distance(p,at)<radius+32) ||
+        this.barriers.some(b=>distance(b,at)<radius+b.radius) ||
+        this.objects.some(o=>o.hp>0 && distance(o,at)<radius+10))return;
+    this.barriers.push({...coordinates(at), radius,hp,max:hp,until:this.time+duration,id:++this.id});
+  }
+
+  barrierBetween(from:Position,to:Position,pad=0) {
+    let nearest:Barrier|undefined;
+    for(const wall of this.barriers) {
+      if(wall.hp>0 && wall.until>this.time && hitAlongPath(from,to,wall,wall.radius+pad) &&
+        (!nearest || distance(from,wall)<distance(from,nearest))) nearest=wall;
+    }
+    return nearest;
+  }
+
+  private chip(wall:Barrier,power:number) {
+    wall.hp-=Math.max(0,power);
+    this.effect(wall,{kind:wall.hp>0?'spark':'blast',radius:wall.radius,color:0xcdb191});
+    this.sounds.add('block');
+  }
+
+  private blockShot(from:Position, shot:Shot) {
+    if(!this.barriers.length)return false;
+    const wall=this.barrierBetween(from,shot,2);
+    if(!wall)return false;
+    shot.expires=0;
+    this.chip(wall,shot.player ? shot.damage*(shot.power??1) : 0);
+    return true;
+  }
+
+  private avoidWalls(body:Position, pad:number) {
+    for(const b of this.barriers){
+      if (b.hp<=0 || distance(body,b)>=b.radius+pad)continue;
+      const a=angleTo(b,body);
+      body.x=b.x+Math.cos(a)*(b.radius+pad);
+      body.y=b.y+Math.sin(a)*(b.radius+pad);
+    }
   }
 
   private stampede() {
@@ -461,8 +528,10 @@ export class Combat {
   }
 
   private advanceArena() {
+    if(this.barriers.length)this.barriers=this.barriers.filter(b=>b.hp>0 && b.until>this.time);
+    this.special?.step(this.time,this.players(),this.enemies,(p,n)=>this.hurt(p,n,'Last Stand'));
     this.stampede();
-    if (this.boss && this.floor >= 20) {
+    if (this.boss && (this.floor >= 20 || this.players().some(p=>meleeWeapon(p.run)))) {
       const exposed = this.time >= (this.mini ? 55000 : 90000);
       const phase = !this.mini && this.time >= 120000 ? meltdown : exposedCore;
       if (exposed && this.core !== phase) {
@@ -484,6 +553,12 @@ export class Combat {
       if (this.plan.ambush) {
         this.cursedPack(this.plan.pack, false);
         this.spawnAt = this.time + this.plan.interval;
+      } else if(this.special) {
+        const capacity = Math.min(this.pending,this.plan.limit-this.enemies.length-this.arrivals.length);
+        const group=this.special.group(this.plan.size-this.pending,capacity,this.safeEdge(),this.players());
+        for(const spot of group)this.warnArrival(spot);
+        this.pending-=group.length;
+        this.spawnAt=this.time+this.plan.interval*group.length;
       } else {
         this.warnArrival(this.waveArrival());
         this.pending--;
@@ -494,16 +569,20 @@ export class Combat {
       }
     }
     while (this.arrivals.length && this.arrivals[0].at <= this.time) {
-      const { x, y } = this.arrivals.shift()!;
+      const { x, y, order } = this.arrivals.shift()!;
       const occupied = this.players().some((p) => p.run.hp > 0 && distance(p, { x, y }) < 38);
       if (this.boss) {
         if (!occupied) this.spawn('swarmling', { x, y });
       } else if (occupied) {
-        this.warnArrival(this.safeEdge());
+        this.warnArrival({...this.safeEdge(),order});
       } else if (this.plan.ambush) {
         this.spawnCursed({ x, y });
       } else {
-        const enemy = this.spawn(pickEnemy(this.floor).id, { x, y }, true);
+        const profile=this.special?.enemy(order??0);
+        const run=this.players()[0]?.run;
+        const kind=(run?.testing && run.practiceEnemy) || profile?.id || pickEnemy(this.floor).id;
+        const enemy=this.spawn(kind,{x,y},true,false,profile?.elite);
+        this.special?.prepare(enemy,this.time);
         if (++this.midasSpawn%5===0 && this.players().some(p=>p.run.items.midasTouch)) enemy.midas=true;
         if (this.goldSpawn > 0 && --this.goldSpawn === 0) enemy.golden = true;
       }
@@ -719,7 +798,7 @@ export class Combat {
     enemy.next = this.time + 1050 + (n % 7) * 110;
   }
 
-  private warnArrival(position: Position) {
+  private warnArrival(position: Position & {order?:number}) {
     this.arrivals.push({ ...position, id: ++this.id, at: this.time + 420 });
   }
 
@@ -770,14 +849,14 @@ export class Combat {
     return Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) * (hiveBee ? 0.57 : 1));
   }
 
-  private spawn(id: EnemyId, position: Position, wave = false, pod = false) {
+  private spawn(id: EnemyId, position: Position, wave = false, pod = false, forcedElite?:Enemy['elite']) {
     const def = ENEMIES[id];
-    let elite: Enemy['elite'];
+    let elite: Enemy['elite']=forcedElite;
     if (wave && this.plan.ambush) {
       // Stagger rush and volley elites across the flood.
       const index = this.cursedSpawns++;
       if (index % 8 === 1) elite = index % 16 === 1 ? 'rush' : 'volley';
-    } else if (wave && this.floor >= 3) {
+    } else if (wave && !this.special && this.floor >= 3) {
       const chance = 0.035 + this.floor * 0.0015 + Math.max(0, this.plan.pressure - 0.8) * 0.6;
       if (this.nextElite) {
         elite = this.nextElite;
@@ -788,6 +867,7 @@ export class Combat {
         if (this.plan.pressure > 0.4) this.nextElite = elite === 'rush' ? 'volley' : 'rush';
       }
     }
+    if(!this.special && !this.plan.ambush && this.floor<13 && tacticalId(id))elite=undefined;
     if (elite) for (const { run } of this.players()) run.encounters[elite] = (run.encounters[elite] ?? 0) + 1;
     if (!pod) this.encounter(id);
     const location = { ...position };
@@ -969,7 +1049,7 @@ export class Combat {
         const radius = this.enemyRadius(enemy);
         if (forward <= 0 || forward > FLAME_RANGE + radius ||
             Math.abs(x * dy - y * dx) > forward * FLAME_SPREAD + radius) continue;
-        if (blocks(enemy, aim)) {
+        if (blocks(enemy, aim) || this.barrierBetween(player,enemy)) {
           this.sounds.add('block');
           continue;
         }
@@ -1103,13 +1183,17 @@ export class Combat {
           const cone=width/(2*steps)+Math.asin(Math.min(1,(radius+3)/Math.max(d,1)));
           return d<=radius || Math.cos(angleTo(player,e)-a)>=Math.cos(Math.min(Math.PI,cone));
         };
-        for(const obj of this.objects) if(obj.hp>0 && !hits.has(obj.id) && inside(obj,10)){
+        for(const wall of this.barriers)if(wall.hp>0 && !hits.has(wall.id) && inside(wall,wall.radius)){
+          hits.add(wall.id);
+          this.chip(wall,stats.damage*shotPower*scale*damageFactor(r));
+        }
+        for(const obj of this.objects) if(obj.hp>0 && !this.barrierBetween(player,obj) && !hits.has(obj.id) && inside(obj,10)){
           hits.add(obj.id);
           obj.hp-=Math.max(1,stats.damage*shotPower*scale*damageFactor(r)*(1+stacks('pryBar',r)));
           if(obj.hp<=0)this.breakObject(obj,player);
         }
         for(const e of [...this.enemies]){
-          if(!targetable(e) || hits.has(e.id) || !inside(e,this.enemyRadius(e)))continue;
+          if(!targetable(e) || hits.has(e.id) || !inside(e,this.enemyRadius(e)) || this.barrierBetween(player,e))continue;
           hits.add(e.id);
           const far=distance(player,e)-this.enemyRadius(e)>=reach*.7;
           const central=Math.cos(angleTo(player,e)-angle)>.93;
@@ -1375,6 +1459,7 @@ export class Combat {
     const missile = shot.payload === 'missile';
     shot.x += Math.cos(shot.angle) * shot.speed * ms / 1000;
     shot.y += Math.sin(shot.angle) * shot.speed * ms / 1000;
+    if(this.blockShot(from,shot))return;
     this.hitObjects(from,shot,player);
     let spent = shot.x < LEFT || shot.x > RIGHT || shot.y < this.top || shot.y > BOTTOM;
     for(const e of [...this.enemies]) {
@@ -1403,16 +1488,19 @@ export class Combat {
       (dy > 0 ? BOTTOM - player.y : player.y - this.top) / Math.abs(dy || 1e-9),
     );
     const point = (length: number) => ({ x: player.x + dx * length, y: player.y + dy * length });
-    let range = Math.min(wall, 160);
+    const barrier=this.barrierBetween(player,point(wall));
+    const limit=barrier?distance(player,barrier):wall;
+    let range = Math.min(limit, 160);
     if (beam) {
       this.sounds.add('mod-rail');
-      this.effect(player, { kind: 'rail', to: point(wall), color: 0x73ffff });
+      if(barrier)this.chip(barrier,damage*1.5);
+      this.effect(player, { kind: 'rail', to: point(limit), color: 0x73ffff });
     }
     for (const enemy of [...this.enemies]) {
       if (!targetable(enemy)) continue;
       const x = enemy.x - player.x, y = enemy.y - player.y;
       const along = x * dx + y * dy;
-      if (along < 0 || Math.abs(x * dy - y * dx) > this.enemyRadius(enemy) + 2) continue;
+      if (along < 0 || along>limit || Math.abs(x * dy - y * dx) > this.enemyRadius(enemy) + 2) continue;
       range = Math.min(range, along);
       if (beam) {
         enemy.awake = true;
@@ -1524,7 +1612,7 @@ export class Combat {
     }
   }
 
-  private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard', contact?: Enemy) {
+  hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard', contact?: Enemy) {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
     const buffs = player.buffs;
@@ -1645,6 +1733,10 @@ export class Combat {
     const focus = taunt ?? nearest(enemy, visible);
     const decoy = enemy.def.id !== 'boss' && !taunt && this.companions.decoy(enemy);
     const target = decoy && focus ? {...focus, ...coordinates(decoy),input:undefined} : focus;
+    if (enemy.attack && (!target || enemy.frozen>this.time || (enemy.knockback?.until??0)>this.time || (enemy.pull?.until??0)>this.time)) {
+      enemy.attack=undefined;
+      enemy.next=this.time+350;
+    }
     if (!target) return;
     const seconds = ms / 1000 * ((enemy.chilled ?? 0) > this.time ? (enemy.def.id === 'boss' ? 0.8 : 0.5) : 1);
     if (enemy.pull && enemy.pull.until > this.time) {
@@ -1655,6 +1747,7 @@ export class Combat {
       if (enemy.def.id === 'boss') this.stepBoss(enemy, target, seconds);
       else {
         const id = enemy.def.id;
+        if(stepTactics(this,enemy,target,seconds))return;
         if (id === 'mimic' && !enemy.awake) {
           enemy.awake = distance(enemy, target) < 86 || this.time > enemy.eliteNext + 1700;
           if (!enemy.awake) return;
@@ -1685,7 +1778,7 @@ export class Combat {
         const elitePeriod = 2800 - 600 * this.plan.pressure;
         if (enemy.elite && this.time >= enemy.eliteNext) {
           enemy.eliteNext = this.time + elitePeriod;
-          if (enemy.elite === 'volley') this.radialShots(enemy, 0, 6, 70);
+          if (enemy.elite === 'volley' && distance(enemy,target)>36) this.radialShots(enemy, 0, 6, 70);
         }
         const rushing = enemy.elite === 'rush' && enemy.eliteNext - this.time > elitePeriod - 750;
         let speed = enemy.def.speed * (enemy.boosted?1.25:1) * (this.plan.ambush ? 1.15 : 1) * (1 + 0.55 * this.plan.pressure) * (rushing ? 2.4 : 1);
@@ -1741,7 +1834,7 @@ export class Combat {
                 break;
               }
               enemy.next = this.time + (id === 'spitter' ? 1400 : 1600);
-              this.enemyShot(enemy, aim, id === 'spitter' ? 90 : 100);
+              if(distance(enemy,target)>36)this.enemyShot(enemy, aim, id === 'spitter' ? 90 : 100);
               break;
             case 'charger':
               enemy.next = this.time + 1800;
@@ -1790,10 +1883,11 @@ export class Combat {
       const pad = this.mini ? 54 : 77;
       teleport(enemy, enemy.x, enemy.y, this.top, pad, pad);
     }
+    if(tactical(enemy))return;
     // Forced movement and freeze skip the AI above, but warnings still protect the player.
     if (enemy.tell === 'buried' || enemy.tell === 'veil' || enemy.tell === 'laser') return;
     for (const player of alive)
-      if (distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run)){
+      if (distance(enemy, player) < this.contactRadius(enemy) + hitbox(player.run) && !this.barrierBetween(enemy,player)){
         if(player.run.evolution==='Juggernaut' && this.time >= (player.nextRam??0)){
           player.nextRam=this.time+500;
           this.damage(enemy,40,player, true, false, 'Abilities');
@@ -1801,6 +1895,11 @@ export class Combat {
         }
         this.hurt(player, enemy.def.damage+(enemy.boosted?3:0), this.damageSource(enemy), enemy);
       }
+  }
+
+  // Arms and cape are safe to hit. Contact is limited to the guardian's core.
+  private contactRadius(enemy:Enemy) {
+    return this.enemyRadius(enemy)*(this.isGuardian(enemy)?.78:1);
   }
 
   enemyRadius(enemy: Enemy) {
@@ -1968,7 +2067,8 @@ export class Combat {
     if ((boss.recoverUntil??0)>this.time) return;
     // Close large gaps faster, easing back into normal speed in melee range.
     const pursuit = 1 + Math.min(.38, Math.max(0, distance(boss, target) - 100) / 380);
-    move(boss, angle, boss.def.speed * pursuit * seconds, this.top);
+    const approach = meleeWeapon(target.run) && distance(boss,target)<this.enemyRadius(boss)+38 ? .7 : 1;
+    move(boss, angle, boss.def.speed * pursuit * approach * seconds, this.top);
     if (this.time < boss.next) return;
     boss.recoverUntil=this.time+320;
     const attack = mini ?? powers[this.attackIndex++ % powers.length];
@@ -1980,7 +2080,9 @@ export class Combat {
       case 'butcher': {
         const from = coordinates(boss);
         const to = { ...from };
-        move(to, angle, 300, this.top, mini ? 54 : 77);
+        // A close duel should allow the melee player to catch the boss between charges.
+        const rushDistance=meleeWeapon(target.run) && distance(boss,target)<145 ? 158 : 300;
+        move(to, angle, rushDistance, this.top, mini ? 54 : 77);
         this.charge = { angle: angleTo(from, to), start: this.time + 850, from, to };
         break;
       }
@@ -2170,7 +2272,7 @@ export class Combat {
       ms *= speed;
     }
     const from = this.advanceShot(shot, ms, stats);
-    if (!from) return;
+    if (!from || this.blockShot(from,shot)) return;
     if (player && stats) this.hitRifleTargets(shot, from, player, stats);
     else {
       const victim = this.players().find(p => p.run.hp > 0 && hitAlongPath(from, shot, p, hitbox(p.run) + 3));
@@ -2677,7 +2779,7 @@ export class Combat {
     let reward = bossClear ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
     if (enemy.wave) {
       if (!this.plan.ambush) {
-        this.gainXp(this.floorXp * 0.4 * (enemy.elite ? 2 : 1) / this.plan.size);
+        this.gainXp(this.floorXp * 0.4 * (enemy.elite && !this.special ? 2 : 1) / this.plan.size);
         for (const p of this.players()) {
           const r = p.run, quality = luck(r)/100;
           const chance = Math.min(0.08,0.02*(1+quality)*(1+0.25*(r.items.fertilizer ?? 0))*Math.min(1,50/this.plan.size));
@@ -2719,8 +2821,8 @@ export class Combat {
       for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast, this.species(enemy.def.id));
     }
     if (enemy.def.id === 'splitter') {
-      this.spawn('swarmling', { x: enemy.x - 6, y: enemy.y });
-      this.spawn('swarmling', { x: enemy.x + 6, y: enemy.y });
+      for(const dx of [-6,6])if(this.enemies.length+this.arrivals.length<this.plan.limit)
+        this.spawn('swarmling',{x:enemy.x+dx,y:enemy.y});
     }
     if (this.isGuardian(enemy)) {
       if (enemy === this.boss) this.charge = undefined;
@@ -2789,6 +2891,8 @@ export class Combat {
         wear: enemy.def.id === 'boss' || ['plated', 'bulwark', 'shield'].includes(enemy.key) ? Math.floor(enemy.hp * 100 / this.maxHealth(enemy)) : undefined,
         tell: enemy.key === 'mimic' && !enemy.awake ? 'chest' : enemy.tell,
         facing: enemy.facing,
+        mutation:enemy.mutation,
+        ...attackView(enemy,time),
         alpha: enemy.tell === 'buried' ? 0 : enemy.tell === 'veil' ? 0.16 : 1,
         tint: enemy.frozen > time || (enemy.chilled ?? 0) > time ? 0x88ccee
           : enemy.elite === 'rush' ? 0xffb12d : enemy.elite === 'volley' ? 0xff62ee
@@ -2800,6 +2904,9 @@ export class Combat {
         tint: 0xff8822,
       })),
       ...this.companions.entities(),
+      ...this.barriers.filter(b=>b.hp>0).map(b=>({
+        ...view(b,'barrier',b.radius),hp:b.hp,maxHp:b.max,
+      })),
       ...this.shots.map(shot => ({
         weapon: shot.weapon,
         ...view(shot, shot.key, shot.player ? (shot.wide ? 2 : 1) * shotScale(shot) : 1.15),

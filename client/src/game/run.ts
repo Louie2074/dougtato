@@ -36,6 +36,10 @@ export type RunState = {
   weapon?: import('./data/weapons').WeaponId;
   altar?:number; tempered?:ModifierId[];
   runId: string;
+  waveSeed?:string;
+  practiceEnemy?:import('./data/enemies').EnemyId;
+  practiceBossHp?:number;
+  practiceWave?:import('./waves').WaveId|'normal';
   armorCredit?: number;
   xp?: number;
   level?: number;
@@ -93,9 +97,10 @@ export function createRun(hero = 0): RunState {
   const base = name === 'Gambler'
     ? { hp: hp + roll(25), speed: speed + roll(15), damage: damage + roll(3) }
     : { hp, speed, damage };
+  const runId = globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random();
   return {
     hero, base,
-    xp: 0, level: 1, bonuses: {}, runId: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random(),
+    xp: 0, level: 1, bonuses: {}, runId, waveSeed:runId,
     bosses: 0, taken: 0, earned: 0, spent: 0, cause: '', maxHit: 0,
     purchases: {}, casts: {}, encounters: {}, defeats: {}, flags: [],
     healing: 0, revives: 0,

@@ -133,6 +133,8 @@ const powers: Record<string, Patch> = {
   sprint: wind,
 };
 export const deaths: Record<EnemyId, string> = {
+  swordsman: 'clang', spearman: 'clatter', mauler: 'thud', archer: 'squeak',
+  rifleman: 'shortout', grenadier: 'clatter', flanker: 'vanish', mason: 'crumble',
   shambler: 'crumble',
   runner: 'squeak',
   brute: 'thud',
@@ -247,6 +249,47 @@ for (const [id, p] of Object.entries(powers)) patches['cast-' + id] = p;
 for (const [id, p] of Object.entries(regional)) {
   patches['boss-' + id] = [...smash, ...p, [500, 124, 46, 0.28, 'triangle', 85, 12]];
   patches['attack-' + id] = p;
+}
+
+// The tell and the release are separate events. Slowing or interrupting
+// an enemy therefore cannot play an impact early.
+const enemyCues = {
+  swordsman: [
+    [metal[1], [176,320,910,.25,'triangle',12]],
+    [[117,4200,190,.31,'dust'], [74,680,78,.36], [145,1380,860,.13,'sine',40]],
+  ],
+  spearman: [
+    [[63,185,92,.26], [104,234,153,.27,'pulse',80], [92,4800,1030,.17,'dust',65]],
+    [[97,311,1260,.22,'pulse'], [122,2400,130,.29,'dust'], [92,265,73,.26,'triangle',43]],
+  ],
+  mauler: [
+    [[290,77,240,.37,'pulse',0,13], [211,175,416,.27,'sine'], [142,1130,314,.21,'dust']],
+    [...smash, [193,65,39,.23,'sine',82]],
+  ],
+  archer: [
+    [[270,199,620,.32,'triangle',0,20], [184,720,2150,.16,'dust',44]],
+    [[92,1550,184,.38,'triangle',0,160], [120,1380,218,.12,'sine'], [69,2600,488,.18,'dust']],
+  ],
+  rifleman: [
+    [...lock, [26,2700,480,.24,'dust',87], [58,395,526,.24,'pulse',93]],
+    [[114,204,55,.39,'pulse'], [80,4680,120,.27,'dust'], [64,112,48,.2,'sine',24]],
+  ],
+  grenadier: [
+    [[220,1450,4900,.26,'dust'], [44,780,805,.26,'sine'], [56,1050,1100,.25,'sine',135]],
+    [[310,178,32,.44,'triangle'], [275,4670,69,.41,'dust'], [114,142,41,.16,'pulse',37]],
+  ],
+  flanker: [
+    [[86,810,960,.25,'sine'], [125,1120,1590,.19,'triangle',48], [125,230,1577,.2,'dust']],
+    [[104,1000,112,.29,'dust'], [70,770,231,.26,'pulse',0,49]],
+  ],
+  mason: [
+    [[93,276,92,.26,'triangle'], [59,1150,90,.27,'dust'], [82,366,97,.35,'triangle',108]],
+    [[175,121,60,.29], [89,2180,105,.34,'dust'], [167,880,152,.26,'dust',62], [102,179,71,.28,'triangle',110]],
+  ],
+} satisfies Partial<Record<EnemyId,[Patch, Patch]>>;
+for (const [id, [windup, release]] of Object.entries(enemyCues)) {
+  patches['windup-' + id] = windup;
+  patches['release-' + id] = release;
 }
 
 // Independent noise generator so loading effects never changes gameplay randomness.

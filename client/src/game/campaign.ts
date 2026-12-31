@@ -6,6 +6,9 @@ import type { Stock } from './data/stock';
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
   ally?: boolean;
+  hp?:number; maxHp?:number;
+  to?:Position;
+  mutation?:'swift'|'giant';
   weapon?: WeaponId;
   objectKind?: import('./breakables').ObjectKind;
   golden?: boolean;
@@ -69,6 +72,7 @@ export type CampaignState = {
   entities: EntityView[];
   ambush?: boolean;
   waveSeconds?: number;
+  wave?: import('./waves').WaveView;
   boss?: { name: string; partnerHp?: number; guard?: number; hp: number; maxHp: number; color: string };
   sounds?: string[];
   effects?: CombatEffect[];

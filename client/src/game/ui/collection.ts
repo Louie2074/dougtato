@@ -8,6 +8,7 @@ import { achievements, catalog, foes, parseCollection, readCollection, regions, 
 import { clock } from '../records';
 import { signatures } from '../data/signatures';
 import { gearIcons } from '../art/icons';
+import { armed, enemyPortrait } from '../art/enemyWeapons';
 import { enemyTexture } from '../art/enemies';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { abilities } from '../data/gear';
@@ -99,6 +100,14 @@ export function listenForBadges(scene:Phaser.Scene) {
 }
 
 const tactics:Record<EnemyId,string>={
+  swordsman: 'Step behind the raised blade or out of its cone. Strike after the sweep.',
+  spearman: 'Move across the marked lane while the spear draws back. Chase it after the lunge.',
+  mauler: 'The hammer lands ahead of the brute. Walk out of the circle, then close in.',
+  archer: 'The arrow follows the marked line. Strafe during the draw, then rush the bow.',
+  rifleman: 'Keep moving across the line until all three shots pass. Attack while it reloads.',
+  grenadier: 'The bomb lands at the center of the marked circle. Leave before the rings meet.',
+  flanker: 'Watch your sides. Cross the short lane and turn to strike behind the dash.',
+  mason: 'The blue ring marks a temporary wall. Break the bricks or walk around them.',
   shield: 'Circle around its locked shield or wait for it to lower.',
   digger: 'Step out of the dirt ring before it surfaces.',
   sniper: 'Move across the red sight line before it fires.',
@@ -281,9 +290,9 @@ function atlas(scene:Phaser.Scene,p:Collection) {
   }
   const enemies=foes.map(({id,species,floor})=>{
     const e=ENEMIES[species];
-    return entry(id,e.name,mapForFloor(floor-1).name,texture(enemyTexture(scene,floor-1,species)),
-      'Base HP '+e.hp+' · Speed '+e.speed+' · Contact '+e.damage+' · From F'+e.unlock,
-      tactics[species],e.unlock<=floor-5?texture(enemyTexture(scene,floor-5,species)):undefined);
+    return entry(id,e.name,mapForFloor(floor-1).name,texture(enemyPortrait(scene,floor-1,species)),
+      'Base HP '+e.hp+' · Speed '+e.speed+(armed(species) && species!=='shield' ? ' · Damage ' : ' · Contact ')+e.damage+' · From F'+e.unlock,
+      tactics[species],e.unlock<=floor-5?texture(enemyPortrait(scene,floor-5,species)):undefined);
   });
   for(const elite of ['volley','rush']){
     enemies.push(entry(elite,elite==='rush'?'Rush elite':'Volley elite','Elites',

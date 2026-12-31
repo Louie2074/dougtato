@@ -43,7 +43,7 @@ export function loadChipAudio(scene: Phaser.Scene, done: () => void): void {
   sound.decodeAudio(buildChipAudio());
 }
 
-export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34): void {
+export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34, rate = 1): void {
   if (!sfxOn || !scene.cache.audio.exists(key)) {
     return;
   }
@@ -52,7 +52,7 @@ export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34): void {
     return;
   }
   lastPlayed.set(key, now);
-  scene.sound.play(key, { volume });
+  scene.sound.play(key, { volume, rate });
 }
 
 export function playMusic(scene: Phaser.Scene, key: string): void {

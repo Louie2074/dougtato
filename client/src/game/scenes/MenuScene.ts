@@ -88,7 +88,7 @@ export class MenuScene extends GameScene {
         </section>
         <section id="guide">
           <p id="move"></p>
-          <p>Equip six rifle mods (Engineer gets seven). Curses trade a perk for a drawback.</p>
+          <p>Pick one weapon, then equip six mods (seven for Engineer). Mods adapt to melee. Watch for special wave banners.</p>
           <p>Survive until time runs out. Continue or take the stairs. Defeat a boss every 10 floors.</p>
         </section>
         <div class="menu-footer"><button id="playtest">Playtest</button><button id="fullscreen">Fullscreen</button><button id="close" class="primary">Back</button></div>
