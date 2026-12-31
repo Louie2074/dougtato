@@ -1,9 +1,12 @@
+import { itemLimit } from '../data/eligibility';
+import { itemEffect } from '../data/weapons';
+import { signatures } from '../data/signatures';
 import { icon } from '../art/icons';
 import { abilityPreview, preview } from '../preview';
 import Phaser from 'phaser';
 import type { ShopAction } from '../data/shopActions';
 import { isCurse, abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
-import { equipAbility, refreshMaxHp, type RunState } from '../run';
+import { heroName, equipAbility, refreshMaxHp, type RunState } from '../run';
 import { button, fitLabel, gold, label, muted } from './style';
 
 export function gearPanel(
@@ -20,16 +23,22 @@ export function gearPanel(
   parent.add(panel);
   const passive = kind === 'items';
   const color = gearColors[passive ? 1 : 2];
+  let heroOnly = false;
+  const personal = (id: string) => !heroOnly || signatures[id]?.hero === heroName(run);
+  const owner = (id: string) => signatures[id] ? '  ·  ' + (signatures[id].evolution ?? signatures[id].hero) : '';
   function render(index: number) {
     panel.removeAll(true);
     const title = passive ? 'ITEMS   /   ' + itemCount(run.items) + ' owned' : 'ABILITIES   /   Q + E';
     panel.add([
       scene.add.rectangle(240, 135, 480, 270, 0x151226).setInteractive(),
       label(scene, 15, 16, title, 12, color).setOrigin(0, 0.5).setFontStyle('bold'),
-      label(scene, 465, 16, free ? 'PLAYTEST' : run.gold + ' GOLD', 11, gold).setOrigin(1, 0.5),
+      free ? button(scene, 421, 15, 94, heroOnly ? 'Show all' : 'Hero gear', () => {
+        heroOnly = !heroOnly;
+        render(0);
+      }, heroOnly) : label(scene, 465, 16, run.gold + ' GOLD', 11, gold).setOrigin(1, 0.5),
     ]);
-    const itemList = free ? itemIds : itemIds.filter((id) => run.items[id]);
-    const powerList = free ? abilityIds : run.abilities;
+    const itemList = free ? itemIds.filter(personal) : itemIds.filter((id) => run.items[id]);
+    const powerList = free ? abilityIds.filter(personal) : run.abilities;
     const entries = passive ? itemList.map((id) => items[id][0]) : powerList.map((id) => abilities[id][0]);
     panel.add(
       button(scene, 68, 243, 108, '< Back', () => {
@@ -37,6 +46,10 @@ export function gearPanel(
         back();
       }),
     );
+    if (!entries.length) {
+      panel.add(label(scene, 240, 132, passive ? 'No items yet' : 'No abilities yet', 12, muted));
+      return;
+    }
     const size = passive ? 25 : 10;
     const page = Math.floor(index / size);
     const pages = Math.ceil(entries.length / size);
@@ -71,16 +84,19 @@ export function gearPanel(
     });
     if (passive) {
       const id = itemList[index];
-      const [name, desc] = items[id];
+      const [name] = items[id];
+      const desc = itemEffect(id, run);
       const count = run.items[id] ?? 0;
       const cursed = isCurse(id);
+      const limit = itemLimit(id);
       const accent = cursed ? '#ff829c' : color;
       const change = cursed ? '' : preview(id, run);
-      const detail = cursed ? 'CURSED   /   Once per run' : change && change !== desc
+      const detail = cursed ? 'CURSED   /   Once per run' : count >= limit ? 'Maximum copies   /   ' + limit
+        : limit === 1 ? 'Unique   /   ' + change : change && change !== desc
         ? 'Next copy   /   ' + change : 'Passive   /   Stackable';
       panel.add([
         icon(scene, id, 41, 193, accent).setScale(2.4),
-        label(scene, 260, 175, name + '   /   x' + count, 11, accent),
+        fitLabel(label(scene, 260, 175, name + '   /   x' + count + owner(id), 11, accent), 388),
         fitLabel(label(scene, 260, 193, desc, 10), 388),
         fitLabel(label(scene, 260, 212, detail, 9, cursed ? accent : muted), 388),
       ]);
@@ -91,7 +107,7 @@ export function gearPanel(
             refreshMaxHp(run);
             addedItem?.();
             render(index);
-          }, true, !cursed || !count),
+          }, true, count < limit),
           button(scene, 177, 243, 96, 'Remove 1', () => {
             run.items[id] = count - 1;
             refreshMaxHp(run);
@@ -105,8 +121,9 @@ export function gearPanel(
       const { desc, cooldown } = abilityPreview(id, run);
       const owned = run.abilities.includes(id);
       panel.add([
-        label(scene, 240, 110, name + '   /   ' + cooldown, 11, color),
-        label(scene, 240, 131, desc, 10),
+        icon(scene, id, 41, 121, color).setScale(2.4),
+        fitLabel(label(scene, 260, 110, name + '   /   ' + cooldown + owner(id), 11, color), 388),
+        fitLabel(label(scene, 260, 131, desc, 10), 388),
         label(
           scene,
           240,

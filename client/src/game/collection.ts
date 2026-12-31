@@ -1,3 +1,4 @@
+import { type WeaponId, isWeapon } from './data/weapons';
 import { pets } from './pets';
 import { readStored, writeStored } from './playerStorage';
 import { heroName, heroes, gunStats, type RunState } from './run';
@@ -12,6 +13,7 @@ type Counts = Record<string, number>;
 type Outcome = 'won' | 'lost' | 'abandoned';
 const metrics = ['kills','damage','time','revives','healing','spent','earned','taken','bosses'] as const;
 type Result = {
+  weapon?: WeaponId;
   date: number; floor: number; hero: string; party: number; cause: string; won: boolean;
   stats: Counts; build: Counts; equipped: string[];
 };
@@ -35,7 +37,7 @@ export function parseCollection(raw: string): Collection {
   if (!Array.isArray(history) || history.length > 10 || !history.every(r =>
     r && validNumber(r.date) && Number.isInteger(r.floor) && r.floor >= 1 && r.floor <= 60 &&
     Number.isInteger(r.party) && r.party >= 1 && r.party <= 4 && typeof r.won === 'boolean' &&
-    validText(r.cause) && heroes.some(h => h.name === r.hero) && validCounts(r.stats) && validCounts(r.build) &&
+    (r.weapon === undefined || isWeapon(r.weapon)) && validText(r.cause) && heroes.some(h => h.name === r.hero) && validCounts(r.stats) && validCounts(r.build) &&
     Array.isArray(r.equipped) && r.equipped.every(validText)) ||
     !Array.isArray(active) || active.length > 8 || !active.every(a => a && validText(a.id) && validCounts(a.counted)) ||
     !Array.isArray(finished) || finished.length > 100 || !finished.every(validText)) throw Error('Invalid history');
@@ -99,8 +101,8 @@ export function achievements(p: Collection) {
   add('Combat','close','By a thread','Clear a floor with 1 to 5 HP');
   add('Combat','hundred','Hot streak','Defeat 100 enemies in one run',100,t['max:kills']??0);
   add('Combat','bosses','Kingslayer','Defeat 100 bosses',100);
-  add('Builds','mods','Fully loaded','Equip six rifle mods',6);
-  add('Builds','seven','Overengineered','Equip seven rifle mods',7,t.mods??0);
+  add('Builds','mods','Fully loaded','Equip six weapon mods',6);
+  add('Builds','seven','Overengineered','Equip seven weapon mods',7,t.mods??0);
   add('Builds','items','Pack rat','Carry 25 items',25);
   add('Builds','fifty','Deep pockets','Carry 50 items',50,t.items??0);
   add('Builds','curses','Temptation','Take a curse');
@@ -224,6 +226,7 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
     p.active = p.active.filter(a=>a!==current);
     if(outcome!=='abandoned'){
       count(mode+'Runs');
+      count('weapon:' + (run.weapon ?? 'rifle'));
       const won = outcome==='won';
       if(won){
         count(mode+'Wins');
@@ -231,7 +234,7 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
         count('win:'+hero);
         if(run.time>0) t.fastest=Math.min(t.fastest??Infinity,run.time);
       } else if(run.cause) count('death:'+run.cause);
-      p.history.unshift({date:Date.now(),hero,party,floor:run.floor,cause:won?'':run.cause,won,stats,build,
+      p.history.unshift({date:Date.now(),hero,party,weapon:run.weapon ?? 'rifle',floor:run.floor,cause:won?'':run.cause,won,stats,build,
         equipped:run.equipped.map(a=>a??'')});
       p.history = p.history.slice(0,10);
     }

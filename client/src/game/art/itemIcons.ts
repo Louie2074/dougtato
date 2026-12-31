@@ -6,7 +6,7 @@ export const itemPalette = {
   s: '#ffd795', t: '#d18b5c', h: '#b97145', n: '#854039',
   y: '#ffdc59', o: '#fc942a', R: '#ff5459', r: '#bb274b',
   c: '#87f4ff', C: '#3ac2cf', B: '#5693ef', b: '#3757a8',
-  m: '#c5f350', g: '#62cd72', G: '#298e65', P: '#ff99cb', p: '#d65298',
+  m: '#c5f350', g: '#62cd72', G: '#298e65', P: '#ff99cb', p: '#d65298', V: '#d5a2ff', v: '#8954c9',
 };
 
 export const itemIcons = {

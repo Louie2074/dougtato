@@ -1,3 +1,4 @@
+import { weaponKey, weaponMod, weaponOf } from '../data/weapons';
 import type Phaser from 'phaser';
 import { breakdown, clock, valuable } from '../records';
 import { heroName, type RunState } from '../run';
@@ -136,7 +137,8 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
           box(x, y, 218, 15);
           const width = (218 * n) / Math.max(1, total);
           box(x - 109 + width / 2, y, width, 15, col ? 0x205049 : 0x294773);
-          text(x - 40, y, mod?.name ?? key, 9, '#fff2db', 134);
+          const source = mod ? weaponMod(mod.id,r).name : key==='Rifle & mods' ? weaponOf(r).name+' & mods' : key;
+          text(x - 40, y, source, 9, '#fff2db', 134);
           text(x + 68, y, Number(n.toFixed(1)).toLocaleString(), 9, col ? mint : ice, 77);
         });
       });
@@ -144,11 +146,12 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
       pages(Math.ceil(Math.max(damage.length, healing.length) / 8));
     } else {
       box(240, 83, 454, 35);
-      root.add(s.add.image(48, 83, 'gun').setScale(2));
+      root.add(s.add.image(48, 77, weaponKey(r)).setScale(1.7));
+      text(48, 93, weaponOf(r).name, 8, gold, 65);
       r.modifiers.forEach((id, i) => {
         const x = 107 + i * 55;
         root.add(icon(s, id, x, 77, isAttachment(id) ? '#ff9654' : ice));
-        text(x, 93, MODIFIER_BY_ID[id].name, 8, isAttachment(id) ? '#ff9654' : ice, 53);
+        text(x, 93, weaponMod(id, r).name, 8, isAttachment(id) ? '#ff9654' : ice, 53);
       });
       text(
         240,

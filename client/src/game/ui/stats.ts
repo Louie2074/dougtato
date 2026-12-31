@@ -1,10 +1,11 @@
+import { itemEffect, meleeWeapon, weaponKey, weaponMod, weaponOf } from '../data/weapons';
 import {abilityPreview} from '../preview';
 import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
-import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
+import { isAttachment } from '../data/modifiers';
 import { criticalMultiplier, badgeDamagePercent, incomingDamageFactor, healingFactor, heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
-import { armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
+import { meleeReach, meleeArc, armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, fitLabel, label, muted, cream, gold } from './style';
 import { icon } from '../art/icons';
 import { touchControls } from '../preferences';
@@ -23,16 +24,24 @@ type Row = [string, string | number, string?];
 
 function sections(run: RunState, details: boolean): [string, string, Row[]][] {
   const s = rifle(run);
+  const w = weaponOf(run);
+  const melee = meleeWeapon(run);
+  const delivery: Row[] = melee ? [
+    ['Reach', fmt(meleeReach(run)) + 'px'], ['Arc', fmt(meleeArc(run) * 180 / Math.PI) + '°'],
+    ['Base wind-up', w.windup + 'ms'], ['Base strike', w.active + 'ms'],
+  ] : [
+    ['Rounds / volley', bullets(run)], ['Targets / round', targets(run)],
+    ['Bullet speed', fmt(s.bulletSpeed)], ['Lifetime', fmt(lifetime(run) / 1000) + 's'],
+  ];
   const hp = run.hp, max = run.maxHp;
   const n = (id: keyof RunState['items']) => stacks(id, run);
   const has = (id: string) => heroName(run) === id;
   const cap = (capped: boolean) => capped ? gold : cream;
   if (!details) return [
-    ['RIFLE', gold, [
-      ['Hit damage', s.hit], ['Shots / sec', fmt(s.rate), cap(s.fireDelay === 75)],
+    [w.name.toUpperCase(), gold, [
+      ['Hit damage', s.hit], ['Attacks / sec', fmt(s.rate), cap(s.fireDelay <= Math.max(75,w.windup+w.active*.6))],
       ['Crit chance', s.critPercent + '%', cap(s.critPercent === 100)], ['Critical hit', s.critical],
-      ['Rounds / volley', bullets(run)], ['Targets / round', targets(run)],
-      ['Bullet speed', fmt(s.bulletSpeed)], ['Lifetime', fmt(lifetime(run) / 1000) + 's'],
+      ...delivery,
       ['Blast radius', s.explode ? blastRadius(run) + 'px' : '—'], ['Est. DPS*', fmt(s.dps), mint],
     ]],
     ['DEFENSE', mint, [
@@ -52,7 +61,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
   ];
   return [
     ['ON HIT', gold, [
-      ['Base damage', s.damage], ['≤ 60px', '+' + n('boxing') * 4], ['≥ 140px', '+' + n('lens') * 4],
+      ['Base damage', s.damage], ['≤ 60px', '+' + n('boxing') * 4], [melee ? 'Outer 30%' : '≥ 140px', '+' + n('lens') * 4],
       ['Against elites', '+' + n('stone') * 8], ['Against bosses', '+' + n('medal') * 6],
       ['Extra on crit', '+' + n('fang') * 5], ['Foe <25% HP', '+' + n('axe') * 25 + '%'],
       ['Crit multiplier', fmt(criticalMultiplier(run)) + 'x'], ['Damage taken', fmt(100 * incomingDamageFactor(run)) + '%', n('unstableReactor') ? pink : muted],
@@ -71,7 +80,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
     ['CURSES', pink, [
       ['Contract', n('devil') ? '+65% dmg' : '—'], ['Life drain', n('devil') ? '1 / 5s' : '—'],
       ['Shackles', n('shackles') ? '+60% gold' : '—'], ['Speed penalty', n('shackles') ? '25%' : '—'],
-      ['Magazine', n('magazine') ? '2x rate' : '—'], ['Shot power', n('magazine') ? '50%' : '100%'],
+      ['Magazine', n('magazine') ? '2x rate' : '—'], ['Hit power', n('magazine') ? '50%' : '100%'],
       ['Slots lost', n('broken')],
     ]],
   ];
@@ -84,8 +93,9 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   let tab = inspected?4:0, page = 0;
   const sources: Record<string, (keyof RunState['items'])[]> = {
     'Hit damage':['whet','gloves','rounds','core','evolution','glass','skull','titan','blood','crown','heavyTrigger','collectorsBadge','unstableReactor','starvingHeart'],
-    'Shots / sec':['spring','trigger','drink','overclock','adrenaline','magazine','flywheel','heavyTrigger'],
+    'Attacks / sec':['spring','trigger','drink','overclock','adrenaline','magazine','flywheel','heavyTrigger'],
     'Crit chance':['clover','starChart'],'Critical hit':['fang','tunnelVision'],'Bullet speed':['powder'],Lifetime:['range','tunnelVision'],
+    Reach:['range','powder','tunnelVision','rangefinder'],
     Health:['vitality','reserve','vest','heart','skull','glass','carrot','secondHeart','tree','forbidden','serum','hollowBones'],
     Armor:['vest','plating','leadBoots'],Dodge:['rabbit'],Lifesteal:['vampire','parasite','vial','batFang'],
     'Regen / 16s':['bandage','heart','herbs','kit','tree','secondHeart','batFang','aid','starvingHeart','ironRoot','secondWind'],
@@ -98,19 +108,23 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     'Badge damage':['collectorsBadge'], 'Damage <50% HP':['starvingHeart'],
   };
   const hints: Record<string,string> = {
-    'Hit damage':'Base rifle hit after damage bonuses, before critical hits and range effects.',
-    'Shots / sec':'75 ms minimum interval. Heavy Trigger slows fire by up to 60%.',
-    'Crit chance':'Chance for a rifle hit to deal critical damage.',
+    'Hit damage':'One weapon hit after damage bonuses, before critical hits and range effects.',
+    'Attacks / sec':fmt(Math.max(75,weaponOf(run).windup+weaponOf(run).active*.6))+' ms minimum interval. Heavy Trigger slows attacks by up to 60%.',
+    'Crit chance':'Chance for a weapon hit to deal critical damage.',
     'Critical hit':'Damage of one critical hit before range and enemy bonuses.',
-    'Crit multiplier':'Multiplies shot damage before Wolf Fang adds its flat bonus.',
+    'Crit multiplier':'Multiplies hit damage before Wolf Fang adds its flat bonus.',
     'Damage taken':'Incoming damage multiplier from Unstable Reactor, separate from armor.',
     'Badge damage':'One point per different common item, up to 15% per badge.',
     'Rounds / volley':'Number of forward rounds fired together.',
     'Targets / round':'Enemies a round can hit before it disappears.',
-    'Bullet speed':'Travel speed of a standard rifle round in pixels per second.',
-    Lifetime:'Time until a rifle round expires. Tunnel Vision cuts lifetime by up to 60%.',
+    Reach:'Effective distance from your center to the end of a swing.',
+    Arc:'Total angular coverage of a normal attack.',
+    'Base wind-up':'Time between committing to a direction and first impact.',
+    'Base strike':'Base time spent sweeping the attack through its arc.',
+    'Bullet speed':'Travel speed of a standard round in pixels per second.',
+    Lifetime:'Time until a round expires. Tunnel Vision cuts lifetime by up to 60%.',
     'Blast radius':'Distance from the impact where explosions deal damage.',
-    'Est. DPS*':'Forward shots with crits and echoes. Excludes secondary effects.',
+    'Est. DPS*':'Base attack estimate with critical hits. Excludes secondary effects.',
     Health:'Max HP includes level choices, gear, shrines and curses.',
     Armor:'Each point cuts remaining damage by 4%. Minimum 1 damage per hit.',
     Dodge:'Chance to avoid a hit and gain brief immunity.',
@@ -148,7 +162,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
       const tip=label(scene,240,249,'Tap a modifier or ability for details',10,muted);
       function inspect(text:string){tip.setText(text);tip.setScale(Math.min(1,450/tip.width))}
       const slots=modLimit(run);
-      root.add([scene.add.image(109,148,'gun').setScale(3),label(scene,109,174,'RIFLE',9,gold),tip]);
+      root.add([scene.add.image(109,148,weaponKey(run)).setScale(3),fitLabel(label(scene,109,174,weaponOf(run).name,9,gold),99),tip]);
       for(let i=0;i<slots;i++){
         const a=Math.PI*2*i/slots-Math.PI/2;
         const x=109+Math.cos(a)*79,y=151+Math.sin(a)*61,id=run.modifiers[i];
@@ -156,7 +170,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
         const slot=scene.add.circle(x,y,16,0x29233e).setStrokeStyle(2,id?parseInt(c.slice(1),16):0x504765);
         root.add([slot,id?icon(scene,id,x,y,c):label(scene,x,y,String(i+1),10,muted)]);
         if(!id)continue;
-        const mod=MODIFIER_BY_ID[id];
+        const mod=weaponMod(id,run);
         const show=()=>inspect(mod.name+'  •  '+mod.desc);
         slot.setInteractive().on('pointerdown',show).on('pointerover',show);
         root.add(label(scene,215,80+i*15,(isAttachment(id)?'ATT  ':'MOD  ')+mod.name+(run.tempered?.includes(id)?' +':''),10,c).setOrigin(0,.5).setInteractive().on('pointerdown',show).on('pointerover',show));
@@ -205,7 +219,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
         const x = 86 + (i % 3) * 154, y = 85 + 26 * Math.floor(i / 3);
         const name = label(scene, x - 49, y, title, 9, color).setOrigin(0, 0.5);
         fitLabel(name, 115);
-        const show = () => fitLabel(info.setText(items[id][1]).setColor(color), 310);
+        const show = () => fitLabel(info.setText(itemEffect(id, run)).setColor(color), 310);
         root.add([scene.add.rectangle(x, y, 147, 23, isCurse(id)?0x522438:0x29233e).setInteractive().on('pointerdown',show).on('pointerover',show), icon(scene, id, x - 61, y, color), name]);
       });
       if (!entries.length) root.add(label(scene, 240, 152, 'No items yet', 12, muted));
@@ -217,7 +231,7 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     sections(run, tab === 1).forEach(([title, accent, rows], i) => {
       const x = 86 + 154 * i;
       root.add([scene.add.rectangle(x, 154, 147, 166, 0x241e38),
-        label(scene, x, 82, title, 10, accent).setFontStyle('bold')]);
+        fitLabel(label(scene, x, 82, title, 10, accent).setFontStyle('bold'),138)]);
       rows.forEach(([key, value, color], j) => {
         const y = 99 + 14 * j;
         const val = label(scene, x + 66, y, String(value), 9, color).setOrigin(1, 0.5);

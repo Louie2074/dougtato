@@ -238,7 +238,7 @@ export class TowerScene extends GameScene {
     const combat = this.combat;
     if (!combat || this.phase === 'ending' || statsOpen(this)) return;
     const player = this.player;
-    const { target, casting, x, y, fire } = this.controls.read(player);
+    const { target, casting, x, y, fire } = this.controls.read(player, combat.enemies);
     const aim = Math.atan2(target.y - player.y, target.x - player.x);
     if (this.phase === 'playing') {
       if (casting[0]) combat.cast(player, 0, aim, target);

@@ -1,5 +1,9 @@
+import { allies } from './companions';
+import { silhouettes, projectiles } from './weapons';
+import { weaponIds, weapons } from '../data/weapons';
 import { foodPalette, foodSprites } from './food';
-import { itemIcons, itemPalette } from './itemIcons';
+import { colorIcons } from './icons';
+import { itemPalette } from './itemIcons';
 import { keepsakes } from './keepsakes';
 import { rounds } from './rounds';
 import {paths,evolutions} from '../evolutions';
@@ -165,9 +169,31 @@ function paintExplosionSheet(scene: Phaser.Scene): void {
   texture.refresh();
 }
 
+// One texture upload for the entire catalog. A transparent gutter prevents
+// neighboring pixels bleeding into scaled or rotated cards.
+function paintGear(scene: Phaser.Scene) {
+  const icons = Object.entries(colorIcons);
+  const texture = scene.textures.createCanvas('gear-icons', 32 * 16, Math.ceil(icons.length / 32) * 16);
+  if (!texture) return;
+  const ctx = texture.context;
+  const palette: Palette = itemPalette;
+  icons.forEach(([id, rows], i) => {
+    const x = i % 32 * 16 + 1, y = Math.floor(i / 32) * 16 + 1;
+    rows.forEach((row, v) => {
+      for (let u = 0; u < row.length; u++) {
+        if (row[u] === '.') continue;
+        ctx.fillStyle = palette[row[u]];
+        ctx.fillRect(x + u, y + v, 1, 1);
+      }
+    });
+    texture.add(id, 0, x, y, 14, 14);
+  });
+  texture.refresh();
+}
+
 export function createPixelTextures(scene: Phaser.Scene): void {
   paintExplosionSheet(scene);
-  for (const [id, rows] of Object.entries(itemIcons)) paint(scene, 'item-' + id, rows, itemPalette);
+  paintGear(scene);
   foodSprites.forEach((rows, i) => paint(scene, 'food-' + i, rows, foodPalette));
   for (const [key, rows] of Object.entries(keepsakes)) paint(scene, key, rows);
   paint(scene, 'dummy', [
@@ -239,11 +265,14 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     ...heroPalette, k:'#342869', u:'#4753aa', s:'#62a5da', l:'#a4efff', y:'#ffffff',
     m:'#3569c4', r:'#42dbef', o:'#68ebe7', a:'#fffafa',
   });
+  const eyes: Record<string, number> = {
+    Scout: 6, Tank: 6, Gambler: 8, Medic: 6, Summoner: 6, Alchemist: 5, Frostborn: 6, Monk: 6,
+    Golem: 5, 'Cursed Knight': 6, Chronomancer: 6, Scavenger: 5, Pacifist: 8,
+  };
   for (const [name, rows] of Object.entries(portraits)) {
-    const eyes: Record<string, number> = { Scout:6, Tank:6, Gambler:8 };
     const idle = (art: readonly string[], blink: boolean) => art.map((row,y) => {
       if (blink && y === (eyes[name] ?? 7)) {
-        return row.slice(0,5) + row.slice(5,11).replace(/[awy]/g,'u') + row.slice(11);
+        return row.slice(0,5) + row.slice(5,11).replace(/[awyrk]/g,'u') + row.slice(11);
       }
       // Shift only the loose hem. Boots and collision position stay fixed.
       if (y >= 10 && y <= 12 && row.slice(0,5).includes('m')) return row.slice(1,5) + 'k' + row.slice(5);
@@ -271,6 +300,16 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     paint(scene, name + '-head', rows.slice(0, 9), heroPalette);
     paint(scene, name + '-left', walkingFrame(rows, false), heroPalette);
     paint(scene, name + '-right', walkingFrame(rows, true), heroPalette);
+  }
+  for (const [kind, rows] of Object.entries(allies)) paint(scene, 'ally-' + kind, rows);
+  for (const id of weaponIds) {
+    if (id === 'rifle') continue;
+    const palette = { ...PAL, A: '#' + weapons[id].color.toString(16) };
+    const sprite = silhouettes[id];
+    const width = Math.max(...sprite.map(row => row.length));
+    paint(scene, 'weapon-' + id, sprite.map(row => row.padEnd(width)), palette);
+    const shot = projectiles[id];
+    if (shot) paint(scene, 'shot-' + id, shot.map(row => row.padEnd(Math.max(...shot.map(s => s.length)))), palette);
   }
   paint(scene, 'gun', [
     '.........kkkkk..........',

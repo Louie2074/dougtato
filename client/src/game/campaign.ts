@@ -1,9 +1,12 @@
+import type { WeaponId } from './data/weapons';
 import type { Terrain } from './terrain';
 import type { RunState } from './run';
 import type { Stock } from './data/stock';
 
 export type Position = { x: number; y: number };
 export type EntityView = Position & {
+  ally?: boolean;
+  weapon?: WeaponId;
   objectKind?: import('./breakables').ObjectKind;
   golden?: boolean;
   boosted?:boolean;
@@ -27,8 +30,9 @@ export type EntityView = Position & {
 };
 export type CombatEffect = Position & {
   id: number;
+  weapon?: WeaponId; aim?: number; arc?: number; duration?: number; active?: number; reverse?: boolean;
   owner?: string; streak?: number; overkill?: boolean;
-  kind: 'graze' | 'stampede' | 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
+  kind: 'swing' | 'graze' | 'stampede' | 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
   heal?: string;
   xp?: boolean;
   species?: string;
@@ -38,6 +42,7 @@ export type CombatEffect = Position & {
   to?: Position;
 };
 export type PlayerView = Position & { name: string; hero: number; hp: number; maxHp: number; down: boolean; aim: number;
+  weapon?: WeaponId;
   pet?: number;
   slot?: number;
   connected?:boolean;
@@ -49,7 +54,7 @@ export type PlayerView = Position & { name: string; hero: number; hp: number; ma
   score?: Pick<RunState, 'kills' | 'damage' | 'healing' | 'revives' | 'taken' | 'earned'>;
   hurt?: boolean; firing?: boolean;
   movement?: { top: number; ack: number; speed: number; dashing: boolean; drift?: Position; ground?: Terrain };
-  loadout?: Pick<RunState, 'evolution'|'shield'|'hexes'|'pacts'|'clock'|'freeRolls'|'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { buffs?:string; cooldowns: number[] };
+  loadout?: Pick<RunState, 'weapon'|'kills'|'evolution'|'shield'|'hexes'|'pacts'|'clock'|'freeRolls'|'level' | 'xp' | 'bonuses' | 'runId' | 'altar' | 'tempered' | 'base' | 'abilities' | 'gold' | 'modifiers' | 'items' | 'equipped'> & { buffs?:string; cooldowns: number[] };
 };
 export type CampaignState = {
   diagnosticsId?: string;

@@ -1,3 +1,4 @@
+import { assistedTarget } from '../assist';
 import { touchLayout } from '../mobile';
 import { statsOpen } from './stats';
 import { resolution } from '../display';
@@ -84,15 +85,18 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       reset();
       panel.setVisible(mobile && enabled);
     },
-    read(player: { x: number; y: number }) {
+    read(player: { x: number; y: number }, targets: Parameters<typeof assistedTarget>[1] = []) {
       const movement = move.read();
       const aim = shoot.read();
       if (aim && (aim.x || aim.y)) angle = Math.atan2(aim.y, aim.x);
       const mouse = scene.input.mousePointer;
       const touch = mobile && (scene.input.activePointer.wasTouch || aim || movement);
-      const target = touch
+      const manual = touch
         ? { x: player.x + 120 * Math.cos(angle), y: player.y + 120 * Math.sin(angle) }
         : { x: mouse.x / resolution + scene.cameras.main.scrollX, y: mouse.y / resolution + scene.cameras.main.scrollY };
+      const centered = touch ? aim && !aim.x && !aim.y :
+        mouse.isDown && Math.hypot(manual.x-player.x,manual.y-player.y)<=16;
+      const target = centered ? assistedTarget(player, targets) ?? manual : manual;
       const casting = [keys.Q, keys.E].map((key, i) => Phaser.Input.Keyboard.JustDown(key) || pending[i]);
       pending.fill(false);
       return {

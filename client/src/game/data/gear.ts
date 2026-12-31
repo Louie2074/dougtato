@@ -1,3 +1,4 @@
+import { signatureItems, signatureAbilities } from './signatures';
 const curses = {
   devil: ["Devil's Contract", '+65% dmg, lose 1 HP every 5s', 92, 3],
   shackles: ['Golden Shackles', '+60% enemy gold, -25% speed', 76, 3],
@@ -124,6 +125,7 @@ export const items = {
   fieldManual: ['Field Manual', 'Elite kills cut both active cooldowns by 2s', 29, 1],
   longFuse: ['Long Fuse', 'Explosions echo for 25% damage after 0.5s', 126, 4],
   icePick: ['Ice Pick', '+30% damage to frozen or chilled foes', 25, 1],
+  ...signatureItems,
 } as const;
 export type Item = keyof typeof items;
 export const itemIds = Object.keys(items) as Item[];
@@ -133,13 +135,14 @@ export const itemCount = (bag: Inventory) => Object.values(bag).reduce((n, v) =>
 export const abilities = {
   blink: ['Blink', 'Blink 85px toward aim, briefly immune', 5, 42, 1],
   shield: ['Aegis', 'Ignore damage for 3 seconds', 14, 94, 3],
-  heal: ['Mend', 'Restore 30 HP', 16, 60, 2],
+  heal: ['Mend', 'Heal 30 HP + 9 to nearby allies (2s shared lock)', 16, 60, 2],
   pulse: ['Shockwave', 'Deal 45 damage within 80px', 7, 38, 1],
   frost: ['Frost Aura', 'Freeze non-boss foes within 80px for 3s', 12, 86, 3],
   dash: ['Fire Dash', 'Dash toward aim, burn trail for 3s', 8, 56, 2],
   guard: ['Iron Skin', 'Take 8 less damage for 6s', 9, 68, 2],
   purge: ['Deflect', 'Clear nearby shots, guard for 1s', 6, 36, 1],
   sprint: ['Sprint', 'Double move speed for 4s', 10, 46, 1],
+  ...signatureAbilities,
 } as const;
 export type Ability = keyof typeof abilities;
 export const abilityIds = Object.keys(abilities) as Ability[];

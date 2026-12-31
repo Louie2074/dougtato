@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRun,heroes,healPlayer,gunStats} from '../../client/src/game/run';
-import {paths,evolutions,statusEffects} from '../../client/src/game/evolutions';
+import {paths,evolutions,statusEffects,applyPathBonus,pathArmor,pathDamage,pathHealing,pathRecharge} from '../../client/src/game/evolutions';
 import {rollStock} from '../../client/src/game/data/stock';
 import {applyShopAction} from '../../client/src/game/data/shopActions';
 import {Combat,createFighter,fighterView} from '../../client/src/game/combat';
@@ -28,7 +28,7 @@ test('all paths are exclusive to the floor 30 reward and preserve all three card
       assert.equal(applyShopAction(r,stock,evolve),undefined);
     }
   });
-  assert.equal(seen.size,18);
+  assert.equal(seen.size,44);
 });
 
 test('overhealing respects shield cap and a blocked hit consumes shield',()=>{
@@ -53,4 +53,28 @@ test('spectating cycles through living teammates, skips disconnects and exits on
   assert.equal(watchTarget(team,'local','c'),'a');
   team.local.down=false;
   assert.equal(watchTarget(team,'local','a'),'');
+});
+
+test('new path bonuses are reversible for drafts and conditional effects respond to loadout and health', () => {
+  for (const [i,{name}] of heroes.entries()) {
+    if (i < 9) continue;
+    const run = createRun(i);
+    run.floor = 40;
+    run.kills = 1200;
+    run.equipped = ['pulse', 'dash'];
+    run.modifiers = ['spark','lead'];
+    run.items.devil = run.items.coin = 1;
+    for (const path of paths[name]) {
+      run.evolution = path;
+      const initial = {...run.bonuses};
+      applyPathBonus(run,path);
+      const changed = [run.maxHp,1].some(hp => {
+        run.hp = hp;
+        return pathArmor(run) || pathDamage(run) !== 1 || pathHealing(run) !== 1 || pathRecharge(run) !== 1;
+      });
+      assert.ok(changed || Object.entries(run.bonuses!).some(([id,n]) => n !== (initial[id as keyof typeof initial] ?? 0)), path);
+      applyPathBonus(run,path,-1);
+      for (const [id,n] of Object.entries(run.bonuses!)) assert.equal(n,initial[id as keyof typeof initial] ?? 0);
+    }
+  }
 });

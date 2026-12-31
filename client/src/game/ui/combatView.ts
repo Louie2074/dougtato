@@ -1,3 +1,5 @@
+import { meleePoses } from './strikes';
+import { meleeWeapon, weaponKey, weapons } from '../data/weapons';
 import { pets } from '../pets';
 import { selectedPet, readCollection } from '../collection';
 import { scenery } from './scenery';
@@ -84,15 +86,21 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   const kit=scene.add.graphics().setDepth(11.5);
   const hues:Record<string,number>={sidecar:0xffd978,spark:0x45ffff,dart:0x99ff69,pocket:0xc57dff,scatter:0xff9558,acid:0xadff22,wavegun:0xff8ed5,cryo:0x8dedff,tesla:0x51bcff,missile:0xff4233,mortar:0xa99887,plasma:0xe46eff,flamethrower:0xff7821,grenade:0x97c947,rail:0x4ef4f4};
   let lights=0,bursts=0;
-  function rifle(p:PlayerView,y:number){
+  const strikes = meleePoses();
+  function fittings(p:PlayerView,y:number,aim:number){
     let slot=0;
-    const dx=Math.cos(p.aim),dy=Math.sin(p.aim),flip=dx<0?-1:1;
+    const dx=Math.cos(aim),dy=Math.sin(aim),flip=dx<0?-1:1;
     for(const id of p.loadout?.modifiers??[]){
       if(!isAttachment(id))continue;
-      const side=[4,-4,0][slot]*flip;
+      const side=[4,-4,0,5][slot]*flip;
       const length=id==='rail'?12:['mortar','grenade','missile'].includes(id)?8:6;
       const width=length===8?5:3;
-      const base=[4,6,10][slot++]-(p.firing&&!lowFX?3:0);
+      const base=[4,6,10,-4][slot++]-(p.firing&&!lowFX?3:0);
+      if (meleeWeapon(p)) {
+        const a = p.x + (base+2)*dx - side*dy, b = y + (base+2)*dy + side*dx;
+        kit.fillStyle(0x100b23).fillRect(a-2,b-2,5,5).fillStyle(hues[id]).fillRect(a-1,b-1,3,3);
+        continue;
+      }
       const x=p.x+base*dx-side*dy,b=y+base*dy+side*dx;
       kit.lineStyle(width+2,0x100b23).lineBetween(x,b,x+dx*length,b+dy*length)
        .lineStyle(width,0x71647c).lineBetween(x,b,x+dx*length,b+dy*length)
@@ -214,6 +222,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     details.event(effect);
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (kind === 'swing') return strikes.begin(effect, scene.time.now);
     if (kind === 'stampede') {
       const dir = x === LEFT ? 1 : -1;
       if (!lanesUntil) {
@@ -280,10 +289,17 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     if (!calm && kind === 'muzzle' && to) {
       const flash = scene.add.image(x, y, 'flash').setDepth(12).setRotation(Math.atan2(y - to.y, x - to.x));
-      finishTween(flash, { scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: 72 });
+      const w=weapons[effect.weapon ?? 'rifle'];
+      const width=Math.min(1.85, Math.max(.55,w.damage/12));
+      const height=w.pellets>1?1.6:w.pierce>1?.42:Math.min(1,w.delay/280);
+      flash.setTint(w.color).setScale(width,height);
+      finishTween(flash, { scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: Math.min(110,50+w.damage*2) });
     }
     if (!calm && (kind === 'spark' || (kind === 'damage' && color !== 0xff5484))) {
-      chips.explode(kind === 'spark' || color === 0xff667a ? 6 : 3, x, y);
+      const w=effect.weapon && weapons[effect.weapon];
+      const burst=kind==='spark' || color===0xff667a ? 6 : w ? Math.min(7,Math.ceil(w.damage/4)) : 3;
+      chips.setParticleTint(w?.color ?? (kind==='spark'?color:undefined) ?? 0xffce85);
+      chips.explode(burst, x, y);
     }
     if (kind === 'kill') {
       sparks.explode(calm ? 2 : 4, x, y);
@@ -408,7 +424,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       else if (depth !== undefined) view = scene.add.graphics().setDepth(depth);
       else if (entity.key === 'hazard') view = scene.add.circle(0, 0, entity.radius!, entity.tint).setDepth(2);
       else {
-        const texture = round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
+        const texture = round && entity.weapon && entity.weapon !== 'rifle' && !meleeWeapon(entity) ? 'shot-' + entity.weapon : round ? 'round-' + entity.trailColor : enemyTexture(scene, floor(), entity.key, entity.golden);
         view = scene.add.image(0, 0, texture).setDepth(hostile ? 18 : id[0] === 'p' ? 10 : id[0] === 'g' ? 11 : 8);
       }
       if (!lowFX && entity.boosted !== undefined && entity.wear === undefined && entity.alpha !== 0) {
@@ -487,9 +503,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       }
     } else if (view instanceof Phaser.GameObjects.Image) {
       if (id[0] === 'p' && view.texture.key !== entity.key) view.setTexture(entity.key);
-      view.setFlipY(entity.key === 'gun' && Math.cos(entity.angle ?? 0) < 0);
+      view.setFlipY(id[0] === 'g' && Math.cos(entity.angle ?? 0) < 0);
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
+      if (id[0] === 'g' && entity.radius) view.setDisplaySize(entity.radius, view.height * Math.min(1.7, entity.radius / view.width));
+      if (round && entity.weapon === 'sawblade' && !lowFX) view.setRotation(scene.time.now * .025);
       // Animate only the sprite, keeping the hitbox and hostile shots readable.
       const arrival = view.data?.get('arrival');
       if (arrival !== undefined && !lowFX) {
@@ -540,6 +558,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       if (round && entity.scale > 1) view.setScale(1 + (entity.scale - 1) * 0.4, entity.scale * 0.85);
     } else {
       view.setAlpha(entity.alpha ?? 1);
+    }
+    if (entity.ally) {
+      const {x,y}=entity;
+      shadows.fillStyle(0x66ffda,.95).fillTriangle(x-3,y-10,x+3,y-10,x,y-7);
+      if (entity.radius) shadows.lineStyle(1,0x66ffda,.62).strokeCircle(x,y,entity.radius);
     }
     if(entity.boosted)shadows.lineStyle(2,0xffcc52,.85).strokeEllipse(entity.x,entity.y+9,22,6);
     if(entity.key==='commander')shadows.lineStyle(1,0xffcc52,.5).strokeCircle(entity.x,entity.y,90);
@@ -720,12 +743,15 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
               trail.fillStyle(color,1-phase).fillRect(Math.round(player.x+Math.sin(i*2+phase*3)*13),Math.round(player.y+9-phase*24),2,2);
             }
           }
-          rifle(player,pose.y + pose.grip);
+          const attack = meleeWeapon(player) ? strikes.pose(player, scene.time.now, trail, lowFX) : undefined;
+          const angle = attack?.angle ?? player.aim;
+          fittings(player, pose.y + pose.grip, angle);
           if(player.flaming&&!lowFX&&quality===2)glow(shadows,player.x+36*Math.cos(player.aim),player.y+36*Math.sin(player.aim),0xff7316,44,.17);
           if (player.flaming) flameJet(trail, player, scene.time.now, lowFX);
           const recoil = !lowFX && player.firing ? (player.loadout?.modifiers.some(isAttachment) ? 3 : 2) : 0;
-          const dx = Math.cos(player.aim), dy = Math.sin(player.aim);
-          entries.push(['g' + id, { ...player, x: player.x - dx * recoil, y: pose.y + pose.grip - dy * recoil, key: 'gun', angle: player.aim, scale: 1 }]);
+          const offset = attack ? attack.length / 2 : -recoil;
+          entries.push(['g' + id, { ...player, x: player.x + Math.cos(angle) * offset,
+            y: pose.y + pose.grip + Math.sin(angle) * offset, key: weaponKey(player), angle, radius: attack?.length, scale: 1 }]);
         }
       }
       if (cleared) entries.push(['stairs', { x: 240, y: 155, key: 'stairs', scale: 1 }]);
@@ -748,7 +774,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       views.clear();
       for (const pet of companions.values()) pet.destroy();
       companions.clear();
-      walks.clear(); traces(1,{});wasClear=false;
+      strikes.clear(); walks.clear(); traces(1,{});wasClear=false;
       shadows.clear();
       localHurt = wasClear = false;
       trail.clear();

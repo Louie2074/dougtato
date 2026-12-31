@@ -1,3 +1,4 @@
+import { isWeapon, weaponIds, weaponKey, weapons, weaponStats, type WeaponId } from '../data/weapons';
 import { portraitKeys } from '../avatars';
 import Phaser from 'phaser';
 import { playerSupabase } from '../../playerAuth';
@@ -8,6 +9,7 @@ import { friendStatus, lobbyInvite, loadSocial, type CoopSocial } from '../coopF
 import { GameScene } from '../display';
 import { preference, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
+import { signatures } from '../data/signatures';
 import { biography, heroLine, evolutionPrompt } from '../ui/select';
 import '../ui/coop.css';
 
@@ -83,11 +85,14 @@ export class CoopLobbyScene extends GameScene {
         </div>
         <div class="coop-columns coop-lobby" id="coop-lobby" hidden>
           <section class="coop-card">
+            <label class="coop-weapon">Weapon <img id="coop-weapon-art" alt=""><select id="coop-weapon"></select></label>
+            <p id="coop-weapon-stats"></p>
             <h2>Choose your hero</h2>
             <div class="coop-heroes" id="coop-heroes" role="group" aria-label="Heroes"></div>
             <div class="coop-hero-detail" id="coop-hero-detail">
               <h3 id="coop-hero-name"></h3><p id="coop-hero-description"></p><p id="coop-hero-stats"></p>
               <p id="coop-evolutions"></p>
+              <details><summary>Signature gear</summary><div id="coop-speciality"></div></details>
             </div>
           </section>
           <section class="coop-card coop-party">
@@ -359,6 +364,23 @@ export class CoopLobbyScene extends GameScene {
       image.src = source.toDataURL();
       return image;
     };
+    const picker = get<HTMLSelectElement>('weapon');
+    const ranged = document.createElement('optgroup'), melee = document.createElement('optgroup');
+    ranged.label = 'Ranged';
+    melee.label = 'Melee';
+    for (const id of weaponIds) (weapons[id].reach ? melee : ranged).append(new Option(weapons[id].name, id));
+    picker.append(ranged, melee);
+    const showWeapon = (weapon: WeaponId) => {
+      picker.value = weapon;
+      get('weapon-stats').textContent = weapons[weapon].desc + ' · ' + weaponStats(weapon);
+      const source = this.textures.get(weaponKey({ weapon })).getSourceImage() as HTMLCanvasElement;
+      get<HTMLImageElement>('weapon-art').src = source.toDataURL();
+    };
+    picker.onchange = () => {
+      if (!room?.connection.isOpen || !isWeapon(picker.value)) return;
+      showWeapon(picker.value);
+      room.send('weapon', picker.value);
+    };
     const heroButtons = heroes.map((character, index) => {
       const button = control(character.name, () => {
         if (!room?.connection.isOpen) return;
@@ -378,6 +400,14 @@ export class CoopLobbyScene extends GameScene {
       get('hero-description').textContent = line.desc;
       const bio=biography(hero);
       get('hero-stats').textContent = line.stats + ' • ' + bio.record;
+      get('speciality').replaceChildren(...bio.gear.map(entry => {
+        const p = document.createElement('p');
+        const source = signatures[entry.id].evolution ?? line.name;
+        const title = document.createElement('strong');
+        title.textContent = entry.name + ' · ' + source;
+        p.append(title, document.createElement('br'), entry.desc);
+        return p;
+      }));
       get('evolutions').textContent = evolutionPrompt + ' — ' + bio.paths.join(' or ');
       get('hero-detail').querySelector('img')?.remove();get('hero-detail').prepend(portrait(hero,true));
     };
@@ -428,9 +458,10 @@ export class CoopLobbyScene extends GameScene {
       get('ready-hint').textContent = players.length < 2 ? 'Share the code or have a friend join.'
         : !allReady ? 'Everyone must ready up before entering.'
           : host ? 'The party is ready.' : 'Waiting for the host to enter the Bazaar.';
-      const fingerprint = JSON.stringify([snapshot.host, players.map(([id, p]) => [id, p.name, p.hero, p.lobbyStatus])]);
+      const fingerprint = JSON.stringify([snapshot.host, players.map(([id, p]) => [id, p.name, p.hero, p.weapon, p.lobbyStatus])]);
       if (fingerprint === rosterSignature) return;
       rosterSignature = fingerprint;
+      showWeapon(snapshot.players[joined.sessionId]?.weapon ?? 'rifle');
       members = players.map(([, p]) => p.name);
       invitePanel.hidden = !social || players.length >= 4;
       void refreshInvites();
@@ -443,7 +474,7 @@ export class CoopLobbyScene extends GameScene {
           return item;
         }
         const [id, player] = entry;
-        const item = row(player.name, [heroes[player.hero]?.name, id === snapshot.host && 'Host', id === joined.sessionId && 'You'].filter(Boolean).join(' · '));
+        const item = row(player.name, [heroes[player.hero]?.name, weapons[player.weapon ?? 'rifle'].name, id === snapshot.host && 'Host', id === joined.sessionId && 'You'].filter(Boolean).join(' · '));
         item.prepend(portrait(player.hero));
         if (id === snapshot.host) {
           const crown = document.createElement('span');

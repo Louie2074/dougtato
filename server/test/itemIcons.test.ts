@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { itemIcons, itemPalette } from '../../client/src/game/art/itemIcons';
-import { gearIcons } from '../../client/src/game/art/icons';
-import { itemIds, items } from '../../client/src/game/data/gear';
+import { itemPalette } from '../../client/src/game/art/itemIcons';
+import { gearIcons, colorIcons } from '../../client/src/game/art/icons';
+import { signatures } from '../../client/src/game/data/signatures';
+import { abilityIds, abilities, itemIds, items } from '../../client/src/game/data/gear';
 
-test('color item icons are distinct, renderable and available through the shared gear lookup', () => {
+test('item and ability icons are distinct, renderable and available through the shared gear lookup', () => {
   const silhouettes = new Set<string>();
-  for (const [id, rows] of Object.entries(itemIcons)) {
-    assert.ok(Object.hasOwn(items, id), id);
-    assert.equal(gearIcons[id as keyof typeof itemIcons], rows, id);
+  for (const [id, rows] of Object.entries(colorIcons)) {
+    assert.ok(Object.hasOwn(items, id) || Object.hasOwn(abilities, id), id);
+    assert.equal(gearIcons[id as keyof typeof colorIcons], rows, id);
     assert.equal(rows.length, 14, id);
     for (const row of rows) {
       assert.equal(row.length, 14, id);
@@ -18,9 +19,10 @@ test('color item icons are distinct, renderable and available through the shared
     assert.ok(silhouette.includes('#') && !silhouettes.has(silhouette), id);
     silhouettes.add(silhouette);
   }
-  for (const id of itemIds) {
+  for (const id of Object.keys(signatures)) assert.ok(Object.hasOwn(colorIcons, id), id);
+  for (const id of [...itemIds, ...abilityIds]) {
     const art = gearIcons[id];
     if (typeof art === 'string') assert.match(art, /^[0-9a-f]{16}$/, id);
-    else assert.ok(Object.hasOwn(itemIcons, id), id);
+    else assert.ok(Object.hasOwn(colorIcons, id), id);
   }
 });

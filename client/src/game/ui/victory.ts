@@ -1,3 +1,4 @@
+import { weaponKey } from '../data/weapons';
 import type Phaser from 'phaser';
 import type { PlayerView } from '../campaign';
 import { heroTexture } from '../run';
@@ -9,15 +10,19 @@ import { icon } from '../art/icons';
 import { fitLabel, gold, label } from './style';
 
 export type Victor = Pick<PlayerView, 'hero' | 'name'> & {
-  loadout?: Pick<NonNullable<PlayerView['loadout']>, 'modifiers' | 'evolution'>;
+  loadout?: Pick<NonNullable<PlayerView['loadout']>, 'modifiers' | 'evolution' | 'weapon'>;
 };
 
-// Knight salute, Scout leap, Tank stomp, Engineer inspection, Vampire hover,
-// Merchant bow, Gunslinger spin, Demolitionist recoil and Gambler flourish.
-const poses = [
-  [-6,-72,4], [15,-22,19], [0,0,8], [9,-37,2], [-12,18,14],
-  [22,32,1], [-7,-48,6], [-21,-11,9], [12,-60,12],
-];
+// Body lean, weapon angle and hop height. Keep every roster member covered.
+const poses = {
+  Doug: [-6,-72,4], Scout: [15,-22,19], Tank: [0,0,8], Engineer: [9,-37,2],
+  Vampire: [-12,18,14], Merchant: [22,32,1], Gunslinger: [-7,-48,6],
+  Demolitionist: [-21,-11,9], Gambler: [12,-60,12], Medic: [12,-24,7],
+  Necromancer: [-5,-61,16], Summoner: [6,-50,12], Alchemist: [-14,-26,8],
+  Frostborn: [-8,-39,9], Monk: [14,24,15], Gunsmith: [6,-14,4],
+  Berserker: [-19,-65,20], Golem: [2,8,4], 'Cursed Knight': [-11,-46,8],
+  Chronomancer: [7,-57,14], Scavenger: [-12,-2,10], Pacifist: [18,36,2],
+} satisfies Record<ReturnType<typeof heroTexture>, [number, number, number]>;
 
 export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, party: Victor[], floor: number) {
   const stage = Math.min(6, Math.floor(floor / 10));
@@ -34,8 +39,8 @@ export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, part
     const portrait = s.add.image(50,y-1,boss.key).setAlpha(i < stage ? 1 : .32);
     root.add(portrait.setScale(22 / Math.max(portrait.width, portrait.height)));
   });
-  const marker = s.add.container(87,213-(stage-1)*32);
-  party.forEach(({hero},i)=>marker.add(s.add.image(i*11,-i*3,heroTexture(hero)).setScale(.88)));
+  const marker = s.add.container(12,213-(stage-1)*32);
+  party.forEach(({hero},i)=>marker.add(s.add.image(i*7,-i*2,heroTexture(hero)).setScale(.68)));
   root.add(marker);
   const dest = marker.y-32;
   if (reducedEffects()) marker.y = dest;
@@ -45,11 +50,11 @@ export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, part
   root.add(s.add.rectangle(center, y+28, 368, 5, 0x977b95));
   party.forEach(({hero,name,loadout}, i) => {
     const x = center + (i-(party.length-1)/2)*91;
-    const [angle,aim,jump] = poses[hero];
+    const [angle,aim,jump] = poses[heroTexture(hero)];
     const actor = s.add.container(x,y).setAngle(angle);
     const art = s.add.image(0,0,loadout?.evolution ?? heroTexture(hero)).setScale(3);
     const gun = s.add.container(5,8).setAngle(aim);
-    gun.add(s.add.image(7,0,'gun').setScale(1.85));
+    gun.add(s.add.image(7,0,weaponKey(loadout??{})).setScale(1.85));
     const mods = loadout?.modifiers ?? [];
     mods.filter(isAttachment).forEach((id,j) => {
       gun.add(icon(s,id,2+j*11,j%2 ? 8 : -8,'#ffb952').setScale(.57));
@@ -59,13 +64,15 @@ export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, part
     mods.forEach((id,j) => root.add(icon(s,id,x+(j-(mods.length-1)/2)*11,y+58,isAttachment(id)?'#ffae61':'#83e4ff').setScale(.62)));
     if (!reducedEffects()) {
       const delay = i * 75;
-      s.tweens.add({targets:actor, y:y-jump, angle:0, yoyo:true, duration:hero === 4 ? 900 : 280+hero*18, delay});
+      const floating = [4,10,14,19].includes(hero);
+      const duration = floating ? 850 : 280 + (hero % 9) * 18;
+      s.tweens.add({targets:actor, y:y-jump, angle:0, yoyo:true, duration, delay});
       s.tweens.add({targets:gun, angle:{from:hero===6 ? 312 : 12,to:aim}, duration:460, delay, ease:'Back.out'});
       if (hero === 1) s.tweens.add({targets:art, angle:360, duration:580, delay});
-      if (hero === 2) s.tweens.add({targets:art, scaleY:2.45, scaleX:3.5, duration:95, delay:delay+610, yoyo:true});
-      if (hero === 3) s.tweens.add({targets:gun, y:-7, duration:310, delay:delay+470, yoyo:true});
-      if (hero === 5) s.tweens.add({targets:art, angle:32, duration:300, delay:delay+390, yoyo:true});
-      if (hero === 7) s.tweens.add({targets:gun, x:-4, duration:100, delay:delay+540, yoyo:true});
+      if ([2,16,17].includes(hero)) s.tweens.add({targets:art, scaleY:2.45, scaleX:3.5, duration:95, delay:delay+2*duration, yoyo:true});
+      if ([3,9,15].includes(hero)) s.tweens.add({targets:gun, y:-7, duration:310, delay:delay+470, yoyo:true});
+      if (hero === 5 || hero === 21) s.tweens.add({targets:art, angle:32, duration:300, delay:delay+390, yoyo:true});
+      if ([7,12,20].includes(hero)) s.tweens.add({targets:gun, x:-4, duration:100, delay:delay+540, yoyo:true});
       if (hero === 8) {
         const coin = s.add.rectangle(18,-12,7,9,0xffc23e).setStrokeStyle(1,0xfff6b4);
         actor.add(coin);

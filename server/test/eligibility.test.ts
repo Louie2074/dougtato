@@ -19,6 +19,7 @@ afterEach(() => {
 
 test('all acquisition paths respect the same hero, path, campaign and unlock requirements', () => {
   const r = createRun(heroes.findIndex(h => h.name === 'Engineer'));
+  for (const card of catalog) delete gearRules[card.id];
   const rule = { hero: 'Engineer', evolution: 'Machinist', mode: 'tower', unlock: 'boss30' } as const;
   for (const id of ['heal', 'coin', 'devil', 'rear', 'royal'] as const) gearRules[id] = rule;
   assert.ok(!canAcquire(r, 'coin'));
@@ -81,7 +82,7 @@ test('exhausting every pool permits safe exits and never charges for unavailable
 });
 
 test('a held ability stays reserved and learned abilities and curses never duplicate', () => {
-  const r = createRun();
+  const r = createRun(heroes.findIndex(h => h.name === 'Medic'));
   r.abilities = abilityIds.filter(id => id !== 'heal');
   r.locks[0] = abilityOffer('heal');
   assert.ok(!choices(r, 5).some(Boolean));
@@ -101,12 +102,13 @@ test('legacy holds and learned powers survive migration, fresh offers remain gat
   } });
   const r = createRun();
   r.floor = 5;
+  delete gearRules.heal;
   r.locks[0] = abilityOffer('heal');
   checkpoint(r, {stock:rollStock(r)});
   const legacy = JSON.parse(raw);
   delete legacy.version;
   raw = JSON.stringify(legacy);
-  gearRules.heal = { hero: 'Tank' };
+  gearRules.heal = original.heal;
   const {run, stage} = resume()!;
   const stock = stage.stock!;
   assert.equal(run.locks[0], stock.offers[0]);
@@ -176,4 +178,19 @@ test('Trading Stamp rebates the third purchase once, capped at price, and undo r
   leaveShop(r, row);
   assert.equal(r.earned, items.coin[2]);
   assert.equal(r.gold, 100 - r.spent + r.earned);
+});
+
+test('Broken Crown does not charge if the only eligible pair includes a reserved unique item', () => {
+  const r = createRun(heroes.findIndex(h => h.name === 'Chronomancer'));
+  r.gold = 999;
+  for (const id of rewardItems(r,4)) if (id !== 'timeLoop' && id !== 'feather') gearRules[id] = { hero:'Scout' };
+  const stock = rollStock(r);
+  stock.offers = [itemOffer('broken'),itemOffer('timeLoop')];
+  const before = structuredClone(r);
+  assert.equal(applyShopAction(r,stock,{type:'buy',index:0}),undefined);
+  assert.deepEqual(r,before);
+  stock.offers.pop();
+  assert.ok(applyShopAction(r,stock,{type:'buy',index:0}));
+  assert.equal(r.items.timeLoop,1);
+  assert.equal(r.items.feather,1);
 });

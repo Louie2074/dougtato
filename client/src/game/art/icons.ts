@@ -1,10 +1,13 @@
 import type Phaser from 'phaser';
+import { sigils } from './sigils';
 import { itemIcons } from './itemIcons';
 import type { Offer } from '../data/stock';
 
+export const colorIcons = { ...itemIcons, ...sigils };
+
 // Color sprites or eight-row monochrome masks, high bit on the left.
 export const gearIcons: Record<Offer['id'], string | string[]> = {
-  ...itemIcons,
+  ...colorIcons,
   coin: '3c4299bdbd99423c',
   magnet: '666666660642423c',
   herbs: '064e762c18381810',
@@ -127,13 +130,9 @@ export const gearIcons: Record<Offer['id'], string | string[]> = {
   core: '3c4299a5a599423c',
   battery: '183c243c183c243c',
   range: '0003077efee0c000',
-  blink: '0048241209244800',
-  shield: '7effe7dbff7e3c18',
-  heal: '181818ffff181818',
   pulse: '1842819999814218',
   frost: '995a3cff3c5a9900',
   dash: '040c2e7efc5c3800',
-  guard: '245a99ff7e7e4200',
   purge: '3c428181995a3c18',
   sprint: '0024120909122400',
   rear: '00182442ff422418',
@@ -151,7 +150,7 @@ export const gearIcons: Record<Offer['id'], string | string[]> = {
 };
 export function icon(scene: Phaser.Scene, id: Offer['id'], x: number, y: number, color: string) {
   const mask = gearIcons[id];
-  if (typeof mask !== 'string') return scene.add.image(x, y, 'item-' + id);
+  if (typeof mask !== 'string') return scene.add.image(x, y, 'gear-icons', id);
   const g = scene.add.graphics({ x, y });
   for (let row = 0; row < 8; row++) {
     const bits = parseInt(mask.slice(row * 2, row * 2 + 2), 16);

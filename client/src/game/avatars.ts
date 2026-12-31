@@ -1,9 +1,10 @@
 import { regions, type Collection } from './collection';
-import { heroes, heroTexture } from './run';
+import { heroes } from './run';
 
 // IDs are persisted in account metadata. Keep the original hero slots first.
+const originals = heroes.slice(0, 9);
 export const portraitKeys = [
-  ...heroes.map((_, i) => heroTexture(i) + '-head'),
+  ...originals.map(({ name }) => name + '-head'),
   ...regions.map(({ boss }) => boss.key),
   'golden-doug', 'ghost-doug',
 ];
@@ -11,7 +12,7 @@ export const portraitKeys = [
 export function avatarOptions({ totals, badges }: Collection) {
   const earned = (key: string) => !!(badges[key] || totals[key]);
   return [
-    ...heroes.map(({ name }) => ({ name, unlocked: true, hint: '' })),
+    ...originals.map(({ name }) => ({ name, unlocked: true, hint: '' })),
     ...regions.map(({ floor, boss }) => ({
       name: boss.name, unlocked: earned('boss' + floor),
       hint: 'Defeat ' + boss.name + ' on Floor ' + floor,
