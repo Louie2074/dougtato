@@ -1,10 +1,12 @@
+import { isBiome, type Biome } from './route';
+import { regionEnd } from './journey';
 import { type WeaponId, isWeapon } from './data/weapons';
 import { pets } from './pets';
 import { readStored, writeStored } from './playerStorage';
 import { heroName, heroes, gunStats, type RunState } from './run';
 import { abilityIds, isCurse, itemCount, itemIds } from './data/gear';
 import { MODIFIERS } from './data/modifiers';
-import { ENEMIES, ENEMY_IDS } from './data/enemies';
+import { ENEMY_IDS } from './data/enemies';
 import { mapForFloor } from './data/maps';
 import { abilityOffer, itemOffer, type Offer } from './data/stock';
 import { bests } from './records';
@@ -13,7 +15,7 @@ type Counts = Record<string, number>;
 type Outcome = 'won' | 'lost' | 'abandoned';
 const metrics = ['kills','damage','time','revives','healing','spent','earned','taken','bosses'] as const;
 type Result = {
-  weapon?: WeaponId;
+  weapon?: WeaponId; visited?:Biome[];
   date: number; floor: number; hero: string; party: number; cause: string; won: boolean;
   stats: Counts; build: Counts; equipped: string[];
 };
@@ -37,6 +39,8 @@ export function parseCollection(raw: string): Collection {
   if (!Array.isArray(history) || history.length > 10 || !history.every(r =>
     r && validNumber(r.date) && Number.isInteger(r.floor) && r.floor >= 1 && r.floor <= 60 &&
     Number.isInteger(r.party) && r.party >= 1 && r.party <= 4 && typeof r.won === 'boolean' &&
+    (r.visited===undefined || Array.isArray(r.visited) && r.visited.length>=1 &&
+      r.visited.length<=5 && r.visited.every(isBiome) && new Set(r.visited).size===r.visited.length) &&
     (r.weapon === undefined || isWeapon(r.weapon)) && validText(r.cause) && heroes.some(h => h.name === r.hero) && validCounts(r.stats) && validCounts(r.build) &&
     Array.isArray(r.equipped) && r.equipped.every(validText)) ||
     !Array.isArray(active) || active.length > 8 || !active.every(a => a && validText(a.id) && validCounts(a.counted)) ||
@@ -76,11 +80,12 @@ export const catalog: (Offer & {category: string})[] = [
   ...itemIds.map(id => ({ ...itemOffer(id), category: isCurse(id) ? 'Curses' : 'Items' })),
   ...abilityIds.map(id => ({ ...abilityOffer(id), category: 'Abilities' })),
 ];
-export const regions = [10,20,30,40,50,60].map(floor=>({
-  floor, boss:mapForFloor(floor).boss, name:mapForFloor(floor-1).name
+// Keep the original six indexes stable in encounter IDs and saved badges.
+export const regions = [10,20,30,40,50,60,70,80,90,100,110,120,130].map(floor=>({
+  floor, boss:mapForFloor(regionEnd(floor)).boss, name:mapForFloor(regionEnd(floor)-1).name
 }));
-export const foes = regions.flatMap(({floor},index)=>ENEMY_IDS.filter(id => ENEMIES[id].unlock < floor)
-  .map(id=>({id:id+':'+index, species:id, floor})));
+export const foes = regions.flatMap(({floor},index)=>ENEMY_IDS
+  .map(id=>({id:id+':'+index, species:id, floor:regionEnd(floor)})));
 
 export function achievements(p: Collection) {
   const t = p.totals;
@@ -89,7 +94,7 @@ export function achievements(p: Collection) {
     list.push({category,id,name,hint,goal,progress:Math.min(goal,progress)});
   }
   add('Tower','first','First steps','Clear the first floor');
-  for(const {floor,boss} of regions) add('Tower','boss'+floor,'Floor '+floor,'Defeat '+boss.name);
+  for(const {floor,boss} of regions) add('Tower','boss'+floor,boss.name,'Defeat '+boss.name);
   add('Tower','wins','Old hand','Win five campaigns',5);
   add('Tower','goldenDoug','Golden Doug','Win ten campaigns',10,t.wins??0);
   for(const [n,name] of [[100,'Centurion'],[1000,'Exterminator'],[10000,'Last one standing']] as const)
@@ -234,7 +239,7 @@ export function track(run: RunState, party = 1, outcome?: Outcome, offers: reado
         count('win:'+hero);
         if(run.time>0) t.fastest=Math.min(t.fastest??Infinity,run.time);
       } else if(run.cause) count('death:'+run.cause);
-      p.history.unshift({date:Date.now(),hero,party,weapon:run.weapon ?? 'rifle',floor:run.floor,cause:won?'':run.cause,won,stats,build,
+      p.history.unshift({date:Date.now(),hero,party,visited:run.route?.visited.slice(),weapon:run.weapon ?? 'rifle',floor:run.floor,cause:won?'':run.cause,won,stats,build,
         equipped:run.equipped.map(a=>a??'')});
       p.history = p.history.slice(0,10);
     }

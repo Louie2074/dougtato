@@ -1,6 +1,7 @@
 import { itemLimit } from '../data/eligibility';
 import { itemEffect, weaponKey, weaponIds, weapons, weaponOf, weaponStats, weaponMod } from '../data/weapons';
-import { bossSpeed } from '../data/minibosses';
+import { fusionTexture } from '../art/fusion';
+import { guardianKeys, regionEnd } from '../journey';
 import { pets } from '../pets';
 import { isAttachment } from '../data/modifiers';
 import Phaser from 'phaser';
@@ -82,7 +83,7 @@ export function listenForBadges(scene:Phaser.Scene) {
     notice.setAttribute('role','status');
     const id=achievements(readCollection()).findIndex(a=>a.id===b.id);
     const pet=pets.find(p=>'boss'+p.floor===b.id);
-    const copy=el('div',pet ? pet.name+' unlocked • Floor '+pet.floor : 'Achievement unlocked');
+    const copy=el('div',pet ? pet.name+' unlocked' : 'Achievement unlocked');
     copy.append(el('strong',pet ? 'Change in Profile → Pets' : b.name));
     notice.append(picture(pet ? (scene.textures.get(pet.key).getSourceImage() as HTMLCanvasElement).toDataURL() : medal(id)),copy);
     document.body.append(notice);
@@ -140,7 +141,14 @@ const bossTips=[
   'Slip through a gap in the first ring, then adjust for the rotating follow-up.',
   'Sidestep roots and spore fans. Destroy pods before they fire. Turn when blight appears ahead.',
   'Change direction after portals lock on. Watch for a portal ahead of you during the spiral.',
-  'Watch the seals to identify the next attack. Save your escape for a charge or sweeping breath.'
+  'Watch the five defeated guardians’ seals to identify incoming attacks.',
+  'Leave marked tide lanes and compensate for the current before closing in.',
+  'Step out of charged zones before lightning strikes.',
+  'Watch the warning marks through the sand. Keep an escape route open.',
+  'Move into open ground before the roots grow across your path.',
+  'Check belt direction before dodging moving machinery.',
+  'Lead enemies away from the blood pools to strip their advantage.',
+  'Interrupt resurrection before the fallen return.'
 ];
 const notes: Record<string,string>={
   lastRound:'Counts volleys, including missed shots. Extra projectiles do not advance the counter.',
@@ -292,7 +300,7 @@ function atlas(scene:Phaser.Scene,p:Collection) {
     const e=ENEMIES[species];
     return entry(id,e.name,mapForFloor(floor-1).name,texture(enemyPortrait(scene,floor-1,species)),
       'Base HP '+e.hp+' · Speed '+e.speed+(armed(species) && species!=='shield' ? ' · Damage ' : ' · Contact ')+e.damage+' · From F'+e.unlock,
-      tactics[species],e.unlock<=floor-5?texture(enemyPortrait(scene,floor-5,species)):undefined);
+      tactics[species],texture(enemyPortrait(scene,floor-5,species)));
   });
   for(const elite of ['volley','rush']){
     enemies.push(entry(elite,elite==='rush'?'Rush elite':'Volley elite','Elites',
@@ -301,10 +309,11 @@ function atlas(scene:Phaser.Scene,p:Collection) {
       elite==='rush'?'Accelerates to 2.4× speed after each wind-up. Leave room to turn.':
       'Fires a ring of six shots every 2.8s. Slip through the gaps.'));
   }
+  const lastFusion=p.history.find(r=>r.floor===60 && r.visited?.length===5)?.visited;
   regions.forEach(({floor,boss},i)=>{
-    enemies.push(entry('boss'+floor,boss.name,'Bosses',texture(boss.key),
-      'F'+floor+' · '+boss.hp+' solo HP · Speed '+bossSpeed(floor)+
-      ' · Contact '+(floor===60?18:10+floor/5),bossTips[i]));
+    enemies.push(entry('boss'+floor,boss.name,'Bosses',texture(floor===60?fusionTexture(scene,guardianKeys(lastFusion)):boss.key),
+      regions[i].name+' · '+(floor===60?'Floor 60 · '+boss.hp+' solo HP':'Power scales with depth')+
+      ' · Pet '+pets.find(p=>p.floor===floor)!.name,bossTips[i]));
   });
   return {awards,gear,enemies};
 }
@@ -389,7 +398,10 @@ function showHistory(body:HTMLElement,p:Collection) {
       (Object.hasOwn(ENEMIES,key)?ENEMIES[key as EnemyId].name+' · '+(regions[+index]?.name??''):r.cause);
     d.append(el('summary',(r.won?'Victory':'Defeat')+' · '+r.hero+' · '+weaponOf(r).name+' · F'+r.floor+' · '+clock(s.time??0)+' · '+
       (r.party===1?'Solo':r.party+' players')+' · '+new Date(r.date).toLocaleDateString()));
-    d.append(el('p',mapForFloor(r.floor).name+(cause?' · Fallen to '+cause:'')),
+    const last=r.visited?.[Math.ceil(r.floor/10)-1];
+    const theme=last?regionEnd(last)-9+(r.floor-1)%10:r.floor;
+    if(r.visited)d.append(el('p',[...r.visited,...(r.floor>50?[60]:[])].map(id=>regions.find(g=>g.floor===id)?.name).join(' → ')));
+    d.append(el('p',mapForFloor(theme).name+(cause?' · Fallen to '+cause:'')),
       el('p',Object.entries(s).map(([k,v])=>k+' '+(k==='time'?clock(v):Math.round(v))).join(' · ')),
       el('p','Q / E   '+r.equipped.map(id=>name(id)||'—').join(' / ')));
     for(const category of ['Mods','Items','Curses','Abilities']){

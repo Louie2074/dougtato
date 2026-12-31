@@ -1,3 +1,4 @@
+import { random, favoredItems } from '../route';
 import { luck } from '../stats';
 import { heroes, modLimit, refreshMaxHp, shopPrice, type RunState } from '../run';
 import { canAcquire, gearRules, validOffer } from './eligibility';
@@ -14,8 +15,8 @@ export function oddsFor(floor: number, points: number, reward = false) {
 }
 
 // Redistribute the odds across remaining tiers when a tier sells out.
-function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, reward = false, points = 0) {
-  const weights = oddsFor(floor, points, reward);
+function pick<T>(ids: T[], tier: (id: T) => Tier, run: RunState, count: number, reward = false, points = 0, favored: T[] = []) {
+  const weights = oddsFor(run.floor, points, reward);
   const pools = ([1, 2, 3, 4] as const).map((t) => ({
     weight: weights[t],
     ids: ids.filter((id) => tier(id) === t),
@@ -24,9 +25,14 @@ function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, 
   while (result.length < Math.min(count, ids.length)) {
     const available = pools.filter((p) => p.ids.length && p.weight > 0);
     if (!available.length) break;
-    let roll = Math.random() * available.reduce((sum, p) => sum + p.weight, 0);
+    let roll = random(run,'shops') * available.reduce((sum, p) => sum + p.weight, 0);
     const pool = available.find((p) => (roll -= p.weight) < 0) ?? available[0];
-    result.push(...pool.ids.splice(Math.floor(Math.random() * pool.ids.length), 1));
+    // Apply the regional preference only after rolling the rarity. An extra
+    // ticket per four ordinary tickets preserves the exact tier odds.
+    const tickets = pool.ids.filter(id => favored.includes(id));
+    const index = Math.floor(random(run,'shops') * (pool.ids.length * 4 + tickets.length));
+    const chosen = index < pool.ids.length * 4 ? Math.floor(index / 4) : pool.ids.indexOf(tickets[index - pool.ids.length * 4]);
+    result.push(...pool.ids.splice(chosen, 1));
   }
   return result;
 }
@@ -34,7 +40,7 @@ function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, 
 type Details = { name: string; desc: string; cost: number; tier: Tier };
 export type Offer = { legacy?: boolean; reserved?: boolean } & (
   | (Modifier & { kind: 'mod' })
-  | (Details & { kind: 'item'; id: Item })
+  | (Details & { kind: 'item'; id: Item; grantRolls?: [number,number] })
   | (Details & { kind: 'ability'; id: Ability }));
 
 export function itemOffer(id: Item): Extract<Offer, { kind: 'item' }> {
@@ -66,14 +72,14 @@ function signatureOffers(run: RunState, held: Offer[], slots: number, pool: Offe
     : starter && personal(o.id) && o.tier < 3 && o.cost <= START_GOLD;
   const needed = (starter || evolved) && !held.some(relevant);
   // Two independent draws give a mean of 20% of the unheld slots.
-  const draws = Number(Math.random() < slots * .175) + Number(Math.random() < slots * .025);
+  const draws = Number(random(run,'shops') < slots * .175) + Number(random(run,'shops') < slots * .025);
   const target = Math.min(limit, Math.max(Number(needed), draws));
   const result: Offer[] = [];
   for (let i = 0; i < target; i++) {
     const usedAbility = [...held, ...result].some(o => o.kind === 'ability');
     const options = pool.filter(o => !result.includes(o) && (!usedAbility || o.kind !== 'ability'));
     const priority = needed && !i ? options.filter(relevant) : [];
-    const [card] = pick(priority.length ? priority : options, o => o.tier, run.floor, 1, reward, dice);
+    const [card] = pick(priority.length ? priority : options, o => o.tier, run, 1, reward, dice);
     if (!card) break;
     result.push(card);
   }
@@ -116,38 +122,38 @@ export function rollStock(run: RunState, refreshes = 0, reward = false, spentAtE
   const supportNeeded = !reward && run.floor <= 5 && !refreshes && !held.some(o => recoveryItems.includes(o.id));
   const modChance = run.modifiers.length < modLimit(run) ? 0.75 : 0.4;
   const room = slots - fresh.length - Number(!has('item') || supportNeeded);
-  const powerCount = Number(room > 0 && powers.length > 0 && !has('ability') && Math.random() < (reward ? 0.5 : 0.65));
+  const powerCount = Number(room > 0 && powers.length > 0 && !has('ability') && random(run,'shops') < (reward ? 0.5 : 0.65));
   const modCount = reward
     ? Number(room > 0 && !has('ability') && !powerCount)
-    : Number(room > powerCount && !has('mod') && Math.random() < modChance);
+    : Number(room > powerCount && !has('mod') && random(run,'shops') < modChance);
 
-  for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
+  for (const m of pick(mods, (m) => m.tier, run, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
   let itemCount = slots - fresh.length - powerCount;
   // Keep a sustain option in the first draw of the bazaar and first shop.
   if (supportNeeded && itemCount) {
     const support = passives.filter(id => recoveryItems.includes(id));
-    const [id] = pick(support, id => items[id][3], run.floor, 1, false, dice);
+    const [id] = pick(support, id => items[id][3], run, 1, false, dice);
     if (id) {
       fresh.push(itemOffer(id));
       passives.splice(passives.indexOf(id), 1);
       itemCount--;
     }
   }
-  fresh.push(...pick(passives, id => items[id][3], run.floor, itemCount, reward, dice).map(itemOffer));
-  fresh.push(...pick(powers, id => abilities[id][4], run.floor, powerCount, reward, dice).map(abilityOffer));
+  fresh.push(...pick(passives, id => items[id][3], run, itemCount, reward, dice, favoredItems(run)).map(itemOffer));
+  fresh.push(...pick(powers, id => abilities[id][4], run, powerCount, reward, dice).map(abilityOffer));
   // A gated category can be empty. Fill from other legal cards without
   // bypassing rarity, repeating an ID or manufacturing an invalid offer.
   if (fresh.length < slots) {
     const fallback: Offer[] = [...powers.map(abilityOffer), ...mods.map(m => ({ ...m, kind: 'mod' as const }))];
     fresh.push(...pick(fallback.filter(o => !fresh.some(f => f.id === o.id)),
-      o => o.tier, run.floor, slots - fresh.length, reward, dice));
+      o => o.tier, run, slots - fresh.length, reward, dice));
   }
   if (fresh.length < slots) {
     const remaining = 2 - [...held,...fresh].filter(o => personal(o.id)).length;
-    fresh.push(...pick(signatures.filter(o => !fresh.includes(o)), o => o.tier, run.floor,
+    fresh.push(...pick(signatures.filter(o => !fresh.includes(o)), o => o.tier, run,
       Math.min(remaining, slots - fresh.length), reward, dice));
   }
-  if (reward && run.items.fourLeafClover && Math.random() < 1 - .9 ** run.items.fourLeafClover) {
+  if (reward && run.items.fourLeafClover && random(run,'shops') < 1 - .9 ** run.items.fourLeafClover) {
     // Upgrade one offer one tier. Keep its category and exclusive status.
     const upgrades = fresh.flatMap((card, index) => {
       const pool: Offer[] = card.kind === 'item' ? legalItems.map(itemOffer) : card.kind === 'ability'
@@ -156,21 +162,23 @@ export function rollStock(run: RunState, refreshes = 0, reward = false, spentAtE
         !fresh.some(f => f.id === o.id));
       return next.length ? [{ index, next }] : [];
     });
-    const upgrade = upgrades[Math.floor(Math.random() * upgrades.length)];
-    if (upgrade) fresh[upgrade.index] = upgrade.next[Math.floor(Math.random() * upgrade.next.length)];
+    const upgrade = upgrades[Math.floor(random(run,'shops') * upgrades.length)];
+    if (upgrade) fresh[upgrade.index] = upgrade.next[Math.floor(random(run,'shops') * upgrade.next.length)];
   }
   const district = districtIndex(run.floor);
   for (const offer of fresh) {
+    // Keep a held Crown's random pair stable through undo, reroll and saves.
+    if (run.route && offer.id === 'broken') offer.grantRolls = [random(run,'shops'),random(run,'shops')];
     offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
-    if (!reward && offer.tier === 1 && run.items.bargainBin && Math.random() < 1 - 0.8 ** run.items.bargainBin) {
+    if (!reward && offer.tier === 1 && run.items.bargainBin && random(run,'shops') < 1 - 0.8 ** run.items.bargainBin) {
       offer.cost = Math.max(1, Math.round(offer.cost / 2));
       offer.name = '½ ' + offer.name;
     }
   }
   const discount = 1 - .9 ** (run.items.couponBook ?? 0) * .85 ** (run.items.pokerChip ?? 0);
-  if (!reward && discount && Math.random() < discount) {
+  if (!reward && discount && random(run,'shops') < discount) {
     const offers = fresh.filter(o => o.kind === 'item');
-    const sale = offers[Math.floor(Math.random() * offers.length)];
+    const sale = offers[Math.floor(random(run,'shops') * offers.length)];
     if (sale) {
       sale.cost = Math.max(1, Math.round(sale.cost * .75));
       sale.name = '−25% ' + sale.name;
@@ -180,7 +188,7 @@ export function rollStock(run: RunState, refreshes = 0, reward = false, spentAtE
     fresh[0].cost=Math.max(1,Math.round(fresh[0].cost*.6));
     fresh[0].name='★ '+fresh[0].name;
   }
-  const offers = locks.flatMap(lock => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1));
+  const offers = locks.flatMap(lock => lock ?? fresh.splice(Math.floor(random(run,'shops') * fresh.length), 1));
   if (!reward && offers.length < locks.length) {
     // If the entire pool is exhausted, keep held cards aligned in a shorter row.
     run.locks = locks.map((_, i) => held.includes(offers[i]) ? offers[i] : null);
@@ -209,8 +217,8 @@ export function upgrades(run: RunState): NonNullable<RunState['choices']> {
     !(run.floor === 60 && ['luck','xp','gold','reach'].includes(k)));
   const w = oddsFor(run.floor, luck(run));
   return Array.from({length: Math.min(stats.length,6,4+(run.items.tome ?? 0))}, () => {
-    const stat = stats.splice(Math.floor(Math.random()*stats.length),1)[0];
-    const roll = Math.random()*100;
+    const stat = stats.splice(Math.floor(random(run,'shops')*stats.length),1)[0];
+    const roll = random(run,'shops')*100;
     const tier = roll < w[1] ? 1 : roll < w[1]+w[2] ? 2 : roll < 100-w[4] ? 3 : 4;
     const value = upgradesByStat[stat][tier];
     const amount = stat === 'armor' ? Math.min(value,5-(run.bonuses?.armor ?? 0)) : value;

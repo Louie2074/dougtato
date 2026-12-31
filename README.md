@@ -208,21 +208,30 @@ Clear a mini-boss and its summons to choose one free upgrade before automaticall
 
 ## Mini-boss floors
 
-Each ten-floor region starts with five hazard-free terraces, then four dungeon floors and a guardian chamber. Iron Foundry, Amber Hive, Frost Citadel, Blight Marsh, Void Rift and Prism Sanctum each have their own outdoor creatures and architecture. The upper skyline is outside the playable area. Other decorations are walkable. The room code seeds shared co-op scenery.
+New campaigns open in the Foundry, Hive or Sunken Kingdom. Pick an unvisited destination after the first four guardians. Co-op votes have a timer, with ties settled by the shared seed. Portals show a modest loot preference. Progression, shops, evolution and boss health follow your current floor, while pets and discoveries follow the actual boss. After the fifth reward the stairs lead to Prism Sanctum. Existing pre-route checkpoints and original-route playtests retain the classic order.
+
+Each region has five outdoor terraces, four dungeon floors and a guardian chamber. The skyline is outside the playable area. Keep moving when the gold warning rings appear.
 
 The upper strip shows health, gold, floor and the survival countdown or boss health. The lower strip shows the area, local floor and ability cooldowns. Settings offers fullscreen on supported browsers.
 
-On floors 6–10 of each region, stage hazards are active through the boss fight. Foundry fires erupt in clusters. Hive honey falls in sticky trails. The whole Frost Citadel floor is slippery. Marsh poison spreads outward, and Rift wells spiral inward before fading. The Sanctum rotates pairs of these hazards. A gold ring gives one second of warning before a local hazard activates. Leave the marked area before the inner ring reaches the edge. Hazards vanish when combat ends.
+On floors 6–10 of each region, stage hazards are active through the boss fight. Foundry fires erupt in clusters. Hive honey falls in sticky trails. The whole Frost Citadel floor is slippery. Marsh poison spreads outward, and Rift wells spiral inward before fading. The Sanctum draws on your journey. A gold ring gives one second of warning before a local hazard activates. Leave the marked area before the inner ring reaches the edge. Hazards vanish when combat ends.
 
-| Floor | Mini-boss | Attack |
+| Region | Guardian | Attack |
 | --- | --- | --- |
-| 10 | The Butcher | Sidestep the marked rush and landing blast. Four shots fan out on impact, doubling below half health. |
-| 20 | Hive Mother | Dodge seven-stinger fans and swarms from both the queen and hive walls. Wall waves accelerate below half health. |
-| 30 | The Warden | Turn across the predicted icicle fan, steer through shifting gaps and leave the marked ice fractures. |
-| 40 | The Plagueheart | Slip through spore gaps and sidestep root strikes. Destroy pods before they fire. Change direction when blight appears ahead and lead contagion away from teammates. Overgrowth begins at 30% HP. |
-| 50 | Void Walker | Change direction after the predicted portals lock. Slip through the collapsing ring and dodge the extra gate during the spiral. |
+| Iron Foundry | The Butcher | Sidestep the marked rush and landing blast. Four shots fan out on impact, doubling below half health. |
+| Amber Hive | Hive Mother | Dodge seven-stinger fans and swarms from both the queen and hive walls. Wall waves accelerate below half health. |
+| Frost Citadel | The Warden | Turn across the predicted icicle fan, steer through shifting gaps and leave the marked ice fractures. |
+| Blight Marsh | The Plagueheart | Slip through spore gaps and sidestep root strikes. Destroy pods before they fire. Change direction when blight appears ahead and lead contagion away from teammates. Overgrowth begins at 30% HP. |
+| Void Rift | Void Walker | Change direction after the predicted portals lock. Slip through the collapsing ring and dodge the extra gate during the spiral. |
+| Sunken Kingdom | Leviathan | Cut across the tide before the currents reverse. |
+| Storm Peaks | Thunder Roc | Follow the gaps between successive lightning strikes. |
+| Forgotten Sands | Pharaoh | Slip through the rotating rings and keep ahead of the dust clouds. |
+| Ancient Wilds | Elder Treant | Find the opening before the root cage closes. |
+| Clockwork City | Automaton | Use the conveyors to escape the sweeping crossfire. |
+| Crimson Cathedral | Blood Bishop | Draw the guards away from empowering pools. |
+| Bone Catacombs | Lich King | Hit the king for 2.5% of maximum health during the rite to interrupt it. Raised spirits give no wave rewards. |
 
-Floor 60 pits you against **The Convergence**. Its 41,700 solo HP doubles the sum of the five mini-boss health pools. It fires stingers while cycling through charges, swarm summons, ice intercepts, spores, root eruptions and portal crossfire. Watch the five murals inside the gold ring to see which guardian is attacking. Its attacks speed up as its health falls. After 90 seconds, CORE EXPOSED makes the boss take quadruple damage and raises its projectile damage from 14 to 21. At two minutes, MELTDOWN raises the multiplier to 24× and projectile damage to 42. Lifesteal uses the damage before this bonus.
+Floor 60 pits you against **The Convergence**. The five guardians you actually defeated form its body, murals and attack rotation. Expect shorter recovery windows at half and quarter health. After 90 seconds, CORE EXPOSED makes the boss take quadruple damage and raises its projectile damage from 14 to 21. At two minutes, MELTDOWN raises the multiplier to 24× and projectile damage to 42. Lifesteal uses the damage before this bonus.
 
 ## Playtest
 

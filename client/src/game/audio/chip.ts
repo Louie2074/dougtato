@@ -275,5 +275,28 @@ export function buildChipAudio(): Array<{ key: string; data: ArrayBuffer }> {
     ]),
   };
 
+  // Short environmental loops use a low-pass noise bed, periodic mechanical
+  // transients and two moving resonances. The envelope joins at zero.
+  const ambiences = [
+    ['leviathan',77,1,6],['roc',132,5,3],['pharaoh',160,3,8],['treant',62,2,13],
+    ['automaton',86,16,5],['bishop',190,4,9],['lichKing',105,7,14],
+  ] as const;
+  for(const [id,base,pulses,cycles] of ambiences) for (const boss of [false,true]){
+    const data=new Float32Array(RATE*6);
+    let low=0,state=base;
+    for(let i=0;i<data.length;i++){
+      state=(Math.imul(state,1664525)+1013904223)>>>0;
+      low=.93*low+.07*(state/2147483648-1);
+      const t=i/RATE, u=t/6, wave=u*Math.PI*2;
+      const beat=u*(pulses+(boss?4:0))%1;
+      const accent=Math.exp(-beat*(id==='automaton'?34:9));
+      const swell=.58+.31*Math.sin(wave*cycles+Math.sin(wave));
+      const air=low*(id==='roc'||id==='leviathan'?.67:.38)*swell;
+      const ring=Math.sin(base*2*Math.PI*t+Math.sin(wave*cycles)*3);
+      const echo=Math.sin((base*(id==='pharaoh'?2.54:1.5))*2*Math.PI*t+Math.cos(wave*4));
+      data[i]=Math.min(1,30*u,30*(1-u))*(air+.1*ring*swell+accent*(.13*echo+(boss?.37:.12)*low));
+    }
+    clips['music-'+id+(boss?'-boss':'')]=data;
+  }
   return Object.entries(clips).map(([key, samples]) => ({ key, data: encodeWav(samples) }));
 }

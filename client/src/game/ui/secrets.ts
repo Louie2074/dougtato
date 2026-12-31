@@ -5,7 +5,11 @@ import { icon } from '../art/icons';
 import { type RoomResult, type RoomReward, SECRET_REVEAL_MS, category, trial, rooms, descriptions } from '../secrets';
 import { button, fitLabel, label, gold } from './style';
 import { reducedEffects } from '../preferences';
-import { minibosses, finalBoss, partnerAt } from '../data/minibosses';
+import { fusionTexture } from '../art/fusion';
+import { signaturesFor, guardianKeys, threat } from '../journey';
+import type { Biome } from '../route';
+import { districtFor } from '../data/floors';
+import { minibossAt, finalBoss, partnerAt } from '../data/minibosses';
 import { muralPoint } from '../art/arena';
 import { lineup, type Victor } from './victory';
 import { skyline } from '../art/skyline';
@@ -329,10 +333,10 @@ function revealDoor(s: Phaser.Scene, root: Phaser.GameObjects.Container, group: 
   root.once('destroy', () => tween.remove());
 }
 
-const guardians = Object.values(minibosses);
-export function intro(s: Phaser.Scene, floor: number) {
-  const i = floor > 60 ? 0 : floor / 10 - 1,
-    b = [...guardians, finalBoss][i],
+export function intro(s: Phaser.Scene, floor: number, theme=floor, visited?:Biome[]) {
+  const guardians=signaturesFor(visited);
+  const i = floor > 60 ? 0 : districtFor(theme),
+    b = minibossAt(theme)??finalBoss,
     c = parseInt(b.color.slice(1), 16);
   playSfx(s, 'boss-' + b.key, 0.46);
   const banner = s.add.container(240, 76).setDepth(65).setScrollFactor(0);
@@ -341,14 +345,25 @@ export function intro(s: Phaser.Scene, floor: number) {
       const rail=s.add.rectangle(240+side*120,135,240,270,0x08071a,.78).setDepth(64).setScrollFactor(0);
       s.tweens.add({targets:rail,x:240+side*365,duration:690,ease:"Cubic.Out",onComplete:()=>rail.destroy()});
     }
-    const crest=s.add.image(240,137,b.key).setDepth(64).setScrollFactor(0).setTint(c);
+    const crest=s.add.image(240,137,floor===60?fusionTexture(s,guardianKeys(visited)):b.key).setDepth(64).setScrollFactor(0).setTint(c);
     s.tweens.add({targets:crest,scale:{from:7,to:2},alpha:{from:.72,to:0},duration:650,onComplete:()=>crest.destroy()});
   }
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
-    label(s, 0, -10, 'FLOOR ' + floor, 8, gold),
+    label(s, 0, -10, 'FLOOR ' + floor, 8, gold).setVisible(i<6),
     label(s, 0, 7, floor > 60 ? 'BUTCHER + ' + partnerAt(floor)!.name.toUpperCase() : b.name.toUpperCase(), floor > 60 ? 11 : 15, b.color),
   ]);
+  if (i===5) {
+    guardians.forEach((guardian,n)=>{
+      const x=(n-2)*24;
+      const face=s.add.image(x,-30,guardian.key);
+      face.setScale(18/Math.max(face.width,face.height));
+      banner.add([s.add.rectangle(x,-30,21,21,0x130e20).setStrokeStyle(1,parseInt(guardian.color.slice(1),16)),face]);
+      if(!reducedEffects())s.tweens.add({targets:face,alpha:{from:0,to:1},delay:n*90,duration:250});
+    });
+  } else if(i>=6){
+    banner.add(fitLabel(label(s,0,-10,'FLOOR '+floor+'  •  '+threat[((i+1)*10) as Biome],9,gold),260));
+  }
   for (const side of [-1, 1])
     for (let n = 0; n < 8; n++) {
       const x = side * (106 + n * 9),
@@ -367,6 +382,13 @@ export function intro(s: Phaser.Scene, floor: number) {
       if (i === 1) part.setOrigin(0.5, 0);
       if (i === 2) part.setAngle(side * (n - 4) * 10);
       if (i === 4) part.setAngle(45 + n * 11).setScale(1 + n / 12);
+      if (i===6) part.setAngle(0).setDisplaySize(10,5).setStrokeStyle(1,0xb7ffea);
+      if (i===7) part.setAngle((n%2?40:-40)*side).setDisplaySize(5,16);
+      if (i===8) part.setScale(.4+n*.13).setStrokeStyle(1,0xfff4b7);
+      if (i===9) part.setAngle(side*(n%2?35:-35)).setDisplaySize(6,20).setFillStyle(n%2?c:0x6e8b3e);
+      if (i===10) part.setAngle(0).setDisplaySize(6,n%2?8:17).setStrokeStyle(1,0xc4925b);
+      if (i===11) part.setDisplaySize(n%2?6:12,n%2?6:12).setFillStyle(0x52132b).setStrokeStyle(2,c);
+      if (i===12) part.setAngle(n%2?45:-45).setDisplaySize(5,16).setFillStyle(n%2?c:0xeee2ba);
       if (!reducedEffects())
         s.tweens.add({
           targets: part,
@@ -387,13 +409,14 @@ export function intro(s: Phaser.Scene, floor: number) {
   });
 }
 
-export function finale(s: Phaser.Scene, party: Victor[], done: () => void) {
+export function finale(s: Phaser.Scene, party: Victor[], done: () => void,visited?:Biome[]) {
+  const guardians=signaturesFor(visited);
   document.body.classList.add('tower-finale');
   const restore = () => document.body.classList.remove('tower-finale');
   s.events.once('shutdown', restore);
   const root = s.add.container(0, 0).setDepth(120).setScrollFactor(0);
   root.add(s.add.rectangle(240, 135, 480, 270, 0x110d21, 0.96).setScrollFactor(0).setInteractive());
-  const core = s.add.image(240, 135, 'boss').setScale(3);
+  const core = s.add.image(240,135,fusionTexture(s,guardianKeys(visited))).setScale(3);
   root.add(core);
   const skip = button(s, 432, 249, 78, 'Skip', finish).setDepth(130).setScrollFactor(0);
   let ended = false;
@@ -450,7 +473,7 @@ export function finale(s: Phaser.Scene, party: Victor[], done: () => void) {
     root.add(s.children.list.slice(start));
     root.add(s.add.rectangle(240, 236, 480, 68, 0x171328));
     for (let j = 0; j < 24; j++) root.add(s.add.rectangle(j * 21, 207, 20, 10, 0x564266));
-    lineup(s,root,party,60);
+    lineup(s,root,party,60,visited);
     const title = label(s, 282, 76, 'TOWER CONQUERED', 24, gold).setShadow(2, 3, '#431835');
     root.add([s.add.rectangle(282, 76, 300, 42, 0x160c24, 0.82).setStrokeStyle(1, 0xffbd56), title]);
     s.tweens.add({

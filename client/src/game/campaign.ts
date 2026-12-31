@@ -1,3 +1,4 @@
+import type { Biome } from './route';
 import type { WeaponId } from './data/weapons';
 import type { Terrain } from './terrain';
 import type { RunState } from './run';
@@ -64,7 +65,9 @@ export type CampaignState = {
   introMs?:number;
   shrine?:{previews?:Record<string,ReturnType<typeof import('./secrets').rewardPreviews>>; trials?:Record<string,import('./trials').Trial>; costs?:Record<string,string>; resolved?:boolean; kind:number; voting:boolean; ack?:string[]; answers:Record<string,import('./secrets').RoomResult>; options:Record<string,string[]>};
   endlessReady?: string[];
-  phase: 'lobby' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won';
+  theme?: number; visited?: Biome[];
+  portal?: { options: [Biome,Biome]; votes: Record<string, number>; seconds: number; winner?: number };
+  phase: 'lobby' | 'portal' | 'shop' | 'playing' | 'cleared' | 'defeated' | 'won';
   host: string;
   floor: number;
   revision: number;

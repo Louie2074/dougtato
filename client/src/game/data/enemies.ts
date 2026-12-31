@@ -49,7 +49,7 @@ export type EnemyDef = EnemyDefinition & { id: EnemyId };
 export const ENEMY_IDS = enemies.map(enemy => enemy.id);
 export const ENEMIES = Object.fromEntries(enemies.map(enemy => [enemy.id, enemy])) as Record<EnemyId, EnemyDef>;
 
-export function pickEnemy(floor: number): EnemyDef {
+export function pickEnemy(floor: number, draw = Math.random): EnemyDef {
   const pool = enemies.filter(enemy => enemy.unlock <= floor);
   const weighted = pool.flatMap((enemy) => {
     const age = Math.max(1, floor - enemy.unlock + 1);
@@ -58,7 +58,7 @@ export function pickEnemy(floor: number): EnemyDef {
       enemy.id === 'swordsman' && floor < 6 ? 3 : enemy.unlock < 5 ? Math.max(1, 6 - Math.floor(floor / 10)) : Math.min(8, 1 + Math.floor(age / 4));
     return Array.from({ length: weight }, () => enemy);
   });
-  return weighted[Math.floor(Math.random() * weighted.length)];
+  return weighted[Math.floor(draw() * weighted.length)];
 }
 
 // 54 regular floors total 29:27. Bosses, shops and stairs use the remaining run budget.

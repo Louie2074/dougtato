@@ -1,3 +1,5 @@
+import { fusionTexture } from '../art/fusion';
+import { guardianKeys } from '../journey';
 import { drawBarrier, enemyArms, mutationMark } from './enemyTells';
 import { meleePoses } from './strikes';
 import { meleeWeapon, weaponKey, weapons } from '../data/weapons';
@@ -16,7 +18,7 @@ import { mixer } from '../audio/mix';
 import { ENEMY_IDS, type EnemyId } from '../data/enemies';
 import { muralPoint } from '../art/arena';
 import { districtFor } from '../data/floors';
-import { finalBoss, minibosses } from '../data/minibosses';
+import { finalBoss, guardians } from '../data/minibosses';
 import { preference, reducedEffects as minimal } from '../preferences';
 import { textStyle } from '../display';
 import {drawObject} from './breakables';
@@ -29,8 +31,8 @@ import { evolutions } from '../evolutions';
 import { heroTexture } from '../run';
 
 // Give each biome a pitch range without duplicating decoded audio.
-const enemyPitch = [.94,1.08,1.14,.88,.99,1.04];
-const bossSeals = Object.values(minibosses);
+const enemyPitch = [.94,1.08,1.14,.88,.99,1.04,.83,1.19,.91,.89,1.07,.93,.86];
+const bossSeals = Object.values(guardians);
 const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal']);
 const graphicsDepth = new Map([
   ['icicle', 18], ['umbra', 18], ['rift', 4.5], ['iceGate', 4.5], ['frost', 4.5],
@@ -40,7 +42,7 @@ const graphicsDepth = new Map([
 
 
 // Advect staggered pixel clusters along the aim vector, behind enemy silhouettes.
-function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, 'id'>, pulse: number) {
+function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, 'id'>, pulse: number, keys:readonly string[]) {
   g.clear();
   const { key, radius = 0, angle = 0, phase = 0 } = entity;
   const active = entity.state === 'active';
@@ -50,7 +52,7 @@ function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, '
     g.fillStyle(0xffcd71).fillRect(-1, -5, 2, 6).fillRect(-1, 3, 2, 2);
   } else if (key === 'seal') {
     const { dx, dy } = muralPoint(phase);
-    const ink = parseInt(bossSeals[phase].color.slice(1), 16);
+    const ink = parseInt((bossSeals.find(b=>b.key===keys[phase])??bossSeals[phase]).color.slice(1), 16);
     g.setPosition(2 * (120 + dx), TOP + HEIGHT * (101 + dy) / ART_HEIGHT);
     g.lineStyle(2, ink, 0.7 + pulse * 0.2).fillStyle(ink, 0.12 + pulse * 0.06)
       .beginPath().moveTo(0, -30).lineTo(34, 0).lineTo(0, 30).lineTo(-34, 0).closePath().fillPath().strokePath();
@@ -81,10 +83,13 @@ function paintWarning(g: Phaser.GameObjects.Graphics, entity: Omit<EntityView, '
 
 type Shape = Phaser.GameObjects.Image | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics;
 
-export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo', ambush = () => false) {
+export function createCombatView(scene: Phaser.Scene, floor: () => number, localId = 'solo', ambush = () => false,
+  keys:()=>readonly string[]=guardianKeys,depth:()=>number=floor) {
+  const faceKey=(e:Pick<EntityView,'key'|'wear'>)=>e.key===finalBoss.key?
+    fusionTexture(scene,keys(),(e.wear??100)<=25?2:(e.wear??100)<=50?1:0):e.key;
   // Shade only the scenery, beneath terrain warnings, players and shots.
   const traces=tracks(scene);
-  const details=battleDetails(scene,floor);
+  const details=battleDetails(scene,floor,keys);
   const props = scenery(scene);
   const arms = enemyArms(scene);
   const kit=scene.add.graphics().setDepth(11.5);
@@ -159,7 +164,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     const dx = player.x - sprite.x, dy = player.y - sprite.y;
     const distance = Math.hypot(dx,dy);
-    const flying = [20,50,60].includes(pet.floor);
+    const flying = [20,50,60,70,80,120,130].includes(pet.floor);
     const beat = lowFX ? 0 : Math.sin(scene.time.now / (flying ? 155 : 85));
     if (distance > 20) {
       const step = (1 - 20 / distance) * (distance > 90 ? 1 : 1 - Math.exp(-scene.game.loop.delta / 70));
@@ -186,7 +191,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     const u = dx/distance, v = dy/distance;
     edge.fillStyle(0x171022).fillCircle(x,y,10).lineStyle(1,0xffce71).strokeCircle(x,y,10);
     edge.fillStyle(0xffce71).fillTriangle(x+u*18,y+v*18,x+u*10-v*4,y+v*10+u*4,x+u*10+v*4,y+v*10-u*4);
-    const face = faces[index].setTexture(entity.key).setPosition(x,y).setVisible(true);
+    const face = faces[index].setTexture(faceKey(entity)).setPosition(x,y).setVisible(true);
     face.setScale(15/Math.max(face.width,face.height));
   }
   const warning = scene.add.graphics().setDepth(17);
@@ -326,7 +331,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           const ray = scene.add.rectangle(x, y, 32, 2, key === 'sniper' ? 0xff4a58 : 0x92ed60).setDepth(13);
           finishTween(ray, { scaleX: 0, angle: 90, duration: 180 });
         }
-        const shards = [0xff8a45, 0xffc53d, 0x84edff, 0xb5fc55, 0xa775ff, 0xff83bc][
+        const shards = [0xff8a45, 0xffc53d, 0x84edff, 0xb5fc55, 0xa775ff, 0xff83bc, 0x76e8ff, 0xf3ff82, 0xffc471, 0xbaff84, 0xffbc5b, 0xff7283, 0x76ffe3][
           districtFor(floor())
         ];
         finishTween(ghost, {
@@ -482,7 +487,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         }
         return;
       }
-      if (warnings.has(entity.key)) return paintWarning(view, entity, pulse);
+      if (warnings.has(entity.key)) return paintWarning(view,entity,pulse,keys());
       const angle = entity.angle ?? 0;
       if (entity.terrain) {
         const frame = lowFX && entity.terrain === 'lava' && entity.state === 'active' ? 'still' : entity.terrain === 'ice' ? 'ice' : entity.state + String(Math.floor(entity.phase! * 20));
@@ -507,6 +512,10 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
           view.lineStyle(3, 0xffcf62, 0.9).lineBetween(x - 7, -7, x, 0).lineBetween(x, 0, x - 7, 7);
       }
     } else if (view instanceof Phaser.GameObjects.Image) {
+      if (entity.key===finalBoss.key) {
+        const key=faceKey(entity);
+        if(view.texture.key!==key)view.setTexture(key);
+      }
       if (id[0] === 'p' && view.texture.key !== entity.key) view.setTexture(entity.key);
       view.setFlipY(id[0] === 'g' && Math.cos(entity.angle ?? 0) < 0);
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
@@ -705,7 +714,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         }
       }
 
-      if(!cleared && me?.loadout?.hexes?.some(h=>h.k===12 && floor()===h.start)){
+      if(!cleared && me?.loadout?.hexes?.some(h=>h.k===12 && depth()===h.start)){
         for(let dy=-300;dy<300;dy+=4){
           const w=Math.sqrt(Math.max(0,10000-dy*dy));
           dark.fillStyle(0x09051c,.88).fillRect(me.x-520,me.y+dy,520-w,4).fillRect(me.x+w,me.y+dy,520-w,4);

@@ -1,3 +1,5 @@
+import { biomes, themeFloor, type Biome } from '../route';
+import { regionEnd } from '../journey';
 import { waveIds, waveRules } from '../waves';
 import { ENEMIES, ENEMY_IDS } from '../data/enemies';
 import { biography, characterGrid } from './select';
@@ -8,7 +10,7 @@ import Phaser from 'phaser';
 import { mapForFloor } from '../data/maps';
 import { rooms, category, descriptions, prepareSecretTest } from '../secrets';
 import { MAX_FLOOR, shopBefore } from '../data/floors';
-import { minibosses, finalBoss } from '../data/minibosses';
+import { guardians, finalBoss } from '../data/minibosses';
 import { MODIFIERS, attachmentCount, attachmentLimit, slotConflict, isAttachment } from '../data/modifiers';
 import { gearColors, itemCount } from '../data/gear';
 import { gearPanel } from './gear';
@@ -25,8 +27,10 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   // Preserve a manually selected curse when leaving the Cursed Knight.
   let starterCurse = heroName(draft) === 'Cursed Knight' && !!draft.items.devil;
   const root = scene.add.container(0, 0);
-  const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false) => {
+  const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false, biome?:Biome) => {
     run.testing = true;
+    run.route=undefined;
+    run.practiceBiome=biome;
     run.practiceWave = draft.practiceWave;
     run.practiceEnemy = draft.practiceEnemy;
     run.practiceBossHp = draft.practiceBossHp;
@@ -62,7 +66,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   let depth=Math.min(60,Math.max(1,draft.floor));
   const waveOptions=['normal',...waveIds] as const;
   const enemyOptions=['mixed',...ENEMY_IDS] as const;
-  let waveIndex=0, enemyIndex=0, phaseIndex=0;
+  let waveIndex=0, enemyIndex=0, phaseIndex=0, biomeIndex=0;
   const phases=[1,.49,.24];
   const pages = Math.ceil(MODIFIERS.length / 16);
   function show(tab: string) {
@@ -128,24 +132,28 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
       };
       const wrap=(v:number,n:number)=>(v+n)%n;
       const wave=waveOptions[waveIndex], enemy=enemyOptions[enemyIndex];
-      cycle(57,'Depth','Floor '+depth+' • '+mapForFloor(depth).name,d=>depth=wrap(depth-1+d,60)+1);
-      cycle(90,'Event',wave==='normal'?'Standard':waveRules[wave].name,d=>waveIndex=wrap(waveIndex+d,waveOptions.length));
-      cycle(123,'Enemy',enemy==='mixed'?'Mixed':ENEMIES[enemy].name,d=>enemyIndex=wrap(enemyIndex+d,enemyOptions.length));
-      cycle(156,'Boss phase',Math.round(phases[phaseIndex]*100)+'% HP',d=>phaseIndex=wrap(phaseIndex+d,phases.length));
+      const biome=depth<=50?biomes[biomeIndex-1]:undefined;
+      const theme=themeFloor({floor:depth,testing:true,practiceBiome:biome});
+      cycle(49,'Depth','Floor '+depth+' • '+mapForFloor(theme).name,d=>depth=wrap(depth-1+d,60)+1);
+      cycle(77,'Region',depth>50?'Prism Sanctum':biome?mapForFloor(regionEnd(biome)-1).name:'Original route',
+        d=>{if(depth<=50)biomeIndex=wrap(biomeIndex+d,biomes.length+1);});
+      cycle(105,'Event',wave==='normal'?'Standard':waveRules[wave].name,d=>waveIndex=wrap(waveIndex+d,waveOptions.length));
+      cycle(133,'Enemy',enemy==='mixed'?'Mixed':ENEMIES[enemy].name,d=>enemyIndex=wrap(enemyIndex+d,enemyOptions.length));
+      cycle(161,'Boss phase',Math.round(phases[phaseIndex]*100)+'% HP',d=>phaseIndex=wrap(phaseIndex+d,phases.length));
       root.add([label(scene,240,185,depth%10?'Enemy selection overrides the event roster.':'Boss floors ignore event and enemy selection.',10),
-        button(scene,145,209,140,'Reset',()=>{waveIndex=enemyIndex=phaseIndex=0;show(tab);}),
+        button(scene,145,209,140,'Reset',()=>{waveIndex=enemyIndex=phaseIndex=biomeIndex=0;show(tab);}),
         button(scene,320,209,175,'Start floor '+depth,()=>{
           draft.practiceEnemy=enemy==='mixed'?undefined:enemy;
           draft.practiceWave=wave;
           draft.practiceBossHp=phases[phaseIndex];
-          start(depth,true);
+          start(depth,true,undefined,false,false,biome);
         },true)]);
     } else if (tab === 'FLOORS') {
       root.add([
         label(scene, 198, 43, 'OUTDOORS', 9),
         label(scene, 360, 43, 'DUNGEON', 9),
         label(scene, 450, 43, 'BOSS', 9, gold),
-        button(scene,240,219,300,'Encounter lab • Waves, enemies and phases',()=>show('ENCOUNTER'),true),
+        button(scene,240,219,300,'Encounter lab • Regions, waves and phases',()=>show('ENCOUNTER'),true),
       ]);
       const colors = ['#ff8970', '#ffcd54', '#7edfff', '#8beb83', '#d593ff', '#ffaddd'];
       for (let i = 0; i < MAX_FLOOR; i++) {
@@ -186,18 +194,15 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
         button(scene, 395, 218, 144, 'Ambush now', () => start(floors[index], true, undefined, true), false, true, '#ff8b83'),
       ]);
     } else if (tab === 'BOSSES') {
-      root.add(button(scene,240,49,289,'Encounter lab • Waves, enemies and phases',()=>show('ENCOUNTER'),true));
-      const fights = [...Object.values(minibosses), finalBoss];
-      fights.forEach((boss, i) => {
-        const x = 130 + (i % 2) * 220,
-          y = 93 + Math.floor(i / 2) * 53;
-        const floor = (i + 1) * 10;
-        root.add([
-          scene.add.image(x - 82, y, boss.key).setScale(i === 5 ? 1.15 : 1.8),
-          label(scene, x + 22, y - 14, 'Floor ' + floor + '   /   ' + boss.hp + ' HP', 9, boss.color),
-          button(scene, x + 22, y + 7, 154, boss.name, () => start(floor, true)),
-        ]);
+      root.add(button(scene,240,49,289,'Encounter lab • Regions, waves and phases',()=>show('ENCOUNTER'),true));
+      biomes.forEach((biome,i)=>{
+        const x=86+(i%3)*154,y=84+Math.floor(i/3)*35;
+        const boss=guardians[biome], slot=biome<60?biome:Math.min(50,biome-60);
+        const art=scene.add.image(x-61,y,boss.key);
+        root.add([art.setScale(23/Math.max(art.width,art.height)),
+          button(scene,x+13,y,119,boss.name+' · '+slot,()=>start(slot,true,undefined,false,false,biome),false,true,boss.light)]);
       });
+      root.add(button(scene,240,219,240,finalBoss.name+' · 60',()=>start(60,true),true));
     } else {
       root.add([
         button(scene, 82, 54, 140, weaponOf(draft).name + ' ›', () => weaponPicker(scene, draft.weapon ?? 'rifle', id => {

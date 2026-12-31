@@ -1,3 +1,7 @@
+import { biomeAt, random, themeFloor, type Biome } from './route';
+import { guardianAt } from './data/minibosses';
+import { fusionDeck, fusionInterval, castGuardian } from './guardianPowers';
+
 import { SpecialWave, pickWave } from './waves';
 import { stepTactics, tactical, tacticalId, attackView, type Attack, type Barrier } from './tactics';
 import { Companions } from './companions';
@@ -25,7 +29,7 @@ export const RESCUE_RADIUS = 26;
 const RESCUE_MS = 1500;
 export const COMBAT_STEP = 1000 / 60;
 
-const powers = Object.values(minibosses);
+
 const exposedCore = { text: 'CORE EXPOSED', multiplier: 4, shotBonus: 7 };
 const meltdown = { text: 'MELTDOWN', multiplier: 24, shotBonus: 28 };
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -234,6 +238,15 @@ export class Combat {
   private nextTerrain = 2200;
   private terrainWave = 0;
   readonly mini;
+  readonly theme:number;
+  readonly biome:number;
+  readonly deck?:readonly Biome[];
+  private readonly seedOwner?:RunState;
+  random() {return this.seedOwner ? random(this.seedOwner,'encounters'):Math.random();}
+  private bossPatches:Patch[]=[];
+  private activePatches:Patch[]=[];
+  private graveAt=0;
+  private cadence=0;
   boss?: Enemy;
   partner?: Enemy;
   private isGuardian(enemy: Enemy) {
@@ -272,7 +285,7 @@ export class Combat {
   }
 
   private species(id: string) {
-    return id === 'boss' ? 'boss' + this.floor : id + ':' + districtFor(this.floor);
+    return id === 'boss' ? (this.floor>60?'endless':'boss') + this.biome : id + ':' + districtFor(this.theme);
   }
 
   private encounter(id: string) {
@@ -287,13 +300,17 @@ export class Combat {
     training = false,
   ) {
     // The terrace parapet ends at row 29 of the 203px background.
+    const host=this.seedOwner=players()[0]?.run;
+    this.theme=host?themeFloor(host,floor):floor;
+    this.biome=host && floor<=60?biomeAt(host,floor):floor;
+    if(host?.route && floor>=51 && floor<=60 && host.route.visited.length===5)this.deck=host.route.visited.slice();
     this.top = outdoors(floor) ? TOP + WINDOW_HEIGHT : TOP;
     if (outdoors(floor)) this.nextTerrain = Infinity;
-    else if (floor > 20 && floor <= 30) {
-      this.patches = terrainFor(floor, 0, 0, []);
+    else if (this.theme > 20 && this.theme <= 30) {
+      this.patches = terrainFor(this.theme,0,0,[],()=>this.random());
       this.nextTerrain = Infinity;
     }
-    this.mini = minibossAt(floor);
+    this.mini = guardianAt(this.theme,floor);
     for(const p of players()){
       const r=p.run, b=p.buffs;
       const ward=pathItem(r,'ward');
@@ -305,11 +322,11 @@ export class Combat {
         this.effect(p,{kind:'aura',text,color:0xffdf76});
       }
       if(r.items.wildCard){
-        const stat=['speed','might','rapid'][Math.floor(Math.random()*3)];
+        const stat=['speed','might','rapid'][Math.floor(this.random()*3)];
         b[stat]=(b[stat]??0)+.14*r.items.wildCard;
       }
     }
-    if(!ambush && floor%10)this.objects=scatter(floor,this.top);
+    if(!ambush && floor%10)this.objects=scatter(this.theme,this.top,floor,()=>this.random(),this.deck);
     const party = Math.max(1, players().filter((p) => p.connected).length);
     for(const {run} of players()) if(!ambush && run.evolution==='Paladin')run.shield=Math.max(20+5*stacks('sacredPendant',run), run.shield ?? 0);
     this.companions = new Companions(this);
@@ -320,7 +337,7 @@ export class Combat {
       if (run && hex(run,15)) this.plan.size = Math.round(1.25*this.plan.size);
       this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
     }
-    const host=players()[0]?.run;
+
     if (!training && !ambush && floor%10) {
       const wave=host?.testing && host.practiceWave || pickWave(host?.waveSeed, floor);
       if (wave && wave!=='normal') {
@@ -335,7 +352,7 @@ export class Combat {
     this.pending = this.mini || floor === 60 ? 0 : this.plan.size;
     // Use the host run seed so resuming a floor can't reroll its events.
     if (!ambush && !training && this.pending) {
-      const seed = players()[0]?.run.runId ?? '';
+      const seed=host?.route?.seed ?? host?.runId ?? '';
       let roll = floor;
       for (const c of seed) roll = Math.imul(roll ^ c.charCodeAt(0), 16777619) >>> 0;
       if (!this.special && roll % 5 === 0) this.goldSpawn = 3 + ((roll >>> 7) % Math.floor(this.plan.size * .55));
@@ -373,7 +390,7 @@ export class Combat {
         def: {
           id: 'boss',
           hp,
-          speed: bossSpeed(floor),
+          speed: bossSpeed(this.theme)*(this.mini && floor!==this.theme ? .88+floor*.004:1),
           damage: mini ? 10 + floor / 5 : 18,
           scale: mini ? 5.4 : 4.8,
         },
@@ -417,6 +434,8 @@ export class Combat {
     this.objects = [];
     this.objectOwners.clear();
     this.patches = [];
+    this.bossPatches=[];
+    this.activePatches=[];
     this.zones = [];
     this.barriers = [];
     this.trails = [];
@@ -439,14 +458,17 @@ export class Combat {
     const samples = this.practice?.samples;
     while (samples?.length && samples[0].at <= this.time - 5000) samples.shift();
     this.advanceArena();
+    this.fields(ms);
     this.pickUpDrops();
     const jobs = this.jobs.filter((job) => job.at <= this.time);
     this.jobs = this.jobs.filter((job) => job.at > this.time);
     for (const job of jobs) job.run();
     if (this.objects.length) this.stepObjects(ms);
+    const pools=this.activePatches.filter(a=>a.kind==='blood'&&this.time>=a.begins&&this.time<a.ends);
     const leaders = this.enemies.filter(enemy => enemy.key === 'commander' && enemy.hp > 0 && enemy.frozen < this.time);
     for (const enemy of this.enemies) {
-      enemy.boosted = enemy.key !== 'commander' && enemy !== this.boss && leaders.some(leader => distance(leader, enemy) < 90);
+      enemy.boosted = (enemy.key !== 'commander' && enemy !== this.boss && leaders.some(leader => distance(leader, enemy) < 90)) ||
+        pools.some(a=>distance(a,enemy)<a.radius);
     }
     for (const player of this.players()) if (player.run.hp > 0) this.stepPlayer(player, ms);
     for (const enemy of [...this.enemies]) if (enemy.hp > 0) this.stepEnemy(enemy, ms);
@@ -506,6 +528,29 @@ export class Combat {
     }
   }
 
+  danger(patch:Patch) {
+    if(this.bossPatches.length<12)this.bossPatches.push(patch);
+  }
+
+  private fields(ms:number) {
+    this.bossPatches=this.bossPatches.filter(p=>p.ends+FADE>this.time);
+    this.activePatches=this.bossPatches.length?this.patches.concat(this.bossPatches):this.patches;
+    for(const p of this.activePatches){
+      if(p.begins>this.time || p.ends<=this.time)continue;
+      if(p.kind==='sand' || p.kind==='belt'){
+        const speed=p.kind==='sand'?24:13;
+        move(p,p.angle??0,speed*ms/1000,this.top);
+      }
+      if(!this.boss && p.kind==='grave' && p.ends-this.time<=ms && this.time>=this.graveAt &&
+        !this.plan.ambush && this.enemies.length<Math.min(this.plan.limit,this.boss?7:24)
+        && !this.players().some(f=>activeFighter(f)&&distance(f,p)<45)){
+        this.graveAt=this.time+1200;
+        this.spawn('shambler',coordinates(p));
+        this.effect(p,{kind:'aura',text:'RISEN',color:0x83ffce});
+      }
+    }
+  }
+
   private stampede() {
     if (this.time < this.rushAt - 1800) return;
     if (!this.lanes.length) {
@@ -542,8 +587,10 @@ export class Combat {
     }
     if (this.time >= this.nextTerrain && (!this.boss || this.enemies.length)) {
       const targets = this.players().filter(activeFighter);
-      this.patches = terrainFor(this.floor, this.terrainWave++, this.time, targets);
-      this.nextTerrain = Math.max(...this.patches.map((p) => p.ends)) + FADE + Math.random() * 650;
+      this.patches = terrainFor(this.theme,this.terrainWave++,this.time,targets,()=>this.random(),this.deck);
+      // In the finale the attack scheduler owns displacement and the ice mechanic.
+      if(this.deck && this.boss)this.patches=this.patches.filter(p=>!['ice','gravity','current','belt','sand','honey'].includes(p.kind)).slice(0,2);
+      this.nextTerrain = Math.max(this.time+2600,...this.patches.map((p) => p.ends)) + FADE + this.random() * 650;
     }
     if (
       this.pending && this.time < this.plan.duration - 500 &&
@@ -580,7 +627,7 @@ export class Combat {
       } else {
         const profile=this.special?.enemy(order??0);
         const run=this.players()[0]?.run;
-        const kind=(run?.testing && run.practiceEnemy) || profile?.id || pickEnemy(this.floor).id;
+        const kind=(run?.testing && run.practiceEnemy) || profile?.id || this.pickFamily();
         const enemy=this.spawn(kind,{x,y},true,false,profile?.elite);
         this.special?.prepare(enemy,this.time);
         if (++this.midasSpawn%5===0 && this.players().some(p=>p.run.items.midasTouch)) enemy.midas=true;
@@ -718,7 +765,7 @@ export class Combat {
       this.gainXp(this.floorXp * (this.boss ? 1.6 : 0.6));
     const party = this.players();
     const allAlive = party.every(activeFighter);
-    this.patches.length = 0;
+    this.patches.length = this.activePatches.length = this.bossPatches.length = 0;
     for (const player of party) {
       player.stickyUntil = player.coldUntil = player.ground = undefined;
       const { run } = player;
@@ -734,7 +781,7 @@ export class Combat {
       if (run.hp > 0 && run.hp <= 5) flag('close');
       if (!this.damaged.has(player) && run.hp > 0) flag(this.boss ? 'cleanBoss' : 'clean');
       if (this.boss) {
-        flag('boss' + this.floor);
+        flag((this.floor>60?'endless':'boss') + this.biome);
         if (party.length === 4) flag('four');
         if (allAlive && party.length > 1) flag('alive');
         run.bosses += this.partner ? 2 : 1;
@@ -761,7 +808,7 @@ export class Combat {
     const live = this.players().filter(activeFighter);
     if (!live.length) return;
     const room = this.plan.limit - this.enemies.length - this.arrivals.length;
-    const start = Math.random() * Math.PI * 2;
+    const start = this.random() * Math.PI * 2;
     for (let i = 0; i < Math.min(count, room) && this.pending; i++) {
       const target = live[(Math.floor(this.time / 1000) + i) % live.length];
       let point: Position | undefined;
@@ -824,11 +871,11 @@ export class Combat {
   private safeEdge() {
     const players = this.players().filter((p) => p.run.hp > 0);
     // Across the arena from the previous warning, with the usual safety checks.
-    const start = this.plan.flank && this.lastEdge !== undefined ? this.lastEdge ^ 1 : Math.floor(Math.random() * 4);
+    const start = this.plan.flank && this.lastEdge !== undefined ? this.lastEdge ^ 1 : Math.floor(this.random() * 4);
     // Rotate around the perimeter in case multiple players camp the same edge.
     for (let i = 0; i < 4; i++) {
-      const x = LEFT + 12 + Math.random() * (WIDTH - 24);
-      const y = this.top + 13 + Math.random() * (BOTTOM - this.top - 26);
+      const x = LEFT + 12 + this.random() * (WIDTH - 24);
+      const y = this.top + 13 + this.random() * (BOTTOM - this.top - 26);
       const pos = [
         { x, y: this.top + 13 },
         { x, y: BOTTOM - 13 },
@@ -845,11 +892,26 @@ export class Combat {
   }
 
   private enemyHealth(def: Enemy['def'], elite?: Enemy['elite']) {
-    const hiveBee = this.floor === 20 && def.id === 'swarmling';
+    const hiveBee = this.biome === 20 && def.id === 'swarmling';
     return Math.ceil(scaledHp(def.hp, this.floor) * this.plan.hp * (elite ? 1.75 : 1) * (hiveBee ? 0.57 : 1));
   }
 
-  private spawn(id: EnemyId, position: Position, wave = false, pod = false, forcedElite?:Enemy['elite']) {
+  private pickFamily() {
+    // Keep depth unlocks intact, weighting native species within the legal pool.
+    const families:EnemyId[][]=[
+      ['mauler','plated','swordsman'],['swarmling','nest','runner'],['spearman','shield','archer'],
+      ['splitter','mender','bloater'],['shade','blinker','magnet'],[],
+      ['spitter','spearman','digger'],['runner','archer','charger'],['digger','mimic','flanker'],
+      ['nest','splitter','brute'],['rifleman','mason','plated'],['mender','commander','swordsman'],
+      ['lich','caller','shade']];
+    if(this.seedOwner?.route && this.random()<.23){
+      const local=families[districtFor(this.theme)].filter(id=>ENEMIES[id].unlock<=this.floor);
+      if(local.length)return local[Math.floor(this.random()*local.length)];
+    }
+    return pickEnemy(this.floor,()=>this.random()).id;
+  }
+
+  spawn(id: EnemyId, position: Position, wave = false, pod = false, forcedElite?:Enemy['elite']) {
     const def = ENEMIES[id];
     let elite: Enemy['elite']=forcedElite;
     if (wave && this.plan.ambush) {
@@ -861,8 +923,8 @@ export class Combat {
       if (this.nextElite) {
         elite = this.nextElite;
         this.nextElite = undefined;
-      } else if (Math.random() < chance) {
-        elite = Math.random() < 0.5 ? 'volley' : 'rush';
+      } else if (this.random() < chance) {
+        elite = this.random() < 0.5 ? 'volley' : 'rush';
         // Use the next scheduled arrival, preserving the warning and gold budget.
         if (this.plan.pressure > 0.4) this.nextElite = elite === 'rush' ? 'volley' : 'rush';
       }
@@ -937,7 +999,7 @@ export class Combat {
       }
     }
     if(i.jackpotMachine && tick(8000)){
-      if(Math.random()<.5)b.fury=this.time+4000;
+      if(this.random()<.5)b.fury=this.time+4000;
       else this.itemBlast(p,p,88,62*i.jackpotMachine,'Jackpot');
     }
     if(i.abyssCrown && tick(6000))this.itemBlast(p,p,100,(28+15*curses(r))*i.abyssCrown,'Abyss Crown');
@@ -969,15 +1031,28 @@ export class Combat {
     player.ground = (player.stickyUntil??0)>this.time?'honey':undefined;
     this.passiveTicks(player,ms);
     const protection = stacks('goggles', run)+3*stacks('stoneSole',run);
-    for (const patch of this.patches) {
+    for (const patch of this.activePatches) {
       const d = distance(player, patch);
       if (this.time < patch.begins || this.time >= patch.ends || d > patchRadius(patch, this.time)) continue;
       switch (patch.kind) {
+        case 'current': case 'belt':
+          if(!player.dash)move(player,patch.angle??0,(patch.kind==='belt'?48:28)*ms/1000,this.top);
+          if(patch.kind==='current'&&d<12)this.hurt(player,5-protection,'Riptide');
+          break;
+        case 'conductive':
+          this.hurt(player,11-protection,'Lightning');
+          break;
+        case 'sand':case 'bramble':
+          player.coldUntil=this.time+100;
+          if(patch.kind==='bramble' && d<19)this.hurt(player,5-protection,'Thorns');
+          break;
+        case 'grave':if(d<16)this.hurt(player,5-protection,'Unquiet grave');break;
+        case 'blood':this.hurt(player,4-protection,'Blood pool');break;
         case 'ice':
           if(!run.items.snowBoots)player.ground??='ice';
           break;
         case 'honey':
-          player.stickyUntil = this.time + (this.floor === 19 || this.floor === 20 ? 250 : 550);
+          player.stickyUntil = this.time + (this.theme === 19 || this.theme === 20 ? 250 : 550);
           player.ground='honey';
           break;
         case 'lava':
@@ -1216,7 +1291,7 @@ export class Combat {
             if(o!==e && o.def.id!=='boss' && distance(e,o)<55)o.pull={...point,until:this.time+210};
           if(!echo && hits.size===1){
             if(hasMod('fractal',r))this.itemBlast(point,player,25,stats.damage*.35,'Fractal Edge');
-            if(hasMod('redirect',r)||(hasMod('tips',r)&&Math.random()<.2)){
+            if(hasMod('redirect',r)||(hasMod('tips',r)&&this.random()<.2)){
               const next=this.nextTarget(e);
               if(next && distance(next,e)<60){
                 this.effect(point,{kind:'chain',to:coordinates(next)});
@@ -1344,7 +1419,7 @@ export class Combat {
   private cratePrize(p: Fighter) {
     // Breaking scenery should never silently impose a tradeoff.
     const r = p.run, pool = rewardItems(r, 2).filter(id => !['leadBoots','unstableReactor','tunnelVision','heavyTrigger','starvingHeart'].includes(id));
-    const id = pool[Math.floor(Math.random() * pool.length)];
+    const id = pool[Math.floor(this.random() * pool.length)];
     if (!id) {
       r.gold += 5;
       r.earned += 5;
@@ -1371,17 +1446,17 @@ export class Combat {
         if(salvagePower(p.run)>current)this.effect(p,{kind:'aura',color:0xe5ad54,text:'Salvage +1 damage'});
       }
       const bag = p.run.items;
-      if (bag.scrapCollector && Math.random() < 1 - .75 ** bag.scrapCollector) {
+      if (bag.scrapCollector && this.random() < 1 - .75 ** bag.scrapCollector) {
         p.run.gold += 2;
         p.run.earned += 2;
         this.effect(p,{kind:'aura',text:'+2g',color:0xffdf76});
       }
-      if (obj.kind === 'crate' && bag.treasureMap && Math.random() < Math.min(.24,.06 * bag.treasureMap)) {
+      if (obj.kind === 'crate' && bag.treasureMap && this.random() < Math.min(.24,.06 * bag.treasureMap)) {
         this.effect(p,{kind:'aura',text:this.cratePrize(p),color:0xffdf76});
       }
     }
     if (obj.kind === 'crate') {
-      const roll = Math.random();
+      const roll = this.random();
       const r = owner.run;
       let text = '+5 gold';
       if (roll < 0.04) {
@@ -1398,7 +1473,7 @@ export class Combat {
       return;
     }
     obj.trigger = this.time + 750;
-    obj.end = obj.trigger + (obj.kind === 'barrel' || obj.kind === 'comb' ? 250 : 3250);
+    obj.end = obj.trigger + (obj.kind==='rod'?1400:obj.kind === 'barrel' || obj.kind === 'comb' ? 250 : 3250);
     this.objectOwners.set(obj, owner);
   }
 
@@ -1421,6 +1496,9 @@ export class Combat {
       const radius = reachOf[obj.kind];
       const burst = obj.kind === 'barrel';
       const well = obj.kind === 'riftstone';
+      const spring = obj.kind==='pearl';
+      const clampTrap=obj.kind==='seed';
+      const gears=obj.kind==='flywheel';
       const cold = obj.kind === 'frost';
       const tick = this.time >= (obj.tick ?? 0);
       if (tick) obj.tick = this.time + 650;
@@ -1438,16 +1516,23 @@ export class Combat {
       for (const p of this.players()) {
         const d = distance(p, obj);
         if (p.run.hp <= 0 || d > radius) continue;
-        if (cold) p.coldUntil = this.time + 160;
+        if(cold || clampTrap || obj.kind==='urn')p.coldUntil=this.time+160;
+        if((gears||spring)&&!p.dash)move(p,angleTo(obj,p)+(gears?1.57:0),ms*.042,this.top);
+        if(obj.kind==='chalice' || spring)continue;
         if (well && !p.dash) move(p, angleTo(p, obj), Math.min(d, (42 * ms) / 1000), this.top);
         if (tick && (!well || d < 11))
           this.hurt(p, burst ? 12 : cold ? 4 : 6, obj.kind === 'frost' ? 'Freezing mist' : obj.kind);
       }
       for (const e of [...this.enemies]) {
         if (!targetable(e) || distance(e, obj) > radius) continue;
-        if (cold) e.chilled = this.time + 350;
+        if (cold || obj.kind==='urn') e.chilled = this.time + 350;
+        if(spring || gears)e.knockback={angle:angleTo(obj,e)+(gears?1.57:0),until:this.time+100};
+        if(clampTrap && e.def.id!=='boss')e.frozen=this.time+150;
+        if(obj.kind==='chalice'){e.markUntil=this.time+1500;continue;}
+        if(obj.kind==='ossuary')e.shred=this.time+1800;
+        if(obj.kind==='rod' && tick)this.effect(obj,{kind:'chain',to:coordinates(e),color:0xf9d573});
         if (well) e.pull = { x: obj.x, y: obj.y, until: this.time + 80 };
-        if (tick && !well) this.damage(e, (burst ? 55 : 9) * (1 + this.floor * 0.05), this.objectOwners.get(obj)!, true, false, 'Terrain');
+        if (tick && !well) this.damage(e, (burst ? 55 : obj.kind==='rod'?19:9) * (1 + this.floor * 0.05), this.objectOwners.get(obj)!, true, false, 'Terrain');
       }
     }
     this.objects = this.objects.filter((o) => !o.end || o.end > this.time);
@@ -1620,7 +1705,7 @@ export class Combat {
     const chance = dodge(run) + (buffs.lucky>this.time?25:0) +
       (stationary(player)?0:6*stacks('windbreaker',run)) +
       (run.items.quietSandals && this.enemies.filter(e=>targetable(e)&&distance(e,player)<85).length>=3 ? 6*run.items.quietSandals:0);
-    if (chance>0 && Math.random() * 100 >= 100 - Math.min(90,chance)) {
+    if (chance>0 && this.random() * 100 >= 100 - Math.min(90,chance)) {
       if(run.items.phantomCloak)this.companions.summon(player,'decoy',3000*run.items.phantomCloak);
       player.invuln = this.time + (run.evolution==='Phantom'?1200:500);
       if (run.items.ghostBoots) player.passives.ghostUntil = this.time + 1000 + 600 * run.items.ghostBoots;
@@ -1856,7 +1941,7 @@ export class Combat {
               break;
             case 'blinker':
               enemy.next = this.time + 2200;
-              teleport(enemy, target.x + Math.random() * 80 - 40, target.y + Math.random() * 80 - 40, this.top);
+              teleport(enemy, target.x + this.random() * 80 - 40, target.y + this.random() * 80 - 40, this.top);
               break;
           }
         }
@@ -1934,7 +2019,7 @@ export class Combat {
     const cast = this.mini ? n % 5 : n % 2;
     const enraged = this.overgrown;
     // The Convergence borrows the original bloom and roots.
-    const marsh = this.floor === 40;
+    const marsh = this.biome === 40;
     const intercept = (p: Fighter, seconds: number) => this.leadPoint(p, seconds, angleTo(boss, p));
     const name = ['SPORE BLOOM', 'ROOT ERUPTIONS', 'TOXIC BREATH', 'SEED PODS', 'CONTAGION'][cast];
     this.effect(boss, { kind: 'aura', color: 0xd8ff69, text: name });
@@ -2015,7 +2100,7 @@ export class Combat {
   private swarm(boss: Enemy, walls: boolean) {
     const extra = this.players().filter(p => p.connected).length - 1;
     const count = (walls ? (extra ? 4 : 3) : 5) + extra;
-    const offset = Math.random() * 2 * Math.PI;
+    const offset = this.random() * 2 * Math.PI;
     for (let i = 0; i < count && this.enemies.length + this.arrivals.length < (this.mini ? 10 + 2 * extra : 15 + 3 * extra); i++) {
       const a = offset + i * 2 * Math.PI / count;
       const x = walls ? (i % 2 ? RIGHT - 18 : LEFT + 18) : boss.x + Math.cos(a) * 68;
@@ -2037,7 +2122,7 @@ export class Combat {
       this.swarm(boss, true);
       this.hiveAt = this.time + (boss.hp < boss.def.hp / 2 ? 3900 : 5200);
     }
-    if ((!mini || mini.key === 'hive') && this.time >= this.stingerAt) {
+    if (((!mini && !this.deck) || mini?.key === 'hive') && this.time >= this.stingerAt) {
       if (!mini) this.seals.set(1, this.time + 640);
       const spread = mini ? 3 : 2;
       // Lock the fan before release. Leave space to sidestep at the edge of a melee swing.
@@ -2071,9 +2156,15 @@ export class Combat {
     move(boss, angle, boss.def.speed * pursuit * approach * seconds, this.top);
     if (this.time < boss.next) return;
     boss.recoverUntil=this.time+320;
-    const attack = mini ?? powers[this.attackIndex++ % powers.length];
+    const powers = fusionDeck(this.deck);
+    const index=this.attackIndex++%powers.length;
+    const attack = mini ?? powers[index];
     boss.next = this.time + (mini ? attack.cooldown : 1400 + (600 * boss.hp) / boss.def.hp);
-    if (!mini) this.seals.set(powers.indexOf(attack), boss.next);
+    if (!mini) {
+      if(this.deck)boss.next=this.time+fusionInterval(attack.key,boss.hp/boss.def.hp);
+      this.seals.set(index,boss.next);
+      this.effect(boss,{kind:'aura',text:attack.name,color:parseInt(attack.color.slice(1),16),radius:54});
+    }
     if (mini?.key === 'plague' && this.overgrown) boss.next -= 550;
     this.sounds.add('attack-' + attack.key);
     switch (attack.key) {
@@ -2087,6 +2178,9 @@ export class Combat {
         break;
       }
       case 'hive':
+        if(!mini && this.deck)this.later(600,()=>{
+          if(boss.hp>0)for(const spread of [-.75,-.4,0,.4,.75])this.enemyShot(boss,angle+spread,130,'stinger');
+        });
         this.swarm(boss, false);
         break;
       case 'warden':
@@ -2098,6 +2192,8 @@ export class Combat {
       case 'void':
         this.voidWalker(boss, target);
         break;
+      default:
+        castGuardian(this,boss,target,attack.key,this.cadence++);
     }
   }
 
@@ -2146,13 +2242,13 @@ export class Combat {
     const phase = this.mini ? boss.shot++ % 3 : 0;
     const rage = boss.hp <= boss.def.hp / 2;
     // Lock the warning to a predicted position. Changing direction beats the trap.
-    const center = this.floor === 50 ? this.leadPoint(target, phase === 1 ? .85 : .55) : coordinates(target);
+    const center = this.biome === 50 ? this.leadPoint(target, phase === 1 ? .85 : .55) : coordinates(target);
     const heading = angleTo(boss, center);
     if (phase === 2) {
       const solo = this.players().filter(p => p.connected).length === 1;
-      const speed = (solo ? 122 : 136) + (this.floor === 50 ? 18 : 0);
+      const speed = (solo ? 122 : 136) + (this.biome === 50 ? 18 : 0);
       // A delayed portal punishes orbiting the entire spiral in one direction.
-      if (this.floor === 50) this.later(500, () => {
+      if (this.biome === 50) this.later(500, () => {
         const prey = nearest(boss, this.players().filter(activeFighter));
         if (!prey) return;
         const point = this.leadPoint(prey, 1.6);
@@ -2175,7 +2271,7 @@ export class Combat {
       ? this.players().filter(p => p !== target && activeFighter(p))
       : [];
     // Keep two adjacent portals open as an exit even in the denser second phase.
-    const ring = this.floor === 50 ? (rage ? 18 : 15) : (rage ? 14 : 11);
+    const ring = this.biome === 50 ? (rage ? 18 : 15) : (rage ? 14 : 11);
     const count = phase === 0 ? 4 + 2 * allies.length : ring;
     for (let i = 0; i < count; i++) {
       if (phase === 1 && i < 2) continue;
@@ -2192,24 +2288,24 @@ export class Combat {
       this.zone('rift', point, 14, delay, 150, aim);
       this.later(delay, () => {
         const spread = pair >= 0 ? 1 : phase === 0 ? (rage ? 3 : 2) : 0;
-        const speed = phase === 0 ? (this.floor === 50 ? 188 : 166) : distance(point, center) / .72;
+        const speed = phase === 0 ? (this.biome === 50 ? 188 : 166) : distance(point, center) / .72;
         for (let j = -spread; j <= spread; j++) this.enemyShot(boss, aim + j * .2, speed, 'umbra', point);
       });
     }
   }
 
-  private radialShots(enemy: Enemy, heading: number, count: number, speed: number, key?: string) {
+  radialShots(enemy: Enemy, heading: number, count: number, speed: number, key?: string) {
     for (let i = 0; i < count; i++) this.enemyShot(enemy, heading + i * 2 * Math.PI / count, speed, key);
   }
 
-  private enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet', origin: Position = enemy) {
+  enemyShot(enemy: Enemy, angle: number, speed: number, key = 'ebullet', origin: Position = enemy) {
     if (key === 'stinger' || key === 'spore') this.sounds.add(key);
     else if (enemy.def.id !== 'boss') this.sounds.add('enemyShot');
-    const bonus = this.isGuardian(enemy) ? this.core?.shotBonus ?? 0 : enemy.elite ? Math.floor(6 * this.plan.pressure) : 0;
+    const bonus = this.isGuardian(enemy) ? (this.core?.shotBonus ?? 0)+(enemy.boosted?2:0) : enemy.elite ? Math.floor(6 * this.plan.pressure) : 0;
     this.launchShot(origin, {
       key,
       angle,
-      speed: enemy.def.id === 'boss' ? speed : speed * (1 + 0.4 * this.plan.pressure),
+      speed: enemy.def.id === 'boss' ? speed*(this.mini && this.theme!==this.floor?.82+.006*this.floor:1) : speed * (1 + 0.4 * this.plan.pressure),
       source: this.damageSource(enemy),
       damage: (this.plan.ambush ? 5 : 8) + Math.floor(this.floor / 10) + bonus,
       pierce: 1,
@@ -2432,7 +2528,7 @@ export class Combat {
         damage*=1+.015*b.hits;
       }
       b.hit=(b.hit??0)+1;
-      const critical = Math.random() * 100 < stats.critPercent + (b.focus>this.time?60:0)+(b.lucky>this.time?25:0)+
+      const critical = this.random() * 100 < stats.critPercent + (b.focus>this.time?60:0)+(b.lucky>this.time?25:0)+
         (b.hit%6===0?45*stacks('deadMansHand',run):0);
       if ((heroName(run)==='Frostborn' && critical)||(run.items.iceShard && b.hit%3===0))
         enemy.chilled=this.time+1200+360*stacks('iceShard',run);
@@ -2459,7 +2555,7 @@ export class Combat {
         critical,
       );
       if (critical && run.items.ricochetCoin && this.time >= (player.passives.nextCoin ?? 0) &&
-          Math.random() < 1 - .75 ** run.items.ricochetCoin) {
+          this.random() < 1 - .75 ** run.items.ricochetCoin) {
         const other = this.nextTarget(enemy);
         if (other && targetable(other) && distance(other, enemy) <= 120) {
           player.passives.nextCoin = this.time + 250;
@@ -2486,7 +2582,7 @@ export class Combat {
           enemy.shred = this.time+2000;
           this.sounds.add('mod-shred');
         }
-      } else if (hasMod('volatile',run) && Math.random() < 0.2) {
+      } else if (hasMod('volatile',run) && this.random() < 0.2) {
         this.sounds.add('mod-volatile');
         this.effect(enemy,{kind:'blast',radius:blastRadius(run)});
         this.splash(enemy,blastRadius(run),damage*0.7,player);
@@ -2546,7 +2642,7 @@ export class Combat {
         for (const other of this.enemies)
           if (other !== enemy && distance(other, enemy) <= 56)
             other.pull = { x: enemy.x, y: enemy.y, until: this.time + 240 };
-      if (!shot.melee && !shot.redirected && (hasMod('redirect', run) || (hasMod('tips',run) && Math.random()<0.2))) {
+      if (!shot.melee && !shot.redirected && (hasMod('redirect', run) || (hasMod('tips',run) && this.random()<0.2))) {
         const target = this.nextTarget(enemy);
         if (target) {
           if (!hasMod('redirect',run)) this.sounds.add('mod-tips');
@@ -2606,7 +2702,7 @@ export class Combat {
     for (const enemy of [...this.enemies]) {
       if (enemy === point || enemy.hp <= 0 || distance(point, enemy) > radius + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0)) continue;
       this.damage(enemy, damage, owner, true, false, source);
-      if(explosive && heroName(r)==='Demolitionist' && Math.random()<.22)this.ignite(enemy,owner);
+      if(explosive && heroName(r)==='Demolitionist' && this.random()<.22)this.ignite(enemy,owner);
       if(explosive && enemy.hp<=0 && r.items.chainReaction)this.itemBlast(enemy,owner,38,20*r.items.chainReaction,'Chain Reaction');
       if (explosive && enemy.hp <= 0 && owner.run.items.volatilePowder)
         this.itemBlast(enemy, owner, 32, 14 * owner.run.items.volatilePowder, items.volatilePowder[0]);
@@ -2632,7 +2728,7 @@ export class Combat {
       const run = player.run;
       // Existing saves store fractional gold in twentieths. Pay in integer
       // hundredths so Shackles also stacks exactly with Penny and Idol.
-      const bet = run.items.doubleorNothing && !boss ? (Math.random()<.5?0:2) : 1;
+      const bet = run.items.doubleorNothing && !boss ? (this.random()<.5?0:2) : 1;
       const credit = Math.round(run.idolCredit * 5) + bet * reward * Math.round(goldPercent(run) * this.timekeeperBonus(run));
       run.idolCredit = (credit % 100) / 5;
       const payout = Math.floor(credit / 100) + (boss ? 10 * stacks('bounty', run) : 0);
@@ -2653,7 +2749,7 @@ export class Combat {
     const max = this.maxHealth(enemy);
     const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
     const evolutionBonus=run.evolution==='Reaper' && enemy.hp<max/2 ? 1.5 :
-      run.evolution==='High Roller' && Math.random()<.25 ? 2 : 1;
+      run.evolution==='High Roller' && this.random()<.25 ? 2 : 1;
     const extra = (this.time <= 5000 ? .4 * stacks('openingSalvo',run) : 0)
       + ((owner.passives.trophyUntil ?? 0) > this.time ? .35 * stacks('huntingTrophy',run) : 0)
       + (enemy.frozen > this.time || (enemy.chilled ?? 0) > this.time ? .3 * stacks('icePick',run) : 0)
@@ -2692,6 +2788,10 @@ export class Combat {
     run.damage += dealt;
     const totals = run.damageSources ??= {};
     totals[source] = (totals[source] ?? 0) + dealt;
+    if(this.deck && this.isGuardian(enemy) && enemy.hp>max/4 && enemy.hp-damage<=max/4 && enemy.hp>damage){
+      this.effect(enemy,{kind:'aura',radius:68,text:'UNBOUND',color:0xff7fa0});
+      this.sounds.add('phase');
+    }
     if (this.isGuardian(enemy) && enemy.hp > max / 2 && enemy.hp - damage <= max / 2 && enemy.hp > damage) {
       this.effect(enemy, { kind: 'aura', radius: 24, text: 'HALF HEALTH', color: 0xffbd54 });
       this.sounds.add('phase');
@@ -2784,7 +2884,7 @@ export class Combat {
           const r = p.run, quality = luck(r)/100;
           const chance = Math.min(0.08,0.02*(1+quality)*(1+0.25*(r.items.fertilizer ?? 0))*Math.min(1,50/this.plan.size));
           if (!p.connected) continue;
-          if (Math.random() >= chance) {
+          if (this.random() >= chance) {
             // Solo has no revive. A late scheduled kill offers one apple in a dry wave.
             if (!this.soloFood && this.players().length === 1 && r.hp < r.maxHp * .75 && this.plan.duration - this.time <= 9000) {
               this.soloFood = true;
@@ -2793,7 +2893,7 @@ export class Combat {
             continue;
           }
           this.soloFood = true;
-          const roll = Math.random();
+          const roll = this.random();
           const food = roll < 0.02+quality*0.04 ? 3 : roll < 0.12+quality*0.1 ? 2 : roll < 0.4+quality*0.2 ? 1 : 0;
           this.drops.push({id:++this.id,x:enemy.x,y:enemy.y,food,owner:p,ends:this.time+10000});
         }
@@ -2860,13 +2960,13 @@ export class Combat {
         owner: drop.owner.run.runId,
         alpha: drop.ends - time < 2000 && Math.floor(time / 160) % 2 ? 0.35 : 1,
       })),
-      ...this.patches.flatMap((patch, index): EntityView[] => {
+      ...(this.activePatches.length?this.activePatches:this.patches).flatMap((patch, index): EntityView[] => {
         const age = time - patch.begins, left = patch.ends - time;
         if (age < -WARNING || left <= -FADE) return [];
         return [{
           ...view({ ...coordinates(patch), id: -1 - index }, 'terrain'),
           radius: patchRadius(patch, time),
-          terrain: patch.kind,
+          terrain: patch.kind, angle:patch.angle,
           state: age < 0 ? 'warning' : left > 0 ? 'active' : 'idle',
           alpha: Math.min(1, 1 + left / FADE),
           phase: age / WARNING,

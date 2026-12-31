@@ -1,3 +1,4 @@
+import { paintLands } from './newLands';
 import type Phaser from 'phaser';
 import type { mapForFloor } from '../data/maps';
 
@@ -50,6 +51,7 @@ const colors = [
 type Theme = ReturnType<typeof mapForFloor>;
 
 export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: Phaser.Math.RandomDataGenerator) {
+  if (theme.index >= 6) return paintLands(ctx,theme,rng);
   const { index: region, stage } = theme;
   const [sky, dawn, ridge, dark, turf, leaf, light, petal] = colors[region][stage - 1]
     .split(' ')

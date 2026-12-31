@@ -8,7 +8,7 @@ import { keepsakes } from './keepsakes';
 import { rounds } from './rounds';
 import {paths,evolutions} from '../evolutions';
 import { portraits, heroPalette, walkingFrame } from './heroes';
-import { minibosses } from '../data/minibosses';
+import { guardians } from '../data/minibosses';
 import Phaser from 'phaser';
 
 type Palette = Record<string, string>;
@@ -236,7 +236,7 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '.klwyrryylk.', 'kclwyrorylck', 'ksclwyyylcsk', 'kcsccyllcsck',
     '.klscsccslk.', '..kccsscck..', '.kskksskksk.', 'kk..kkkk..kk',
   ], { ...PAL, c: '#96db3a', s: '#246241', l: '#d2ff60' });
-  for (const boss of Object.values(minibosses)) {
+  for (const boss of Object.values(guardians)) {
     paint(scene, boss.key, boss.art.map(row => row + [...row].reverse().join("")), {
       k: "#150f26", w: "#fff9e6", c: boss.color, s: boss.shade, l: boss.light,
     });

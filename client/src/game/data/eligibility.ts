@@ -52,6 +52,8 @@ export function canAcquire(run: RunState, id: Offer['id'], legacy = false) {
 
 export function knownOffer(card: Offer, reward: boolean) {
   if (typeof card.id !== 'string') return false;
+  if (card.id === 'broken' && card.grantRolls !== undefined && (!Array.isArray(card.grantRolls) ||
+      card.grantRolls.length !== 2 || !card.grantRolls.every(n => Number.isFinite(n) && n >= 0 && n < 1))) return false;
   if (!Number.isSafeInteger(card.cost) || (reward ? card.cost !== 0 : card.cost <= 0)) return false;
   const tier = card.kind === 'item' ? items[card.id]?.[3]
     : card.kind === 'ability' ? abilities[card.id]?.[4]

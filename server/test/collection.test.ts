@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {startRoute,choosePortal} from '../../client/src/game/route';
+import {guardianKeys} from '../../client/src/game/journey';
 import {createRun,heroes} from '../../client/src/game/run';
 import {choosePet,selectedPet,earnedPets,achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../client/src/game/collection';
 
@@ -116,7 +118,7 @@ test('all mastery and collection goals can be achieved, with ten completed runs 
   assert.equal(p.totals.coopStarts,heroes.length+1);
   assert.equal(p.totals.coopRuns,heroes.length);
   assert.equal(p.totals.fastest,1000000);
-  assert.equal(achievements(p).length,43+heroes.length);
+  assert.equal(achievements(p).length,50+heroes.length);
   assert.deepEqual(achievements(p).filter(a=>!p.badges[a.id]),[]);
 });
 
@@ -151,11 +153,13 @@ test('boss pets require clears, honor old saves and remember a hidden choice',()
   choosePet(60);
   assert.equal(selectedPet()?.key,'fox');
   for (const {floor} of regions.slice(1)) {
-    run.floor = floor;
+    run.floor = Math.min(50,floor);
     run.flags.push('boss'+floor);
     track(run,2);
   }
-  assert.equal(earnedPets(readCollection()).length,6);
+  assert.equal(earnedPets(readCollection()).length,13);
+  choosePet(130);
+  assert.equal(selectedPet()?.key,'petLichKing');
   choosePet(50);
   choosePet(0);
   assert.equal(selectedPet(),undefined);
@@ -163,4 +167,24 @@ test('boss pets require clears, honor old saves and remember a hidden choice',()
   assert.equal(selectedPet()?.key,'petBat');
   restoreCollection('{"version":1,"totals":{},"badges":{"boss20":1}}');
   assert.equal(selectedPet()?.key,'petBee');
+});
+
+test('history and pet unlocks preserve actual guardian order and identity at shifting depths',()=>{
+  storage();
+  const run=createRun();
+  startRoute(run,'sample');
+  for(let n=1;n<=4;n++){
+    run.floor=n*10;
+    assert.ok(choosePortal(run,n%2));
+  }
+  run.floor=60;
+  const visited=run.route!.visited;
+  run.flags=visited.map(id=>'boss'+id).concat('boss60');
+  track(run,1,'won');
+  const p=readCollection();
+  assert.deepEqual(p.history[0].visited,visited);
+  assert.deepEqual(guardianKeys(p.history[0].visited),visited.map(id=>regions.find(r=>r.floor===id)!.boss.key));
+  assert.deepEqual(earnedPets(p).map(p=>p.floor).sort((a,b)=>a-b),[...visited,60].sort((a,b)=>a-b));
+  for(const invalid of [[60],[10,10],[10,20,30,40,50,70]])
+    assert.throws(()=>parseCollection(JSON.stringify({...p,history:[{...p.history[0],visited:invalid}]})));
 });

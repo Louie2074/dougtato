@@ -7,6 +7,9 @@ import { applyShopAction, stampRefund, type ShopAction } from '../data/shopActio
 import { signatures } from '../data/signatures';
 import { icon } from '../art/icons';
 import { statsOpen, showStats } from './stats';
+import { fusionTexture } from '../art/fusion';
+import { threat, guardianKeys } from '../journey';
+import { themeFloor, biomeAt } from '../route';
 import { mapForFloor } from '../data/maps';
 import { itemDiff,pendingLevels,levelPreview,abilityPreview, modPreview, preview } from '../preview';
 import { upgradesByStat, type Stock, type Offer } from '../data/stock';
@@ -231,20 +234,18 @@ export function drawShop(
     label(scene, 355, 18, run.gold + ' GOLD', 10, gold).setFontStyle('bold'),
     button(scene, 431, 17, 64, team ? 'Builds' : 'Stats', team ?? (() => showStats(scene, run))),
   ]);
-  const map = mapForFloor(floor || 1);
+  const map=mapForFloor(themeFloor(run,floor||1));
   if (!stock.reward && map.stage === 10) {
-    const hints = ['Dodge charges and lava', 'Slip between stingers and honey', 'Brake early on the ice',
-      'Destroy pods and dodge poison', 'Keep clear of gravity wells', 'Watch the seals and shifting hazards'];
-    const portrait = scene.add.image(59, 18, map.boss.key);
+    const portrait = scene.add.image(59,18,floor===60?fusionTexture(scene,guardianKeys(run.route?.visited)):map.boss.key);
     portrait.setScale(27 / Math.max(portrait.width, portrait.height));
     root.add([portrait,
       label(scene, 79, 11, 'F' + floor + '   ' + map.boss.name, 11, map.boss.color).setOrigin(0, 0.5).setFontStyle('bold'),
-      label(scene, 79, 25, floor > 60 ? 'Joined by ' + partnerAt(floor)!.name : hints[map.index], 8, muted).setOrigin(0, 0.5)]);
+      label(scene, 79, 25, floor > 60 ? 'Joined by ' + partnerAt(floor)!.name : threat[biomeAt(run,floor)], 8, muted).setOrigin(0, 0.5)]);
   } else {
     const hat = ['forgeCap','hiveCap','frostCap','marshCap','voidCap','prismCap'][map.index];
     const keeper = scene.add.container(222,18,[
       scene.add.image(0,0,'Merchant').setScale(1.8),
-      scene.add.image(0,-10,hat).setScale(1.8),
+      scene.add.image(0,-10,hat??'prismCap').setScale(1.8).setTint(hat?0xffffff:parseInt(map.boss.color.slice(1),16)),
     ]);
     root.add(keeper);
     if (!reducedEffects()) {

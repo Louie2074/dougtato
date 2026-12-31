@@ -23,12 +23,12 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   const air = stage <= 5;
   const snow = index === 2;
   const water = theme.waterfalls;
-  const color = air ? [0xe5c75c, 0xffdd83, 0xe9fcff, 0xb9f579, 0xf9adff, 0xa4eaff][index]
+  const color = air && index < 6 ? [0xe5c75c, 0xffdd83, 0xe9fcff, 0xb9f579, 0xf9adff, 0xa4eaff][index]
     : parseInt(theme.boss.color.slice(1), 16);
   const motes = Array.from({ length: 44 }, () => ({
     x: rng.between(0, WIDTH - 1), y: rng.between(0, HEIGHT - 1), speed: rng.between(6, 19),
   }));
-  const sky = air ? weather(index, rng, stage) : undefined;
+  const sky = air && index < 6 ? weather(index, rng, stage) : undefined;
   function tick(time: number) {
     if (reducedEffects()) {g.clear();return}
     if (sky) return sky(g, time);
@@ -40,7 +40,16 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
       const fall = snow || (air && index === 0);
       const y = Math.floor((m.y + (fall ? 1 : -1) * m.speed * t % HEIGHT + HEIGHT) % HEIGHT);
       g.fillStyle(color, 0.36 + 0.22 * wave);
-      if (air && index >= 2 && i >= 40) {
+      if (index >= 6) {
+        const across = Math.floor((m.x + t*m.speed*2) % WIDTH);
+        if (index===6) g.lineStyle(1,color,.33).strokeCircle(x,y,1+i%3);
+        if (index===7) g.lineStyle(1,color,.33).lineBetween(across,y,across+7,y+4);
+        if (index===8) g.fillRect(across,m.y+wave*3,3+i%7,1);
+        if (index===9) g.fillRect(x,HEIGHT-y,2,4).fillRect(x+wave*2,HEIGHT-y+2,2,2);
+        if (index===10) g.fillRect(x,y,2,2).fillRect(x,y+4,1,3);
+        if (index===11) g.fillRect(x,HEIGHT-y,2,3).fillRect(x+1,HEIGHT-y,2,1);
+        if (index===12) g.fillRect(x,y,2,2).fillStyle(color,.12).fillCircle(x,y,4);
+      } else if (air && index >= 2 && i >= 40) {
         const side = i % 2 ? WIDTH - 18 : 16;
         g.fillStyle(color, 0.45 + wave * 0.4).fillRect(side - 2, 71 + (i % 3) * 62, 6, 2);
       } else if (air && index === 1 && !water.length && i < 5) {
@@ -64,6 +73,8 @@ export function drawArena(
   announce: boolean,
   ground?: Phaser.GameObjects.Container,
   seed = String(Math.random()),
+  keys: readonly string[] = [],
+  depth = floor,
 ) {
   const theme = mapForFloor(floor);
   // A room seed keeps scenery aligned across clients and redraws.
@@ -73,7 +84,7 @@ export function drawArena(
     ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
     : scene.textures.createCanvas(key, WIDTH / 2, ART_HEIGHT)!;
   const paint = theme.stage <= 5 ? paintTerrace : paintArena;
-  paint(texture.context, theme, rng);
+  paint(texture.context, theme, rng, keys);
   texture.refresh();
   const image = scene.add.image(LEFT, TOP, key).setOrigin(0).setDisplaySize(WIDTH, HEIGHT).setDepth(-2);
   // Carry the scenery through the gutters of ultrawide and phone displays.
@@ -87,5 +98,5 @@ export function drawArena(
   ground?.add(detail);
   const air = ambience(scene, theme, rng).setDepth(-1).setPosition(LEFT, TOP);
   ground?.add([image, air]);
-  if (announce) announceFloor(scene, floor, theme);
+  if (announce) announceFloor(scene, depth, theme);
 }

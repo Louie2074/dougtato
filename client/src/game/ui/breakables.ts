@@ -5,6 +5,20 @@ import { flame } from './fire';
 
 // Highlight, midtone and shadow share the same keyline across regions.
 const art: Record<ObjectKind, [number, number, number, string]> = {
+  pearl: [0x20b3cd,0x367ab7,0xffefe4,
+    '.....##...../...##**##.../..#**++++#../.#**+++++=#./.#*++++++=#./#.#+++++==##/#*=######=*#/#++*+##+*++#/.#+++==+++#./..#===+==#../...##==##.../.....##.....'],
+  rod: [0xab8bfb,0x6253a9,0xfff28f,
+    '.....**...../....#**#..../..##++++##../.#*#+==+#*#./..##++++##../....#**#..../...#=++=#.../....#++#..../...#=++=#.../...##**##.../..#++++++#../..########..'],
+  urn: [0xe69842,0x814234,0xfff6c9,
+    '...######.../..#**++++#../...#++==#.../...#+++=#.../..#*++++=#../.#**+++++=#./.#=+*==*+=#./.#++=**=+=#./.#=+*==*+=#./..#=++++=#../...#====#.../...######...'],
+  seed: [0x8dc24a,0x276743,0xf6ff85,
+    '...##......./...#+##..##./....#*+##+#./.....##+#.../...###++##../..#*+#+#++#./.#*+#*+#+=#./.#++#**#==#./.#=+#++#==#./..#==++==#../...#====#.../....####....'],
+  flywheel: [0xfb9956,0x7a4455,0xffe78a,
+    '.....##...../..####*###../..#+*+++*#../.##+#==#+##./.#*#=**=#*#./##+=#..#=+##/#*=+#..#+=*#/.#+#=++=#+#./.##=#==#=##./..#==++==#../..####=###../.....##.....'],
+  chalice: [0xe53766,0x86294b,0xffe489,
+    '.#..#**#..#./.##.####.##./.#*######*#./#=#++++++#=#/#=#=++++=#=#/.##=++++=##./...#=**=#.../....#++#..../....#**#..../....#++#..../..##*++*##../..########..'],
+  ossuary: [0x8de6ce,0x498495,0xfff2cb,
+    '...######.../..#**++++#../.#**+++++=#./.#*+####+=#./.#++#**#+=#./.#==#++#==#./..###==###../.#**####**#./..#++==++#../..#=++++=#../.##++**++##./.##########.'],
   barrel: [
     0xff6634,
     0x84283b,
@@ -122,7 +136,12 @@ export function drawObject(g: Phaser.GameObjects.Graphics, e: Omit<EntityView, '
       d = Math.sqrt((i + 1) / 19) * (r - 7);
     const x = Math.round(Math.cos(a) * d),
       y = Math.round(Math.sin(a) * d);
-    if (k === 'furnace') flame(g, x, y + 3, 11, i * 3 + time * 9, calm);
+    if(k==='rod')g.lineStyle(1,shine).lineBetween(x,y,x+6,y-10);
+    else if(k==='flywheel')g.fillStyle(light,.8).fillRect(x-3,y-3,6,6).fillStyle(shade).fillRect(x-1,y-1,2,2);
+    else if(k==='pearl')g.lineStyle(1,shine,.8).strokeCircle(x,y,3);
+    else if(k==='seed')g.fillStyle(light).fillTriangle(x-3,y,x+4,y-6,x+2,y+3);
+    else if(k==='urn')g.fillStyle(shine).fillRect(x-4,y,8,1);
+    else if (k === 'furnace') flame(g, x, y + 3, 11, i * 3 + time * 9, calm);
     else if (k === 'riftstone') g.fillStyle(light, 0.8).fillRect(x, y, 4, 3);
     else {
       g.fillStyle(light, 0.15).fillCircle(x, y, 13 + 3 * Math.sin(i + time * 4));

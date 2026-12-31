@@ -1,3 +1,4 @@
+import { fieldFamilies, vaultFamilies } from './families';
 import type Phaser from 'phaser';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { mapForFloor } from '../data/maps';
@@ -7,6 +8,7 @@ type District = ReturnType<typeof mapForFloor>['boss']['key'];
 // Left halves of 16px sprites. Each district supplies a silhouette and each
 // combat role adds equipment in the same place across all six districts.
 const bodies: Record<District, string[]> = {
+  ...vaultFamilies,
   butcher: [
     '........',
     '..w.....',
@@ -286,6 +288,8 @@ const gear: Record<EnemyId, [number, ...string[]]> = {
 };
 
 const accents: Record<District, string> = {
+  treant:'#eac268', automaton:'#acfffa', bishop:'#ffbf86', lichKing:'#b89eff',
+  leviathan:'#fc9076', roc:'#50dfef', pharaoh:'#fff3bc',
   butcher: '#adadb8',
   hive: '#9ee5ff',
   warden: '#759afa',
@@ -297,6 +301,7 @@ const accents: Record<District, string> = {
 // Terrace creatures keep the same role equipment and hitboxes as dungeon foes.
 // Sapling, moth, snow fox, toad, star bat, and fractured sentinel.
 const wild: Record<District, string[]> = {
+  ...fieldFamilies,
   butcher: [
     '........','..ll....','..lcc..s','...ccssc','....sccl','...sccll','..sckkkc','..scwwkc',
     '..sskkkc','...scllc','..scsccs','.scc.ssa','..s..scc','....sc..','....ss..',
@@ -326,6 +331,9 @@ const wildColors = [
   ['#81ca58', '#356345', '#f5de83'], ['#ffab51', '#96416b', '#fff1b4'],
   ['#6fbaff', '#424e9b', '#d3ffff'], ['#a0db54', '#427352', '#fff794'],
   ['#ae69ed', '#6438a5', '#ffa3e4'], ['#fc799f', '#673b9b', '#fff5c0'],
+  ['#fc8474','#9c3961','#ffe5b8'], ['#ad8bea','#46379a','#f8ea95'], ['#58d3c1','#276580','#effcc0'],
+  ['#bded6b','#407650','#ffe093'], ['#e89751','#974258','#b6eaf8'],
+  ['#d9416f','#83355f','#fff886'], ['#75d7af','#345070','#ffefce'],
 ];
 
 export function enemyTexture(scene: Phaser.Scene, floor: number, key: string, golden = false) {

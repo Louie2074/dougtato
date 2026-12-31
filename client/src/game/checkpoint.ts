@@ -1,3 +1,4 @@
+import { validRoute, portalOptions } from './route';
 import { readStored, writeStored } from './playerStorage';
 import { slotConflict, MODIFIER_BY_ID } from './data/modifiers';
 import { heroes, modLimit, type RunState } from './run';
@@ -7,9 +8,9 @@ import { gearRules, knownOffer, validOffer } from './data/eligibility';
 import { paths } from './evolutions';
 import { isWeapon } from './data/weapons';
 
-const version = 3;
+const version = 4;
 const key = 'dougtato.checkpoint.v1';
-export type Resume = { shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
+export type Resume = { portal?: boolean; shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
 export function checkpoint(run: RunState, stage: Resume) {
   if (run.testing) return;
   try {
@@ -38,7 +39,7 @@ export function resume() {
       r.testing ||
       !(r.hp > 0 && r.hp <= r.maxHp) ||
       !Number.isSafeInteger(r.floor) ||
-      r.floor < 1
+      (r.floor < 1 && !(r.floor === 0 && savedVersion === 4 && r.route && stage.stock && !stage.stock.reward))
     )
       return;
     // Retire legacy HP payments without discarding the rest of a saved run.
@@ -50,6 +51,13 @@ export function resume() {
       r.equipped = r.equipped.map((id: string | null) => id === 'renew' ? (hasMend ? null : 'heal') : id);
     }
     const run = r as RunState;
+    if (savedVersion < 4 || run.route === undefined) run.route = undefined;
+    if (savedVersion < 4 && run.floor > 60) {
+      // Old Endless used raw depth for flags now reserved for distinct guardians.
+      run.flags = run.flags.map(flag => flag.replace(/^boss(70|80|90|100|110|120|130)$/, 'endless$1'));
+    }
+    if (run.route !== undefined && !validRoute(run.route,run.floor)) return;
+    if (stage.portal && (!portalOptions(run) || stage.stock || stage.cleared || stage.reward || stage.ambush)) return;
     if (
       (run.weapon !== undefined && !isWeapon(run.weapon)) ||
       !Array.isArray(run.modifiers) || run.modifiers.some((id,i) => slotConflict(run.modifiers.slice(0,i),id,run)) ||
@@ -69,7 +77,7 @@ export function resume() {
     // Carry forward specific offers from before a gear restriction, never an
     // exemption for later draws. Ownership alone already allows re-equipping.
     const stock = stage.stock as Stock | undefined;
-    if (savedVersion < version) {
+    if (savedVersion < 3) {
       for (const card of [...run.locks, ...(stock?.offers ?? [])]) {
         if (card && gearRules[card.id]) card.legacy = true;
       }

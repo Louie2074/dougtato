@@ -1,3 +1,6 @@
+import { guardianKeys, originalRoute } from '../journey';
+import { portals } from '../ui/portals';
+import { choosePortal, portalOptions, themeFloor } from '../route';
 import { bossPhoto } from '../ui/victory';
 import { keepAwake } from '../mobile';
 import { bossAftermath } from '../ui/details';
@@ -130,7 +133,7 @@ export class TowerScene extends GameScene {
     show(r.gold + ' gold  ·  ' + r.hp + '/' + r.maxHp + ' HP');
   }
 
-  create({ reward, shopped, cleared, ambush, stock, secret, training }: Resume & { secret?: number; training?: boolean } = {}) {
+  create({ reward, shopped, cleared, ambush, stock, secret, training, portal }: Resume & { secret?: number; training?: boolean } = {}) {
     keepAwake(this);
     this.delay = 0;
     this.ambush = !!ambush;
@@ -142,9 +145,22 @@ export class TowerScene extends GameScene {
     this.phase = 'playing';
     this.elapsed = 0;
     this.pause = bindPause(this);
+    const theme=themeFloor(run), visited=run.route?.visited, keys=guardianKeys(visited);
+    const options=portal && portalOptions(run);
+    if(options){
+      playMusic(this,'music-shop');
+      portals(this,run.floor,options,index=>{
+        if(this.phase==='ending' || !choosePortal(run,index))return;
+        this.phase='ending';
+        run.floor++;
+        checkpoint(run,{shopped:true});
+        this.scene.restart({shopped:true});
+      });
+      return;
+    }
     const bazaar = run.floor === 0;
     if (bazaar || reward || (!shopped && shopBefore(run.floor))) {
-      playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
+      playMusic(this, reward ? stageMusic(theme, true) : 'music-shop');
       this.stock = stock ?? rollStock(run, 0, !!reward);
       if (!bazaar) saveProgress(run, 1, undefined, run.choices ? [] : this.stock.offers);
       this.renderShop();
@@ -153,9 +169,10 @@ export class TowerScene extends GameScene {
 
     this.hud = createHud(this, getRun, () => this.takeStairs());
     checkpoint(run, { shopped: true, ambush, cleared });
-    drawArena(this, run.floor, run.floor % 10 !== 0 && !cleared);
+    drawArena(this,theme,run.floor%10!==0 && !cleared,undefined,run.route?.seed,keys,run.floor);
     this.player = createFighter(run);
     const practice = !!training && !!run.testing && run.floor === 1;
+    const prior=cleared?run.route?.states.encounters:undefined;
     const fight = this.combat = new Combat(run.floor, () => [this.player], ambush, practice);
     if (practice) {
       run.hp = Math.ceil(run.maxHp / 2);
@@ -169,7 +186,7 @@ export class TowerScene extends GameScene {
       } });
     }
     this.overhead = this.add.graphics().setDepth(20);
-    this.view = createCombatView(this, () => run.floor, 'solo', () => this.ambush);
+    this.view = createCombatView(this, () => theme, 'solo', () => this.ambush,()=>keys,()=>run.floor);
     const blur = () => {
       if (this.phase === 'playing' && this.scene.isActive() && !statsOpen(this)) this.pause();
     };
@@ -185,10 +202,13 @@ export class TowerScene extends GameScene {
     saveProgress(run);
     this.controls = combatControls(this, this.pause);
     bindStats(this, () => run);
-    playMusic(this, stageMusic(run.floor, !!this.combat.boss));
-    if (cleared) this.clearFloor();
+    playMusic(this, stageMusic(theme, !!this.combat.boss));
+    if (cleared) {
+      if(run.route && prior!==undefined)run.route.states.encounters=prior;
+      this.clearFloor();
+    }
     if (this.combat.boss) {
-      intro(this, run.floor);
+      intro(this,run.floor,theme,visited);
       this.delay = 2000;
     }
     this.renderCombat();
@@ -198,7 +218,10 @@ export class TowerScene extends GameScene {
   private renderShop() {
     const run = getRun();
     const bazaar = run.floor === 0;
-    if (bazaar) see(this.stock.offers, run);
+    if (bazaar) {
+      see(this.stock.offers,run);
+      if(run.route)checkpoint(run,{stock:this.stock});
+    }
     else checkpoint(run, { stock: this.stock, reward: this.stock.reward });
     this.shop?.destroy();
     this.shop = drawShop(
@@ -211,6 +234,11 @@ export class TowerScene extends GameScene {
         leaveShop(run, this.stock);
         if (bazaar) run.floor = 1;
         saveProgress(run);
+        if (this.stock.reward && portalOptions(run)) {
+          checkpoint(run,{portal:true});
+          this.scene.restart({portal:true});
+          return;
+        }
         if (this.stock.reward) run.floor++;
         this.scene.restart({ shopped: !this.stock.reward });
       },
@@ -272,8 +300,11 @@ export class TowerScene extends GameScene {
       if (result === 'cleared') {
         if (combat.mini) {
           this.phase = 'ending';
+          const visited=player.run.route?.visited ?? originalRoute.slice();
+          if(player.run.testing && player.run.practiceBiome && player.run.floor<=50)
+            visited[player.run.floor/10-1]=player.run.practiceBiome;
           this.afterBoss(() => bossPhoto(this, player.run.floor, [fighterView(player,'',combat.time)],
-            () => this.scene.restart({ reward: true })));
+            () => this.scene.restart({ reward: true }),visited));
           return;
         }
         this.clearFloor();
@@ -296,7 +327,7 @@ export class TowerScene extends GameScene {
     const fight=this.combat!;
     this.renderCombat();
     this.view.dissipate();
-    bossAftermath(this,getRun().floor,[fight.boss!],next);
+    bossAftermath(this,themeFloor(getRun()),[fight.boss!],next,guardianKeys(getRun().route?.visited));
   }
 
   private renderCombat(showPlayer = true) {
@@ -314,6 +345,7 @@ export class TowerScene extends GameScene {
     );
     combat.sounds.clear();
     this.hud.refresh({
+      theme:themeFloor(getRun()),visited:getRun().route?.visited,
       wave: combat.special?.view(combat.time),
       waveSeconds: combat.waveSeconds,
       loadout: player.loadout,

@@ -1,3 +1,5 @@
+import { guardianKeys } from '../journey';
+import { portals } from '../ui/portals';
 import { weaponOf } from '../data/weapons';
 import { bossPhoto } from '../ui/victory';
 import { connectionDelay } from '../clientDiagnostics';
@@ -35,6 +37,7 @@ const markerText = (slot?: number) => '#' + markerColor(slot).toString(16).padSt
 
 export class CoopArenaScene extends GameScene {
   private shrineView?: { key: string; root: Phaser.GameObjects.Container; draw?: ReturnType<typeof trialView>['draw'] };
+  private gates?:ReturnType<typeof portals>;
   private room!: CoopRoom;
   private latency!: Phaser.GameObjects.Text;
   private lastDelay = 0;
@@ -67,6 +70,7 @@ export class CoopArenaScene extends GameScene {
     super.init();
     this.room = room;
     this.state = snapshot;
+    this.gates=undefined;
     this.shop = undefined;
     this.shopView = undefined;
     this.leavePanel = undefined;
@@ -84,7 +88,8 @@ export class CoopArenaScene extends GameScene {
     this.latency = label(this, 475, 24, '', 9).setOrigin(1, .5).setDepth(61)
       .setScrollFactor(0).setBackgroundColor('#171328').setPadding(3, 2).setVisible(false);
     this.markers = this.add.graphics().setDepth(20);
-    this.combatView = createCombatView(this, () => this.state.floor, this.room.sessionId, () => !!this.state.ambush);
+    this.combatView = createCombatView(this, () => this.state.theme??this.state.floor, this.room.sessionId, () => !!this.state.ambush,
+      ()=>guardianKeys(this.state.visited),()=>this.state.floor);
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
@@ -103,7 +108,7 @@ export class CoopArenaScene extends GameScene {
     this.controls = combatControls(this, () => this.toggleLeave());
     const template = createRun();
     this.statButton = bindStats(this, () => {
-      if (this.state.shrine || this.state.introMs || this.leavePanel || this.state.phase === 'shop') return;
+      if (this.state.shrine || this.state.introMs || this.leavePanel || this.state.phase === 'portal' || this.state.phase === 'shop') return;
       const p = this.state.players[this.room.sessionId];
       if (!p?.loadout) return;
       return { ...template, ...p.loadout, hero: p.hero, hp: p.hp, maxHp: p.maxHp, floor: this.state.floor };
@@ -243,7 +248,7 @@ export class CoopArenaScene extends GameScene {
   }
 
   private toggleLeave() {
-    this.controls.show(!!this.leavePanel && this.state.phase !== 'shop');
+    this.controls.show(!!this.leavePanel && (this.state.phase==='playing'||this.state.phase==='cleared'));
     if (this.leavePanel) {
       this.leavePanel.destroy();
       this.leavePanel = undefined;
@@ -267,6 +272,8 @@ export class CoopArenaScene extends GameScene {
 
   private setPhase() {
     closeStats(this);
+    this.gates?.root.destroy();
+    this.gates=undefined;
     this.shrineView?.root.destroy();
     this.shrineView = undefined;
     this.endlessPanel?.destroy();
@@ -285,14 +292,15 @@ export class CoopArenaScene extends GameScene {
     const inArena = phase === 'playing' || phase === 'cleared';
     this.hud.reset(inArena);
     this.controls.show(inArena && !this.leavePanel);
-    if (phase === 'shop') {
+    if (phase === 'shop' || phase === 'portal') {
       playMusic(this, 'music-shop');
       return;
     }
     if (!floor || phase === 'won') return;
-    drawArena(this, floor, phase === 'playing' && !boss, this.board, this.room.roomId);
-    if(this.state.introMs)intro(this,floor);
-    playMusic(this, stageMusic(floor, !!boss));
+    const {theme=floor,visited}=this.state;
+    drawArena(this,theme,phase==='playing' && !boss,this.board,this.room.roomId,guardianKeys(visited),floor);
+    if(this.state.introMs)intro(this,floor,theme,visited);
+    playMusic(this,stageMusic(theme,!!boss));
   }
 
   private builds(){
@@ -349,10 +357,10 @@ export class CoopArenaScene extends GameScene {
     this.state = state;
     if (changed && previous.phase === 'playing' && previous.boss && (state.phase === 'shop' || state.phase === 'won')) {
       const floor = previous.floor;
-      bossAftermath(this, floor, previous.entities, () => {
+      bossAftermath(this, previous.theme??floor, previous.entities, () => {
         if (state.phase === 'shop' && this.state.phase === 'shop' && this.state.revision === state.revision)
-          bossPhoto(this, floor, Object.values(state.players));
-      });
+          bossPhoto(this,floor,Object.values(state.players),undefined,previous.visited);
+      },guardianKeys(previous.visited));
     }
     this.previous = changed ? undefined : previous;
     this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
@@ -363,7 +371,7 @@ export class CoopArenaScene extends GameScene {
         this.leavePanel?.destroy();
         this.leavePanel = undefined;
         this.setPhase();
-        finale(this, Object.values(state.players), () => {});
+        finale(this,Object.values(state.players),()=>{},state.visited);
       }
       this.endlessPanel?.destroy();
       const votes = state.endlessReady ?? [];
@@ -383,6 +391,16 @@ export class CoopArenaScene extends GameScene {
     if (changed) {
       this.motion.reset();
       this.setPhase();
+    }
+    if (state.phase === 'portal') {
+      if (state.portal) {
+        this.gates??=portals(this,state.floor,state.portal.options,index=>{
+          if(!this.leavePanel && this.room.connection.isOpen && this.state.phase==='portal')
+            this.room.send('portal',{revision:this.state.revision,index});
+        },this.room.sessionId);
+        this.gates.refresh(state.portal,state.players);
+      }
+      return;
     }
     if (state.phase === 'shop') return;
     if (state.shrine) {
@@ -405,6 +423,7 @@ export class CoopArenaScene extends GameScene {
     this.status.setText(message);
     this.combatView.play(state.sounds, state.effects);
     this.hud.refresh({
+      theme:state.theme,visited:state.visited,
       wave: state.wave,
       waveSeconds: state.waveSeconds,
       loadout: player?.loadout,

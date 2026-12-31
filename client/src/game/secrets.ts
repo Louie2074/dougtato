@@ -1,3 +1,4 @@
+import { biomeAt, random } from './route';
 import { abilityIds, abilities, items, itemIds, isCurse } from './data/gear';
 import { canAcquire, rewardItems } from './data/eligibility';
 import { MODIFIER_BY_ID } from './data/modifiers';
@@ -62,6 +63,13 @@ export const districtRooms = [
   [5, 10, 13, 15, 17, 19, 22, 23, 27, 29, 31, 34, 37],  // Marsh
   [0, 2, 11, 12, 16, 17, 21, 24, 25, 26, 29, 30, 33, 36],
   [0, 2, 10, 14, 15, 16, 17, 18, 23, 24, 25, 26, 33, 34, 36, 37],
+  [1, 4, 6, 8, 9, 17, 28, 31, 34, 35],                 // Sunken Kingdom
+  [5, 7, 11, 14, 17, 19, 23, 30, 32, 37],             // Storm Peaks
+  [1, 4, 7, 8, 12, 17, 21, 28, 31, 32, 36],           // Forgotten Sands
+  [5, 6, 9, 13, 15, 18, 20, 26, 31, 34, 35],          // Ancient Wilds
+  [3, 7, 11, 14, 19, 23, 27, 30, 33, 35, 37],         // Clockwork City
+  [0, 1, 5, 10, 12, 16, 18, 22, 24, 29, 34, 37],      // Crimson Cathedral
+  [0, 2, 5, 9, 12, 13, 16, 22, 24, 25, 29, 36],       // Bone Catacombs
 ];
 
 // A separate deterministic draw per exit survives checkpoint reloads.
@@ -75,6 +83,8 @@ function roll(seed: string, floor: number) {
 }
 export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   if (floor < 1 || floor >= 60 || floor % 10 === 0) return -1;
+  const route = team[0]?.route;
+  if (route) seed = 'tower/1/' + route.seed + '/rooms';
   // Replay the seeded rolls since the last boss so a reload cannot erase the cooldown.
   let visit = false;
   for (let f = floor - floor % 10 + 1; f <= floor; f++) {
@@ -87,7 +97,8 @@ export function secretAt(seed: string, floor: number, team: RunState[] = []) {
   const good = 0.35 + quality / 500;
   const n = roll(seed + '/category', floor) * (safe ? good + 0.4 : 1);
   const group = n < good ? 0 : n < good + 0.4 ? 1 : 2;
-  const eligible = districtRooms[Math.floor((floor - 1) / 10)].filter((k) => {
+  const district = team.length ? biomeAt(team[0],floor)/10-1 : Math.floor((floor - 1)/10);
+  const eligible = districtRooms[district].filter((k) => {
     if (category(k) !== group) return false;
     if (floor % 10 === 9 && [10, 11, 12, 15].includes(k)) return false;
     if (k === 27 && floor >= 57) return false;
@@ -106,10 +117,11 @@ export function remember(r: RunState, k: number) {
   r.roomsSeen.push(k);
 }
 type Item = (typeof itemIds)[number];
+const eventKey = (r: RunState) => r.route ? 'tower/1/' + r.route.seed + '/loot/' + r.route.slot : r.runId;
 function sample<T>(r: RunState, pool: T[], count: number) {
   const result: T[] = [];
   while (pool.length && result.length < count)
-    result.push(pool.splice(Math.floor(roll(r.runId + '/loot' + result.length, r.floor) * pool.length), 1)[0]);
+    result.push(pool.splice(Math.floor(roll(eventKey(r) + '/loot' + result.length, r.floor) * pool.length), 1)[0]);
   return result;
 }
 function gear(r: RunState, k: number) {
@@ -175,7 +187,7 @@ export function choices(r: RunState, k: number) {
     case 5: {
       const pool = abilityIds.filter((id) => canAcquire(r, id) && !r.locks.some(o => o?.id === id) &&
         abilities[id][4] <= (r.floor <= 20 ? 2 : 3));
-      const offer = pool[Math.floor(roll(r.runId + '/library', r.floor) * pool.length)];
+      const offer = pool[Math.floor(roll(eventKey(r) + '/library', r.floor) * pool.length)];
       return abilityIds.map((id) => (id === offer ? 'Learn ' + abilities[id][0] : ''));
     }
     case 6:
@@ -265,7 +277,7 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
       return temper(r, r.modifiers[index]);
     case 4:
       if (!spendGold(25, r)) return '';
-      if (Math.random() < 0.5) return 'Lost 25 gold';
+      if (random(r,'events') < 0.5) return 'Lost 25 gold';
       r.gold += 50;
       r.earned += 50;
       return 'Won 25 gold net';

@@ -1,7 +1,7 @@
 import { districtFor } from './floors';
-import { finalBoss, minibosses } from './minibosses';
+import { finalBoss, minibosses, guardians } from './minibosses';
 
-const districts = [
+export const districts = [
   {
     name: 'Iron Foundry', boss: minibosses[10], base: '#391d27', tile: '#522934', edge: '#77303a',
     track: 'foundry', chamber: 'The Crucible',
@@ -31,6 +31,41 @@ const districts = [
     name: 'Prism Sanctum', boss: finalBoss, base: '#121529', tile: '#242640', edge: '#444162',
     track: 'sanctum', chamber: 'Crown of Light',
     terraces: ['Ash Garden', 'Broken Hive', 'Inverted Ice', 'Split Sky', 'Prism Gates'],
+  },
+  {
+    name: 'Sunken Kingdom', boss: guardians[70], base: '#0b2740', tile: '#144459', edge: '#287578',
+    track: 'leviathan', chamber: 'Blue Sepulchre',
+    terraces: ['Tide Pools', 'Salt Wharf', 'Kelp Forest', 'Pearl Divers', 'Drowned Steps'],
+  },
+  {
+    name: 'Storm Peaks', boss: guardians[80], base: '#211d44', tile: '#333365', edge: '#59598d',
+    track: 'roc', chamber: 'Thunderhead',
+    terraces: ['Wind Farm', 'Cloud Orchard', 'Split Summit', 'Sky Bridges', 'Beacon Ridge'],
+  },
+  {
+    name: 'Forgotten Sands', boss: guardians[90], base: '#4d2c23', tile: '#784728', edge: '#a97445',
+    track: 'pharaoh', chamber: 'Vault of Noon',
+    terraces: ['Salt Flats', 'Oasis', 'Sinking Camp', 'Obelisk Field', 'Sun Gate'],
+  },
+  {
+    name: 'Ancient Wilds', boss: guardians[100], base: '#102d29', tile: '#214637', edge: '#416941',
+    track: 'treant', chamber: 'Heartwood',
+    terraces: ['Fiddlehead Fen', 'Canopy Walk', 'Fallen Titan', 'Amber Grove', 'Mossy Arch'],
+  },
+  {
+    name: 'Clockwork City', boss: guardians[110], base: '#292634', tile: '#403545', edge: '#70545a',
+    track: 'automaton', chamber: 'The Escapement',
+    terraces: ['Scrap Fields', 'Brass Bazaar', 'Viaduct', 'Rooftop Rails', 'Gear Lift'],
+  },
+  {
+    name: 'Crimson Cathedral', boss: guardians[120], base: '#321428', tile: '#51213c', edge: '#823054',
+    track: 'bishop', chamber: 'Scarlet Choir',
+    terraces: ['Rose Cemetery', 'Pilgrim Camp', 'Chalice Court', 'Bell Garden', 'Red Cloister'],
+  },
+  {
+    name: 'Bone Catacombs', boss: guardians[130], base: '#162133', tile: '#25344a', edge: '#44606a',
+    track: 'lichKing', chamber: 'Ossuary',
+    terraces: ['Greenfire Heath', 'Raven Crags', 'Fossil Shore', 'Pale Cairns', 'Skull Gate'],
   },
 ];
 
