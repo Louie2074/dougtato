@@ -316,12 +316,16 @@ function atlas(scene:Phaser.Scene,p:Collection) {
       'Fires a ring of six shots every 2.8s. Slip through the gaps.'));
   }
   const lastFusion=p.history.find(r=>r.floor===60 && r.visited?.length===5)?.visited;
-  regions.forEach(({floor,boss},i)=>{
-    enemies.push(entry('boss'+floor,boss.name,'Bosses',texture(floor===60?fusionTexture(scene,guardianKeys(lastFusion)):boss.key),
-      regions[i].name+' · '+(floor===60?'Floor 60 · '+boss.hp+' solo HP':'Power scales with depth')+
-      ' · Pet '+pets.find(p=>p.floor===floor)!.name,bossTips[i]));
+  const trophies=regions.map(({floor,boss,name},i)=>{
+    const image=texture(floor===60?fusionTexture(scene,guardianKeys(lastFusion)):boss.key);
+    const pet=pets.find(p=>p.floor===floor)!;
+    enemies.push(entry('boss'+floor,boss.name,'Bosses',image,
+      name+' · '+(floor===60?'Floor 60 · '+boss.hp+' solo HP':'Power scales with depth')+
+      ' · Pet '+pet.name,bossTips[i]));
+    const date=p.badges['boss'+floor];
+    return {boss, name, image, pet, date, metal:'light' in boss?boss.light:boss.color, earned:!!(date || t['boss'+floor])};
   });
-  return {awards,gear,enemies};
+  return {awards,gear,enemies,trophies};
 }
 
 function filters(parent:HTMLElement,label:string,options:string[],change:()=>void){
@@ -479,6 +483,31 @@ function showStats(body:HTMLElement,p:Collection,refresh:()=>void){
   content.append(backup,el('p','Saved on this device. Unfinished runs count toward totals, but only completed runs affect win rates. Custom and playtest runs are excluded.'),cards);
   body.append(content);
 }
+function trophyCase(body:HTMLElement, trophies:ReturnType<typeof atlas>['trophies']) {
+  const shelves=el('div','','shelves'), detail=el('aside');
+  detail.setAttribute('aria-live','polite');
+  body.append(shelves,detail);
+  function select(i:number) {
+    const {boss,name,image,pet,date,earned,metal}=trophies[i];
+    Array.from(shelves.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+    const award=earned ? 'Earned'+(date?' '+new Date(date).toLocaleDateString():'') : 'Defeat this boss to unlock';
+    const title=el('b',boss.name);
+    title.style.color=earned?metal:'#fff3d5';
+    detail.replaceChildren(el('small',name),picture(image,!earned),title,el('strong',award),
+      el('small',(earned?'Pet unlocked · ':'Pet reward · ')+pet.name));
+    detail.scrollTop=0;
+  }
+  trophies.forEach(({boss,image,earned,pet,metal},i)=>{
+    const slot=button('',()=>select(i));
+    slot.setAttribute('aria-label',boss.name+(earned?' earned':' locked'));
+    slot.style.setProperty('--metal',earned?metal:'#88779b');
+    if(pet.floor===60) slot.className='crown';
+    slot.append(picture(image,!earned),el('span',boss.name.replace(/^The /,'')));
+    shelves.append(slot);
+  });
+  select(Math.max(0,trophies.findIndex(t=>t.earned)));
+}
+
 export function openCollection(scene:Phaser.Scene){
   const dialog=el('dialog');
   bindButtonSounds(scene, dialog);
@@ -487,13 +516,17 @@ export function openCollection(scene:Phaser.Scene){
   dialog.onclose=()=>dialog.remove();
   const head=el('header'),tabs=el('nav'),body=el('article');
   const title=el('h2','Collection');
-  head.append(title,button('Back',()=>dialog.close()));
+  const showcase=button('',()=>render(5));
+  showcase.className='case-button';
+  head.append(title,showcase,button('Back',()=>dialog.close()));
   dialog.append(head,tabs,body);
   document.body.append(dialog);
   let p=readCollection();
   let pages=atlas(scene,p);
   function render(index:number) {
-    const {awards,enemies,gear}=pages;
+    const {awards,enemies,gear,trophies}=pages;
+    showcase.textContent='Trophy Case '+trophies.filter(t=>t.earned).length+'/'+trophies.length;
+    showcase.setAttribute('aria-pressed',String(index===5));
     const books=[awards,enemies,gear];
     const all=books.flat();
     const percent=(entries:Entry[])=>Math.floor(100*entries.filter(e=>e.progress!==undefined?e.done:e.seen).length/entries.length)+'%';
@@ -506,7 +539,9 @@ export function openCollection(scene:Phaser.Scene){
       tabs.append(b);
     });
     body.replaceChildren();
-    if(index<3)showEntries(body,books[index],index);
+    body.classList.toggle('trophies',index===5);
+    if(index===5)trophyCase(body,trophies);
+    else if(index<3)showEntries(body,books[index],index);
     else if(index===3)showHistory(body,p);
     else showStats(body,p,()=>{p=readCollection();pages=atlas(scene,p);scene.events.emit("style-change");render(index);});
   }

@@ -1,6 +1,5 @@
 import { dressed } from './wardrobe';
-import { selectedPet } from '../collection';
-import { readCollection, regions } from '../collection';
+import { readCollection, selectedPet } from '../collection';
 import Phaser from 'phaser';
 
 // Anchor the hoist and increase the ripple toward the tip.
@@ -121,18 +120,6 @@ import {heroTexture} from '../run';
 
 export function camp(scene:Phaser.Scene,hero:number,best:number){
  const g=scene.add.graphics();
- const { totals, badges } = readCollection();
- const earned = regions.filter(({floor}) => totals['boss'+floor] || badges['boss'+floor]);
- earned.forEach(({boss}, i) => {
-   const step = Math.min(29, 232 / Math.max(1,earned.length - 1));
-   const x = Math.round(133 + (i - (earned.length - 1)/2) * step);
-   const c = parseInt(boss.color.slice(1),16);
-   scene.add.rectangle(x,261,Math.min(23,step-2),5,0x502e2a).setStrokeStyle(1,0xefa753);
-   scene.add.rectangle(x,256,7,5,0xffca53);
-   const trophy = scene.add.image(x,248,boss.key).setTint(0xffe7ad);
-   trophy.setScale(17 / Math.max(trophy.width,trophy.height));
-   scene.add.rectangle(x,261,7,2,c);
- });
  const pet = scene.add.image(419,227,'fox').setScale(2);
  const body = scene.add.image(307,211,heroTexture(hero)).setScale(3.5);
  const weapon = scene.add.image(319,221,'gun').setScale(2).setAngle(14);
