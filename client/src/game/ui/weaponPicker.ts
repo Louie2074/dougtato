@@ -4,7 +4,7 @@ import { weaponGate } from '../unlocks';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import { weaponIds, weaponKey, weapons, weaponStats, type WeaponId } from '../data/weapons';
-import { button, fitLabel, gold, label, muted } from './style';
+import { button, fitLabel, gold, label, muted, onTap } from './style';
 
 export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id: WeaponId) => void, back: () => void, unlocked?:readonly WeaponId[]) {
   const root = scene.add.container(0, 0).setDepth(140).setScrollFactor(0);
@@ -29,8 +29,8 @@ export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id
   const slots = weaponIds.map((weapon, i) => {
     const x = 40 + i % 4 * 64, y = 54 + Math.floor(i / 4) * 49;
     const w = weapons[weapon];
-    const box = scene.add.rectangle(x, y, 60, 45, 0x25213b).setInteractive({ useHandCursor: true })
-      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => inspect(i));
+    const box = scene.add.rectangle(x, y, 60, 45, 0x25213b).setInteractive({ useHandCursor: true });
+    onTap(box, () => inspect(i));
     const name = w.name.replace('Assault ', '').replace("Knight's ", '').replace(' Launcher', '');
     root.add([box, scene.add.image(x, y - 5, weaponKey({ weapon })).setScale(1.9),
       fitLabel(label(scene, x, y + 13, name, 9, w.reach ? '#ffac88' : '#96dcff'), 56)]);

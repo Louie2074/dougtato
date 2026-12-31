@@ -26,3 +26,16 @@ test('item and ability icons are distinct, renderable and available through the 
     else assert.ok(Object.hasOwn(colorIcons, id), id);
   }
 });
+
+test('legendary signatures can be distinguished without class badges or color', () => {
+  const seen = new Set<string>();
+  for (const id of Object.keys(signatures)) {
+    if (items[id]?.[3] !== 4) continue;
+    const icon = colorIcons[id as keyof typeof colorIcons];
+    // Ignore the hero stamp in the lower right and the evolution spark in the upper right.
+    const shape = icon.slice(1, 11).map((row, y) => row.slice(1, y < 8 ? 11 : 9)).join('').replace(/[^.]/g, '#');
+    assert.ok(!seen.has(shape), id);
+    seen.add(shape);
+  }
+  assert.equal(seen.size, new Set(Object.values(signatures).map(entry => entry.hero)).size);
+});

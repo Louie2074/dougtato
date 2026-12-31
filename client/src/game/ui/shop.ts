@@ -21,7 +21,7 @@ import { isAttachment, attachmentCount, attachmentLimit, slotConflict } from '..
 import { gearPanel } from './gear';
 import { isCurse, abilities, items, gearColors, itemCount } from '../data/gear';
 import { wager, heroName, canBuy, modLimit, getRun } from '../run';
-import { button, fitLabel, gold, label, muted } from './style';
+import { button, fitLabel, gold, label, muted, onTap } from './style';
 
 const tiers = ['', '#fff0d5', '#75d5ff', '#eba1ff', '#ffba45'];
 type ShopController = ((stock?: Stock) => void) | { team?: () => void; run: ReturnType<typeof getRun>; send: (action: ShopAction) => void };
@@ -162,14 +162,15 @@ export function drawShop(
       const card=scene.add.container(x,0).setVisible(i<pageSize);
       cards.push(card);panel.add(card);
       const frame = scene.add.rectangle(0,118,width-6,110,0x292541).setStrokeStyle(1,0x564e70)
-        .setInteractive({useHandCursor:true}).on('pointerup',()=>{
-          selected=i;
-          frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
-          confirm.setAlpha(1);
-          fitLabel(info.setText(tips[stat]), 452);
-          playSfx(scene,'confirm');
-          flourish(scene,x,110,parseInt(tint.slice(1),16));
-        });
+        .setInteractive({useHandCursor:true});
+      onTap(frame,()=>{
+        selected=i;
+        frames.forEach((f,j)=>f.setStrokeStyle(i===j?2:1,i===j?0xffcf62:0x564e70));
+        confirm.setAlpha(1);
+        fitLabel(info.setText(tips[stat]), 452);
+        playSfx(scene,'confirm');
+        flourish(scene,x,110,parseInt(tint.slice(1),16));
+      });
       frames.push(frame);
       const value=label(scene,0,144,levelPreview(run,choices[i]),10,'#86e9c7');
       fitLabel(value, width - 15);
@@ -207,7 +208,7 @@ export function drawShop(
       const [color,line1,line2]=evolutions[path];
       const frame=scene.add.rectangle(x,135,214,150,0x25203b).setInteractive({useHandCursor:true});
       frames.push(frame);
-      frame.on('pointerdown',()=>{
+      onTap(frame,()=>{
         selected=i;
         frames.forEach((f,j)=>f.setStrokeStyle(2,j===i?parseInt(color.slice(1),16):0x433958));
         confirm.setAlpha(1);
@@ -354,7 +355,8 @@ export function drawShop(
         }
         const box = scene.add.rectangle(x, y, 138, 34, i === slot ? 0x443559 : 0x242037)
           .setStrokeStyle(i === slot ? 2 : 1, i === slot ? 0xffcf62 : mod ? tint : 0x534968)
-          .setInteractive({ useHandCursor: true }).on('pointerup', () => draw(i));
+          .setInteractive({ useHandCursor: true });
+        onTap(box, () => draw(i));
         panel.add([box, label(scene, x + 11, y, mod?.name ?? 'Empty slot ' + (i + 1), (mod?.name.length ?? 0) > 15 ? 8 : 10, color)]);
         if (swapOnly && (!mod || isAttachment(mod.id) !== isAttachment(incoming.id))) box.setAlpha(0.25).disableInteractive();
         if (mod) panel.add(icon(scene, mod.id, x - 54, y, color));
@@ -472,18 +474,16 @@ export function drawShop(
       const locked = !!run.locks[i];
       const lock = scene.add
         .rectangle(x + 25, 147, 46, 18, locked ? 0xffcf62 : 0x403759)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerup', () => {
-          act({ type: 'lock', index: i });
-        });
+        .setInteractive({ useHandCursor: true });
+      onTap(lock, () => act({ type: 'lock', index: i }));
       root.add([lock, label(scene, x + 25, 147, locked ? 'UNLOCK' : 'LOCK', 9, locked ? '#20152d' : muted)]);
       if (locked) {bg.setStrokeStyle(2, 0xffcf62);root.add(label(scene,x,45,' HELD ',8,gold).setBackgroundColor('#211b33'))}
     }
     if (affordable) {
       bg.setInteractive({ useHandCursor: true })
         .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => bg.setFillStyle(0x463552))
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => bg.setFillStyle(0x2a233f))
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => stock.reward ? selectReward(offer, bg) : buy(offer));
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => bg.setFillStyle(0x2a233f));
+      onTap(bg, () => stock.reward ? selectReward(offer, bg) : buy(offer));
     }
   });
 
@@ -528,7 +528,8 @@ export function drawShop(
       y = 208;
     const mod = weaponMod(run.modifiers[i], run);
     const slot = scene.add.rectangle(x, y, 268 / limit - 3, 22, 0x241e36);
-    slot.setInteractive({ useHandCursor: true }).on('pointerup', () => wheel(i));
+    slot.setInteractive({ useHandCursor: true });
+    onTap(slot, () => wheel(i));
     root.add([slot, mod ? icon(scene, mod.id, x, y, isAttachment(mod.id) ? '#ff9554' : gold) : label(scene, x, y, '+', 10, muted)]);
   }
   root.add([

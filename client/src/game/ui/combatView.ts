@@ -2,6 +2,7 @@ import { dressed } from '../art/wardrobe';
 import { fusionTexture } from '../art/fusion';
 import { guardianKeys } from '../journey';
 import { drawBarrier, enemyArms, mutationMark } from './enemyTells';
+import { castFx } from './castFx';
 import { meleePoses } from './strikes';
 import { meleeWeapon, weaponKey, weapons } from '../data/weapons';
 import { pets } from '../pets';
@@ -233,6 +234,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     details.event(effect);
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (effect.ability) return castFx(scene, effect.ability, effect, calm);
     if (kind === 'swing') return strikes.begin(effect, scene.time.now);
     if (kind === 'stampede') {
       const dir = x === LEFT ? 1 : -1;
@@ -313,7 +315,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       chips.explode(burst, x, y);
     }
     if (kind === 'kill') {
-      sparks.explode(calm ? 2 : 4, x, y);
+      if (!calm) sparks.explode(4, x, y);
       if (!calm && effect.species) {
         const key = effect.species;
         const n = ENEMY_IDS.indexOf(key as EnemyId);
@@ -403,7 +405,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       finishTween(beam, { alpha: 0, duration: rail ? 145 : 110 });
     }
     if (radius) {
-      const ring = scene.add.circle(x, y, radius, color ?? 0xff7445, 0.16)
+      const ring = scene.add.circle(x, y, radius, color ?? 0xff7445, calm ? .04 : .12)
         .setStrokeStyle(1, color ?? 0xff7445).setDepth(14);
       finishTween(ring, { alpha: 0, duration: kind === 'revive' ? 700 : 240 });
     }
@@ -427,6 +429,23 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     const shard = entity.key === 'icicle' || entity.key === 'umbra';
     const mark = entity.key === 'rift' || entity.key === 'iceGate' || entity.key === 'frost';
     const hostile = entity.key === 'spore' || entity.key === 'ebullet' || entity.key === 'stinger';
+    if ((shard || hostile) && entity.speed) {
+      // Plot the first viewport crossing, even for diagonal shots from a corner.
+      const {scrollX,scrollY} = scene.cameras.main;
+      const x = entity.x - scrollX, y = entity.y - scrollY;
+      if (x<0 || x>480 || y<15 || y>255) {
+        const dx = Math.cos(entity.angle ?? 0), dy = Math.sin(entity.angle ?? 0);
+        const distance = Math.max(x<6 ? (6-x)/dx : x>474 ? (474-x)/dx : 0,
+          y<21 ? (21-y)/dy : y>249 ? (249-y)/dy : 0);
+        const tx = Math.round(x + distance*dx), ty = Math.round(y + distance*dy);
+        if (distance>0 && distance<=entity.speed*.5 && tx>=6 && tx<=474 && ty>=21 && ty<=249) {
+          const px=scrollX+tx, py=scrollY+ty;
+          warning.fillStyle(0x210c26).fillTriangle(px+dx*7,py+dy*7,px-dx*5-dy*6,py-dy*5+dx*6,px-dx*5+dy*6,py-dy*5-dx*6)
+            .fillStyle(0xff5639).fillTriangle(px+dx*5,py+dy*5,px-dx*4-dy*4,py-dy*4+dx*4,px-dx*4+dy*4,py-dy*4-dx*4)
+            .fillStyle(0xfff3ac).fillRect(px-1,py-1,2,2);
+        }
+      }
+    }
     const round = entity.key === 'bullet' && entity.trailColor !== undefined;
     let view = views.get(id);
     if (!view) {
@@ -642,18 +661,6 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         } else trail.lineStyle(3,hue,0.62).lineBetween(x,y,x-dx*18,y-dy*18);
       }
     }
-    if(hostile && entity.speed){
-      const camera=scene.cameras.main;
-      const x=entity.x-camera.scrollX,y=entity.y-camera.scrollY;
-      const dx=Math.cos(entity.angle??0),dy=Math.sin(entity.angle??0);
-      const reach=entity.speed*.5;
-      if((x<0 || x>480 || y<15 || y>255) && x+dx*reach>0 && x+dx*reach<480 && y+dy*reach>15 && y+dy*reach<255){
-        const px=camera.scrollX+Math.max(6,Math.min(474,x));
-        const py=camera.scrollY+Math.max(21,Math.min(249,y));
-        warning.fillStyle(0xff5639,.95).fillTriangle(px+dx*6,py+dy*6,px-dx*4-dy*4,py-dy*4+dx*4,px-dx*4+dy*4,py-dy*4-dx*4);
-        warning.fillStyle(0xfff3ac).fillCircle(px,py,1.6);
-      }
-    }
     if (hostile || round) {
       const { x, y, angle = 0 } = entity;
       const color = !hostile ? entity.trailColor! :
@@ -661,7 +668,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const g = hostile ? warning : trail;
       const dx = Math.cos(angle), dy = Math.sin(angle);
       const length = hostile ? 13 : Math.min(30, (entity.speed ?? 0) * 0.066);
-      if (hostile) g.fillStyle(color, 0.25 + pulse * 0.06).fillCircle(x, y, 7);
+      if (hostile) {
+        if (!lowFX) g.fillStyle(color, .22 + pulse*.06).fillCircle(x,y,8);
+        g.fillStyle(0x210c26,.94).fillCircle(x,y,5)
+          .lineStyle(1,color).strokeCircle(x,y,5);
+      }
       if (!lowFX) {
         g.lineStyle(hostile ? 5 : 3, color, 0.26).lineBetween(x, y, x - dx * length, y - dy * length);
         const tail = length + 2 + (Number(id.slice(1)) + 3 * pulse) % 5;

@@ -1754,6 +1754,7 @@ export class Combat {
     const effectRadius = id === 'pulse' ? radius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
     this.effect(player, {
       kind: 'aura',
+      ability: id, aim,
       radius: effectRadius,
       color: id === 'heal' ? 0x78e4b4 : 0x98baff,
     });

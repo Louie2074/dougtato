@@ -236,6 +236,59 @@ const stamps: Record<string, [string, string]> = {
   Shared: ['PVc', '..#../.#.#./#...#/.#.#./..#..'],
 };
 
+// Each legendary and powers that would otherwise share the same silhouette
+// use a hand-painted emblem. Other cards keep the engraved class motif.
+const illustrations: Record<string,string> = {
+  lightweightAmmo: '...UU...../..wccU..../.wccccU.Uw/.wUUUUUww./.wgGGGgc../.wggggGUww/.wUwwUU.../.wgGGGgw../.cUUUUU.../.gggggg...',
+  liquidCooling: '...wwc..../..wccCB.../.wccBCB.../.wcBBbB.../.wcBBbB.c./.wCCBBb.C./.wUcUUU.../.oUCUUo.../.ooCCoo.../....Cc....',
+  droneFactory: '..UUU..w../.UwywUU.../UwyyyyyUU./.uUyyyUu../.c.uUu.c../.c.....c../wwU...wwU./.cc...cc../...uUu..../...cc.....',
+  liquidation: 'wyoo....../yoyo..U..g/ooyo.Uu.g./....Uu.g../.U.Uu.gmgg/UUuu...g../....wyoooo/...gyoyoyo/....yoyoyo/....oooooo',
+  detonate: '....w...../..w.y...w./..y.y..y../.oyoyooy../yyywwwyyyo/.oywwwooo./.RyowoyR../.RrooorR../..RrrrR.../...rrr....',
+  luckyBreak: '...RR...../..RyyR..../.RwyyRR.../.RwyRoR.../..RyRR..../..VyV.oo../.V.V.V..o./..VvV..oo./..vvv..o../...v......',
+  precisionStitch: '......Uw../.....UwU../....UUU.../...Uu...gg/..Uu...g.g/.Uu...g.g./Uu.ggg.g../.gg...g.../gg...g..../.gggg.....',
+  raiseDead: '......w.../...w..w..U/.w.w..w..U/.w.w..w..U/.w.wwwwwUU/.wwwwwwUU./..wwwwUU../...wUUU.../vvvvvvvvvv/.uVvvvvuV.',
+  massBurial: '....w...../.w.wUU.w../wUwwUUwwU./wUwwUUwwU./wUwwUUwwU./UuUukkuUuU/UuUuUUuUuU/VVVVVVVVVV/.v.vvvv.v./....vv....',
+  callPack: 'm..m..m..m/gmgg..ggmg/.gg....gg./..gg..gg../..kk..kk../...GwwG.../.mm.gg.mm./.mm....mm./...mmmm.../...gGGg...',
+  acidBomb: '....Ryoy../...or....y/...UuuU.../..UwwwUu../.UUccCUuu./UwmgmgmgGu/UwgGmGggGu/.UggGGGGu./.UuGGGGuu./...uuuuu..',
+  catalyst: '....w...../...wwU..../..wuuuU.../..wU.Uu.../.wUU.UUu../.wUmmGUu../wUmmmmGUu./wUmgVgGUu./.UuGGGuu../..UUUUu...',
+  flashPowder: '.....w..../.y..wyw..y/..y..w..y./..Uy...y../...Uy.y.U./.UUUuyUUUu/.UyyyyyoUu/..Uoyoouu./..UUuuuuu./...UUuuu..',
+  shatter: 'c....w...c/.cc.ww..c./.wwc..Bcc./.cBB.c.c../..c..w..cc/cc..wC..BB/.BB.CB..w./...c.B.cc./..c.cc..c./c...c....c',
+  whiteout: '.....ww.../..wwwwwww./.wwwwwwwcC/wwwwcCCCCC/.ccCCC..c./..c..ww.../w...ww..ww/.c.ww.w.../.www...c../ww....w...',
+  ironBarrage: '..ww..ww../.wyoywyoy./.yooyyooy./.ooyooyoo./..oo..oo../ww..ww..ww/yy..yy..yy/..oo..oo../.oo..oo.../o...o.....',
+  scrapShot: '.......U../..u...yy../.UU..Uw.y./...U...o.u/.o...u...u/UU..ho...U/UUUoo..U../uUooU...u./Uoou....../ohh.......',
+  bulletCurtain: '..UU.U..UU/.w..w..w../oyooyooyoo/yyyoyyoyyy/.UU.U..UU./.ou.ou.ou./.wu.wu.wu./.u..u..u../.U..U..U../.u..u..u..',
+  roar: 'R........R/oR.oooo.Ro/RooyyyyooR/.oykyykyo./.RyoookR../.RwwwwwwR./.RwkkkkwR./..RkkkkR../..RwwwwR../...rrrr...',
+  faultLine: 'uuu..uuuuu/wUU..wUUUU/UuuU.uuuUU/uuuu..uuuu/UU...UUUUu/uuu..UUuuu/uuuuU..uuu/UUUU...UUU/uu...UUuuu/..........',
+  avalanche: '....UUU.../...UwUUu../...UUuuu../.UU.uuu.ww/wUUu..UwUU/Uuu.u.UUUu/.u.UwUu.u./..wUUUuu../..Uu.uuUuu/.u...u..uu',
+  judgment: '...wyw..../.V.vyv.V../.v.vyv.v../vvvvyvvvv./v..vyv..v./v..vyv..v./RRR.y.RRR./.r..y..r../...vyv..../..vvvvv...',
+  splitSecond: '..ww..ww../.wcc..ccw./.c..y..cc./c...y...cc/c...yyy.cc/C...o...CC/C..o.....C/.Cc...ccC./..C...CC../...C.CC...',
+  echoTwin: '..c....w../.wcC..wwU./wcccCwwwwU/cCccCwUUUU/.CCc..UUU./..C....U../.ccc..www./cCcCCwwUUU/.CC.C.U.U./.C..C.U.U.',
+  scrapStorm: '...UUU..../..wUwUU.Uu/wUUuUuUUUu/.uUUUUUuu./Uuu..uu.../...wuu...u/.uuUUUu.../...uu..Uw./..UUu...../...u......',
+  meteor: '......y..y/....oyy.y./..ooyyyyo./.ooyyyyo../.ywwyyo.../ywyyyo..../oyyyo...../.oyo....../..R......./..........',
+  excalibur: '....ww..../.w..wc..w./....wc..../...wccU.../.y.wccU.y./.oywccUyo./..oyBByo../....yo..../..UUyyUU../.UuUuuUuU.',
+  phantomCloak: '...ccC..../..cCcCB.../.cCbbkbB../.CkckckB../..CbbbB.../.CBBBBcc../cBBcbBCcc./BbcbbB.Bbc/cb.bbC..Bc/.b.Bb....B',
+  walkingFortress: 'w.w....w.w/UUU....UUU/UuyUwwUyuU/UuUUUUUUuU/UUUuuuuUUU/uuuUwwUuuu/.uUURRUUu./.UUu..uUU./UuU....UuU/Uuu....uuU',
+  mechanicalArmy: 'UwU....UwU/.ucc..ccu./.uUU..UUu./...wyyw.../UUUuuuuUUU/.uBccBBu../..uwwu..../.U.oo.U.../.u.yy.u.../...oo.....',
+  draculasHeart: 'V........V/vV......Vv/vvVRR.RVvv/vVwRrRRRVv/VvRyrRrRvv/v.vRyrRv.v/...RrRr.../....rr..../....R...../....r.....',
+  midasTouch: '....w.w.../..w.y.y.w./..y.y.y.y./..yyyyyyo./w.ywyyoyo./yyoyggooo./.yyggmgoo./..oyggoo../...oyyo.../...gooog..',
+  highNoon: '....yy..../.y.oyyo.y./...ywwy.../o.oyyyo..o/..oooooooo/UUUUUUUUUU/.uUuuuo.../.hho.ou.../.hn....n../nn......n.',
+  nuclearWarhead: '......Ro../.....Ryyo./....Roywyo/...UUUooo./..uGyGuu../.uGyyGG.../RUUUGu..../.Ruuu...../y.Ru....../oy.R......',
+  jackpotMachine: '...yyy...R/.wyowoy..r/oooooooo.u/ywwwwwwyou/yRkRkRkyo./yykykykyo./oooooooo../.y.oo.y.../y.oooo.y../.yyyyyy...',
+  fieldHospital: '....RR..../...wRRw.../..wwRRww../.wRRRRRRw./wwRRRRRRww/UwwRRwwUu./gggggggggg/ggwg..gwgg/gggg..gggg/GGGG..GGGG',
+  boneDragon: 'w......w../Uw...wwU../.UwwwUU.w./.wUUwkkUw./wUuUwkcwww/w.uUuUwwUU/..wU.w.w../.w.Uw...w./.U.wUww.../...u.uu...',
+  alphaWolf: 'm........m/gg..mm..gg/gmgmmmmgmg/gmwwmmwwmg/.GkkwwkkG./.GwwwwwwG./..wwwkkww./...wwkkw../...GwwG.../....gG....',
+  philosopherStone: '....ww..../...wyyo.../..wPPyyR../.wPPVPPyR./wPPVvPPPyo/.RPPPvPyo./..RyPPyo../...Ryyo.../.y..oo..y./....o.....',
+  winterCrown: '....cc..../w...wc...w/c..cwwc..c/cw.cwwc.wc/BcwcyycwcB/.BBBccBBB./.wccwwccw./.CCBccBCC./.wwccCCww./..BBBBBB..',
+  emptyVessel: '..yy..yy../.y..yy..y./..y....y../.....y..../.w......w./wwyyyyyyww/.yyooooyy./..yoRRoy../...oooo.../..yyooyy..',
+  prototype: '..yyy...../..u.U.uwUw/wUwwwUUUwo/UyyUoUocoU/yUyyUUUUwo/.tno.u.u../.hn..uu.../.hn......./hn......../nt........',
+  wrathEngine: '...R..R.../y.RR..RR.y/oRyyRRyyRo/.ryyoooyr./..rRyyRr../U.rRwwRr.U/URRyyyyRRU/.UuorrouU./..Ur..rU../...UuuU...',
+  mountainSoul: '....cc..../..UUccUU../.UwwwUUuU./UwUUUUuuuu/UUkcckUUuu/UuUkkkUUuu/.uuuUUuuU./.UuUccUuU./Uu.UccU.uU/uu..UU..uu',
+  abyssCrown: 'V........V/vV..RR..Vv/vvV.RR.Vvv/.vvVRRVvv./.vVVVVVVv./.VvRkkRvV./..vRRRRv../.VvVvvVvV./.vvVVVVvv./...v..v...',
+  timeLoop: '...wyyo.../..w...yo../.wc...co../.wc...c.../.ccwc...c./c..Ccc.cC./Cc...cwCC./.CccCCCCC./..CCC..CC./.......CC.',
+  junkCannon: '......uU../.ww..uyoyU/.uUuuuUUUU/yuuuyyyyyy/.UyUUuuuuu/.oottt..../.oUuUot.../wUuuuUwo../Uu...uu.../.u....u...',
+  sanctuaryBell: '....ww..../...wyyw.../..gwwwwg../.ggwwwwgg./.gwwyywwg./.gwyyyywg./.gyyyyyyg./gggggggggg/....oo..../.....o....',
+};
+
 function engrave(id: string, shape: keyof typeof bodies) {
   const owner = signatures[id];
   const [colors, mark] = stamps[owner?.hero ?? 'Shared'];
@@ -243,9 +296,10 @@ function engrave(id: string, shape: keyof typeof bodies) {
     whiteFlag:'wUg', goldenSolution:'yog', silverBullets:'wUc', bloodWard:'RrV',
   } as Record<string, string>)[id] ?? colors;
   const art = Array.from({ length: 14 }, () => Array<string>(14).fill('.'));
-  const rows = bodies[shape].split('/');
+  const rows = (illustrations[id] ?? bodies[shape]).split('/');
   rows.forEach((row, y) => [...row].forEach((pixel, x) => {
     if (pixel === '.') return;
+    if (illustrations[id]) { art[y+1][x+1]=pixel; return; }
     const edge = !y || rows[y - 1][x] === '.';
     art[y + 1][x + 1] = pixel === '+' ? inlay : edge && x + y < 11 ? 'w' : x + y > 10 ? shade : light;
   }));

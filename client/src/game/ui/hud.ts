@@ -15,7 +15,7 @@ import { mapForFloor } from '../data/maps';
 import { getRun, type RunState } from '../run';
 import { abilities } from '../data/gear';
 import { finalBoss, minibossAt, partnerAt } from '../data/minibosses';
-import { fitLabel, label } from './style';
+import { fitLabel, label, onTap } from './style';
 import type { PlayerView } from '../campaign';
 
 const BAR_W = 64;
@@ -89,13 +89,16 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   next.add([scene.add.rectangle(0, 3, 142, 25, 0xb65d38), box,
     label(scene, 0, 0, touchControls() ? 'CONTINUE  >' : 'CONTINUE  [ENTER]', 11, '#241633').setFontStyle('bold')]);
   const go = () => { if (next.visible) proceed(); };
-  box.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, go);
+  onTap(box, go);
   scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on(Phaser.Input.Keyboard.Events.DOWN, go);
   let bossHud: ReturnType<typeof createBossHud> | undefined;
   const event=specialWaveHud(scene);
   const refresh = ({ theme,visited,wave:special, waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
     event(waveSeconds && !cleared ? special : undefined);
-    if (loadout) gear.refresh(loadout);
+    if (loadout) {
+      gear.refresh(loadout);
+      scene.events.emit('ability-pads',loadout);
+    }
     gear.setVisible(!!loadout);
     const run = read();
     next.setVisible(cleared && run.hp > 0);

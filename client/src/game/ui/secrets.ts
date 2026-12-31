@@ -1,4 +1,4 @@
-import { playSfx } from '../audio/sfx';
+import { playSfx, playMusic } from '../audio/sfx';
 import type Phaser from 'phaser';
 import { abilityIds, abilities } from '../data/gear';
 import { icon } from '../art/icons';
@@ -70,6 +70,7 @@ export function shrine(
     canContinue?: boolean;
   },
 ) {
+  playMusic(s, 'music-secret');
   if (!done) playSfx(s, 'secret');
   const root = s.add.container(0, 0).setDepth(90).setScrollFactor(0);
   const group = category(k);
@@ -410,6 +411,8 @@ export function intro(s: Phaser.Scene, floor: number, theme=floor, visited?:Biom
 }
 
 export function finale(s: Phaser.Scene, party: Victor[], done: () => void,visited?:Biome[]) {
+  playMusic(s, 'music-summit');
+  playSfx(s, 'win', .4);
   const guardians=signaturesFor(visited);
   document.body.classList.add('tower-finale');
   const restore = () => document.body.classList.remove('tower-finale');

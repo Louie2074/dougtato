@@ -1,5 +1,5 @@
 import type { ModifierId } from '../data/modifiers';
-import { techniques } from '../data/signatures';
+import { signatures, techniques } from '../data/signatures';
 import type { EnemyId } from '../data/enemies';
 
 // Milliseconds, start/end Hz, gain, oscillator, delay, vibrato depth in Hz.
@@ -176,6 +176,15 @@ const regional: Record<string, Patch> = {
 };
 const patches: Record<string, Patch> = {
   click,
+  step: [[58, 163, 72, .19], [32, 1550, 340, .14, 'dust']],
+  phase: [...voidPull, [310, 183, 548, .16, 'pulse', 91], [233, 366, 1096, .095, 'sine', 126]],
+  clear: [[105, 588, 588, .19], [138, 880, 880, .2, 'triangle', 65], [218, 1175, 1175, .18, 'sine', 118]],
+  hurt: [[131, 230, 63, .32, 'pulse'], [94, 3200, 150, .29, 'dust'], [188, 125, 44, .31, 'sine']],
+  chain: zap,
+  win: [[220, 294, 294, .24], [248, 440, 440, .21, 'triangle', 78],
+    [420, 587, 587, .23, 'triangle', 156], [565, 880, 880, .16, 'sine', 232]],
+  lose: [[318, 392, 380, .21], [320, 311, 296, .23, 'triangle', 192],
+    [710, 196, 144, .25, 'triangle', 393], [800, 98, 72, .26, 'sine', 393]],
   epicBuy: [[180, 850, 1260, 0.21, 'sine'], [210, 1670, 1690, 0.19, 'triangle', 85]],
   legendBuy: [[320, 390, 1170, 0.25, 'triangle'], [430, 1560, 1570, 0.22, 'sine', 140], [105, 2800, 610, 0.13, 'dust']],
   readyQ: [[115, 740, 740, 0.23, 'sine'], [140, 1110, 1110, 0.19, 'triangle', 48]],
@@ -243,14 +252,27 @@ const patches: Record<string, Patch> = {
   clatter: [...lock, ...coin],
 };
 for (const [id, p] of Object.entries(gun)) patches['mod-' + id] = p;
-// Layer the cast cue by family, with a stable pitch per technique.
-for (const [id, kind] of Object.entries(techniques)) {
-  const family = /shield|ward|triage|dome|guard|beacon|rescue|sanctum|heal|fort|last|meditate|endure|granite/.test(kind) ? heal :
-    /freeze|snow|time|stasis|wall|blizzard|shatter|slow/.test(kind) ? ice :
-    /rush|haste|run|clone|step|phase|phantom|pass|lure|twin|rewind/.test(kind) ? wind :
-    /quake|ram|smash|bomb|nuke|mine|blast|palm|metal|rock|meteor/.test(kind) ? smash : zap;
+// Hero material, then a short individual flourish. Related abilities keep
+// the same sonic identity even when a technique is shared across heroes.
+const shadow: Patch = [...voidPull, [320, 233, 259, .16, 'sine', 70, 16]];
+const ward: Patch = [...metal, [227, 327, 657, .19, 'sine', 40]];
+const fortune: Patch = [...coin, [164, 2340, 2337, .15, 'sine', 92]];
+const beast: Patch = [[294, 310, 714, .18, 'triangle', 0, 32], [196, 412, 980, .13, 'sine', 71, 18]];
+const clock: Patch = [...wind, ...lock, [43, 1330, 965, .21, 'sine', 132]];
+const voices: Record<string, Patch> = {
+  Doug: ward, Tank: [...lock, ...metal], Golem: [...smash, ...lock],
+  Scout: wind, Chronomancer: clock, Monk: [...wind, ...heal],
+  Engineer: [bolt, ...zap], Gunsmith: [bolt, ...rifle], Gunslinger: rifle,
+  Frostborn: ice, Alchemist: acid, Demolitionist: smash, Summoner: beast,
+  Medic: heal, Pacifist: [...heal, ...wind], Scavenger: [...metal, ...coin],
+  Merchant: fortune, Gambler: [...lock, ...fortune], 'Cursed Knight': [...lock, ...shadow],
+  Vampire: [...wing, ...shadow], Necromancer: shadow, Berserker: [...smash, ...wing],
+};
+for (const id of Object.keys(techniques)) {
+  const family = voices[signatures[id]?.hero] ?? zap;
   const pitch = 200 + Array.from(id).reduce((n,c)=> (n*31+c.charCodeAt(0))%440,0);
-  powers[id] = [...family, [135, pitch, pitch*1.6, .12, 'triangle', 26]];
+  powers[id] = [...family, [138, pitch, pitch*1.6, .14, 'triangle', 26],
+    [147, pitch*1.5, pitch*1.51, .11, 'sine', 80+pitch%51]];
 }
 for (const [id, p] of Object.entries(powers)) patches['cast-' + id] = p;
 for (const [id, p] of Object.entries(regional)) {

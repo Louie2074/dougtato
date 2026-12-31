@@ -1,6 +1,7 @@
 import { preference, savePreference } from '../preferences';
 import Phaser from 'phaser';
-import { buildChipAudio } from './chip';
+import { effects } from './effects';
+import { arrangement, sampleRate } from './score';
 
 const lastPlayed = new Map<string, number>();
 let musicKey = '';
@@ -25,7 +26,7 @@ export function setMusicOn(scene: Phaser.Scene, on: boolean): void {
     playMusic(scene, musicKey);
     return;
   }
-  scene.sound.stopByKey(musicKey);
+  fadeOut();
 }
 
 export function setSfxOn(on: boolean): void {
@@ -35,12 +36,18 @@ export function setSfxOn(on: boolean): void {
 
 export function loadChipAudio(scene: Phaser.Scene, done: () => void): void {
   const sound = scene.sound as Phaser.Sound.WebAudioSoundManager;
-  if (typeof sound.decodeAudio !== 'function') {
-    done();
-    return;
+  if (sound.context) {
+    for (const [key, samples] of Object.entries(effects(sampleRate))) {
+      scene.cache.audio.add(key, buffer(sound.context, samples));
+    }
   }
-  scene.sound.once(Phaser.Sound.Events.DECODED_ALL, done);
-  sound.decodeAudio(buildChipAudio());
+  done();
+}
+
+function buffer(context: AudioContext, samples: Float32Array) {
+  const clip = context.createBuffer(1, samples.length, sampleRate);
+  clip.getChannelData(0).set(samples);
+  return clip;
 }
 
 export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34, rate = 1): void {
@@ -55,36 +62,68 @@ export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34, rate = 
   scene.sound.play(key, { volume, rate });
 }
 
+let fadeOut = () => {};
+let active = '';
+const positions = new Map<string, number>();
+
 export function playMusic(scene: Phaser.Scene, key: string): void {
-  if (!scene.cache.audio.exists(key)) {
-    return;
+  musicKey = key;
+  const sound = scene.sound as Phaser.Sound.WebAudioSoundManager;
+  const ctx = sound.context;
+  if (!ctx || !musicOn || active === key) return;
+  const score = arrangement(key);
+  if (!score) return;
+  const { render, barLength } = score;
+  fadeOut();
+  active = key;
+  const bus = ctx.createGain();
+  bus.connect(sound.masterMuteNode);
+  bus.gain.setValueAtTime(0, ctx.currentTime);
+  bus.gain.linearRampToValueAtTime(.29, ctx.currentTime+.32);
+  const playing = new Set<AudioBufferSourceNode>();
+  let bar = positions.get(key) ?? 0;
+  let next = ctx.currentTime+.04;
+  let ending = false;
+
+  // The Phaser audio clock also suspends for tab blur and autoplay locks.
+  // Queue a bar ahead, with overlapping releases. Memory stays bounded on
+  // mobile regardless of how many regions the player has visited.
+  function queue() {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer(ctx, render(bar++));
+    src.connect(bus);
+    playing.add(src);
+    src.onended = () => {
+      playing.delete(src);
+      src.disconnect();
+      if (!ending) queue();
+      else if (!playing.size) bus.disconnect();
+    };
+    next = Math.max(next, ctx.currentTime);
+    src.start(next);
+    next += barLength / sampleRate;
   }
-  const start = () => {
-    if (musicKey && musicKey !== key) {
-      scene.sound.stopByKey(musicKey);
-    }
-    musicKey = key;
-    if (!musicOn) {
-      return;
-    }
-    if (scene.sound.get(key)?.isPlaying) {
-      return;
-    }
-    const track = scene.sound.get(key) ?? scene.sound.add(key, { loop: true, volume: 0.28 });
-    track.play({ loop: true, volume: 0.28 });
+  queue();
+  queue();
+  fadeOut = () => {
+    if (ending) return;
+    ending = true;
+    active = '';
+    if (!key.endsWith('-boss') && key!=='music-summit') positions.set(key, (bar-1)%16);
+    const now = ctx.currentTime;
+    const end = now + (musicOn ? .26 : .035);
+    const gain = bus.gain.value;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(gain, now);
+    bus.gain.linearRampToValueAtTime(0,end);
+    for (const src of playing) src.stop(end);
+    fadeOut = () => {};
   };
-  if (scene.sound.locked) {
-    scene.sound.once(Phaser.Sound.Events.UNLOCKED, start);
-    return;
-  }
-  start();
 }
 
-export function stopMusic(scene: Phaser.Scene): void {
-  if (musicKey) {
-    scene.sound.stopByKey(musicKey);
-    musicKey = '';
-  }
+export function stopMusic(_scene: Phaser.Scene): void {
+  fadeOut();
+  musicKey = '';
 }
 
 export function bindButtonSounds(scene: Phaser.Scene, root: HTMLElement): void {

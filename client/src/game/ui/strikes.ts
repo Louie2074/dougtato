@@ -46,6 +46,38 @@ export function meleePoses() {
         if (!reduced) trail.lineStyle(1, 0xfff8e2, .87 * (1 - recovery))
           .beginPath().arc(p.x, p.y, radius, Math.min(a, angle), Math.max(a, angle)).strokePath();
       }
+      // Detail stays inside the committed sweep, so the leading tip still
+      // reads as the hit boundary even with a full-circle or reversed attack.
+      if (!reduced && progress > 0 && recovery < 1) {
+        const fade = 1 - recovery;
+        const x = p.x + dx*radius, y = p.y + dy*radius;
+        if (thrust) {
+          for (const side of [-1,1]) {
+            trail.lineStyle(1,w.color,.8*fade)
+              .lineBetween(x,y,x-16*dx-side*dy*5,y-16*dy+side*dx*5);
+          }
+        } else if (p.weapon === 'hammer' || p.weapon === 'battleaxe') {
+          const steps = p.weapon === 'hammer' ? 4 : 7;
+          for(let i=1;i<=steps;i++){
+            const t = i / steps;
+            const a = angle - sign*arc*Math.min(progress,.4)*t;
+            const ux = Math.cos(a), uy = Math.sin(a);
+            const tx = p.x+ux*(radius-3), ty = p.y+uy*(radius-3);
+            const size = (i%2 ? 16 : 9)*(1-.55*t);
+            trail.fillStyle(w.color,fade*(.86-.6*t)).fillTriangle(
+              tx-uy*3,ty+ux*3, tx+uy*3,ty-ux*3,
+              tx-size*(ux-.4*sign*uy),ty-size*(uy+.4*sign*ux));
+          }
+        } else if (p.weapon !== 'whip') {
+          const paired = p.weapon === 'daggers';
+          const a = angle - sign * arc * Math.min(progress, paired ? .52 : .28);
+          trail.lineStyle(paired ? 2 : 1,w.color,.75*fade).beginPath()
+            .arc(p.x,p.y,radius-(paired ? 9 : 6),Math.min(a,angle),Math.max(a,angle)).strokePath();
+        }
+        const hx = Math.round(x), hy = Math.round(y);
+        trail.fillStyle(w.color,fade).fillRect(hx-4,hy-1,9,3).fillRect(hx-1,hy-4,3,9)
+          .fillStyle(0xfffeed,fade).fillRect(hx-2,hy,5,1).fillRect(hx,hy-2,1,5);
+      }
       if (p.weapon === 'whip') {
         for (let i = 4; i <= length; i += 3) {
           const a = angle - sign * .34 * Math.sin(i / length * Math.PI);

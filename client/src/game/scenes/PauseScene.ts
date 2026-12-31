@@ -24,7 +24,7 @@ export class PauseScene extends GameScene {
     fitLabel(label(this,240,14,modeLabel(getRun().rules),10,'#bde4ff'),422);
     graphicsButton(this,234);
 
-    button(this, 240, 78, 160, () => 'AUDIO  ' + (isMusicOn() ? 'ON' : 'OFF'),
+    button(this, 240, 78, 160, () => 'MUSIC  ' + (isMusicOn() ? 'ON' : 'OFF'),
       () => setMusicOn(this, !isMusicOn()));
     button(this, 240, 110, 160, () => 'SOUND FX  ' + (isSfxOn() ? 'ON' : 'OFF'),
       () => setSfxOn(!isSfxOn()));

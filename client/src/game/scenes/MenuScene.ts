@@ -75,7 +75,7 @@ export class MenuScene extends GameScene {
         <div id="best"></div>
       </section>
       <dialog aria-labelledby="heading">
-        <h2 id="heading"></h2>
+        <h2 id="heading" tabindex="-1"></h2>
         <section id="options">
           <button id="music">Music <span></span></button>
           <button id="effects">Sound FX <span></span></button>
@@ -267,6 +267,9 @@ export class MenuScene extends GameScene {
       get('guide').hidden = settings;
       get('options').hidden = !settings;
       dialog.showModal();
+      // Mobile Safari otherwise focuses Back and opens the guide at its end.
+      if (!settings) get('heading').focus({ preventScroll: true });
+      dialog.scrollTop = 0;
     };
     listenForBadges(this);
     get('collection').onclick = () => openCollection(this);

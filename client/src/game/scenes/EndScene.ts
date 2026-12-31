@@ -25,7 +25,7 @@ export class EndScene extends GameScene {
     this.records = record(getRun());
     setActivity('results');
     stopMusic(this);
-    playSfx(this, data.won ? 'win' : 'lose', 0.4);
+    if (!data.won) playSfx(this, 'lose', 0.4);
     if (data.won) {
       finale(this,[{ hero: getRun().hero, name: '', loadout: getRun() }],()=>this.results(true),getRun().route?.visited);
       return;

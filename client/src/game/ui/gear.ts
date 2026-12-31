@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import type { ShopAction } from '../data/shopActions';
 import { isCurse, abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
 import { heroName, equipAbility, refreshMaxHp, type RunState } from '../run';
-import { button, fitLabel, gold, label, muted } from './style';
+import { button, fitLabel, gold, label, muted, onTap } from './style';
 
 export function gearPanel(
   scene: Phaser.Scene,
@@ -69,8 +69,8 @@ export function gearPanel(
       const bg = scene.add
         .rectangle(x, y, 88, 22, selected ? 0x46395e : 0x28223e)
         .setStrokeStyle(1, selected ? parseInt(color.slice(1), 16) : 0x524662)
-        .setInteractive({ useHandCursor: true })
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(entry));
+        .setInteractive({ useHandCursor: true });
+      onTap(bg, () => render(entry));
       const caption = label(
         scene,
         x,

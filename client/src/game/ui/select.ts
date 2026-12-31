@@ -9,7 +9,7 @@ import { signatures } from '../data/signatures';
 import { paths, evolutions } from '../evolutions';
 import { reducedEffects } from '../preferences';
 import { heroes, heroTexture } from '../run';
-import { button, fitLabel, gold, label, muted } from './style';
+import { button, fitLabel, gold, label, muted, onTap } from './style';
 
 export const evolutionPrompt = 'Evolve after the third guardian';
 export const heroColumns = 4;
@@ -55,11 +55,11 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
   }
   const boxes = heroes.map((_, i) => {
     const x = 30 + i % heroColumns * 41, y = 41 + Math.floor(i / heroColumns) * 33;
-    const box = scene.add.rectangle(x, y, 37, 29, 0x28233c).setInteractive({ useHandCursor: true })
-      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
-        playSfx(scene, 'click');
-        onPick(i);
-      });
+    const box = scene.add.rectangle(x, y, 37, 29, 0x28233c).setInteractive({ useHandCursor: true });
+    onTap(box, () => {
+      playSfx(scene, 'click');
+      onPick(i);
+    });
     root.add([box, scene.add.image(x, y, heroTexture(i) + '-head').setScale(2)]);
     if(unlocked && !unlocked.includes(i)){
       root.add([scene.add.rectangle(x,y,35,27,0x150f27,.6),
@@ -105,8 +105,8 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
       const x = 194 + j % 5 * 26, y = 157 + Math.floor(j / 5) * 27;
       const box = scene.add.rectangle(x, y, 24, 24, 0x28233c)
         .setStrokeStyle(1, j === current ? 0xffcf62 : 0x554969)
-        .setInteractive({ useHandCursor: true })
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => setSelected(i, j));
+        .setInteractive({ useHandCursor: true });
+      onTap(box, () => setSelected(i, j));
       details.add([box, icon(scene, entry.id, x, y, color).setScale(1.3)]);
     });
     const entry = bio.gear[current];

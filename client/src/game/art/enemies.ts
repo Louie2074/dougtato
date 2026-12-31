@@ -6,7 +6,7 @@ import { mapForFloor } from '../data/maps';
 type District = ReturnType<typeof mapForFloor>['boss']['key'];
 
 // Left halves of 16px sprites. Each district supplies a silhouette and each
-// combat role adds equipment in the same place across all six districts.
+// combat role adds equipment in the same place across districts.
 const bodies: Record<District, string[]> = {
   ...vaultFamilies,
   butcher: [
@@ -336,6 +336,18 @@ const wildColors = [
   ['#d9416f','#83355f','#fff886'], ['#75d7af','#345070','#ffefce'],
 ];
 
+// Exposed edges on helmets echo the local creatures. These sit behind
+// equipment, preserving the attack silhouette even on a heavily armed wave.
+const crests: Partial<Record<District,string[]>> = {
+  leviathan:['...','.l.','.cl','..c','llc','.sc','..s'],
+  roc:      ['.w.','.la','..l','.lc','.cc','..s','...'],
+  pharaoh:  ['...','...','..l','.lc','.ac','.cs','.as'],
+  treant:   ['..a','..s','.as','.ss','..s','...','...'],
+  automaton:['...','..w','.al','.ss','.cc','..s','...'],
+  bishop:   ['...','...','.c.','.cl','.cc','.sc','..s'],
+  lichKing: ['...','.w.','.ll','..l','..s','...','...'],
+};
+
 export function enemyTexture(scene: Phaser.Scene, floor: number, key: string, golden = false) {
   if (!Object.hasOwn(ENEMIES, key)) return key;
   const { boss, index, stage } = mapForFloor(floor);
@@ -360,10 +372,12 @@ export function enemyTexture(scene: Phaser.Scene, floor: number, key: string, go
   if (outside) [palette.c, palette.s, palette.l] = wildColors[index];
   if (golden) [palette.c, palette.s, palette.l, palette.a] = ['#ffc237', '#a35416', '#fff5ae', '#ffe174'];
   const body = outside ? wild : bodies;
+  const crest = start <= 1 && key !== 'swarmling' && key !== 'bomber' ? crests[boss.key] : undefined;
   body[boss.key].forEach((row, y) => {
     for (let x = 0; x < 8; x++) {
       const overlay = equipment[y - start]?.[x];
-      const ink = palette[overlay && overlay !== ' ' ? overlay : row[x]];
+      const ink = overlay && overlay !== ' ' ? palette[overlay] :
+        palette[crest?.[y-1]?.[x] ?? '.'] ?? palette[row[x]];
       if (ink) pixels.push([x, y, ink], [15 - x, y, ink]);
     }
   });

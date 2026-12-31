@@ -9,7 +9,7 @@ import { minibossAt, minibosses, guardians, finalBoss, partnerAt } from '../data
 import { reducedEffects } from '../preferences';
 import { isAttachment } from '../data/modifiers';
 import { icon } from '../art/icons';
-import { fitLabel, gold, label } from './style';
+import { fitLabel, gold, label, onTap } from './style';
 
 export type Victor = Pick<PlayerView, 'hero' | 'name'> & {
   loadout?: Pick<NonNullable<PlayerView['loadout']>, 'modifiers' | 'evolution' | 'weapon'>;
@@ -112,6 +112,6 @@ export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?
     root.destroy();
     done?.();
   };
-  back.once('pointerup',close);
+  onTap(back, close);
   s.time.delayedCall(2600, close);
 }
