@@ -2,7 +2,7 @@
 
 **[Play Dougtato](https://dougtato.fly.dev/)**
 
-A 2D pixel-art tower shooter built with Phaser 4. Choose a character, upgrade your rifle in the bazaar, and climb 60 floors to the final boss.
+A 2D pixel-art tower shooter built with Phaser 4. Choose a character, upgrade your weapon in the bazaar, and climb 60 floors to the final boss.
 
 Outdoor floors can roll rain with lightning and puddles, falling leaves, sandstorms, snowfall, fireflies or shooting stars. Weather is cosmetic. Reduced Effects disables these overlays.
 
@@ -56,7 +56,7 @@ Open **Collection** from the main menu to browse achievements, the bestiary, the
 
 Guest progress stays in this browser. Signed-in progress also syncs to Supabase. Use **Lifetime → Export** to take a copy with you. Import asks before replacing your collection and keeps the previous version under **Restore backup**.
 
-Press **Tab** or tap **Stats** to inspect your rifle, bonuses and loadout. This pauses solo combat. Online, your character stops moving while teammates and enemies keep playing. Switching away from a solo fight pauses it until you resume.
+Press **Tab** or tap **Stats** to inspect your weapon, bonuses and loadout. This pauses solo combat. Online, your character stops moving while teammates and enemies keep playing. Switching away from a solo fight pauses it until you resume.
 
 In a regular shop, **Undo** reverses up to 16 recent actions, including purchases, locks and equipment changes. Rerolling or leaving ends the undo history. Boss rewards require confirmation and cannot be undone.
 
@@ -70,19 +70,34 @@ Browser reports use a small body limit, an allowlist, deduplication, and a per-M
 
 ## Characters and records
 
-Start a new game or join a co-op lobby to open character select. Heads sit in a grid on the upper half, and the lower half shows the selected character's perk. All nine characters start with the same rifle. Changing heroes in the lobby clears your ready status.
+Start a new game or join a co-op lobby to open character select. Heads sit in a grid on the upper half, and the lower half shows the selected character's perk. Pick one of 22 heroes, then choose one primary for the climb. Changing heroes or weapons in the lobby clears your ready status.
 
 | Character | Perk | Tradeoff |
 | --- | --- | --- |
 | Doug | Knight with 10% faster ability recharge | Standard health and speed |
-| Scout | 106 speed and 18% critical chance | 75 starting HP |
+| Scout | 106 speed and momentum and +8% critical chance | 75 starting HP |
 | Tank | 130 HP and 2 armor | 58 speed |
 | Engineer | Seven mod slots | 20% less damage |
 | Vampire | Steal 1.5% of actual damage as HP | Lifesteal capped at 3 HP per second including bonuses |
 | Merchant | 20% off cards and rerolls | 75 starting HP |
 | Gunslinger | +35% fire rate | 20% less damage |
 | Demolitionist | 50% larger Blast Cap and Shockwave radii | 63 movement speed |
-| Gambler | +10 Luck | Roll 75–125 HP, 63–93 speed and 7–13 damage once per run |
+| Gambler | +10 Luck and a tradeoff each shop cycle | Roll 75–125 HP, 63–93 speed and 7–13 damage once per run |
+| Medic | Healing and exclusive access to Mend | 90 HP and 9 damage |
+| Necromancer | Raise defeated enemies for 8 seconds | 80 HP |
+| Summoner | Living familiars grow with the climb | 8 damage |
+| Alchemist | Spreading poison and longer statuses | 90 HP |
+| Frostborn | Chill on crit, 25% more damage against cold enemies | 70 speed |
+| Monk | 8% more damage per free slot | Loses power with each mod |
+| Gunsmith | Up to four attachments | Two other mods at most |
+| Berserker | Damage and rate scale with missing HP | 9 base damage |
+| Golem | Attack scales with max HP | No natural regeneration |
+| Cursed Knight | +15% damage per curse | Starts cursed |
+| Chronomancer | Slow nearby shots, recharge faster | 85 HP |
+| Scavenger | Gain damage from smashing objects | 9 initial damage |
+| Pacifist | Extra survival gold and +25% boss damage | 8 damage |
+
+Each hero has six signature passives including a legendary, three abilities and two evolutions. Both paths add two items and a skill each. Look for the character portrait on personal offers. The first two shops include an affordable-tier opportunity, and the first available slot after choosing a path offers path gear. Unlocks and held cards can defer an offer. Your teammate gets their own cards.
 
 The end screen shows floor, kills, damage dealt and survival time. The timer counts active tower play, excluding shops, rewards and pauses. Damage excludes overkill. The browser saves each personal best locally at the end of a run or on Leave Game. Playtest runs do not update records.
 
@@ -94,11 +109,13 @@ In co-op shops, use Builds to inspect any player's equipment, abilities and stat
 
 ## Loadout
 
-The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
+Your starting weapon stays with you. Previous saves use the assault rifle. Ranged choices include the rifle, revolver, SMG, shotgun, sniper, crossbow, arc rifle, minigun, plasma rifle and sawblade launcher. Choose the sword for a three-hit sequence, daggers for flanking, hammer for stagger, spear for reach, battleaxe for crowds or whip for tip damage. Use the same fire control. Aim close to your character for assistance or point in a direction to take control. Attacking during a boss recovery rewards melee timing. Mods adapt to the weapon, including parries, longer reach, echoes and elemental strikes.
 
-- **Weapon mods** include 40 bullet mods (gold) and 15 attachments (orange). Up to three attachments can occupy weapon slots, including on Engineer. At the cap, swap an existing attachment to equip another. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
+ Each shop mixes three kinds of upgrades in one row.
+
+- **Weapon mods** include 40 bullet mods (gold) and 15 attachments (orange). Up to three attachments can occupy weapon slots, including on Engineer. Gunsmith can fit four. At the cap, swap an existing attachment to equip another. Open **Inspect weapon** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
 - **Items** (green) add passive stats. The 117 standard items stack without a copy limit or slot cost, including health, armor and boots.
-- **Abilities** (purple) unlock for the run. Mend is the only direct heal and restores 30 HP on a 16-second base cooldown. Equip two abilities at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
+- **Abilities** (purple) unlock for the run. Only Medics find Mend in new runs. It restores 30 base HP to the caster and 9 to injured nearby allies on a 16-second base cooldown. Nearby healing shares a two-second lock. Old runs retain learned abilities. Equip two abilities at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 Each armor point reduces remaining incoming damage by 4%. Five points block about 18.5%. Fractional reductions carry over between hits, with a minimum of 1 damage.
 
@@ -165,7 +182,7 @@ The first bazaar and floor 5 draws include a recovery item when an item slot is 
 | Overclock | +50% firing rate and 15% less shot damage | 135 |
 | Titan's Blood | +1 rifle damage per 20 max HP | 138 |
 
-### Rifle builds
+### Weapon builds
 
 Boxing Gloves boost hits within 60 pixels. Binoculars boost hits at 140 pixels or more. Rabbit Foot rolls 4% dodge per copy. Vampire Teeth starts at 1.5% of actual damage dealt and approaches 10% with repeated copies. Fractional healing carries over. Bounty Contract pays each owner 10 extra gold per copy on boss kills.
 
@@ -207,11 +224,11 @@ Floor 60 pits you against **The Convergence**. Its 41,700 solo HP doubles the su
 
 Open **Settings** on the main menu or press Escape in the bazaar or tower, then select **Playtest**. Each jump refills health and sets gold to 1,000.
 
-- **Loadout** lets you select up to six rifle mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
+- **Loadout** lets you select up to six weapon mods, adjust item stacks and equip abilities for free. Switching tabs keeps your picks. Back cancels them.
 - **Bosses** starts a fight immediately, including the Warden without the shop.
 - **Floors** follows normal progression, including the pre-fight shops every five floors.
 
-Starting a new run clears all rifle mods, items and abilities.
+Starting a new run clears all weapon mods, items and abilities.
 
 ## Secrets of the Tower
 

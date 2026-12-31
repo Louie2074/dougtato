@@ -1,12 +1,13 @@
 import { readStored, writeStored } from './playerStorage';
-import { attachmentCount, MODIFIER_BY_ID } from './data/modifiers';
+import { slotConflict, MODIFIER_BY_ID } from './data/modifiers';
 import { heroes, modLimit, type RunState } from './run';
 import { cleanLocks, rollStock, rerollCost, type Stock } from './data/stock';
 import { abilities, items, isCurse } from './data/gear';
 import { gearRules, knownOffer, validOffer } from './data/eligibility';
 import { paths } from './evolutions';
+import { isWeapon } from './data/weapons';
 
-const version = 2;
+const version = 3;
 const key = 'dougtato.checkpoint.v1';
 export type Resume = { shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
 export function checkpoint(run: RunState, stage: Resume) {
@@ -50,7 +51,8 @@ export function resume() {
     }
     const run = r as RunState;
     if (
-      !Array.isArray(run.modifiers) || attachmentCount(run.modifiers) > 3 ||
+      (run.weapon !== undefined && !isWeapon(run.weapon)) ||
+      !Array.isArray(run.modifiers) || run.modifiers.some((id,i) => slotConflict(run.modifiers.slice(0,i),id,run)) ||
       run.modifiers.length > modLimit(run) || new Set(run.modifiers).size !== run.modifiers.length ||
       !run.modifiers.every(id => typeof id === 'string' && Object.hasOwn(MODIFIER_BY_ID, id)) ||
       !Array.isArray(run.abilities) || !run.abilities.every(id => typeof id === 'string' && Object.hasOwn(abilities, id)) ||

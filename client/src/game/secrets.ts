@@ -15,7 +15,7 @@ const roomData: Room[] = [
   ['Forgotten Library', 'Learn one free ability. Full slots? Equip it later in a shop.', 0],
   ['Moonlit Orchard', 'Eat a pear to heal now or plant its seed for more max HP this run.', 0],
   ['Observatory', 'Read the stars for better rolls this run or sell the star chart.', 0],
-  ['Tax Collector', 'Chase the thief into rifle range. Land 5 hits for 12 gold or lose 15%.', 2, 10],
+  ['Tax Collector', 'Chase the thief into range. Land 5 hits for 12 gold or lose 15%.', 2, 10],
   ['Mimic Nest', 'Survive 15s of biting chests. Dodge or blast them.', 2, 15],
   ['Plague Chamber', 'Healing is halved for two floors or until the next boss.', 2],
   ['Armory Saboteur', 'One random fitted mod fails for two floors or until a boss.', 2],
@@ -32,13 +32,13 @@ const roomData: Room[] = [
   ["Vampire's Tomb", 'Gain 1% lifesteal. Halve health regeneration.', 1],
   ['Reckless Engineer', 'Fire one extra bullet. Each bullet does 25% less damage.', 1],
   ['Sacrificial Altar', 'Trade two rare items for one random legendary.', 1],
-  ['Forbidden Library', 'Cut ability cooldowns by 25%. Lose 15% rifle damage.', 1],
+  ['Forbidden Library', 'Cut ability cooldowns by 25%. Lose 15% weapon damage.', 1],
   ['The Alchemist', 'Trade three items of one rarity for one of the next tier.', 1],
   ['The Timekeeper', 'Next 3 regular waves last 10s longer. Gain 35% more gold and XP.', 1],
   ['Golden Vault', 'Collect the falling coins before time runs out.', 0, 10],
   ['Mirror Chamber', 'Duplicate one of these items for free.', 0],
   ['Sentry Run', 'Close in on sentries for 8 gold each. Dodge bolts or lose fire time.', 0, 15],
-  ['Treasure Goblin', 'Chase the goblin. Your rifle knocks loose coins worth 3 gold each.', 0, 10],
+  ['Treasure Goblin', 'Chase the goblin. Your attacks knock loose coins worth 3 gold each.', 0, 10],
   ['Lucky Shrine', 'Choose extra Luck or three free shop rerolls.', 0],
   ['The Workshop', 'Permanently upgrade one random fitted mod for free.', 0],
   ['Fountain of Youth', 'Restore all HP or increase base health by 12.', 0],
@@ -389,7 +389,8 @@ export function prepareSecretTest(r: RunState, k: number) {
       r.tempered = r.tempered?.filter(id => id !== r.modifiers[0]);
       break;
     case 5: {
-      const spare = r.abilities.find(id => !r.equipped.includes(id));
+      const spare = r.abilities.find(id => !r.equipped.includes(id) && abilities[id][4] <= (r.floor <= 20 ? 2 : 3) &&
+        canAcquire({ ...r, abilities: [] }, id));
       if (spare) r.abilities = r.abilities.filter(id => id !== spare);
       break;
     }

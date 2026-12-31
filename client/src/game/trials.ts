@@ -1,3 +1,5 @@
+import { meleeWeapon } from './data/weapons';
+import { meleeReach, meleeArc } from './stats';
 import { isAttachment } from './data/modifiers';
 import type { Position } from './campaign';
 import { gunStats, type RunState } from './run';
@@ -13,13 +15,16 @@ type Token = Position & {
 export type Trial = ReturnType<typeof startTrial>;
 export function startTrial(k: number, r: RunState) {
   const stats = gunStats(r);
+  const melee = meleeWeapon(r);
   return {
     k,
     hero: r.hero,
+    weapon: r.weapon,
+    arc: melee ? meleeArc(r) : 0,
     evolution: r.evolution,
     floor: r.floor,
     stride: Math.max(4, Math.min(9, stats.moveSpeed / 14)),
-    range: k === 8 ? 74 : 100,
+    range: melee ? meleeReach(r) : k === 8 ? 74 : 100,
     lastDrop: -10,
     facing: 0,
     tick: -60,
@@ -34,7 +39,7 @@ export function startTrial(k: number, r: RunState) {
     tokens: [] as Token[],
     next: 0,
     mods: r.modifiers,
-    speed: Math.min(10, stats.bulletSpeed / 24),
+    speed: melee ? 7.5 : Math.min(10, stats.bulletSpeed / 24),
     rate: Math.max(3, Math.min(7, Math.round(stats.fireDelay / 50))),
     inset: 0,
   };
@@ -82,11 +87,33 @@ export function stepTrial(t: Trial) {
       q.x = 240 + 168 * Math.cos(phase);
       q.y = k === 8 ? 108 + 38 * Math.sin(2 * phase) : 135 + 66 * Math.sin(2 * phase);
     }
+    function hitQuarry() {
+      if (k === 31) {
+        if (n - t.lastDrop >= 10) {
+          add('coin', q.x, q.y);
+          t.lastDrop = n;
+        }
+      } else if (k === 8) {
+        t.score++;
+        t.hp--;
+      } else if (--t.hp === 0) {
+        t.score++;
+        t.hp = 3;
+        t.next = n + 6;
+        return true;
+      }
+      return t.hp === 0;
+    }
     t.facing = Math.atan2(q.y - p.y, q.x - p.x);
     if (n >= t.next && dist(p, q) <= t.range && n >= t.immune) {
-      const speed = Math.max(13, t.speed * 2);
-      add('shot', p.x, p.y, speed * Math.cos(t.facing), speed * Math.sin(t.facing));
       t.next = n + t.rate;
+      if (t.arc) {
+        // Resolve the auto-aimed strike now, without creating a traveling round.
+        hitQuarry();
+      } else {
+        const speed = Math.max(13, t.speed * 2);
+        add('shot', p.x, p.y, speed * Math.cos(t.facing), speed * Math.sin(t.facing));
+      }
     }
     for (const e of tokens) {
       e.x += e.dx;
@@ -103,26 +130,11 @@ export function stepTrial(t: Trial) {
         Math.min(dist(e, q), Math.hypot(e.x - e.dx - q.x, e.y - e.dy - q.y)) < (mods.includes('wide') ? 20 : 16)
       ) {
         e.hp = 0;
-        if (k === 31) {
-          // A high fire rate helps land hits but cannot empty the whole purse in one burst.
-          if (n - t.lastDrop >= 10) {
-            add('coin', q.x, q.y);
-            t.lastDrop = n;
-          }
-        } else if (k === 8) {
-          t.score++;
-          if (--t.hp === 0) break;
-        } else if (--t.hp === 0) {
-          t.score++;
-          t.hp = 3;
-          t.next = n + 6;
-          if (t.score === 9) return true;
-          break;
-        }
+        if (hitQuarry()) break;
       }
     }
     t.tokens = tokens.filter((e) => e.hp > 0 && e.age < 85 && e.x > 0 && e.x < 480 && e.y > 30 && e.y < 240);
-    return t.hp <= 0 || n >= t.duration;
+    return t.hp <= 0 || (k === 30 && t.score >= 9) || n >= t.duration;
   }
   if (k === 17) t.inset = Math.floor((72 * n) / t.duration);
   if (k === 28 && n % 6 === 0) add('coin', 24 + ((n * 31) % 431), 35, 0, 3);
@@ -162,16 +174,25 @@ export function stepTrial(t: Trial) {
   const foes = tokens.filter((e) => e.type === 'chest' || e.type === 'bug');
   if (n % t.rate === 0) {
     const target = k === 16 ? q : foes.sort((a, b) => dist(a, p) - dist(b, p))[0];
-    if (target) {
+    if (target && (!t.arc || dist(p,target) <= t.range)) {
       const angle = Math.atan2(target.y - p.y, target.x - p.x);
       t.facing = angle;
       t.next = n + t.rate;
-      for (const offset of mods.includes('split') ? [0, 0.22] : [0])
-        add('shot', p.x, p.y, 12 * Math.cos(angle + offset), 12 * Math.sin(angle + offset));
+      if (t.arc) {
+        if (k === 16) t.hp--;
+        for (const foe of foes) {
+          const delta = Math.atan2(foe.y - p.y, foe.x - p.x) - angle;
+          if (dist(p,foe) <= t.range && Math.cos(delta) >= Math.cos(Math.min(Math.PI,t.arc/2)) && --foe.hp === 0) t.score++;
+        }
+      } else {
+        for (const offset of mods.includes('split') ? [0, .22] : [0])
+          add('shot', p.x, p.y, 12 * Math.cos(angle + offset), 12 * Math.sin(angle + offset));
+      }
     }
   }
   if (k === 17 && (Math.abs(p.x - 240) > 230 - 2 * t.inset || Math.abs(p.y - 136) > 96 - t.inset)) hit();
   for (const e of tokens) {
+    if (!e.hp) continue;
     e.age++;
     e.x += e.dx;
     e.y += e.dy;

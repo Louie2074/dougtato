@@ -134,9 +134,14 @@
 #coop-page .coop-code code { color: #ffe29b; font-size: 19px; letter-spacing: .06em; user-select: text; -webkit-user-select: text; }
 #coop-page .coop-heroes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-block: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(99px, 1fr));
+  max-height: min(34vh, 300px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-color: #9a7fa8 #181426;
+  gap: 6px;
+  padding: 4px;
+  margin-block: 8px;
 }
 #coop-page .coop-heroes button {
   display: grid;
@@ -153,6 +158,8 @@
 #coop-page .coop-heroes button[aria-pressed=true] { border-color: #ffdb81; background: #543948; color: #ffe29b; }
 #coop-page .coop-heroes img { width: 42px; height: 27px; object-fit: contain; image-rendering: pixelated; }
 #coop-page .coop-hero-detail { padding: 11px 13px; border-left: 3px solid #e4b16d; background: #181426; }
+#coop-speciality p { margin-top: .7em; font-size: 14px; }
+#coop-speciality strong { color: #9de7cb; }
 #coop-page #coop-hero-description { color: #9de7cb; }
 #coop-page #coop-hero-stats { font-size: 13px; margin-top: 4px; }
 #coop-page .coop-party-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -226,3 +233,8 @@
 #coop-messages { max-height:105px; overflow:auto; overflow-wrap:anywhere; background:#140f23; color:#aeefd9; margin:8px 0 }
 #coop-messages div { padding:4px 8px }
 #coop-page #coop-reactions button { font-size:13px; min-height:32px; padding:4px 7px; margin:8px 4px 0 0 }
+
+.coop-weapon { display:flex; align-items:center; gap:.65em; color:#ffcf62; font-weight:bold }
+.coop-weapon img { width:3em; image-rendering:pixelated }
+.coop-weapon select { flex:1; min-width:0; font:inherit; color:#fff3d5; background:#312943; border:1px solid #8972af; padding:.45em; }
+#coop-weapon-stats { margin:.5em 0 1em; font-size:.9em; color:#b4daff }

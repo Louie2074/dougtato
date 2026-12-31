@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createRun} from '../../client/src/game/run';
+import {createRun,heroes} from '../../client/src/game/run';
 import {choosePet,selectedPet,earnedPets,achievements,catalog,foes,parseCollection,readCollection,regions,restoreCollection,see,track} from '../../client/src/game/collection';
 
 function storage(){
@@ -32,6 +32,7 @@ test('legacy records, malformed data, import rollback and version checks',()=>{
 test('discovery respects playtest, shop visibility, reconnects and duplicate results',()=>{
   storage();
   const r=createRun(3);
+  r.weapon='spear';
   r.floor=10;
   r.testing=true;
   r.modifiers=['wide'];
@@ -73,14 +74,20 @@ test('discovery respects playtest, shop visibility, reconnects and duplicate res
   assert.equal(p.totals.coopRuns,1);
   assert.equal(p.totals.coopWins,undefined);
   assert.equal(p.history.length,1);
+  assert.equal(p.history[0].weapon,'spear');
+  assert.equal(p.totals['weapon:spear'],1);
+  const legacy=structuredClone(p);
+  delete legacy.history[0].weapon;
+  assert.doesNotThrow(()=>parseCollection(JSON.stringify(legacy)));
+  assert.throws(()=>parseCollection(JSON.stringify({...p,history:[{...p.history[0],weapon:'unknown'}]})));
   assert.deepEqual(p.history[0].build,{feather:2,wide:1,pulse:1});
   assert.deepEqual(p.history[0].equipped,['pulse','']);
 });
 
-test('all 52 goals can be achieved, with ten completed runs retained and separate unfinished counts',()=>{
+test('all mastery and collection goals can be achieved, with ten completed runs retained and separate unfinished counts',()=>{
   storage();
-  for(let i=0;i<12;i++){
-    const r=createRun(i%9);
+  for(let i=0;i<=heroes.length;i++){
+    const r=createRun(i%heroes.length);
     r.floor=60;
     r.kills=1000;
     r.bosses=10;
@@ -102,14 +109,14 @@ test('all 52 goals can be achieved, with ten completed runs retained and separat
       r.encounters['boss'+floor]=1;
       r.flags.push('boss'+floor);
     }
-    track(r,4,i===11?'abandoned':'won');
+    track(r,4,i===heroes.length?'abandoned':'won');
   }
   const p=readCollection();
   assert.equal(p.history.length,10);
-  assert.equal(p.totals.coopStarts,12);
-  assert.equal(p.totals.coopRuns,11);
+  assert.equal(p.totals.coopStarts,heroes.length+1);
+  assert.equal(p.totals.coopRuns,heroes.length);
   assert.equal(p.totals.fastest,1000000);
-  assert.equal(achievements(p).length,52);
+  assert.equal(achievements(p).length,43+heroes.length);
   assert.deepEqual(achievements(p).filter(a=>!p.badges[a.id]),[]);
 });
 

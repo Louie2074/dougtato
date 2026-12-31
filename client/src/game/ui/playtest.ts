@@ -1,13 +1,17 @@
+import { biography, characterGrid } from './select';
+import { applyPathBonus, type Evolution } from '../evolutions';
+import { weaponPicker } from './weaponPicker';
+import { weaponMod, weaponOf } from '../data/weapons';
 import Phaser from 'phaser';
 import { mapForFloor } from '../data/maps';
 import { rooms, category, descriptions, prepareSecretTest } from '../secrets';
 import { MAX_FLOOR, shopBefore } from '../data/floors';
 import { minibosses, finalBoss } from '../data/minibosses';
-import { MODIFIERS, attachmentCount, attachmentFull, isAttachment } from '../data/modifiers';
+import { MODIFIERS, attachmentCount, attachmentLimit, slotConflict, isAttachment } from '../data/modifiers';
 import { gearColors, itemCount } from '../data/gear';
 import { gearPanel } from './gear';
 import { grantLegendaries } from '../data/shopActions';
-import { modLimit, getRun, refreshMaxHp } from '../run';
+import { createRun, heroName, modLimit, getRun, refreshMaxHp } from '../run';
 import { button, gold, label, fitLabel } from './style';
 
 export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: { shopped: boolean; secret?: number; ambush?: boolean; training?: boolean }) => void) {
@@ -16,11 +20,18 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   draft.gold = 1000;
   draft.hp = draft.maxHp;
   const mods = draft.modifiers;
+  // Preserve a manually selected curse when leaving the Cursed Knight.
+  let starterCurse = heroName(draft) === 'Cursed Knight' && !!draft.items.devil;
   const root = scene.add.container(0, 0);
   const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false) => {
     run.testing = true;
     run.locks.fill(null);
     if (draft.items.broken && !run.items.broken) grantLegendaries(draft);
+    run.hero = draft.hero;
+    run.base = draft.base;
+    run.evolution = draft.evolution;
+    run.bonuses = draft.bonuses;
+    run.weapon = draft.weapon;
     run.items = draft.items;
     run.equipped = draft.equipped;
     run.abilities = draft.abilities;
@@ -46,8 +57,46 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   function show(tab: string) {
     root.removeAll(true);
     root.add(scene.add.rectangle(240, 135, 480, 270, 0x151226).setInteractive());
-    ['BOSSES', 'FLOORS', 'SECRET ROOMS', 'LOADOUT'].forEach((name, i) => {
-      root.add(button(scene, 66 + i * 116, 18, 110, name, () => show(name), name === tab));
+    if (tab === 'HERO') {
+      const buttons = scene.add.container();
+      const grid = characterGrid(scene, draft.hero, pick);
+      root.add([grid.root, buttons, label(scene, 240, 13, 'PLAYTEST  /  Choose a hero and path', 12, gold)]);
+      function pick(index: number) {
+        grid.setSelected(index);
+        buttons.removeAll(true);
+        const { paths } = biography(index);
+        function use(path?: Evolution) {
+          if (draft.evolution) applyPathBonus(draft, draft.evolution, -1);
+          if (index !== draft.hero) {
+            const fresh = createRun(index);
+            draft.hero = index;
+            draft.base = fresh.base;
+            if (starterCurse) delete draft.items.devil;
+            starterCurse = !!fresh.items.devil && !draft.items.devil;
+            Object.assign(draft.items, fresh.items);
+            const chosen = mods.splice(0);
+            for (const id of chosen) {
+              if (mods.length < modLimit(draft) && !slotConflict(mods, id, draft)) mods.push(id);
+            }
+          }
+          draft.evolution = path;
+          if (path) applyPathBonus(draft, path);
+          refreshMaxHp(draft);
+          draft.hp = draft.maxHp;
+          show('LOADOUT');
+        }
+        buttons.add(button(scene, 55, 246, 90, '< Back', () => show('LOADOUT')));
+        [undefined, ...paths].forEach((path, j) => {
+          buttons.add(button(scene, 165 + 123 * j, 246, 117, path ?? 'No path', () => use(path),
+            index === draft.hero && draft.evolution === path));
+        });
+      }
+      pick(draft.hero);
+      return;
+    }
+    ['BOSSES', 'FLOORS', 'SECRET ROOMS', 'HERO', 'LOADOUT'].forEach((name, i) => {
+      root.add(button(scene, 54 + i * 93, 18, 88, name === 'HERO' ? draft.evolution ?? heroName(draft) : name,
+        () => show(name), name === tab));
     });
     root.add(button(scene, 65, 248, 90, 'BACK', back));
     const summary =
@@ -121,18 +170,22 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
       });
     } else {
       root.add([
-        label(scene, 82, 54, 'WEAPON MODS', 10, gearColors[0]),
+        button(scene, 82, 54, 140, weaponOf(draft).name + ' ›', () => weaponPicker(scene, draft.weapon ?? 'rifle', id => {
+          draft.weapon = id;
+          show(tab);
+        }, () => {}), false, true, gearColors[0]),
         button(scene, 240, 54, 140, 'ITEMS', () => gearPanel(scene, root, draft, 'items', true,
           () => show(tab), () => { mods.splice(modLimit(draft)); }), false, true, gearColors[1]),
         button(scene, 398, 54, 140, 'ABILITIES', () => gearPanel(scene, root, draft, 'abilities', true,
           () => show(tab)), false, true, gearColors[2]),
-        label(scene, 240, 81, 'Weapon mods ' + mods.length + '/' + modLimit(draft) + '    Attachments ' + attachmentCount(mods) + '/3', 9),
+        label(scene, 240, 81, 'Weapon mods ' + mods.length + '/' + modLimit(draft) + '    Attachments ' + attachmentCount(mods) + '/' + attachmentLimit(draft), 9),
       ]);
       root.add(button(scene, 100, 208, 176, 'Mods   ' + (page + 1) + ' / ' + pages + '  >', () => {
         page = (page + 1) % pages;
         show(tab);
       }));
-      MODIFIERS.slice(page * 16, page * 16 + 16).forEach(({ id, name }, i) => {
+      MODIFIERS.slice(page * 16, page * 16 + 16).forEach(({ id }, i) => {
+        const name = weaponMod(id, draft).name;
         const owned = mods.includes(id);
         root.add(
           button(
@@ -147,7 +200,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
               show(tab);
             },
             owned,
-            owned || (mods.length < modLimit(draft) && !attachmentFull(mods, id)),
+            owned || (mods.length < modLimit(draft) && !slotConflict(mods, id, draft)),
             isAttachment(id) ? '#ff975b' : gold,
           ),
         );

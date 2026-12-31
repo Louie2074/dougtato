@@ -1,5 +1,5 @@
 import type { ModifierId } from '../data/modifiers';
-import type { Ability } from '../data/gear';
+import { techniques } from '../data/signatures';
 import type { EnemyId } from '../data/enemies';
 
 // Milliseconds, start/end Hz, gain, oscillator, delay, vibrato depth in Hz.
@@ -121,7 +121,7 @@ const gun: Record<ModifierId, Patch> = {
   chain: zap,
   blackhole: voidPull,
 };
-const powers: Record<Ability, Patch> = {
+const powers: Record<string, Patch> = {
   blink: [...zap, [93, 125, 1110, 0.2, 'sine', 50]],
   shield: [...metal, [250, 272, 534, 0.22, 'sine']],
   heal,
@@ -184,6 +184,22 @@ const patches: Record<string, Patch> = {
   secret: [...voidPull, ...coin],
   reward: [...coin, [205, 2100, 1780, 0.12, 'sine', 96]],
   rifle,
+  'weapon-revolver': [snap, [140, 282, 43, .46], [69, 1800, 120, .31, 'dust'], [66, 733, 130, .19, 'pulse', 85]],
+  'weapon-smg': [[46, 315, 78, .42], [34, 2750, 530, .28, 'dust']],
+  'weapon-shotgun': [...smash, [62, 2800, 870, .17, 'dust', 19], bolt],
+  'weapon-sniper': [snap, [146, 177, 38, .44], [222, 3500, 210, .27, 'dust'], [142, 660, 251, .13, 'triangle', 77]],
+  'weapon-crossbow': [[70, 510, 1580, .18, 'dust'], [154, 218, 136, .29, 'triangle', 10, 35], bolt],
+  'weapon-arcRifle': [...zap, [67, 385, 1540, .2, 'triangle', 23]],
+  'weapon-minigun': [[56, 222, 60, .37], [47, 1400, 405, .31, 'dust'], [33, 450, 90, .15, 'pulse', 18]],
+  'weapon-plasmaRifle': [[156, 1200, 96, .39, 'sine', 0, 134], [76, 355, 1210, .16, 'pulse']],
+  'weapon-sawblade': [[201, 185, 612, .19, 'pulse', 0, 38], [135, 5900, 210, .27, 'dust']],
+  'weapon-sword': [...wind, [154, 1346, 965, .16, 'sine', 44]],
+  'weapon-daggers': [[80, 2600, 440, .37, 'dust'], [63, 2080, 990, .11, 'sine']],
+  'weapon-hammer': [[291, 90, 440, .25, 'dust'], [210, 156, 61, .3, 'sine', 20]],
+  'weapon-spear': [[98, 370, 3200, .3, 'dust'], [87, 836, 407, .12, 'pulse', 41]],
+  'weapon-battleaxe': [[201, 182, 1520, .29, 'dust'], [175, 361, 97, .21, 'triangle', 33]],
+  'weapon-whip': [...wind, [35, 4380, 120, .44, 'dust', 87]],
+  'melee-impact': [snap, [113, 197, 51, .42], [83, 1310, 1147, .17, 'sine']],
   graze: [[115, 2900, 480, 0.35, 'dust']],
   hit: [[34, 860, 175, 0.16], snap],
   crit: [...metal, [76, 1608, 950, 0.11, 'pulse']],
@@ -218,6 +234,15 @@ const patches: Record<string, Patch> = {
   clatter: [...lock, ...coin],
 };
 for (const [id, p] of Object.entries(gun)) patches['mod-' + id] = p;
+// Layer the cast cue by family, with a stable pitch per technique.
+for (const [id, kind] of Object.entries(techniques)) {
+  const family = /shield|ward|triage|dome|guard|beacon|rescue|sanctum|heal|fort|last|meditate|endure|granite/.test(kind) ? heal :
+    /freeze|snow|time|stasis|wall|blizzard|shatter|slow/.test(kind) ? ice :
+    /rush|haste|run|clone|step|phase|phantom|pass|lure|twin|rewind/.test(kind) ? wind :
+    /quake|ram|smash|bomb|nuke|mine|blast|palm|metal|rock|meteor/.test(kind) ? smash : zap;
+  const pitch = 200 + Array.from(id).reduce((n,c)=> (n*31+c.charCodeAt(0))%440,0);
+  powers[id] = [...family, [135, pitch, pitch*1.6, .12, 'triangle', 26]];
+}
 for (const [id, p] of Object.entries(powers)) patches['cast-' + id] = p;
 for (const [id, p] of Object.entries(regional)) {
   patches['boss-' + id] = [...smash, ...p, [500, 124, 46, 0.28, 'triangle', 85, 12]];

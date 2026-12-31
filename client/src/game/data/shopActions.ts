@@ -1,10 +1,10 @@
 import { MODIFIER_BY_ID } from './modifiers';
-import type { Ability } from './gear';
-import { canAcquire, rewardItems, validOffer } from './eligibility';
+import type { Ability, Item } from './gear';
+import { itemLimit, rewardItems, validOffer } from './eligibility';
 import { rerollCost, upgrades, levelCost, applyLevelBonus, rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, buyModifier, equipAbility, refreshMaxHp, spendGold, type RunState } from '../run';
 
-import { paths } from '../evolutions';
+import { applyPathBonus, paths } from '../evolutions';
 export type ShopAction =
   | {type:'evolve';index:number}
   | { type: 'level'; index: number }
@@ -16,15 +16,19 @@ export type ShopAction =
   | { type: 'reroll' | 'ready' | 'undo' };
 
 // Keep random grants tied to the original card, even through undo and locks.
-const grants = new WeakMap<Offer, ReturnType<typeof pickLegendaries>>();
-function pickLegendaries(run: RunState) {
-  const pool = rewardItems(run, 4);
-  if (pool.length < 2) return [];
-  return [0, 1].map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+const grants = new WeakMap<Offer, Item[]>();
+function legendaryPool(run: RunState, row: Offer[] = []) {
+  // Keep limited offers buyable after a random grant, even across held cards.
+  return rewardItems(run, 4).filter(id => !Number.isFinite(itemLimit(id)) ||
+    !(row.some(card => card.id === id) || run.locks.some(card => card?.id === id)));
 }
-export function grantLegendaries(run: RunState, offer?: Offer) {
+export function grantLegendaries(run: RunState, offer?: Offer, row?: Offer[]) {
+  const pool = legendaryPool(run, row);
+  if (pool.length < 2) return;
   const saved = offer && grants.get(offer);
-  const rewards = saved?.every(id => canAcquire(run, id)) ? saved : pickLegendaries(run);
+  const rewards = saved?.every(id => pool.includes(id))
+    ? saved
+    : [0, 1].map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   if (offer) grants.set(offer, rewards);
   for (const id of rewards) {
     run.items[id] = (run.items[id] ?? 0) + 1;
@@ -46,9 +50,15 @@ function credit(run: RunState, amount: number) {
 // Settle once on actual departure. A co-op player can toggle ready while
 // waiting, and paid refreshes must still count after the row is replaced.
 export function leaveShop(run: RunState, stock: Stock) {
-  if (!stock.reward && stock.spentAtEntry === run.spent) {
-    credit(run, 4 * (run.items.piggyBank ?? 0));
-    stock.spentAtEntry = -1;
+  if (stock.reward || stock.spentAtEntry === -1) return;
+  const interest = Math.min(5, Math.floor(run.gold / 50)) * (run.items.investmentPortfolio ?? 0);
+  credit(run, interest + (stock.spentAtEntry === run.spent ? 4 * (run.items.piggyBank ?? 0) : 0));
+  stock.spentAtEntry = -1;
+  const held = run.locks.find(card => card);
+  if (held && !held.reserved && heroName(run) === 'Merchant') {
+    held.cost = Math.max(1, Math.round(held.cost * .9));
+    held.reserved = true;
+    held.name = '◆ ' + held.name;
   }
 }
 
@@ -56,10 +66,8 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
   if (stock.reward && run.floor===30 && !run.evolution && !run.choices) {
     if(action.type!=='evolve' || (action.index!==0 && action.index!==1)) return;
     run.evolution=paths[heroName(run)][action.index];
-    if(run.evolution==='Lucky Star'){
-      const b=run.bonuses??={};
-      b.luck=(b.luck??0)+25;
-    }
+    applyPathBonus(run, run.evolution);
+    refreshMaxHp(run);
     return stock;
   }
   if(action.type==='evolve')return;
@@ -154,11 +162,12 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
         run.abilities.push(offer.id);
         run.equipped[action.slot] = offer.id;
       } else {
+        if (offer.id === 'broken' && legendaryPool(run, stock.offers).length < 2) return;
         const sacrifice = offer.id === 'broken' && run.modifiers.length >= modLimit(run);
         if (sacrifice && (action.slot === undefined || !run.modifiers[action.slot])) return;
         if (!spendGold(offer.cost, run)) return;
         if (sacrifice) run.modifiers.splice(action.slot!, 1);
-        if (offer.id === 'broken') grantLegendaries(run, offer);
+        if (offer.id === 'broken') grantLegendaries(run, offer, stock.offers);
         run.items[offer.id] = (run.items[offer.id] ?? 0) + 1;
         refreshMaxHp(run);
       }

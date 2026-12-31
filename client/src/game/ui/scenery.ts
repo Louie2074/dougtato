@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { EntityView } from '../campaign';
 import { mapForFloor } from '../data/maps';
 import { TOP, LEFT, WIDTH, BOTTOM } from '../field';
-import { heroTexture } from '../run';
+import { heroes, heroTexture } from '../run';
 import { reducedEffects } from '../preferences';
 
 export function scenery(scene: Phaser.Scene) {
@@ -26,7 +26,7 @@ export function scenery(scene: Phaser.Scene) {
       const y = (i % 2 ? BOTTOM - 55 : TOP + 104) + rng.between(-16, 16);
       if (!outside && i % 2) {
         const bones = scene.add.image(x + 32, y, 'remains').setScale(1.7).setAngle(rng.between(-30,30)).setAlpha(.75);
-        const helm = scene.add.image(x + 21, y - 6, heroTexture(rng.between(0, 8)));
+        const helm = scene.add.image(x + 21, y - 6, heroTexture(rng.between(0, heroes.length - 1)));
         helm.setCrop(0,0,helm.width,Math.floor(helm.height*.38)).setAngle(-24).setAlpha(.82);
         root.add([bones, helm, scene.add.image(x+40,y+8,'gun').setAngle(-18).setAlpha(.6)]);
       }

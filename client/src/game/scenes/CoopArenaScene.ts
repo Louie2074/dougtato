@@ -1,3 +1,4 @@
+import { weaponOf } from '../data/weapons';
 import { bossPhoto } from '../ui/victory';
 import { connectionDelay } from '../clientDiagnostics';
 import { keepAwake } from '../mobile';
@@ -163,7 +164,7 @@ export class CoopArenaScene extends GameScene {
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
     const id = this.room.sessionId;
     const player = this.state.players[id];
-    const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 });
+    const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 }, this.state.entities);
     const { target: { x, y }, casting } = controls;
     const aimAt = (position: { x: number; y: number }) => Math.atan2(y - position.y, x - position.x);
     const active = document.hasFocus() && !document.hidden && !!player && !player.down && this.room.connection.isOpen;
@@ -299,7 +300,7 @@ export class CoopArenaScene extends GameScene {
     menu.add([this.add.rectangle(240,135,480,270,0x110e21,.98).setInteractive(),
       label(this,240,28,'TEAM BUILDS',15,gold)]);
     this.shopView?.team?.forEach(({name,slot,build},i)=>{
-      menu.add(button(this,240,66+i*39,300,name+'  •  '+(build.evolution??heroes[build.hero].name)+'  •  Lv '+build.level,()=>{
+      menu.add(button(this,240,66+i*39,300,name+'  •  '+(build.evolution??heroes[build.hero].name)+'  •  '+weaponOf(build).name+'  •  Lv '+build.level,()=>{
         menu.destroy();
         showStats(this,build,undefined,name);
       },false,true,markerText(slot)));

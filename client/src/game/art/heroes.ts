@@ -1,7 +1,7 @@
 // Each portrait uses the same 16px grid as Doug. The dark keyline keeps
 // the headgear and hands readable against both ice and lava.
 export const heroPalette = {
-  k: '#140f24', u: '#353148', s: '#626079', l: '#acbbd1', w: '#fff8df',
+  G: '#27875f', M: '#a2ec61', k: '#140f24', u: '#353148', s: '#626079', l: '#acbbd1', w: '#fff8df',
   f: '#ffca94', t: '#cc774a', b: '#713b3b', d: '#3f2638', y: '#ffda48',
   o: '#ee882d', r: '#ee3751', m: '#941d47', p: '#814add', v: '#c895ff',
   a: '#49f8ed', c: '#1195a4', g: '#19556a', h: '#233455', j: '#4771ae',
@@ -169,6 +169,84 @@ export const portraits = {
     '...kkpukkuukkktk',
     '...kuukk.kuukkk.',
     '...kkkk..kkkk...',
+  ],
+  Medic: [
+    '.....kkkkkk.....', '....klwwMwwk....', '...klwwMMMwwk...', '...klwwwMwwwk...',
+    '..kkcaaaaaaakk..', '..kttbbbbbbttk..', '..kftwktfwktfk..', '...ktwaaaawtk...',
+    '...kccawwaackkk.', '..klwlcaaclklwk.', '.kwwkwwoowwkrwk.', '.kftkwkMMkwkrrk.',
+    '..kkkwwwwwwklwk.', '....kggkkggkkk..', '...kllukkluk....', '...kkkk..kkk....',
+  ],
+  Necromancer: [
+    '......kkk.......', '.....kvppkk..a..', '....kvpvupk.awa.', '...kvpppupuk.c..',
+    '..kvpuuuuupuky..', '..kpuwwwwwukku..', '..kuwkwwkkwuku..', '.kpuwaawaawukku.',
+    '.kupukwkwkukku..', '.kvpppkkkppkyk..', 'kkpkvppavppkwk..', 'kpk.kpkykppkuk..',
+    'ku.kppavappkuk..', 'kkkpppukupppkk..', '..kkssk.ksskk...', '...kkk..kkk.....',
+  ],
+  Summoner: [
+    '..k...k..k...k..', '.ktk.ktkktk.ktk.', '.kttttkkkkttttk.', '..kkyyMMMMyykk..',
+    '...kMGGGGGGMk...', '..kMGgwffwgGMk..', '..kGgwkkfwkgGk..', '.kMGgftffftgGMk.',
+    '.kkMMyyyyyyMMk..', 'G.kkGMMMMyGkk...', 'MMkkyGMMMyGkfk..', 'GkkMkGkykGGkkk..',
+    'kwwGkMMGMMMk....', 'kaak.GGkkGGk....', '.kk.kbbkkbbk....', '....kkk..kkk....',
+  ],
+  Alchemist: [
+    '.....kkkkkk.....', '....kGGMMMMk....', '....kMGGGGGk....', '....kkyyoyyk....',
+    '..kkMMGGGGGGkk..', '.kGyyykkkyyykGk.', '..kywaykywaykk..', '.kGkyykwwyykGk..',
+    '.kGgkkwllkkgGk..', '.kggGklkkGGggk..', '..kkyyyyyykktk..', '.klkGkyykGGkkk..',
+    'kaakgGGGGggk....', 'kMMkGGGkkGGk....', '.kk.kbbkkbbk....', '....kkk..kkk....',
+  ],
+  Frostborn: [
+    '...a...w....a...', '..kwk.kak..kwk..', '..kawkawakwawk..', '..kcaaaaaaack...',
+    '..kwwwwwwwwwk...', '.kwllwwllwwwlk..', '.klwkawwkawllk..', '.klwwwwwwwwllk..',
+    'kwwllwjjjwllwwk.', '.kkwwwlalwwwkk..', '..kakwjajwkak...', '..klkjjwjhklk...',
+    '..kkjachcajkk...', '...khhhkkhhk....', '...kwlk.kllk....', '...kkk..kkk.....',
+  ],
+  Monk: [
+    '.....kkkkkk.....', '....ktfffftk....', '...ktffwwfftk...', '..ktfffffffttk..',
+    '..kfffoyoffftk..', '.kfftffffffftfk.', '.kttkkyffkktttk.', '..kttffffftttk..',
+    '...kttttttttk...', '..koykyyykyyok..', '.ktfkokoyyokftk.', '.kttkooyyookttk.',
+    '..kkkmmrrmmkkk..', '....koookook....', '...kbbk.kbbk....', '...kkk..kkk.....',
+  ],
+  Gunsmith: [
+    '......krrkk.....', '....kkrroorkk...', '...krrrooorrrk..', '..krbbrrrrrbbk..',
+    '..kkoyykkoyykk..', '..koywwyoywwyk..', '..kbkooobkoobk..', '..kbffkfffkfbk..',
+    '...ktffttfftk...', '.kkklllblblkkk..', 'kluktbybbytkluk.', 'kuukbbbybbbkuuk.',
+    '.kkkubolobuukk..', '...kuuk.kuuk....', '...klsk.klsk....', '...kkk..kkkk....',
+  ],
+  Berserker: [
+    '.k.....rr.....k.', 'kwk.kkrrorkk.kwk', 'kwlkssrrorssklwk', '.klwwsrrorswwlk.',
+    '..kklysllsylkk..', '..ksssyyoysssk..', '..ktwkkffkkwtk..', '..kbtykffkytbk..',
+    '.krokrrttrrok...', '.krrroorooorrk..', '.ktfkkrrorrkftk.', '.ktbktkrorkbtk..',
+    '..kkkyyoyyykk...', '...kbbk.kbbk....', '..kstbk.kbtsk...', '..kkkk..kkkk....',
+  ],
+  Golem: [
+    '....kkkMkkk.....', '...klMMGGslk....', '..klsllGsluuk...', '.klslllslsuusk..',
+    '.ksulkkkkklusuk.', '.kuukaakaaksuuk.', '..ksukkkkksuuk..', '.kkulllslllukkk.',
+    'klskksskksskkllk', 'ksukkukaukukksuk', 'klsklulcalukklsk', 'ksuksslussskksuk',
+    'kukkksllssukkukk', '.kkksukkusukk...', '..klusk.kuslk...', '..kkkkk.kkkkk...',
+  ],
+  'Cursed Knight': [
+    '.k............k.', 'kpk...kkkk...kpk', 'kppkkkvmuvkkkppk', '.kvppsvvvvspvvk.',
+    '..kkusuurusukk..', '..ksskkkrkkssk..', '..kukrrkrkrruk..', '.kpukrurrurkupk.',
+    'kkvpkuukkukkpvkk', 'krupkkkkkkkpurk.', 'kpskspvrvpskspk.', '.kkkuskvksukkk..',
+    '..kmpuuyuupmk...', '.kmrkuukkuukmk..', '.kmkluk.kulkmk..', '.kkkkk..kkkkk...',
+  ],
+  Chronomancer: [
+    '......kyk.......', '....kkoyokk.....', '...kyjjaajyk....', '..kyjwhhwwjyk...',
+    '..khyyooyyygk...', '..kllfyoyfllk...', '..klfywkyfklk...', '..kllkyyflllk...',
+    '..kwlffffllwk...', '.kykwlwwlwlkyk..', 'kackhywwyyhkck..', 'kykkjhhoyhhkgk..',
+    '.kkhjyywyyjhkk..', '..khjjhkkhjjhk..', '...kyuk.kuyk....', '...kkk..kkk.....',
+  ],
+  Scavenger: [
+    '..kk........kk..', '.ktbk.kkkk.kbtk.', '.kbbklsssslkbbk.', '..kssllllllssk..',
+    '.kssuuulluuussk.', '.kukkwksskwkkuk.', '.ksuuwwkkwwuusk.', '..kllwwkkwwllk..',
+    '...kssllllssk...', '.kkkkyooooykkk..', 'ktbkobkooybkbtk.', 'kbbkybbyobbkbbk.',
+    '.kkkbbkyybbkkk..', '...khsukkushk...', '...kbbk.kbbk....', '...kkk..kkk.....',
+  ],
+  Pacifist: [
+    '.......MM.......', '......MMyM......', '.....ktyrrk.....', '....ktyryyrk....',
+    '...ktyyyrryyk...', '..kyyyoyyyoyyk..', 'kkyoyyyyyyyyoykk', 'kttttttttttttttk',
+    '.kkfbkkffkkbfkk.', '...ktfffffftk...', '..kMkwtwwtwkMk..', '..kfkGwwwwGkfk..',
+    '..kkkwGMMGwkkk..', '....kGGkkGGk....', '...kttk.kttk....', '...kkk..kkk.....',
   ],
 };
 

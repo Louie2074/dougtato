@@ -1,3 +1,4 @@
+import { isWeapon } from '../client/src/game/data/weapons';
 import { pets } from '../client/src/game/pets';
 import { shopCue } from '../client/src/game/audio/mix';
 import { startTrial, stepTrial, finishTrial, steer } from '../client/src/game/trials';
@@ -56,7 +57,7 @@ export class CoopRoom extends Room {
   private returnParty() {
     if (!this.terminal() || !this.players.size || ![...this.players.keys()].every(id => this.rematch.has(id))) return;
     for (const [id, p] of this.players) {
-      this.players.set(id, { ...createFighter(createRun(p.run.hero)), name:p.name, slot:p.slot, pet:p.pet,
+      this.players.set(id, { ...createFighter({ ...createRun(p.run.hero), weapon: p.run.weapon }), name:p.name, slot:p.slot, pet:p.pet,
         accountId:p.accountId, ready:false, ack:0 });
     }
     this.rematch.clear();
@@ -185,7 +186,15 @@ export class CoopRoom extends Room {
       if (this.phase !== 'lobby' || !player || !Number.isInteger(hero) || hero < 0 || hero >= heroes.length)
         return;
       player.ready = false;
-      player.run = createRun(hero);
+      player.run = { ...createRun(hero), weapon: player.run.weapon };
+      this.publish();
+    },
+    weapon(client: Client, id: unknown) {
+      const player = this.players.get(client.sessionId);
+      if (this.phase !== 'lobby' || !player?.connected || !isWeapon(id)) return;
+      if (id === (player.run.weapon ?? 'rifle')) return;
+      player.ready = false;
+      player.run.weapon = id;
       this.publish();
     },
     lobbyReady(client: Client, ready: boolean) {

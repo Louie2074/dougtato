@@ -1,0 +1,61 @@
+import Phaser from 'phaser';
+import { playSfx } from '../audio/sfx';
+import { weaponIds, weaponKey, weapons, weaponStats, type WeaponId } from '../data/weapons';
+import { button, fitLabel, gold, label, muted } from './style';
+
+export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id: WeaponId) => void, back: () => void) {
+  const root = scene.add.container(0, 0).setDepth(140).setScrollFactor(0);
+  const details = scene.add.container(0, 0);
+  let index = weaponIds.indexOf(current);
+  const cancel = () => { root.destroy(); back(); };
+  const confirm = () => { root.destroy(); select(weaponIds[index]); };
+  root.add([
+    scene.add.rectangle(240, 135, 480, 270, 0x100f21).setInteractive(),
+    label(scene, 240, 15, 'CHOOSE YOUR WEAPON', 14, gold).setFontStyle('bold'),
+    scene.add.rectangle(370, 127, 198, 192, 0x231d38),
+    details, button(scene, 60, 246, 98, 'Back', cancel),
+    label(scene, 188, 246, 'Hold center for auto-aim', 10, muted),
+    button(scene, 370, 246, 198, 'Equip weapon', confirm, true),
+  ]);
+  const slots = weaponIds.map((weapon, i) => {
+    const x = 40 + i % 4 * 64, y = 54 + Math.floor(i / 4) * 49;
+    const w = weapons[weapon];
+    const box = scene.add.rectangle(x, y, 60, 45, 0x25213b).setInteractive({ useHandCursor: true })
+      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => inspect(i));
+    const name = w.name.replace('Assault ', '').replace("Knight's ", '').replace(' Launcher', '');
+    root.add([box, scene.add.image(x, y - 5, weaponKey({ weapon })).setScale(1.9),
+      fitLabel(label(scene, x, y + 13, name, 9, w.reach ? '#ffac88' : '#96dcff'), 56)]);
+    return box;
+  });
+  function inspect(i: number, sound = true) {
+    index = (i + weaponIds.length) % weaponIds.length;
+    const weapon = weaponIds[index], w = weapons[weapon];
+    const accent = '#' + w.color.toString(16);
+    if (sound) playSfx(scene, weapon === 'rifle' ? weapon : 'weapon-' + weapon, .21);
+    slots.forEach((box, j) => box.setFillStyle(j === index ? 0x45334d : 0x25213b)
+      .setStrokeStyle(j === index ? 2 : 1, j === index ? w.color : 0x504965));
+    details.removeAll(true);
+    const stats = weaponStats(weapon).split(' · ');
+    details.add([
+      label(scene, 370, 45, w.reach ? 'MELEE' : 'RANGED', 10, accent),
+      scene.add.image(370, 83, weaponKey({ weapon })).setScale(4.6).setAngle(-10),
+      fitLabel(label(scene, 370, 119, w.name, 14, gold).setFontStyle('bold'), 188),
+      label(scene, 370, 145, w.desc, 10).setWordWrapWidth(180),
+      scene.add.rectangle(370, 165, 162, 1, 0x493f62),
+      label(scene, 370, 181, stats.slice(0, 2).join(' · '), 11, accent),
+      fitLabel(label(scene, 370, 202, stats.slice(2).join(' · '), 10, muted), 184),
+    ]);
+  }
+  inspect(index, false);
+  const navigate = (e: KeyboardEvent) => {
+    const step = ({ ArrowUp: -4, ArrowDown: 4, ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[e.key];
+    if (!step && e.key !== 'Escape' && e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (step) inspect(index + step);
+    else if (!e.repeat) e.key === 'Escape' ? cancel() : confirm();
+  };
+  window.addEventListener('keydown', navigate, true);
+  root.once(Phaser.GameObjects.Events.DESTROY, () => window.removeEventListener('keydown', navigate, true));
+  return root;
+}

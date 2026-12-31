@@ -1,6 +1,9 @@
-import { incomingDamageFactor, badgeDamagePercent, healingFactor, abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, modLimit, spendGold, refreshMaxHp, stacks } from './run';
-import { lifetime, armorReduction, regen, blastRadius, bullets, dodge, goldPercent, hitbox, luck, reach, rifle, targets, xpBonus } from './stats';
-import { attachmentFull, type ModifierId } from './data/modifiers';
+import { signaturePreview } from './signaturePreview';
+import { signatureItems } from './data/signatures';
+import { meleeWeapon } from './data/weapons';
+import { heroName, incomingDamageFactor, badgeDamagePercent, healingFactor, abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, modLimit, spendGold, refreshMaxHp, stacks } from './run';
+import { meleeReach, lifetime, armorReduction, regen, blastRadius, bullets, dodge, goldPercent, hitbox, luck, reach, rifle, targets, xpBonus } from './stats';
+import { slotConflict, type ModifierId } from './data/modifiers';
 import { items, abilities, type Ability, type Item } from './data/gear';
 import { applyLevelBonus, levelCost } from './data/stock';
 
@@ -18,7 +21,18 @@ export function preview(id: Item, run = getRun(), price = 0) {
     label + ' ' + Number(before.toFixed(1)) + ' > ' + Number(after.toFixed(1));
   const next = withItem(run, id, price);
   const after = rifle(next);
+  if (Object.hasOwn(signatureItems, id)) return signaturePreview(id as keyof typeof signatureItems, run, next, before, after);
+  if (meleeWeapon(run) && (id === 'powder' || id === 'range')) return delta('Reach px', meleeReach(run), meleeReach(next));
   switch (id) {
+    case 'guide': case 'notes': case 'forbidden': case 'fortune': return delta('XP %', xpBonus(run), xpBonus(next));
+    case 'parasite': case 'vial': case 'batFang':
+      return 'Drain % ' + Number(lifestealPercent(run).toFixed(2)) + ' > ' + Number(lifestealPercent(next).toFixed(2));
+    case 'tome': return n >= 2 ? 'Choices capped' : delta('Choices', 4 + n, 5 + n);
+    case 'rations': case 'fork': {
+      const food = (r:RunState) => (100 + 50 * stacks('rations',r) + 100 * stacks('fork',r)) * (1 + .25 * stacks('runeHeart',r));
+      return delta('Food %', food(run), food(next));
+    }
+    case 'evolution': return delta('Bonus %', n * (run.level ?? 1), (n + 1) * (run.level ?? 1));
     case 'leadBoots': return delta('Armor', before.armor, after.armor);
     case 'tunnelVision': return delta('Crit hit', before.critical, after.critical);
     case 'starvingHeart': {
@@ -39,11 +53,11 @@ export function preview(id: Item, run = getRun(), price = 0) {
     case 'magazine': return after.fireDelay === 75 ? 'Rate cap! Half dmg' : delta('Shots/s', before.rate, after.rate);
     case 'ironRoot': case 'herbs': case 'kit': case 'bandage': return delta('HP/16s', regen(run), regen(next));
     case 'broken': return delta('Slots', modLimit(run), modLimit(next));
-    case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
+    case 'carrot': case 'secondHeart': case 'tree': case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
       return delta('HP', run.maxHp, next.maxHp);
-    case 'hollowBones': case 'windSail': case 'shackles': case 'drink': case 'boots': case 'newboots': case 'ultraboots':
+    case 'socks': case 'hollowBones': case 'windSail': case 'shackles': case 'drink': case 'boots': case 'newboots': case 'ultraboots':
       return delta('Speed', before.moveSpeed, after.moveSpeed);
-    case 'heavyTrigger': case 'unstableReactor': case 'devil': case 'titan': case 'rounds': case 'core': case 'gloves':
+    case 'whet': case 'heavyTrigger': case 'unstableReactor': case 'devil': case 'titan': case 'rounds': case 'core': case 'gloves':
       return delta('Hit', before.hit, after.hit);
     case 'spellInk': case 'battery': case 'reactor':
       return delta('Power', abilityPower(run), abilityPower(next));
@@ -66,13 +80,14 @@ export function preview(id: Item, run = getRun(), price = 0) {
       return delta('Block %', 100*armorReduction(before.armor), 100*armorReduction(after.armor));
     case 'tiny':
       return hitbox(next) === hitbox(run) ? 'Size capped' : delta('Radius', hitbox(run), hitbox(next));
-    case 'penny': case 'idol':
+    case 'purse': case 'charmLuck': case 'penny': case 'idol':
       return delta('Gold %', goldPercent(run), goldPercent(next));
     case 'crown': case 'blood':
       return delta('Hit now', before.hit, after.hit);
     default: {
       const details = (
         {
+          lunch: ['Food +', 0, 2], serum: ['HP/level', 0, 2], fertilizer: ['Drops +%', 0, 25], jackpot: ['Rerolls', 0, 1],
           boxing: ['Close +', 0, 4], lens: ['Far +', 0, 4],
           goggles: ['Resist', 0, 1], stone: ['Elite +', 0, 8],
           adrenaline: ['Rush %', 0, 15], bounty: ['Boss gold', 0, 10], axe: ['Finish %', 0, 25],
@@ -102,13 +117,14 @@ export function abilityPreview(id: Ability, run: RunState) {
   const cooldown = Number(abilitySeconds(id, run).toFixed(2)) + 's cooldown';
   const desc = id === 'pulse' ? `Base ${pulseDamage(run)} dmg within ${pulseRadius(run)}px`
     : id === 'dash' ? `Dash, burn trail ${4 * dashTickDamage(run)} base DPS for 3s`
-    : id === 'heal' ? 'Restore ' + Number((30 * healingFactor(run)).toFixed(1)) + ' HP'
+    : id === 'heal' ? 'Restore ' + Number((30 * healingFactor(run)).toFixed(1)) + ' HP' +
+      (heroName(run) === 'Medic' ? ' +9 to allies in 80px' : '')
     : abilities[id][1];
   return { cooldown, desc };
 }
 
 export function modPreview(id: ModifierId, run: RunState) {
-  if (attachmentFull(run.modifiers, id)) return 'Swap attachment';
+  if (slotConflict(run.modifiers, id, run)) return 'Swap attachment';
   const next = { ...run, modifiers: [...run.modifiers, id] };
   const beforeVolley = bullets(run), afterVolley = bullets(next);
   if (afterVolley > beforeVolley) return 'Volley ' + beforeVolley + ' > ' + afterVolley;

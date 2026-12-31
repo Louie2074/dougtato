@@ -1,3 +1,4 @@
+import { weaponKey, weaponOf } from '../data/weapons';
 import { enemyTexture } from '../art/enemies';
 import Phaser from 'phaser';
 import { paintArena } from '../art/arena';
@@ -30,7 +31,7 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
   const skin = t.evolution ?? heroTexture(t.hero);
   const hero = s.add.image(0, 0, skin).setScale(1.6);
   const foes: Phaser.GameObjects.Image[] = [];
-  const gun = s.add.image(0, 0, 'gun').setScale(1.25).setVisible(![14, 28].includes(t.k));
+  const gun = s.add.image(0, 0, weaponKey(t)).setScale(1.25).setVisible(![14, 28].includes(t.k));
   const quarry = s.add.image(0, 0, sentry ? 'trialSentry' : t.k === 8 ? 'trialThief' : 'trialGoblin').setScale(2);
   const clone = s.add
     .image(0, 0, skin)
@@ -52,11 +53,11 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
       240,
       255,
       t.k === 31
-        ? 'Chase • Auto-fire in range • Pick up coins for 3g each'
+        ? 'Chase • Auto-attack in range • Pick up coins for 3g each'
         : t.k === 8
-          ? 'Chase • Auto-fire in range • Land 5 hits on the thief'
+          ? 'Chase • Auto-attack in range • Land 5 hits on the thief'
           : sentry
-            ? 'Hunt sentries • Bolts jam your rifle • 8g per sentry'
+            ? 'Hunt sentries • Bolts interrupt attacks • 8g per sentry'
             : t.k === 28
               ? 'Collect the coins before they fall away'
               : 'Dodge • Each hit costs 4% HP • Max 5 hits',
@@ -110,7 +111,7 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
       v.tick < 0
         ? 'WASD or drag to move  •  ' + Math.ceil(-v.tick / 20)
         : sentry && v.tick < v.immune
-          ? 'Rifle jammed'
+          ? 'Attack interrupted'
           : '',
     );
     const { x, y } = v.target,
@@ -129,7 +130,14 @@ export function trialView(s: Phaser.Scene, t: Trial, send: (x: number, y: number
       .setPosition(p.x + dx * grip, p.y + dy * grip)
       .setRotation(v.facing)
       .setFlipY(dx < 0);
-    if (v.next > lastShot) playSfx(s, 'rifle', 0.23);
+    if (v.arc && v.next && v.tick < v.next) {
+      const progress = Math.min(1, 1 - (v.next - v.tick) / v.rate);
+      const angle = v.facing + (progress - .5) * v.arc;
+      gun.setRotation(angle).setPosition(p.x + Math.cos(angle) * v.range/2, p.y + Math.sin(angle) * v.range/2)
+        .setDisplaySize(v.range, gun.height * 1.4);
+      g.lineStyle(2, weaponOf(v).color, .8).beginPath().arc(p.x, p.y, v.range, v.facing - v.arc/2, angle).strokePath();
+    } else gun.setScale(1.25);
+    if (v.next > lastShot) playSfx(s, v.weapon && v.weapon !== 'rifle' ? 'weapon-' + v.weapon : 'rifle', 0.23);
     lastShot = v.next;
     clone.setPosition(x, y);
     quarry

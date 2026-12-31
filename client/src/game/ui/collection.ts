@@ -1,9 +1,12 @@
+import { itemLimit } from '../data/eligibility';
+import { itemEffect, weaponKey, weaponIds, weapons, weaponOf, weaponStats, weaponMod } from '../data/weapons';
 import { bossSpeed } from '../data/minibosses';
 import { pets } from '../pets';
 import { isAttachment } from '../data/modifiers';
 import Phaser from 'phaser';
 import { achievements, catalog, foes, parseCollection, readCollection, regions, restoreCollection, type Badge, type Collection } from '../collection';
 import { clock } from '../records';
+import { signatures } from '../data/signatures';
 import { gearIcons } from '../art/icons';
 import { enemyTexture } from '../art/enemies';
 import { ENEMIES, type EnemyId } from '../data/enemies';
@@ -111,13 +114,13 @@ const tactics:Record<EnemyId,string>={
   bomber:'Bursts for 12 damage on death. Stay 24px away.',
   splitter:'Releases two swarmlings. Keep firing after the kill.',
   charger:'Surges forward every 1.8s. Move across its path.',
-  plated:'Reduces rifle hits by 3. Favor heavy rounds.',
+  plated:'Reduces weapon hits by 3. Favor heavy rounds.',
   nest:'Spawns a swarmling every 3.2s if there is room. Focus it early.',
   mender:'Heals allies within 84px every 1.6s. Pull it out of the pack.',
   bloater:'Bursts for 6 damage on death. Keep a 24px buffer.',
   blinker:'Teleports near you every 2.2s. Keep moving after it jumps.',
-  bulwark:'Absorbs 3 damage per rifle hit. Line it up behind softer targets.',
-  mirror:'The cyan shield reflects rifle fire. Wait for the shield to drop.',
+  bulwark:'Absorbs 3 damage per weapon hit. Line it up behind softer targets.',
+  mirror:'The cyan shield reflects incoming fire. Wait for the shield to drop.',
   commander:'The gold banner increases nearby allies’ speed and contact damage.',
   magnet:'Escape the red circle before the pull. Dash to resist it.',
   warlord:'Heavy contact damage and aimed shots every 1.6s. Strafe at range.'
@@ -174,18 +177,23 @@ const notes: Record<string,string>={
   dice:'Rare or better gains up to 30 percentage points, including Gambler’s 10.',
   crown:'Each stack reaches full power at 500 gold. Spending gold lowers damage.',
   idol:'Stacks additively with Lucky Penny. Fractional gold carries forward.',
-  broken:'Grants two non-cursed legendary items. A full rifle must give up a mod.',
+  broken:'Grants two non-cursed legendary items. A full weapon must give up a mod.',
   shackles:'Multiplies speed after flat bonuses.',
   devil:'Health drain bypasses armor.',
   feather:'One stack is consumed per revival.',
   pulse:'Battery and Pocket Reactor increase damage. Demolitionist increases radius.',
   dash:'Battery and Pocket Reactor increase burn damage.',
-  heal:'First Aid Kit improves healing. Cannot cast at full health.',
+  assemblyLine:'A turret kill summons one drone per copy for 5s. Permanent companions count toward the 12-fighter limit.',
+  bloodChalice:'Life drain restores up to 3 HP per second.',
+  windbreaker:'Total dodge chance cannot exceed 90%.',
+  quietSandals:'Three enemies within 85px count as a crowd. Total dodge chance cannot exceed 90%.',
+  deadMansHand:'Critical chance cannot exceed 100%.',
+  heal:'Medics also heal wounded allies within 80px for 9 base HP each. Cast when you or a nearby ally need HP.',
   freeze:'Bosses resist freezing.',
   pierce:'Spiral Barrel adds another target.',
   acid:'Acid pools last 3 seconds and damage foes every half second.',
   mortar:'Targets the densest group of enemies. Demolitionist increases blast size.',
-  plasma:'Every 6 volleys, a piercing bolt deals 5× rifle damage. First hit arcs to up to 3 nearby foes for 1.5× each.',
+  plasma:'Every 6 volleys, a piercing bolt deals 5× weapon damage. First hit arcs to up to 3 nearby foes for 1.5× each.',
   missile:'Two straight rockets. Demolitionist increases blast size.',
   cryo:'Slows foes for 1.4 seconds. Bosses resist chilling.',
   shred:'Your hits expose the enemy to 15% more damage for two seconds. Hits refresh the timer.',
@@ -194,17 +202,18 @@ const notes: Record<string,string>={
   grenade:'Lobs a 200% damage grenade on the first volley and every 5 after. Demolitionist increases blast size.',
 };
 function rule(g:typeof catalog[number]){
+  const limit = g.kind === 'item' ? itemLimit(g.id) : Infinity;
   const base=g.kind==='ability'?abilities[g.id][2]+'s base cooldown. Equip on Q or E. Recharge shortens cooldowns.':
-    g.kind==='mod'?(isAttachment(g.id)?'Attachment. Uses one weapon slot. Max 3 attachments.':'Bullet mod. Uses one weapon slot.'):
-    g.category==='Curses'?'Once per run.': 'Stackable without a purchase limit.';
+    g.kind==='mod'?(isAttachment(g.id)?'Attachment. Uses one weapon slot. Max 3 attachments, or 4 for Gunsmith.':'Uses one weapon slot. Gunsmith has two non-attachment slots.'):
+    limit === 1 ? 'One copy at a time.' : Number.isFinite(limit) ? 'Up to ' + limit + ' copies.' : 'Stackable without a purchase limit.';
   const extra=['spring','trigger','adrenaline','drink','magazine','overclock','hotStreak','flywheel'].includes(g.id)?
-    'Rifle delay bottoms out at 75ms.':'';
+    'Attack interval has a 75ms floor. Melee wind-up can raise this limit.':'';
   return [base,notes[g.id],extra].filter(Boolean).join(' ');
 }
 
 type Entry={
   name:string; category:string; image:string; seen:boolean; done:boolean; subtitle:string; lines:string[];
-  tier?:number; progress?:number; demo?:string; alt?:string;
+  owner?:string; tier?:number; progress?:number; demo?:string; alt?:string;
 };
 function atlas(scene:Phaser.Scene,p:Collection) {
   const t=p.totals;
@@ -229,19 +238,40 @@ function atlas(scene:Phaser.Scene,p:Collection) {
       b.goal>1?Math.floor(b.progress)+' / '+b.goal:'Locked',
     lines:[b.hint], progress:p.badges[b.id]?1:b.progress/b.goal
   }));
+  const sheet = scene.textures.get('gear-icons');
+  const tile = el('canvas');
+  tile.width = tile.height = 14;
+  const ctx = tile.getContext('2d')!;
+  function thumbnail(id: string) {
+    const frame = sheet.get(id);
+    ctx.clearRect(0, 0, 14, 14);
+    ctx.drawImage(sheet.getSourceImage() as HTMLCanvasElement, frame.cutX, frame.cutY, 14, 14, 0, 0, 14, 14);
+    return tile.toDataURL();
+  }
   const gear=catalog.map((g):Entry=>{
+    const owner=signatures[g.id];
+    const requirement=owner ? [owner.hero,owner.evolution].filter(Boolean).join(' · ') : '';
     const mask=gearIcons[g.id];
+    const technique = g.kind === 'mod' ? weaponMod(g.id, { weapon: 'sword' }) : undefined;
+    const melee = technique ? technique.name + ' · ' + technique.desc : g.kind === 'item' ? itemEffect(g.id, { weapon: 'sword' }) : '';
     const color=g.category==='Curses'?'#ff7097':g.kind==='mod'&&isAttachment(g.id)?'#ff9554':colors[g.kind==='mod'?0:g.kind==='item'?1:2];
     const seen=!!t['seen:'+g.id],done=!!t['found:'+g.id];
     return {
       name:seen?g.name:'Unknown '+g.category.slice(0,-1).replace('Abilitie','Ability'),
-      category:g.category, image:typeof mask==='string'?pixel(mask,color):texture('item-'+g.id),
+      category:g.category, image:typeof mask==='string'?pixel(mask,color):thumbnail(g.id),
       seen,done, tier:seen?g.tier:0, subtitle:seen?rarity[g.tier]+' · '+g.cost+'g base':'Undiscovered',
-      lines:seen?[g.desc,done?rule(g):'Acquire this upgrade to reveal its interactions.',
+      lines:seen?[...(owner?['Exclusive to '+requirement]:[]),g.desc,...(done && melee && melee !== g.desc ? ['Melee · ' + melee] : []),done?rule(g):'Acquire this upgrade to reveal its interactions.',
         ...(done?['Purchased '+(t['buy:'+g.id]??0)+' times · Highest stack '+(t['stack:'+g.id]??1)]:[])]:
-        ['Find this card in a shop or boss reward.'], demo:done?g.id:undefined
+        [owner?'Play as '+requirement+' to discover this card.':'Find this card in a shop or boss reward.'], owner:requirement, demo:done?g.id:undefined
     };
   });
+  for (const weapon of weaponIds) {
+    const w = weapons[weapon];
+    const runs = t['weapon:' + weapon] ?? 0;
+    gear.push({name:w.name, category:w.reach ? 'Melee weapons' : 'Ranged weapons',
+      image:texture(weaponKey({weapon})), seen:true, done:runs > 0, subtitle:'Starting weapon',
+      lines:[w.desc, weaponStats(weapon), runs + ' finished runs']});
+  }
   function entry(id:string,name:string,category:string,image:string,stats:string,tip:string,alt?:string):Entry {
     const seen=!!t['seen:'+id],done=!!t['defeat:'+id];
     return {name:seen?name:'Unknown foe',category,image,alt,seen,done,subtitle:category,
@@ -297,7 +327,7 @@ function showEntries(body:HTMLElement,entries:Entry[],tab:number){
     const rows=entries.filter(e=>(!categories.selectedIndex||categories.value===e.category)&&
       (!tier?.selectedIndex||tier.selectedIndex===e.tier)&&
       (!status.selectedIndex||[false,tab?e.seen:e.done,tab?!e.seen:!e.done,e.done][status.selectedIndex])&&
-      (e.name+' '+e.category).toLowerCase().includes(search.value.trim().toLowerCase()));
+      (e.name+' '+e.category+' '+(e.owner??'')).toLowerCase().includes(search.value.trim().toLowerCase()));
     if(order.selectedIndex===1) rows.sort((a,b)=>a.name.localeCompare(b.name));
     if(order.selectedIndex===2) rows.sort((a,b)=>Number(b.done)-Number(a.done)||Number(b.seen)-Number(a.seen));
     if(order.selectedIndex===3) rows.sort((a,b)=>(b.tier??0)-(a.tier??0));
@@ -348,13 +378,13 @@ function showHistory(body:HTMLElement,p:Collection) {
     const [key,index]=r.cause.split(':');
     const cause=regions.find(o=>'boss'+o.floor===key)?.boss.name??
       (Object.hasOwn(ENEMIES,key)?ENEMIES[key as EnemyId].name+' · '+(regions[+index]?.name??''):r.cause);
-    d.append(el('summary',(r.won?'Victory':'Defeat')+' · '+r.hero+' · F'+r.floor+' · '+clock(s.time??0)+' · '+
+    d.append(el('summary',(r.won?'Victory':'Defeat')+' · '+r.hero+' · '+weaponOf(r).name+' · F'+r.floor+' · '+clock(s.time??0)+' · '+
       (r.party===1?'Solo':r.party+' players')+' · '+new Date(r.date).toLocaleDateString()));
     d.append(el('p',mapForFloor(r.floor).name+(cause?' · Fallen to '+cause:'')),
       el('p',Object.entries(s).map(([k,v])=>k+' '+(k==='time'?clock(v):Math.round(v))).join(' · ')),
       el('p','Q / E   '+r.equipped.map(id=>name(id)||'—').join(' / ')));
     for(const category of ['Mods','Items','Curses','Abilities']){
-      const lines=catalog.filter(g=>g.category===category&&r.build[g.id]).map(g=>g.name+(r.build[g.id]>1?' ×'+r.build[g.id]:''));
+      const lines=catalog.filter(g=>g.category===category&&r.build[g.id]).map(g=>(g.kind==='mod'?weaponMod(g.id,r).name:g.name)+(r.build[g.id]>1?' ×'+r.build[g.id]:''));
       if(lines.length)d.append(el('p',category+' · '+lines.join(', ')));
     }
     list.append(d);

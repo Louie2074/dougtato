@@ -4,6 +4,7 @@ import { MAX_FLOOR } from './floors';
 import { abilities, isCurse, itemIds, items, type Ability, type Item } from './gear';
 import { MODIFIER_BY_ID, type ModifierId } from './modifiers';
 import type { Offer } from './stock';
+import { signatures } from './signatures';
 
 type Rule = {
   hero?: keyof typeof paths;
@@ -15,9 +16,19 @@ type Rule = {
 // Ordinary gear is shared. A restriction applies to new acquisitions, never
 // to equipping something already learned. Only the local playtest draft can
 // explicitly add gear outside this pool.
-export const gearRules: Partial<Record<Offer['id'], Rule>> = {};
+export const gearRules: Partial<Record<Offer['id'], Rule>> = { ...signatures } as Partial<Record<Offer['id'], Rule>>;
+
+// Fixed procs and permanent summons do not improve with a second copy.
+const limits: Partial<Record<Item, number>> = {
+  mechanicalArmy: 1, draculasHeart: 1, doubleorNothing: 1, fieldHospital: 1,
+  boneDragon: 1, alphaWolf: 1, philosopherStone: 1, timeLoop: 1,
+  membershipCard: 5, assemblyLine: 12,
+};
+export const itemLimit = (id: Item) => isCurse(id) ? 1 : limits[id] ?? Infinity;
+export const atLimit = (run: RunState, id: Item) => (run.items[id] ?? 0) >= itemLimit(id);
 
 function allowed(run: RunState, id: Offer['id']) {
+  if (heroName(run) === 'Golem' && ['herbs', 'kit', 'bandage', 'ironRoot'].includes(id)) return false;
   const rule = gearRules[id];
   if (!rule) return true;
   const hero = heroName(run);
@@ -28,14 +39,14 @@ function allowed(run: RunState, id: Offer['id']) {
 }
 
 export function rewardItems(run: RunState, tier?: number) {
-  return itemIds.filter(id => !isCurse(id) && (tier === undefined || items[id][3] === tier) && allowed(run, id));
+  return itemIds.filter(id => !isCurse(id) && !atLimit(run, id) && (tier === undefined || items[id][3] === tier) && allowed(run, id));
 }
 
 export function canAcquire(run: RunState, id: Offer['id'], legacy = false) {
   if (!legacy && !allowed(run, id)) return false;
   if (Object.hasOwn(abilities, id)) return !run.abilities.includes(id as Ability);
   if (Object.hasOwn(MODIFIER_BY_ID, id)) return !run.modifiers.includes(id as ModifierId);
-  return Object.hasOwn(items, id) && !(isCurse(id) && run.items[id as Item]) &&
+  return Object.hasOwn(items, id) && !atLimit(run, id as Item) &&
     (id !== 'broken' || rewardItems(run, 4).length >= 2);
 }
 

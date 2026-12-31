@@ -63,6 +63,14 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     host.send('lobbyReady', true);
     guest.send('lobbyReady', true);
     await waitFor(() => Object.values(view(host).players).every(p => p.lobbyStatus === 'ready'));
+    guest.send('weapon', 'spear');
+    await waitFor(() => view(host).players[guest.sessionId].weapon === 'spear');
+    assert.equal(view(host).players[guest.sessionId].lobbyStatus, 'choosing');
+    guest.send('weapon', '__proto__');
+    guest.send('weapon', ['rifle']);
+    guest.send('lobbyReady', true);
+    await waitFor(() => view(host).players[guest.sessionId].lobbyStatus === 'ready');
+    assert.equal(view(host).players[guest.sessionId].loadout?.weapon, 'spear');
     guest.send('lobbyReady', false);
     await waitFor(() => view(host).players[guest.sessionId].lobbyStatus === 'choosing');
     host.send('start');
@@ -80,6 +88,9 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     host.send('start');
     await waitFor(() => rooms.every(r => shops.get(r.sessionId)?.floor === 0));
     const bazaar = shops.get(host.sessionId)!;
+    assert.equal(shops.get(guest.sessionId)!.run.weapon, 'spear');
+    assert.equal(bazaar.run.weapon ?? 'rifle', 'rifle');
+    guest.send('weapon', 'sniper');
     const index = bazaar.stock.offers.findIndex(offer => offer.cost <= bazaar.run.gold);
     assert.notEqual(index, -1);
     // A client can choose only an index and slot. Server stock owns price,
@@ -127,6 +138,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     send(guest, { type: 'ready' });
     await waitFor(() => view(host).floor === 1 && view(host).phase === 'playing');
     assert.equal(saver.gold, 108);
+    assert.equal(saver.weapon, 'spear');
     assert.equal(saver.earned, 8);
     delete saver.items.piggyBank;
     await assert.rejects(sdk.joinById(host.roomId));
@@ -388,6 +400,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     for (const room of rooms) room.send('rematch');
     await waitFor(() => rooms.every(room => view(room).phase === 'lobby'));
     assert.equal(host.roomId, originalLobby);
+    assert.equal(view(host).players[guest.sessionId].weapon, 'spear');
     assert.equal(view(host).players[guest.sessionId].hero, guestHero);
     assert.equal(view(host).players[guest.sessionId].lobbyStatus, 'choosing');
 
@@ -403,6 +416,10 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     const combatHost = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
     const survivor = add(await sdk.joinById<CampaignState>(lobbyHost.roomId));
     await waitFor(() => Object.keys(view(lobbyHost)?.players ?? {}).length === 4);
+    combatHost.send('weapon', 'hammer');
+    survivor.send('weapon', 'shotgun');
+    await waitFor(() => view(lobbyHost).players[survivor.sessionId].weapon === 'shotgun' &&
+      view(lobbyHost).players[combatHost.sessionId].weapon === 'hammer');
     await assert.rejects(sdk.joinById(lobbyHost.roomId));
     await lobbyHost.leave();
     await waitFor(() => view(bazaarHost)?.host === bazaarHost.sessionId);
@@ -442,6 +459,8 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     const reconnected = add(await sdk.reconnect<CampaignState>(token));
     assert.equal(reconnected.sessionId, combatHost.sessionId);
     await waitFor(() => view(reconnected)?.host === reconnected.sessionId && shops.get(reconnected.sessionId)?.floor === 0);
+    assert.equal(shops.get(reconnected.sessionId)!.run.weapon, 'hammer');
+    assert.equal(view(reconnected).players[survivor.sessionId].weapon, 'shotgun');
     for (const room of [reconnected, survivor]) send(room, { type: 'ready' });
     await waitFor(() => view(survivor).phase === 'playing' && view(survivor).floor === 1);
     const combat = secondMatch.combat;
