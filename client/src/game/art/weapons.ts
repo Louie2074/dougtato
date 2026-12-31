@@ -4,20 +4,24 @@ import type { WeaponId } from '../data/weapons';
 // A is the weapon's own metal or energy accent.
 export const silhouettes: Record<Exclude<WeaponId, 'rifle'>, string[]> = {
   revolver: [
-    '     A          A', '   dUwwwUUUUUUUUUu', '   oAUAUAuuuuuuuud',
-    '  ooUUAUAUdd', ' oho ddUu d', 'ohoo   ddd', 'odd',
+    '     U       UA   ', '    dAUwwwwwwwwwwU', '   oyUUAUAUUUUUUUU',
+    '  okuuAyAyuddddddu', ' okohUuUuUdd      ', 'oyohdd uu d       ',
+    'ohhd    dd        ', 'odd               ',
   ],
   smg: [
-    '       U    U', '       dUUUUUud', 'du  duuAwwwwwUuAA',
-    'dUuuuuUuuuuUud', 'd   duudddUd', '     ho   uA', '    dhd    uA', '           dd',
+    '           U   U   ', '       AwwwUUUUu   ', ' uU   dUUUUUuuud U ',
+    'uUuuddUuuuAwwwwwwUA', 'd dduUuuuUUUUuudduA', 'd    huudd uA  d   ',
+    '     oh    uA      ', '    dhd     uA     ', '            dd     ',
   ],
   shotgun: [
-    '        AUUwwwwwwwwwwwA', '     duUuUuuuuuuuuuuuud', '    ooAAAUUUUUUUUUUUUUA',
-    ' hoohooUuddohhhoooooddd', 'ohoo   dd  dooood', 'ood',
+    '         U          y   ', '        duUwwwUwwwwwwwUA', '   dUUUUUuUuuuuuuuuuuuUd',
+    ' doohhhAUUAAUUwwwwwwwwUA', 'ohhoyoodUuddduuuuuuuuuud', 'ohoh   hh  doohhohoood  ',
+    'odd    dd    ohhho      ',
   ],
   sniper: [
-    '       AUUd  UUA', '       AwwwwwwUA', '         u  u        U', '   dduUUUUUUUUUUUuuuuuUA',
-    'dUuuhhoooAAAUuuddddddddA', 'du    h   uu    d', 'd    dd   dd   d',
+    '        AUU  uUUA        ', '        AwwwwwUwA        ', '       dAUudduUuA        ',
+    '   dduuUud  d      U  dU ', 'dUuuuUUwwwwwwwwUUUUuuuAwA', 'duuhhoooAAAuuddddddduuuUA',
+    'dh    dh ud d  uh        ', 'd    dd  dd   U  U       ', '             d    d      ',
   ],
   crossbow: [
     '           U', '          d U', '         d   w', '        d    Uw', '       d  hhhooU    A',
@@ -47,8 +51,10 @@ export const silhouettes: Record<Exclude<WeaponId, 'rifle'>, string[]> = {
     'ohhhhyAyoAAUUUUUUUUUAAAww', 'y    oyouuuuuuuuuuuuuuU', '      yo', '      y',
   ],
   daggers: [
-    '    y', 'o   yowwwwwwwwwA', 'ohhhyAAUUUUUUAAww', '    odduUUUUuu',
-    '         y', '     o   yowwwwwwwwwA', '     ohhhyAAUUUUUUAAww', '         odduUUUUuu',
+    '   oy             ', '    yowwwwwwwwww  ', 'ohtoyAAAUUUUAAAAAw',
+    '    ohuuuUUUuudd  ', '   do   u         ', '         oy            ',
+    '          yowwwwwwwww  ', '      ohtoyAAAUUUUAAAAAw', '          ohuuUUUUuudd  ',
+    '         do             ',
   ],
   hammer: [
     '             yywwwwUyy', '             AoUUUUUoA', '              uUUAUUu',
@@ -56,8 +62,9 @@ export const silhouettes: Record<Exclude<WeaponId, 'rifle'>, string[]> = {
     '              uUUAUUu', '             AoUuuuuoA', '             yyUUUUuyy',
   ],
   spear: [
-    '               A', '                AA  www', 'yhooooooohhhhoooAAUwAAAw',
-    'odddddddddddddddAouuUUUAAw', '              AA    uuu', '             A',
+    '             A            ', '              AA     w    ', '               AA UAwwww  ',
+    'yhooooooohhhhooyAwwUAAAAAw', 'oddddhhhhhddddyoAUUuuuAAAw', '              AA  dUuUu  ',
+    '            AA       u    ', '           A             ',
   ],
   battleaxe: [
     '           Awwwww     w', '            wAAUUwwwAAw', '             UuUAAUAAw',
@@ -65,8 +72,9 @@ export const silhouettes: Record<Exclude<WeaponId, 'rifle'>, string[]> = {
     '             uUAAAUAAw', '            uAuuuUUUAAw', '           Uwuuuu     w',
   ],
   whip: [
-    '          UU     UA', '         w  w   w  U', '        U UU U U AU U',
-    'y      w      U     U  w', 'ohhhooyA            UAwwA', 'y     o              UAA', '                       w',
+    '           ww     AU    ', '          UuuU   UwuU   ', '          w  U   U  u   ',
+    '         U    U U   U   ', 'y     owwU    wwU   U  w ', 'oooohoyA       u    UAAwA',
+    'y     o              AAwA', '                      AA  ', '                       w  ',
   ],
 };
 

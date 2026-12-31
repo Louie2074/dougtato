@@ -245,8 +245,49 @@
 #coop-change-mode { flex-shrink:0; }
 #coop-daily-view p { margin:10px 0; }
 #coop-page #coop-daily .online { border-color:#79ddbc; color:#a7f7d4; }
-@media(max-height:520px) and (min-width:600px) {
-  #coop-page .coop-lobby { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
-  #coop-page .coop-heroes { grid-template-columns:repeat(3,minmax(0,1fr)) }
-  #coop-page .coop-heroes button { min-height:54px; padding:4px }
+
+/* Keep the ready controls beside loadout selection on short phones. */
+@media(max-height:520px) and (min-width:520px) {
+  #coop-page { font-size:13px; line-height:1.3 }
+  #coop-page .coop-shell { width:calc(100% - 24px); margin:6px auto }
+  #coop-page .coop-header { align-items:center; gap:8px; margin-bottom:6px }
+  #coop-page .coop-header > div:first-child { gap:10px }
+  #coop-page h1 { font-size:21px }
+  #coop-page h2 { font-size:17px }
+  #coop-page button { padding-inline:7px }
+  #coop-page .coop-code { padding:3px 6px; gap:8px }
+  #coop-page .coop-code code { font-size:16px }
+  #coop-page #coop-rules { margin-bottom:7px; padding:5px 10px }
+  #coop-rules strong { font-size:15px }
+  #coop-rules p { font-size:12px }
+  #coop-page .coop-card { padding:9px }
+  #coop-page .coop-columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  #coop-play-view > .coop-stack:first-child { display:contents }
+  #coop-play-view > .coop-stack:last-child { grid-column:1/-1 }
+  #coop-daily-view .coop-card:last-child { display:flex; flex-direction:column }
+  #coop-daily-view h2 { order:-2 }
+  #coop-host-daily { order:-1; margin-top:8px }
+  #coop-page .coop-heroes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:4px 0 }
+  #coop-page .coop-heroes button { min-height:53px; padding:4px 1px }
+  #coop-page .coop-party { display:flex; flex-direction:column }
+  #coop-page .coop-party-heading { order:-3 }
+  #coop-page #coop-ready-hint { order:-2; margin-top:6px }
+  #coop-page .coop-party > .coop-actions { order:-1; margin:6px 0 }
+  #coop-page #coop-camp, #coop-page #coop-roster .coop-empty-seat { display:none }
+  #coop-page #coop-roster { margin-top:3px }
+  #coop-page #coop-roster li { gap:5px; min-height:36px; padding:4px }
+  #coop-page #coop-roster img { width:30px; height:22px }
+  #coop-page .coop-crown { display:none }
 }
+@media(max-width:519px) {
+  #coop-page .coop-shell { margin:10px auto }
+  #coop-page h1 { font-size:24px }
+  #coop-page .coop-header { margin-bottom:10px; gap:10px }
+  #coop-page .coop-code { padding:6px 9px; gap:4px }
+  #coop-page #coop-hub nav button { flex:auto; min-width:0; padding:5px; font-size:13px }
+  #coop-page #coop-rules { flex-wrap:wrap; padding:8px; gap:6px }
+  #coop-page #coop-roster .coop-empty-seat { display:none }
+  #coop-page .coop-weapon img { width:2em }
+}
+#coop-page .coop-status { pointer-events:none; box-sizing:border-box }
+#coop-page .coop-form input { font-size:16px }

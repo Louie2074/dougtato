@@ -22,6 +22,20 @@ export function fitLabel(text: Phaser.GameObjects.Text, width: number) {
   return text.setScale(Math.min(1, width / Math.max(1, text.width)));
 }
 
+// Require a touch to begin and end on the same control. A second thumb
+// lifting from a stick or a panel that just closed must not select anything.
+export function onTap(target: Phaser.GameObjects.GameObject, action: () => void) {
+  let started: number | undefined;
+  let finger: number | undefined;
+  target.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+    if (p?.wasTouch) { started = p.downTime; finger = p.id; }
+  }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (p?: Phaser.Input.Pointer) => {
+    if (p?.wasTouch && (started !== p.downTime || finger !== p.id || p.wasCanceled)) return;
+    started = undefined;
+    action();
+  });
+}
+
 export function button(
   scene: Phaser.Scene,
   x: number,
@@ -50,12 +64,12 @@ export function button(
       if (!pointer.wasTouch) playSfx(scene, 'hover', 0.22);
       box.setFillStyle(primary ? 0xffeb9d : 0x59446d);
     })
-    .on(events.GAMEOBJECT_POINTER_OUT, () => box.setFillStyle(base))
-    .on(events.GAMEOBJECT_POINTER_UP, () => {
-      playSfx(scene, primary ? 'confirm' : 'click');
-      action();
-      if (typeof title === 'function' && text.active) fitLabel(text.setText(title()), width - 8);
-    });
+    .on(events.GAMEOBJECT_POINTER_OUT, () => box.setFillStyle(base));
+  onTap(box, () => {
+    playSfx(scene, primary ? 'confirm' : 'click');
+    action();
+    if (typeof title === 'function' && text.active) fitLabel(text.setText(title()), width - 8);
+  });
   return root;
 }
 

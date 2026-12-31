@@ -232,7 +232,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       rect(x,y,2,1,dark);
       if(Math.sin(phase)>.45)rect(x,y+1,2,1,mid);
     }
-    for(let n=0;n<(s%3)+2;n++){
+    if(!chamber)for(let n=0;n<(s%3)+2;n++){
       const x=(51*s+127*n)%358,y=39+(s*37+n*49)%140;
       if(s===2||s===6||s===9){
         for(let j=-6;j<=6;j++)rect(x-19,y+j*5,40,4,j%2?dark:mid);
@@ -256,7 +256,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       const y=j+(s%2?1:-1)*Math.sin((x+j*.54)/(15+s*3))*9+Math.cos(x/52)*8;
       rect(x,y,2,1,j%3?mid:dark);
     }
-    for(let j=0;j<(s%4)+1;j++){
+    if(!chamber)for(let j=0;j<(s%4)+1;j++){
       const x=35+((s*79+j*177)%290), y=51+((s*61+j*53)%107);
       for(let k=0;k<12;k++){
         const a=k*Math.PI/6;
@@ -266,7 +266,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
     }
   }
   if(i===3) {
-    for(let j=0;j<400;j++)oval(rand(360),rand(203),3+rand(10),1+rand(4),j%3?dark:mid);
+    for(let j=0;j<220;j++)oval(rand(360),rand(203),3+rand(10),1+rand(4),j%3?dark:mid);
     for(let j=0;j<16;j++){
       const x=(s*93+j*29)%362,y=rand(203);
       for(const r of [10,14,17])ring(x,y,r,r*.7,mid);
@@ -277,19 +277,19 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       rect(x,y,35,36,dark);rect(x+1,y+1,33,32,tile);rect(x+2,y+1,31,1,mid);
       for(const n of [2,31])rect(x+n,y+4,2,2,mid);
     }
-    for(let j=0;j<9;j++)gear((j*83+29*s)%345,(j*61+40*s)%191,8+rand(16),mid);
+    if(!chamber)for(let j=0;j<9;j++)gear((j*83+29*s)%345,(j*61+40*s)%191,8+rand(16),mid);
   } else if(i===5){
     for(let x=-220;x<580;x+=20){
       line(x,0,x+203,203,dark);line(x,0,x-203,203,dark);
     }
     for(let y=20;y<=200;y+=40)for(let x=20;x<360;x+=40)rect(x-2,y-2,4,4,mid);
-    for(let n=0;n<3;n++) rose(n*113+67,101+38*Math.sin(n*2+s),s*2+10,mid);
+    if(!chamber)for(let n=0;n<3;n++) rose(n*113+67,101+38*Math.sin(n*2+s),s*2+10,mid);
   } else if(i===6){
     for(let x=0;x<360;x+=13)for(let y=0;y<240;y+=31){
       const v=y-(x%2===0?14:0);
       rect(x,v,12,29,dark);rect(x+1,v+1,10,27,tile);rect(x+2,v+1,8,1,mid);
     }
-    for(let j=0;j<18;j++)skull(16+rand(315),30+rand(158),mid);
+    if(!chamber)for(let j=0;j<7;j++)skull(16+rand(315),30+rand(158),mid);
   }
   // Ruins and pilgrimage sites. These are floor inlays rather than obstacles.
   const relic=(x:number,y:number)=>{
@@ -397,6 +397,28 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
           if(j%5===0)tree(x,y-5,19,mid);
         }
       }
+      if(i===1)for(const d of [-1,1]){
+        for(let j=0;j<16;j++){
+          const x=180+d*(j*8+16),y=40+j*10;
+          line(x,y,x-d*7,y+9,dark,4);
+          line(x-d*7,y+9,x+d*8,y+10,mid,3);
+        }
+      }
+      if(i===2)for(let n=0;n<9;n++){
+        const x=40+n*35,y=110+45*Math.sin(n*2);
+        pyramid(x,y,16,mid);
+        pyramid(x,y,9,dark);
+        line(x-19,y+1,x+19,y+1,tile,3);
+      }
+      if(i===4)for(const y of [65,157]){
+        rect(16,y-4,328,9,dark);rect(16,y-4,328,2,mid);
+        for(let x=44;x<349;x+=54)arch(x,y+32,20,mid);
+      }
+      if(i===5)for(let n=0;n<6;n++){
+        const x=46+n*54,y=110+42*Math.sin(n*2);
+        oval(x,y-8,12,8,dark);rect(x-14,y-12,29,4,mid);
+        rect(x-2,y,5,12,mid);rect(x-8,y+10,17,3,mid);
+      }
       if(i===6)for(let j=0;j<20;j++){
         const x=65+j*12,y=113+Math.sin(j/3)*22;
         oval(x,y,8,5,mid);
@@ -428,7 +450,11 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
         mark(x,y-4);
       } else if(i===3){
         tree(x,y+12,17,mid);oval(x-3,y-8,5,4,trim);
-      } else if(i===4)gear(x,y,7,trim);
+      } else if(i===4){
+        rect(x-6,y-11,13,23,mid);
+        rect(x-4,y-11,9,23,dark);
+        gear(x,y,7,mid);ring(x,y,6,6,trim);oval(x,y,2,2,glow);
+      }
       else if(i===5)rose(x,y,7,trim);
       else {skull(x,y,trim);rect(x-1,y-8,3,3,glow);}
     }
@@ -436,14 +462,81 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
   rect(0,198,360,5,dark);
   for(let x=0;x<360;x+=16)rect(x,199,14,2,mid);
   if(chamber && 'art' in boss){
-    ctx.globalAlpha=.4;
-    for(const r of [71,75,92])ring(180,101,r,Math.round(r*.72),trim,2);
-    boss.art.forEach((row,y)=>[...row].forEach((p,x)=>{
-      if(p!=='.')for(const d of [-1,1])rect(180+(d>0?x-10:9-x)*3,71+y*3,3,3,p==='k'?dark:trim);
-    }));
-    ctx.globalAlpha=1;
-    for(const x of [85,275])for(const y of [63,139]) {
-      oval(x,y,14,11,dark);ring(x,y,13,10,mid);mark(x,y-7,2);
+    // Guardian floors are engraved in the stone, leaving the foreground
+    // contrast for moving hazards. Each engraving follows its own geometry.
+    ctx.save();
+    ctx.globalAlpha=.27;
+    if(i===0){
+      // A nautilus shell with curling chambers.
+      for(let j=0;j<640;j++){
+        const a=j/32,r=14+j/5;
+        rect(180+r*Math.cos(a),101+r*.61*Math.sin(a),3,2,trim);
+        if(j>200 && j%17===0)line(180+r*Math.cos(a),101+r*.61*Math.sin(a),
+          180+(r-39)*Math.cos(a+.2),101+(r-39)*.61*Math.sin(a+.2),mid,2);
+      }
+    }else if(i===1){
+      // Swept pinions split by a fork of lightning.
+      for(const d of [-1,1])for(let j=0;j<8;j++){
+        const x=180+d*(35+j*11),y=107-j*6;
+        line(x,y,x+d*33,y-27,trim,3);
+        line(x,y,x+d*14,y+39,mid,5);
+        line(x+d*14,y+39,x+d*26,y+21,trim,2);
+      }
+    }else if(i===2){
+      // Sundial, with the cardinal points inlaid in turquoise.
+      for(let j=0;j<24;j++){
+        const t=j*Math.PI/12,r=j%3===0?89:j%2?54:67;
+        for(const a of [-.11,.11])line(180+40*Math.cos(t+a),101+40*Math.sin(t+a),
+          180+r*Math.cos(t),101+r*Math.sin(t),j%6===0?glow:trim,2);
+      }
+    }else if(i===3){
+      // Growth rings around an old knot, with flared roots.
+      for(let r=46;r<93;r+=8)ring(180+r%7,101,r,r*.78,mid,3);
+      for(const d of [-1,1])for(const v of [-1,1]){
+        line(180+d*42,101+v*9,180+d*77,101+v*16,dark,7);
+        line(180+d*77,101+v*16,180+d*109,101+v*44,dark,6);
+        for(const k of [-1,1]){
+          const x=180+d*(133+k*17),y=101+v*(57-k*19);
+          line(180+d*109,101+v*44,x,y,mid,4);
+          for(let n=-1;n<=1;n++)oval(x+d*n*5,y+v*(4+5*Math.abs(n)),4,6,trim);
+        }
+      }
+    }else if(i===4){
+      gear(180,101,70,mid);
+      for(const d of [-1,1]){
+        gear(180+d*110,101,36,trim);
+        line(180+d*110,101,180+d*125,40,mid,5);
+        gear(180+d*125,40,16,trim);
+      }
+      for(let j=0;j<12;j++)oval(180+61*Math.cos(j*Math.PI/6),101+61*Math.sin(j*Math.PI/6),3,3,trim);
+    }else if(i===5){
+      rose(180,101,80,trim);
+      for(const d of [-1,1]){
+        const x=180+d*116;
+        arch(x,154,97,mid);
+        for(const k of [-1,1]){
+          line(x+29*k,153,x+29*k,71,mid,3);
+          line(x+29*k,71,x,38,trim,2);
+        }
+        rose(x,87,18,trim);
+      }
+    }else{
+      // A giant spine with two rows of curved ribs.
+      for(const d of [-1,1])for(let j=0;j<9;j++){
+        const x=180+d*(46+13*j), h=26+Math.round(44*Math.sin(j*.48));
+        oval(x,101,8,9,mid);oval(x,101,4,4,dark);
+        for(const v of [-1,1]){
+          line(x,101+v*6,x+7*d,101+v*h*.6,mid,5);
+          line(x+7*d,101+v*h*.6,x-2*d,101+v*h,mid,3);
+        }
+      }
     }
+    ctx.globalAlpha=.46;
+    oval(180,101,39,39,dark);ring(180,101,39,39,trim);
+    boss.art.forEach((row,y)=>[...row].forEach((p,x)=>{
+      if(p!=='.')for(const d of [-1,1])rect(180+(d>0?x-10:9-x)*3,71+y*3,3,3,
+        p==='k'?dark:p==='s'?mid:p==='w'||p==='l'?glow:trim);
+    }));
+    ctx.restore();
   }
 }

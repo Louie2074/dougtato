@@ -308,7 +308,7 @@ export class CoopArenaScene extends GameScene {
     const {theme=floor,visited}=this.state;
     drawArena(this,theme,phase==='playing' && !boss,this.board,this.room.roomId,guardianKeys(visited),floor,floorNumber(this.state));
     if(this.state.introMs)intro(this,floor,theme,visited,floorNumber(this.state));
-    playMusic(this,stageMusic(theme,!!boss));
+    playMusic(this,stageMusic(theme,!!this.state.ambush || !!boss));
   }
 
   private builds(){
@@ -492,7 +492,9 @@ export class CoopResultScene extends GameScene {
     run?: ProgressRun;
     title: string; floor: number; players: CoopState['players']; local: string;
   }) {
-    playMusic(this, 'music-menu');
+    const victory = title === 'THE CONVERGENCE DEFEATED';
+    playMusic(this, victory ? 'music-summit' : 'music-menu');
+    if (title === 'TEAM DOWN' || title === 'GAME OVER') playSfx(this, 'lose', .4);
     this.cameras.main.setScroll(0, 0).setBackgroundColor(0x110f25);
     label(this,240,17,title,16,gold);
     if(floor)fitLabel(label(this,240,36,modeLabel(rules)+' · Floor '+floorNumber({floor,rules}),10),450);

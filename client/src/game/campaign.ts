@@ -1,3 +1,4 @@
+import type { Ability } from './data/gear';
 import type { Rules } from './modes';
 import type { Biome } from './route';
 import type { WeaponId } from './data/weapons';
@@ -35,6 +36,7 @@ export type EntityView = Position & {
 };
 export type CombatEffect = Position & {
   id: number;
+  ability?: Ability;
   weapon?: WeaponId; aim?: number; arc?: number; duration?: number; active?: number; reverse?: boolean;
   owner?: string; streak?: number; overkill?: boolean;
   kind: 'swing' | 'graze' | 'stampede' | 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';

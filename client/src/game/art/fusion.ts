@@ -8,46 +8,81 @@ export function components(keys: readonly string[] = []) {
     ? chosen as NonNullable<typeof chosen[number]>[] : Object.values(minibosses);
 }
 
-// A crowned, five-headed chimaera. The first victory is its helm, the second
-// and third form its paired fists, the fourth the tail and the fifth the heart.
+// Each guardian leaves a crest on its piece of armour. Keep their native
+// pixels intact, especially the narrow horns and eyes on the older masks.
+const shell = [
+  '..................',
+  '..................',
+  '........k.........',
+  '........kwk.......',
+  '....k...klwk......',
+  '....kk..kcllkk....',
+  '...klck..kcccckkkk',
+  '...klcsk.ksssscccc',
+  '..kllccskklkkkkkkk',
+  '.kllccsskkclwwwwkk',
+  '.klcsskkkskccwwllk',
+  '..kskklcckskksskkk',
+  '...kkccsssklckkwwk',
+  '...ksskksckksckkkk',
+  '..kkkkkkksskkcllll',
+  '.klcccllkkksckkkkk',
+  'klcscsscck.kssklll',
+  'klcsssscck..kklccc',
+  'klcsssscck..klccss',
+  'kccsssscck..klcssk',
+  'ksccssccsk.kcklccs',
+  '.ksccccsk.klskkcll',
+  '.klkllklk.kckcckkk',
+  '.kwkwwkwkkckklcccs',
+  '.klkllklkkk.kksscl',
+  '.kk.kk.kk..klckkss',
+  '..........klck.klc',
+  '.........kcck..kcs',
+  '.........ksk..klck',
+  '.........kk...kck.',
+  '.............klk..',
+  '.............kk...',
+];
 export function fusionArt(keys: readonly string[], phase = 0) {
   const parts = components(keys);
-  const rows = Array.from({length:32},()=>Array<string>(36).fill(''));
-  const ink = '#130f26';
-  const put = (x:number,y:number,c:string) => {
-    if(rows[y] && x>=0 && x<36) rows[y][x]=c;
+  const ink = '#100b24', white = '#fffbea';
+  const colors = parts.map(g => ({k:ink,w:white,s:g.shade,c:g.color,l:g.light} as Record<string,string>));
+  const rows = shell.map((row,y)=>[...row,...[...row].reverse()].map((p,x)=>{
+    const arm = x<9 || x>26;
+    const part = arm && y<26 ? (x<9 ? 1 : 2) : y<14 ? 0 : y>=22 || x<12 || x>23 ? 3 : 4;
+    return colors[part][p] ?? '';
+  }));
+  const crest = (part:number,x:number,y:number,w:number,h:number) => {
+    const art=parts[part].art;
+    for(let j=0;j<h;j++) for(let k=0;k<w;k++){
+      const p=art[j][9-k];
+      const c = colors[part][p];
+      if(c)rows[y+j][x-k-1]=rows[y+j][x+k]=c;
+    }
   };
-  const mirror = (x:number,y:number,c:string) => {put(x,y,c);put(35-x,y,c);};
-  for(let y=6;y<28;y++){
-    const width = y<=12 ? 10+y-6 : 17-Math.floor((y-12)*.73);
-    const g=parts[y<13 ? 0 : y<21 ? 4 : 3];
-    for(let j=0;j<width;j++) {
-      const c=j===width-1?ink:j===width-2?g.light:j%5===2?g.color:g.shade;
-      mirror(17-j,y,c);
+  crest(0,18,0,6,8);
+  crest(1,5,14,4,6);
+  crest(2,31,14,4,6);
+  crest(3,18,23,3,5);
+  crest(4,18,15,4,4);
+
+  // Open the blades and reveal the eye in the breastplate in two steps.
+  for (const side of [0,1]) {
+    const arm = colors[side+1];
+    const put=(x:number,y:number,c:string)=>{rows[y][side ? 35-x : x]=c;};
+    for(let j=0;j<phase*3;j++) {
+      const x=Math.floor((j+1)*.65);
+      put(x,j+7-phase*3,arm.l);
+      put(x+1,j+8-phase*3,arm.c);
+      put(x+2,j+9-phase*3,arm.s);
+    }
+    for(let y=-phase-1;y<=phase+1;y++) {
+      const width=2+phase-Math.abs(y);
+      for(let x=0;x<=width;x++)put(17-x,19+y,x===width ? ink :
+        x===0 && phase!==2 ? colors[4].s : Math.abs(y)+x<phase+1 ? white : colors[4].l);
     }
   }
-  // Phase changes unfold the wing spurs and expose the hot core.
-  for(let j=0;j<5;j++)for(let k=0;k<6+phase*2;k++){
-    const g = parts[j];
-    const x=3+j*2+Math.floor(k*.4),y=9+j-k;
-    mirror(x,y,ink);mirror(x+1,y,k<4?g.shade:g.color);mirror(x+2,y,g.light);
-    if(j===1||j===2)mirror(x+2,31-y,g.color);
-  }
-  const sockets = [[18,6,12],[6,16,12],[30,16,12],[18,26,12],[18,16,12+2*phase]];
-  parts.forEach((g,i)=>{
-    const [x,y,size] = sockets[i];
-    const colors: Record<string,string> = {k:ink,s:g.shade,c:g.color,l:g.light,w:'#fff9e6'};
-    for(let j=0;j<size;j++) for(let k=0;k<size;k++) {
-      const v=Math.floor((j+.5)*20/size),u=Math.floor((k+.5)*20/size);
-      const p=g.art[v]?.[Math.min(u,19-u)];
-      if(colors[p])put(x-size/2+k,y-size/2+j,colors[p]);
-    }
-    for(const sign of [-1,1]) {
-      const px = x + (sign===1 ? 1 : -3);
-      put(px,y-1,ink);put(px+1,y-1,ink);
-      put(px,y,phase===2?'#fff6b6':g.light);put(px+1,y,'#ffffff');
-    }
-  });
   return rows;
 }
 

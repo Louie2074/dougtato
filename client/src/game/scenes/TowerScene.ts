@@ -162,7 +162,7 @@ export class TowerScene extends GameScene {
     }
     const bazaar = run.floor === 0;
     if (bazaar || reward || (!shopped && shopBefore(run.floor))) {
-      playMusic(this, reward ? stageMusic(theme, true) : 'music-shop');
+      playMusic(this, 'music-shop');
       this.stock = stock ?? rollStock(run, 0, !!reward);
       if (!bazaar) saveProgress(run, 1, undefined, run.choices ? [] : this.stock.offers);
       this.renderShop();
@@ -204,7 +204,7 @@ export class TowerScene extends GameScene {
     saveProgress(run);
     this.controls = combatControls(this, this.pause);
     bindStats(this, () => run);
-    playMusic(this, stageMusic(theme, !!this.combat.boss));
+    playMusic(this, stageMusic(theme, this.ambush || !!this.combat.boss));
     if (cleared) {
       if(run.route && prior!==undefined)run.route.states.encounters=prior;
       this.clearFloor();

@@ -1,16 +1,16 @@
 // Mirrored 10 × 20 masks. Keep this data-only for the authoritative game.
 export const guardianArt = {
   leviathan: [
-    '....k....k','...kwk..kl','...klkkklw','...kslklcc','.kkkscccls',
-    '.klwlsclss','..klclcclc','kkkkskwwkc','klcckskllc','.ksccssccc',
-    '..kkkwkkkk','.kclkskwkk','kcsckwkkkk','kck.kskwwk','klskkcssss',
-    '.klsskklll','..kccsskkk','...kkclllc','.....ksscl','........kk',
+    '...k.....k','...kwk..kl','...klkkklw','k..kslklcc','klkkccclls',
+    'kclwlclcss','.ksccllclc','kkkskkwwkc','klccskkllc','.ksccsskcc',
+    'kkkksksssk','klckkwwkwk','kccsklwkkk','kskkklkksk','kck.kksksk',
+    'klskkwkwkk','.klccswwkk','..kscllwwl','...kkcclll','.....kkkss',
   ],
   roc: [
-    '........k.','k..k...klk','lwkllk.kll','clwlwkklwc','kcllcskllc',
-    'kklcckkscl','klsksskwkk','kclssskkll','.kslccsskl','kklskcscks',
-    'klsskkcslc','.kkscslwlc','..kskkclls','.ksk..kscl','.kk.kkkksc',
-    '....klwkks','....kkllkk','.....k.k.k','.........l','.........k',
+    'k........l','kwk.....kl','klck..k.kl','kllck.klkc','kcllckkwll',
+    'kscclkkccl','.ksccskkkc','klkskckwwk','kclcksckll','.kclccskkl',
+    'kllsccclsk','kccskssllc','.ksk.klcll','.kk.kkclcc','...klkkscc',
+    '..kllwlkss','..klkklkkc','..kk.kk.kl','.......klc','.......kkk',
   ],
   pharaoh: [
     '........kk','......kklw','.....klcck','....klcckl','...klckklc',
@@ -19,8 +19,8 @@ export const guardianArt = {
     'skkklklskk','lk.kckcksl','kk..kkkscl','......ksks','.......kkk',
   ],
   treant: [
-    '.....c...l','..c.ckcllc','..clccclll','k..kccsccs','skckskkscl',
-    '.kscskccsc','..kccslssc','...kskkklc','.kkkckwwks','ksclkcklks',
+    '.....c..kk','..c.ckkklc','..clcclccc','k.kcccsccs','skckssccsl',
+    '.kscsksscc','..kccsllsc','...kskkklc','.kkkckwwks','ksclkcklks',
     'kcsskkcscc','ksklcslskk','kskcscskwk','ckksklsskw','sk.ksksccs',
     'lk.kckskcl','.k..kskkss','...kcskskc','..kslk..ks','.kkk...kkk',
   ],
@@ -38,7 +38,7 @@ export const guardianArt = {
   ],
   lichKing: [
     '....l....c','....lw..cc','....lcccls','...llclssl','...ksllccl',
-    '.c..kllwww','clc.klkkkk','kckkkwkccl','ksklklwkkk','kckllskllk',
+    '.c..kllwww','clc.klkkkk','kwkkkwkcck','ksklklkkkl','kckllslklk',
     'ksksskkwkw','klkkckskkk','kck.klkscl','ksk.kslkcl','klkkslkskl',
     'kwkksckcck','klkskkscsk','..kk.kssk.','..k..ksk..','.....k....',
   ],

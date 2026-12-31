@@ -1,7 +1,7 @@
 #main-menu #mastery{position:absolute;top:27%;right:3%;width:16cqw;color:#e2b7ff;border-color:#bb8edf;font-size:1.8cqw}
 #run-rules{
-  --u:min(1vw,1.77778vh);margin:auto;box-sizing:border-box;width:calc(92 * var(--u));
-  padding:calc(1.9 * var(--u));border:calc(.3 * var(--u)) solid #8c74af;
+  --u:min(1vw,1.77778dvh);max-height:96dvh;max-width:96vw;margin:auto;box-sizing:border-box;width:calc(92 * var(--u));
+  padding:.7em 1em;border:calc(.3 * var(--u)) solid #8c74af;
   font:calc(1.93 * var(--u))/1.18 'Courier New',monospace;
   color:#fff4df;background:#19142a;box-shadow:0 .3em #0b081a;touch-action:pan-y;
 }
@@ -33,7 +33,7 @@
 #run-rules select{padding:.3em;width:100%}
 #run-rules footer span{font-size:.87em;color:#bbb3d3}
 #run-rules .proceed{background:#ffcc67;color:#241328;border-color:#fff1af;width:12.4em;padding:.61em}
-#run-rules .return{width:6em}
+#run-rules .return{width:6em;padding-block:.6em}
 @media (orientation:portrait) {
   #run-rules{--u:1vw;font-size:3.1vw}
   #run-rules .rules-grid{grid-template-columns:1fr}

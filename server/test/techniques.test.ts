@@ -56,6 +56,10 @@ test('every new ability casts through shared solo and team logic with a real eff
     assert.ok(c.sounds.has('cast-'+id), key);
     const after = state();
     c.cast(p,0,0);
+    const effects = c.drainEffects();
+    assert.ok(effects.every(f => Number.isFinite(f.x+f.y)),key);
+    const cues = JSON.parse(JSON.stringify(effects)) as typeof effects;
+    assert.deepEqual(cues.filter(e => e.ability).map(e => [e.ability,e.aim]), [[id,0]], key);
     assert.equal(state(),after,key);
     assert.equal(run.casts[id],1,key);
     assert.equal(boss.frozen,0,key);

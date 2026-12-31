@@ -19,6 +19,7 @@
 #profile-panel .identity strong { font-size:2.7cqw }
 #profile-panel .identity p { margin:0; color:#aceddc }
 #profile-panel button[aria-disabled=true] { position:relative }
+#profile-panel .pet-picker button[aria-disabled=true]::after { top:4px; bottom:auto; right:4px }
 #profile-panel button[aria-disabled=true] img { filter:grayscale(1); opacity:.48 }
 #profile-panel button[aria-disabled=true]::after {
   content:''; position:absolute; right:.4cqw; bottom:.5cqw;
@@ -31,3 +32,36 @@
 #main-menu #profile-panel .pet-picker section button { min-height:10cqw; font-size:1.45cqw; padding:.3cqw; color:#ffe4a2 }
 #profile-panel .pet-picker img { width:8cqw; height:6cqw }
 #profile-panel .pet-picker small { margin:1.4cqw 0; font-size:1.7cqw }
+
+#main-menu #profile-panel { box-sizing:border-box; max-height:95dvh; touch-action:pan-y }
+#profile-panel .identity strong { overflow-wrap:anywhere }
+@media (orientation:landscape) and (max-height:520px) {
+  #main-menu #profile-panel { width:min(94vw,680px); padding:1.6cqw 2cqw }
+  #profile-panel .identity { float:right; padding:0 1.4cqw; margin:0; max-width:50% }
+  #profile-panel .identity img { width:6cqw; height:6cqw }
+  #profile-panel .identity strong { font-size:2.1cqw }
+  #profile-panel .identity p { font-size:1.8cqw }
+  #profile-panel nav { margin:1.2cqw 0 }
+  #profile-panel .avatars, #profile-panel .pet-picker { clear:both }
+  #profile-panel .pet-picker small { margin:.8cqw 0; font-size:2cqw }
+  #profile-panel .pet-picker section { grid-template-columns:repeat(7,minmax(0,1fr)); max-height:none }
+  #main-menu #profile-panel .pet-picker section button { font-size:1.6cqw; min-height:9.5cqw; line-height:1 }
+  #profile-panel .pet-picker img { height:5cqw }
+}
+@media (orientation:portrait) {
+  #main-menu #profile-panel { width:min(94vw,540px); padding:12px; font-size:15px }
+  #main-menu #profile-panel h2 { font-size:20px }
+  #main-menu #profile-panel :is(header,nav) button, #main-menu #profile-panel .hide {
+    width:auto; height:38px; padding-inline:12px; font-size:13px;
+  }
+  #profile-panel .identity strong { font-size:17px }
+  #profile-panel p { font-size:14px }
+  #profile-panel .identity img { width:48px; height:48px }
+  #profile-panel section { grid-template-columns:repeat(6,1fr); gap:4px }
+  #main-menu #profile-panel section button { height:42px }
+  #profile-panel section img { width:34px; height:34px }
+  #profile-panel .pet-picker section { grid-template-columns:repeat(3,1fr); max-height:42dvh }
+  #main-menu #profile-panel .pet-picker section button { height:65px; font-size:11px }
+  #profile-panel .pet-picker img { width:42px; height:34px }
+  #profile-panel .pet-picker small { font-size:13px; margin:8px 0 }
+}

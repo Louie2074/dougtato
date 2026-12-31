@@ -1,3 +1,5 @@
+import { icon } from '../art/icons';
+import type { PlayerView } from '../campaign';
 import { assistedTarget } from '../assist';
 import { touchLayout } from '../mobile';
 import { statsOpen } from './stats';
@@ -59,12 +61,32 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
     { x: layout.x + 46, y: layout.y, text: 'E', press: () => pending[1] = true },
     { x: 24, y: 54, text: 'II', press: menu },
   ];
-  for (const { x, y, text } of buttons) {
-    panel.add([scene.add.circle(x, y, 16, 0x171328, 0.72).setStrokeStyle(1, 0xffcf62),
-      label(scene, x, y, text, 12)]);
-  }
-  scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
-    if (!p.wasTouch || !panel.visible || statsOpen(scene) || p.y / resolution >= 256) return;
+  const pads = buttons.map(({x,y,text}) => {
+    const disc = scene.add.circle(x,y,17,0x171328,.78).setStrokeStyle(1,0xffcf62);
+    const art = scene.add.container(x,y);
+    const hint = label(scene,x,y,text,12).setStroke('#171328',2);
+    panel.add([disc,art,hint]);
+    return {disc,art,hint};
+  });
+  const refresh = ({equipped,cooldowns}:NonNullable<PlayerView['loadout']>) => {
+    equipped.forEach((id,i)=>{
+      const {disc,art,hint} = pads[i];
+      if (art.name !== (id ?? '')) {
+        art.removeAll(true).setName(id ?? '');
+        if(id) art.add(icon(scene,id,0,0,'#caa0ff'));
+      }
+      const seconds = Math.ceil((cooldowns[i] ?? 0)/1000);
+      const x = buttons[i].x, y = buttons[i].y;
+      disc.setStrokeStyle(1,id && !seconds ? 0xffcf62 : 0x9983b1).setAlpha(id ? 1 : .52);
+      art.setAlpha(seconds ? .25 : 1);
+      hint.setText(id && seconds ? seconds+'s' : buttons[i].text)
+        .setPosition(x+(id && !seconds ? 11 : 0),y+(id && !seconds ? 11 : 0))
+        .setAlpha(id ? 1 : .6);
+    });
+  };
+  if(mobile) scene.events.on('ability-pads',refresh);
+  scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+    if (!p.wasTouch || !panel.visible || statsOpen(scene) || over.length || p.y / resolution >= 256) return;
     const button = buttons.find(b => Math.hypot(p.x / resolution - b.x, p.y / resolution - b.y) <= 21);
     if (button) button.press();
     else (p.x / resolution < 240 ? move : shoot).start(p);
@@ -77,6 +99,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
   scene.events.on(Phaser.Scenes.Events.PAUSE, reset);
   scene.game.events.on(Phaser.Core.Events.BLUR, reset);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    scene.events.off('ability-pads',refresh);
     scene.game.events.off(Phaser.Core.Events.BLUR, reset);
     scene.events.off(Phaser.Scenes.Events.PAUSE, reset);
   });
