@@ -249,7 +249,8 @@ export class Combat {
   private bossPatches:Patch[]=[];
   private activePatches:Patch[]=[];
   private graveAt=0;
-  private cadence=0;
+  private rotations = new Map<string,number>();
+  private strikes: (EntityView & {ownerBoss:Enemy; start:number; impactAt:number})[] = [];
   boss?: Enemy;
   partner?: Enemy;
   private isGuardian(enemy: Enemy) {
@@ -465,6 +466,7 @@ export class Combat {
     this.objectOwners.clear();
     this.patches = [];
     this.bossPatches=[];
+    this.strikes=[];
     this.activePatches=[];
     this.zones = [];
     this.barriers = [];
@@ -566,6 +568,27 @@ export class Combat {
     }
   }
 
+  // Both the snapshot and the single damage frame use this locked rectangle
+  // or annulus. Test the player's center, like terrain, so the gaps are safe.
+  strike(ownerBoss: Enemy, at: Position, angle: number, length: number, radius: number,
+    delay: number, tint: number, ring=false) {
+    const origin=coordinates(at);
+    this.strikes.push({id:++this.id,key:ring?'sealRing':'sealLine',...origin,angle,scale:length,
+      radius,tint,ownerBoss,start:this.time,impactAt:this.time+delay});
+    this.later(delay,()=>{
+      if(ownerBoss.hp<=0)return;
+      this.sounds.add(ring?'release-brute':'release-charger');
+      const dx=Math.cos(angle),dy=Math.sin(angle);
+      for(const player of this.players()){
+        if(!activeFighter(player))continue;
+        const x=player.x-origin.x,y=player.y-origin.y;
+        const hit=ring ? Math.abs(Math.hypot(x,y)-length)<=radius :
+          Math.abs(x*dy-y*dx)<=radius && Math.abs(x*dx+y*dy)<=length/2;
+        if(hit)this.hurt(player,ownerBoss.def.damage*.75,this.damageSource(ownerBoss));
+      }
+    });
+  }
+
   danger(patch:Patch) {
     if(this.bossPatches.length<12)this.bossPatches.push(patch);
   }
@@ -611,6 +634,7 @@ export class Combat {
   }
 
   private advanceArena() {
+    if(this.strikes.length)this.strikes=this.strikes.filter(s=>s.ownerBoss.hp>0 && s.impactAt+180>this.time);
     if(this.barriers.length)this.barriers=this.barriers.filter(b=>b.hp>0 && b.until>this.time);
     this.special?.step(this.time,this.players(),this.enemies,(p,n)=>this.hurt(p,n,'Last Stand'));
     this.stampede();
@@ -1919,7 +1943,7 @@ export class Combat {
         }
         if (enemy.tell && this.time >= enemy.until!) {
           if (enemy.tell === 'laser') {
-            this.enemyShot(enemy, enemy.facing!, 210);
+            this.enemyShot(enemy, enemy.facing!, 210,'danger-rifleSlug');
             this.shots[this.shots.length - 1].damage = 18;
           }
           if (enemy.tell === 'mirrorWindup') {
@@ -1991,18 +2015,13 @@ export class Combat {
               break;
             }
             case 'spitter':
-            case 'warlord':
               if (enemy.key === 'hexEye') {
                 enemy.next = this.time + 2550;
                 for (const offset of [-0.23, 0.23]) this.enemyShot(enemy, aim + offset, 106);
                 break;
               }
-              enemy.next = this.time + (id === 'spitter' ? 1400 : 1600);
-              if(distance(enemy,target)>36)this.enemyShot(enemy, aim, id === 'spitter' ? 90 : 100);
-              break;
-            case 'charger':
-              enemy.next = this.time + 1800;
-              speed = 120;
+              enemy.next = this.time + 1400;
+              if(distance(enemy,target)>36)this.enemyShot(enemy, aim, 90,'danger-venomGlob');
               break;
             case 'nest':
               enemy.next = this.time + 3200;
@@ -2018,10 +2037,6 @@ export class Combat {
                 this.effect(enemy,{kind:'chain',to:{x:ally.x,y:ally.y},color:0x60ff90});
               }
               break;
-            case 'blinker':
-              enemy.next = this.time + 2200;
-              teleport(enemy, target.x + this.random() * 80 - 40, target.y + this.random() * 80 - 40, this.top);
-              break;
           }
         }
         if (enemy.tell === 'veil') return;
@@ -2032,6 +2047,13 @@ export class Combat {
           // Sweep across a retreat route, then close the last stretch directly.
           const hook = distance(enemy,target) > 46 ? (enemy.id % 2 ? .83 : -.83) : 0;
           move(enemy, angleTo(enemy,target) + hook, speed * 1.62 * seconds, this.top);
+        } else if (id === 'swarmling' && distance(enemy,target)>35) {
+          // A brood splits around the target, then converges from both sides.
+          move(enemy,angleTo(enemy,target)+(enemy.id%2 ? .68 : -.68),speed*seconds,this.top);
+        } else if (id === 'runner' && distance(enemy,target)>55) {
+          const input=freshInput(target,this.time);
+          const lead=input ? {x:target.x+input.x*32,y:target.y+input.y*32} : target;
+          move(enemy,angleTo(enemy,lead),speed*seconds,this.top);
         } else if (id === 'shade' && enemy.until && this.time < enemy.until + 340)
           move(enemy, enemy.facing!, 240 * seconds, this.top);
         else {
@@ -2220,7 +2242,7 @@ export class Combat {
       boss.x = from.x + (to.x - from.x) * t;
       boss.y = from.y + (to.y - from.y) * t;
       if (t === 1) {
-        this.radialShots(boss, heading, boss.hp <= boss.def.hp / 2 ? 8 : 4, 108);
+        this.radialShots(boss, heading, boss.hp <= boss.def.hp / 2 ? 8 : 4, 108, 'danger-butcher');
         this.charge = undefined;
         boss.recoverUntil=this.time+660;
         this.effect(boss, { kind: 'blast', radius: 68, color: 0xff5349 });
@@ -2254,6 +2276,13 @@ export class Combat {
       });
     }
     this.sounds.add('attack-' + attack.key);
+    // A seal keeps its own turn in Convergence and in paired Endless fights.
+    const turn=this.rotations.get(attack.key)??0;
+    this.rotations.set(attack.key,turn+1);
+    if ((turn%2) && (attack.key==='butcher' || attack.key==='hive')) {
+      castGuardian(this,boss,target,attack.key,turn);
+      return;
+    }
     switch (attack.key) {
       case 'butcher': {
         const from = coordinates(boss);
@@ -2271,21 +2300,21 @@ export class Combat {
         this.swarm(boss, false);
         break;
       case 'warden':
-        this.warden(boss, target);
+        this.warden(boss, target, turn);
         break;
       case 'plague':
         this.plague(boss, target, angle);
         break;
       case 'void':
-        this.voidWalker(boss, target);
+        this.voidWalker(boss, target, turn);
         break;
       default:
-        castGuardian(this,boss,target,attack.key,this.cadence++);
+        castGuardian(this,boss,target,attack.key,turn);
     }
   }
 
-  private warden(boss: Enemy, target: Fighter) {
-    const phase = this.mini ? boss.shot++ % 3 : 0;
+  private warden(boss: Enemy, target: Fighter, turn: number) {
+    const phase = this.mini ? boss.shot++ % 3 : turn % 3;
     const rage = boss.hp <= boss.def.hp / 2;
     const drift = target.drift ?? { x: 0, y: 0 };
     const predict = (seconds: number) => {
@@ -2325,8 +2354,8 @@ export class Combat {
     }
   }
 
-  private voidWalker(boss: Enemy, target: Fighter) {
-    const phase = this.mini ? boss.shot++ % 3 : 0;
+  private voidWalker(boss: Enemy, target: Fighter, turn: number) {
+    const phase = this.mini ? boss.shot++ % 3 : turn % 3;
     const rage = boss.hp <= boss.def.hp / 2;
     // Lock the warning to a predicted position. Changing direction beats the trap.
     const center = this.biome === 50 ? this.leadPoint(target, phase === 1 ? .85 : .55) : coordinates(target);
@@ -3030,6 +3059,7 @@ export class Combat {
         this.spawn('swarmling',{x:enemy.x+dx,y:enemy.y});
     }
     if (this.isGuardian(enemy)) {
+      this.strikes=this.strikes.filter(s=>s.ownerBoss!==enemy);
       if (enemy === this.boss) this.charge = undefined;
       if (this.bossHealth.hp > 0) return;
       this.zones = [];
@@ -3059,6 +3089,10 @@ export class Combat {
     const { time } = this;
     const view = ({id, x, y}: Position & { id: number }, key: string, scale = 1) => ({ id, key, x, y, scale });
     return [
+      ...this.strikes.map(({ownerBoss,start,impactAt,...shape}):EntityView=>({
+        ...shape,state:time<impactAt?'warning':'active',
+        phase:time<impactAt?(time-start)/(impactAt-start):(time-impactAt)/180,
+      })),
       ...this.drops.map(drop => ({
         ...view(drop, 'food'),
         food: drop.food,
@@ -3086,7 +3120,7 @@ export class Combat {
       ...this.enemies.filter(enemy => enemy.hp > 0).map(enemy => ({
         ...view(enemy, this.practice ? 'dummy' : enemy.key, enemy.def.id === 'boss' ? enemy.def.scale : enemy.def.scale * 1.45),
         boosted: enemy.boosted, golden: enemy.golden || enemy.midas,
-        casting: (enemy.frozen <= time && ((['spitter','warlord','hexEye'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
+        casting: (enemy.frozen <= time && ((['spitter','hexEye'].includes(enemy.key) && enemy.next > time && enemy.next - time < 330)
           || (enemy.elite === 'volley' && enemy.eliteNext > time && enemy.eliteNext - time < 330))) || undefined,
         poisoned: (enemy.poison?.until ?? 0) > time || undefined,
         burning: (enemy.burningUntil ?? 0) > time || undefined,

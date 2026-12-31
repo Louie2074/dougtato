@@ -22,9 +22,9 @@ function advance(c: Combat, ms: number, tick = COMBAT_STEP) {
 
 test('enemy pool staggers introductions and mixes armed units with unarmed creatures', t => {
   const armed = ENEMY_IDS.filter(tacticalId);
-  assert.equal(armed.length,8);
+  assert.equal(armed.length,12);
   const first = armed.map(id=>ENEMIES[id].unlock);
-  assert.equal(new Set(first).size,8);
+  assert.equal(new Set(first).size,12);
   assert.ok(Math.min(...first) > 1);
   let draw = 0;
   t.mock.method(Math,'random',() => draw);
@@ -41,7 +41,7 @@ test('enemy pool staggers introductions and mixes armed units with unarmed creat
   }
 });
 
-const gaps = {swordsman:30,spearman:65,mauler:33,archer:112,rifleman:126,grenadier:114,flanker:56,mason:142};
+const gaps = {brute:41,charger:91,blinker:103,warlord:126,swordsman:30,spearman:65,mauler:33,archer:112,rifleman:126,grenadier:114,flanker:56,mason:142};
 const armed = Object.keys(gaps) as (keyof typeof gaps)[];
 
 test('windups lock their target, announce reach, then show a safe recovery in the shared view', () => {
@@ -196,4 +196,22 @@ test('a teammate can interrupt a rifle burst and overlapping sword warnings are 
   advance(c,500);
   assert.equal(other.attack?.style.tell,'slash');
   assert.ok(e.attack?.release !== undefined);
+});
+
+test('brute flails leave space inside the sweep and warlords can be rushed',()=>{
+  for(const gap of [16,34,65]){
+    const {c,p,e}=fight('brute',34);
+    const hp=p.run.hp;
+    c.step(COMBAT_STEP);
+    p.x=e.x+gap;
+    advance(c,1040);
+    assert.equal(p.run.hp<hp,gap===34,'gap '+gap);
+  }
+  for(const rush of [false,true]){
+    const {c,p,e}=fight('warlord',124);
+    c.step(COMBAT_STEP);
+    if(rush)p.x=e.x+25;
+    advance(c,1060);
+    assert.equal(c.shots.filter(s=>s.key==='danger-warAxe').length,rush?0:3);
+  }
 });

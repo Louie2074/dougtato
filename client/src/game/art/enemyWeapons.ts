@@ -5,6 +5,19 @@ import { enemyTexture } from './enemies';
 // Weapons point right. The first number is the pivot at the gripping hand.
 // A regional inlay sits between bone-white steel and a warm hostile edge.
 export const armory = {
+  brute: [3,
+    '................w...', '..............oaya..', '.............owwwao.', '.............olcaar.',
+    'syyyyyyoowowoyclccyo', 'oossssos.s.s.rcacso.', '.............orssso.', '..............srys..', '................o...'],
+  charger: [4,
+    '......y..w', '.....yo..awl', '.....yss.cclwa', '....oyyooyyyllww', 'yyyyywwwwaaaaaaaww',
+    'sssooyycoyyyllww', '.....yss.cclwa', '.....ro..awl', '......r..w'],
+  blinker: [3,
+    '......wwwaa..','....wll...cc.', '...wa...w...c', '..ow..wa...aw', 'syyollllcclw.',
+    '..oy...cca...', '...lww..s....', '.....allww...'],
+  warlord: [4,
+    '.........yy..w', '........oyywllw','.........wlccllw','.........yaaacclw','.........yy..aacl',
+    'oyyssyyssyyo..kcw','.........yy..aacl','.........yaaacclw','.........wlccllw','........oyywllw','.........yy..w'],
+
   swordsman: [3,
     '....o', '....y.wwwwwwwwwww', 'oosoyoaaaalllllllw', '....y.rrccccccco', '....o'],
   spearman: [7,

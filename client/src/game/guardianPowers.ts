@@ -28,7 +28,7 @@ export function castGuardian(c:Combat,boss:Enemy,p:Fighter,key:Key,turn:number){
   const duration=c.mini?2450:2050;
   const a=Math.atan2(p.y-boss.y,p.x-boss.x);
   const lock={x:p.x,y:p.y}, center={x:boss.x,y:boss.y};
-  const sign=turn%2?-1:1;
+  const sign=Math.floor(turn/2)%2?-1:1;
   const gap=(turn%3-1)*.43;
   const offset=(at:Position,angle:number,d:number)=>({
     x:Math.max(LEFT+6,Math.min(RIGHT-6,at.x+d*Math.cos(angle))),
@@ -41,17 +41,18 @@ export function castGuardian(c:Combat,boss:Enemy,p:Fighter,key:Key,turn:number){
   const later=(delay:number,fn:()=>void)=>c.later(delay,()=>{
     if(boss.hp>0)fn();
   });
+  const round = 'danger-'+key;
   function fan(delay:number,aim:number,count:number,speed:number,spread:number,origin?:Position){
     later(delay,()=>{
       for(let i=0;i<count;i++){
         const heading=aim+spread*(i-(count-1)/2);
-        c.enemyShot(boss,heading,speed,'ebullet',origin??boss);
+        c.enemyShot(boss,heading,speed,round,origin??boss);
       }
     });
   }
   function ring(delay:number,hole:number,count:number,speed:number,origin?:Position){
     later(delay,()=>{
-      for(let i=1;i<count;i++)c.enemyShot(boss,hole+i*Math.PI*2/count,speed,'ebullet',origin??boss);
+      for(let i=1;i<count;i++)c.enemyShot(boss,hole+i*Math.PI*2/count,speed,round,origin??boss);
     });
   }
   function summon(kind:'shield'|'swordsman'|'runner'|'spearman'|'mender'|'archer',at:Position){
@@ -62,9 +63,80 @@ export function castGuardian(c:Combat,boss:Enemy,p:Fighter,key:Key,turn:number){
       return e;
     }
   }
-  const ink=parseInt(fusionDeck(c.deck).find(g=>g.key===key)?.color.slice(1)??'ffcf66',16);
+  const ink=parseInt(Object.values(guardians).find(g=>g.key===key)!.color.slice(1),16);
   const title=(text:string)=>c.effect(boss,{kind:'aura',text,color:ink,radius:48});
   boss.recoverUntil=c.time+820;
+  if (turn%2) {
+    const lane=(at:Position,angle:number,length:number,width:number,delay:number)=>
+      c.strike(boss,at,angle,length,width,delay,ink);
+    const halo=(at:Position,radius:number,width:number,delay:number)=>
+      c.strike(boss,at,0,radius,width,delay,ink,true);
+    switch(key) {
+      case 'butcher':
+        title('DOUBLE CLEAVE');
+        // The first cut goes down the line of aim, the second across it.
+        lane(lock,a,235,17,860);
+        lane(lock,a+Math.PI/2,166,13,1450);
+        boss.recoverUntil=c.time+1600;
+        return;
+      case 'hive':
+        title('ROYAL COMB');
+        // Honey pools close the flank, leaving the center open to dodge the fan.
+        for(let i=0;i<6;i++){
+          if(i===0 || i===3)continue;
+          warn('honey',offset(lock,a+i*Math.PI/3,68),27,780,1040);
+        }
+        return;
+      case 'leviathan':
+        title('SOUNDING DEPTHS');
+        for(let i=0;i<3;i++)halo(lock,34+44*i,10,880+i*410);
+        warn('current',lock,30,1120,710,a);
+        return;
+      case 'roc':
+        title('CHAIN LIGHTNING');
+        // The discharge returns along the third edge of the triangle.
+        for(let i=0;i<3;i++){
+          const normal=a+i*2*Math.PI/3;
+          lane(offset(lock,normal,36),normal+Math.PI/2,125,9,790+350*i);
+        }
+        warn('conductive',lock,22,1040,210);
+        return;
+      case 'pharaoh':
+        title('SOLAR ECLIPSE');
+        halo(center,105,39,1170);
+        // Enter the eye to attack or wait out the sun beyond the outer rim.
+        ring(1420,a,10,95,center);
+        return;
+      case 'treant':
+        title('SPLINTER PATH');
+        for(let i=0;i<4;i++)warn('bramble',offset(lock,a,(i-1)*39),23,820+i*230,600);
+        for(const side of [-1,1])fan(1380,a+side*1.4,3,94,.37,lock);
+        return;
+      case 'automaton':
+        title('PISTON PRESS');
+        for(const side of [-1,1])lane(offset(lock,a+Math.PI/2,side*51),a,252,22,850);
+        lane(lock,a,252,21,1550);
+        return;
+      case 'bishop':
+        title('SCARLET VOW');
+        // A second mark between two players makes spreading out matter in co-op.
+        lane(lock,a,Math.max(155,2*Math.hypot(lock.x-center.x,lock.y-center.y)),11,1060);
+        const ally=c.players().find(f=>f!==p && f.connected && f.run.hp>0 && (f.vanished??0)<=c.time);
+        if(ally)lane(ally,Math.atan2(ally.y-center.y,ally.x-center.x),180,11,1460);
+        else halo(lock,51,12,1580);
+        warn('blood',lock,25,1080,850);
+        return;
+      case 'lichKing':
+        title('SOUL HARVEST');
+        for(const side of [-1,1]){
+          const grave=offset(lock,a+Math.PI/2,side*96);
+          warn('grave',grave,22,770,1100);
+          const aim=Math.atan2(lock.y-grave.y,lock.x-grave.x);
+          fan(950,aim,3,95,.48,grave);
+        }
+        return;
+    }
+  }
   switch(key){
     case 'leviathan': {
       title(sign>0?'HIGH TIDE':'UNDERTOW');
@@ -116,7 +188,7 @@ export function castGuardian(c:Combat,boss:Enemy,p:Fighter,key:Key,turn:number){
         warn('blood',at,33,830,1020);
         fan(1120,Math.atan2(lock.y-at.y,lock.x-at.x),rage?4:3,96,.36,at);
       }
-      if(turn%2===0)later(950,()=>summon('swordsman',offset(center,a+1.25,108)));
+      if(turn%4===0)later(950,()=>summon('swordsman',offset(center,a+1.25,108)));
       break;
     }
     case 'lichKing': {

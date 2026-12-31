@@ -1,7 +1,7 @@
 import { preference, savePreference } from '../preferences';
 import Phaser from 'phaser';
 import { effects } from './effects';
-import { arrangement, sampleRate } from './score';
+import { arrangement, musicPhase, sampleRate } from './score';
 
 const lastPlayed = new Map<string, number>();
 let musicKey = '';
@@ -64,9 +64,16 @@ export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34, rate = 
 
 let fadeOut = () => {};
 let active = '';
+let phase = 0;
+
+export function setBossMusicHealth(fraction:number) {
+  phase = musicPhase(fraction);
+}
+
 const positions = new Map<string, number>();
 
 export function playMusic(scene: Phaser.Scene, key: string): void {
+  if (key!==musicKey) phase=0;
   musicKey = key;
   const sound = scene.sound as Phaser.Sound.WebAudioSoundManager;
   const ctx = sound.context;
@@ -79,7 +86,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
   const bus = ctx.createGain();
   bus.connect(sound.masterMuteNode);
   bus.gain.setValueAtTime(0, ctx.currentTime);
-  bus.gain.linearRampToValueAtTime(.29, ctx.currentTime+.32);
+  bus.gain.linearRampToValueAtTime(.29, ctx.currentTime+(key.endsWith('-boss')?.066:.32));
   const playing = new Set<AudioBufferSourceNode>();
   let bar = positions.get(key) ?? 0;
   let next = ctx.currentTime+.04;
@@ -90,7 +97,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
   // mobile regardless of how many regions the player has visited.
   function queue() {
     const src = ctx.createBufferSource();
-    src.buffer = buffer(ctx, render(bar++));
+    src.buffer = buffer(ctx, render(bar++,phase));
     src.connect(bus);
     playing.add(src);
     src.onended = () => {
@@ -109,7 +116,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
     if (ending) return;
     ending = true;
     active = '';
-    if (!key.endsWith('-boss') && key!=='music-summit') positions.set(key, (bar-1)%16);
+    if (!key.endsWith('-boss') && key!=='music-summit') positions.set(key, (bar-1)%score.bars);
     const now = ctx.currentTime;
     const end = now + (musicOn ? .26 : .035);
     const gain = bus.gain.value;
