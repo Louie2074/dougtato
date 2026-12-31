@@ -5,7 +5,7 @@ import type { Biome } from '../route';
 import { specialWaveHud } from './specialWave';
 import { waveRules, type WaveView } from '../waves';
 import { reducedEffects, touchControls } from '../preferences';
-import { playSfx } from '../audio/sfx';
+import { playSfx, setBossMusicHealth } from '../audio/sfx';
 import { icon } from '../art/icons';
 import { levelCost } from '../data/stock';
 import { textStyle } from '../display';
@@ -128,6 +128,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
     }
     if (boss) {
       bossHud ??= createBossHud(scene,run.floor,theme??run.floor,visited);
+      setBossMusicHealth(boss.hp/boss.maxHp);
       bossHud.refresh(boss.hp, boss.maxHp, boss.partnerHp, boss.guard);
     } else if (bossHud) {
       bossHud.destroy();

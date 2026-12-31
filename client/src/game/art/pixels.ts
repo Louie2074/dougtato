@@ -1,3 +1,4 @@
+import { hostileRounds } from './hostileRounds';
 import { allies } from './companions';
 import { silhouettes, projectiles } from './weapons';
 import { weaponIds, weapons } from '../data/weapons';
@@ -343,6 +344,8 @@ export function createPixelTextures(scene: Phaser.Scene): void {
     '...o.......',
   ]);
   paint(scene, 'fleck', ['ww', 'ww'], { w: '#ffffff' });
+  for (const [key,[color,rows]] of Object.entries(hostileRounds))
+    paint(scene,'danger-'+key,[...rows],{ k:'#240e24', c:'#'+color.toString(16), w:'#fffbe7', r:'#ff382d' });
   paint(scene, 'ebullet', [
     '..kkkkk..',
     '.krrrrrk.',

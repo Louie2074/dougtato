@@ -283,6 +283,22 @@ for (const [id, p] of Object.entries(regional)) {
 // The tell and the release are separate events. Slowing or interrupting
 // an enemy therefore cannot play an impact early.
 const enemyCues = {
+  brute: [
+    [[310,110,340,.28,'dust',0,55],[100,690,580,.18,'triangle',190]],
+    [[240,1500,64,.34,'dust'],[185,167,43,.38,'triangle']],
+  ],
+  charger: [
+    [[355,76,226,.34,'pulse',0,10],[175,94,330,.18,'dust',180]],
+    [[165,484,66,.42,'triangle'],[140,1840,110,.42,'dust']],
+  ],
+  blinker: [
+    [[235,363,890,.28,'sine'],[240,720,1700,.2,'triangle',110]],
+    [[165,1290,189,.33,'pulse'],[155,640,91,.3,'sine',65]],
+  ],
+  warlord: [
+    [[265,96,137,.34,'triangle'],[185,142,233,.28,'pulse',140]],
+    [[184,680,220,.31,'dust'],[110,340,107,.32,'triangle'],[105,490,166,.25,'triangle',70]],
+  ],
   swordsman: [
     [metal[1], [176,320,910,.25,'triangle',12]],
     [[117,4200,190,.31,'dust'], [74,680,78,.36], [145,1380,860,.13,'sine',40]],

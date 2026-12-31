@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { armed, armory, weaponArt } from '../art/enemyWeapons';
 import type { EntityView } from '../campaign';
 import { GRENADE_MS } from '../data/modifiers';
-import { attacks, BURST_MS, LUNGE_MS, SWORD_HALF_ANGLE } from '../tactics';
+import { AXE_SPREAD, FLAIL_SAFE, attacks, BURST_MS, LUNGE_MS, SWORD_HALF_ANGLE } from '../tactics';
 
 type Entity = Omit<EntityView,'id'>;
 type Ink = Phaser.GameObjects.Graphics;
@@ -77,7 +77,35 @@ function telegraph(g: Ink, floor: Ink, e: Entity) {
       .lineStyle(2,shine).beginPath().arc(x,y,10+(r-10)*phase,a,b).strokePath();
     return;
   }
+  if (tell==='flail' || (impact && e.key==='brute' && phase<.16)) {
+    const mid=(r+FLAIL_SAFE)/2;
+    floor.lineStyle(r-FLAIL_SAFE,hot,impact?.56:.19).strokeCircle(x,y,mid);
+    for (const radius of [FLAIL_SAFE,r])
+      g.lineStyle(3,edge,.8).strokeCircle(x,y,radius).lineStyle(1,hot).strokeCircle(x,y,radius);
+    g.lineStyle(2,shine).beginPath().arc(x,y,mid,facing,facing+phase*Math.PI*2).strokePath();
+    return;
+  }
   if (impact) return;
+  if (tell==='axes') {
+    for (const turn of [-AXE_SPREAD,0,AXE_SPREAD]) {
+      const dx=Math.cos(facing+turn), dy=Math.sin(facing+turn);
+      const reach=attacks.warlord.reach;
+      floor.lineStyle(3,hot,.52).lineBetween(x,y,x+dx*reach,y+dy*reach);
+      const tip=20+phase*(reach-20);
+      g.lineStyle(2,shine).lineBetween(x+dx*(tip-9),y+dy*(tip-9),x+dx*tip,y+dy*tip);
+    }
+    return;
+  }
+  if (tell==='warp') {
+    floor.fillStyle(0xd075ff,.23).fillCircle(to.x,to.y,r);
+    g.lineStyle(2,0xeb97ff).strokeCircle(to.x,to.y,r)
+      .lineStyle(1,shine).strokeCircle(to.x,to.y,Math.max(1,(1-phase)*r));
+    for (let i=0;i<4;i++) {
+      const a=i*Math.PI/2+phase*1.5;
+      g.fillStyle(hot).fillRect(to.x+r*Math.cos(a)-2,to.y+r*Math.sin(a)-2,4,4);
+    }
+    return;
+  }
   if (tell==='bomb' || tell==='hammer' || tell==='build') {
     const {x:a,y:b} = to;
     floor.fillStyle(hot,.18).fillCircle(a,b,r);
@@ -94,7 +122,7 @@ function telegraph(g: Ink, floor: Ink, e: Entity) {
   }
   const dx = to.x - x, dy = to.y - y, length = Math.hypot(dx,dy);
   if (length<1) return;
-  const line = tell==='lunge' || tell==='flank';
+  const line = tell==='ram' || tell==='lunge' || tell==='flank';
   const ux = dx/length, uy = dy/length;
   const from = Math.min(length,e.scale*7);
   const startX = x+ux*from, startY = y+uy*from;
@@ -131,7 +159,7 @@ export function enemyArms(scene: Phaser.Scene) {
       if (tell && key!=='shield') telegraph(g,ground,e);
       const recover = tell==='recover';
       const load = recover ? 0 : tell ? phase : 0;
-      const strike = key==='spearman' || key==='flanker' ? LUNGE_MS / attacks[key].recovery : .2;
+      const strike = key==='spearman' || key==='flanker' || key==='charger' ? LUNGE_MS / attacks[key].recovery : .2;
       const active = recover ? Math.max(0,1-phase/strike) : 0;
       const flip = Math.cos(facing)<0 ? -1 : 1;
       let turn = 0, extension = 0, offset = 3;
@@ -141,7 +169,13 @@ export function enemyArms(scene: Phaser.Scene) {
       } else if (key==='swordsman' || key==='flanker') {
         turn = -.38 - load*1.09 + active*1.3;
         extension = 7*active;
-      } else if (key==='spearman') {
+      } else if (key==='brute') {
+        turn=load*Math.PI*2+active*3;
+        extension=active*20;
+      } else if (key==='warlord' || key==='blinker') {
+        turn=-.5-1.25*load+active;
+        extension=active*5;
+      } else if (key==='spearman' || key==='charger') {
         extension = 7*active - 7*load;
       } else if (key==='mauler' || key==='mason') {
         turn = -.42 - load*1.22 + .74*active;
@@ -165,4 +199,33 @@ export function enemyArms(scene: Phaser.Scene) {
         .setAlpha(e.alpha??1).setTint(recover && !active ? 0x9988b0 : 0xffffff);
     },
   };
+}
+
+// The dark edge remains legible on ice and in the Void. The light band
+// fills the exact footprint up to the server's impact frame.
+export function drawSealStrike(g: Ink, e: Entity) {
+  const half = e.radius!, length = e.scale, ink = e.tint!, active=e.state==='active';
+  const phase=e.phase??0, strength=active?1-phase:1;
+  const light=active?0xfff6d6:phase>.78?0xff5546:ink;
+  g.clear().setRotation(e.angle??0).setAlpha(strength);
+  if (e.key==='sealRing') {
+    g.lineStyle(2*half,ink,active?.64:.16).strokeCircle(0,0,length);
+    for(const r of [length-half,length+half])
+      g.lineStyle(3,edge,.85).strokeCircle(0,0,r).lineStyle(1.5,light).strokeCircle(0,0,r);
+    if (!active) g.lineStyle(2,0xffefb9).strokeCircle(0,0,length-half+2*half*phase);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      g.fillStyle(light).fillRect(Math.round(length*Math.cos(a))-2,Math.round(length*Math.sin(a))-2,4,4);
+    }
+  } else {
+    const x=-length/2;
+    g.fillStyle(ink,active?.66:.17).fillRect(x,-half,length,2*half)
+      .lineStyle(4,edge,.75).strokeRect(x,-half,length,2*half)
+      .lineStyle(1.5,light).strokeRect(x,-half,length,2*half);
+    for (const sign of [-1,1]) {
+      const y=sign*half*(1-phase);
+      g.lineStyle(2,0xffefb9).lineBetween(x,y,-x,y);
+      for(let i=x+10;i<-x;i+=24)g.fillStyle(light).fillTriangle(i-4,sign*half,i+4,sign*half,i,sign*(half-5));
+    }
+  }
 }

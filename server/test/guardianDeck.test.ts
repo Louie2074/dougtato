@@ -108,3 +108,29 @@ test('encounter stream replays without changing the next shop after a resume',()
   };
   assert.deepEqual(play(),play());
 });
+
+test('co-op strikes lock to the preview, respect safe zones and cancel on death',()=>{
+  for(const ring of [true,false]){
+    const {ps,c}=load([10],10,2);
+    const [a,b]=ps;
+    const owner=c.boss!;
+    owner.frozen=Infinity;
+    a.invuln=b.invuln=0;
+    const hp=ps.map(p=>p.run.hp);
+    c.strike(owner,a,Math.PI/2,55,9,880,0xff1100,ring);
+    const preview=()=>c.entities().find(e=>e.key===(ring?'sealRing':'sealLine'));
+    const x=a.x;
+    // Swap places during the warning. Only the final position counts.
+    a.x=b.x; b.x=x;
+    for(let i=0;i<50;i++)c.step(16);
+    assert.equal(preview()?.state,'warning');
+    assert.equal(preview()?.x,x);
+    assert.deepEqual(ps.map(p=>p.run.hp),hp);
+    for(let i=0;i<6;i++)c.step(16);
+    assert.equal(preview()?.state,'active');
+    assert.deepEqual(ps.map((p,i)=>p.run.hp<hp[i]),[ring,!ring]);
+    c.strike(owner,b,0,150,10,750,0xffffff);
+    c.damage(owner,1e7,b);
+    assert.ok(!c.entities().some(e=>e.key.startsWith('seal')));
+  }
+});

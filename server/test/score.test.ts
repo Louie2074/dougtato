@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arrangement, sampleRate, scores } from '../../client/src/game/audio/score';
+import { arrangement, sampleRate, scores, musicPhase } from '../../client/src/game/audio/score';
 import { effects } from '../../client/src/game/audio/effects';
 import { districts } from '../../client/src/game/data/maps';
 
@@ -17,13 +17,19 @@ test('each region and guardian has a distinct score with room for warnings and o
   for (const key of keys) {
     const song = arrangement(key)!;
     assert.ok(song, key);
-    assert.ok(song.barLength*16 > sampleRate*24, key);
+    assert.ok(song.barLength*song.bars > sampleRate*24, key);
     const id = Buffer.from(song.render(0).buffer).toString('base64').slice(0,9000);
     assert.ok(!starts.has(id), key);
     starts.add(id);
-    let previous = song.render(15);
-    for (let bar=0;bar<16;bar++) {
-      const samples = song.render(bar);
+    const fight=key.endsWith('-boss');
+    if(fight) {
+      assert.ok(song.barLength < arrangement(key.slice(0,-5))!.barLength);
+      assert.notDeepEqual(song.render(1),song.render(1,1));
+      assert.notDeepEqual(song.render(1,1),song.render(1,2));
+    }
+    let previous = song.render(song.bars-1,fight?2:0);
+    for (let bar=0;bar<song.bars;bar++) {
+      const samples = song.render(bar, fight?musicPhase(1-bar/song.bars):0);
       let energy=0, peak=0;
       for (let i=0;i<song.barLength;i++) {
         const sample=samples[i]+(previous[song.barLength+i]??0);
@@ -36,4 +42,8 @@ test('each region and guardian has a distinct score with room for warnings and o
       previous=samples;
     }
   }
+});
+
+test('the orchestra enters at half health and doubles the pulse at one quarter',()=>{
+  assert.deepEqual([1,.51,.5,.26,.25,.1].map(musicPhase),[0,0,1,1,2,2]);
 });

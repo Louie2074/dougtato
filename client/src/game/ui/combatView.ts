@@ -1,7 +1,8 @@
+import { roundColor } from '../art/hostileRounds';
 import { dressed } from '../art/wardrobe';
 import { fusionTexture } from '../art/fusion';
 import { guardianKeys } from '../journey';
-import { drawBarrier, enemyArms, mutationMark } from './enemyTells';
+import { drawSealStrike, drawBarrier, enemyArms, mutationMark } from './enemyTells';
 import { castFx } from './castFx';
 import { meleePoses } from './strikes';
 import { meleeWeapon, weaponKey, weapons } from '../data/weapons';
@@ -39,7 +40,7 @@ const warnings = new Set(['arrival', 'root', 'breath', 'blight', 'bloom', 'seal'
 const graphicsDepth = new Map([
   ['icicle', 18], ['umbra', 18], ['rift', 4.5], ['iceGate', 4.5], ['frost', 4.5],
   ['arrival', 4.5], ['root', 4.5], ['breath', 4.5], ['blight', 4.5], ['bloom', 4.5], ['seal', 0],
-  ['charge', 4.5], ['trail', 4.5], ['barrier', 5],
+  ['sealRing', 8.5], ['sealLine', 8.5], ['charge', 4.5], ['trail', 4.5], ['barrier', 5],
 ]);
 
 
@@ -228,6 +229,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     scene.tweens.add({ ...config, targets: target, onComplete: () => target.destroy() });
   }
 
+  let auraLabels=0;
   function animate(effect: CombatEffect) {
     if (effect.id <= lastEffect) return;
     lastEffect = effect.id;
@@ -415,6 +417,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         ...textStyle, fontSize: kind === 'revive' ? '12px' : crit ? '12px' : '8px',
         color: '#' + (color ?? 0xffdb86).toString(16).padStart(6, '0'),
       }).setOrigin(0.5).setDepth(17);
+      if (kind==='aura' && radius && radius>=36) {
+        // A borrowed guardian move can coincide with the seal name and Crossfire.
+        const offset=10+13*(auraLabels++%3);
+        caption.setFontStyle('bold').setStroke('#140e26',3).setY(y-offset);
+      }
       if (effect.heal) caption.setStroke('#102237', 2).setY(y - 20);
       if(crit){
         caption.setColor('#ffdb65').setFontStyle('bold').setStroke('#671735',2);
@@ -428,7 +435,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   function renderEntity(id: string, entity: Omit<EntityView, 'id'>) {
     const shard = entity.key === 'icicle' || entity.key === 'umbra';
     const mark = entity.key === 'rift' || entity.key === 'iceGate' || entity.key === 'frost';
-    const hostile = entity.key === 'spore' || entity.key === 'ebullet' || entity.key === 'stinger';
+    const hue = entity.key.startsWith('danger-') ? roundColor(entity.key.slice(7)) : undefined;
+    const hostile = !!hue || entity.key === 'spore' || entity.key === 'ebullet' || entity.key === 'stinger';
     if ((shard || hostile) && entity.speed) {
       // Plot the first viewport crossing, even for diagonal shots from a corner.
       const {scrollX,scrollY} = scene.cameras.main;
@@ -467,6 +475,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     view.setPosition(entity.x, entity.y);
     if(entity.objectKind && entity.state==='idle')shadows.fillStyle(0x090724,.3).fillEllipse(entity.x+2,entity.y+10,24,7);
     if (view instanceof Phaser.GameObjects.Graphics) {
+      if (entity.key==='sealRing' || entity.key==='sealLine') return drawSealStrike(view,entity);
       if (entity.key==='barrier') return drawBarrier(view,entity);
       if(entity.objectKind)return drawObject(view,entity,lowFX);
       if (shard || mark) {
@@ -544,7 +553,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       view.setRotation(entity.angle ?? 0).setScale(entity.scale).setTint(entity.tint ?? 0xffffff)
         .setFlipX(entity.flip ?? false).setAlpha(entity.alpha ?? 1);
       if (id[0] === 'g' && entity.radius) view.setDisplaySize(entity.radius, view.height * Math.min(1.7, entity.radius / view.width));
-      if (round && entity.weapon === 'sawblade' && !lowFX) view.setRotation(scene.time.now * .025);
+      if ((entity.key==='danger-warAxe' || entity.key==='danger-automaton' || (round && entity.weapon==='sawblade')) && !lowFX) view.setRotation(scene.time.now * .025);
       // Animate only the sprite, keeping the hitbox and hostile shots readable.
       const arrival = view.data?.get('arrival');
       if (arrival !== undefined && !lowFX) {
@@ -666,7 +675,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     if (hostile || round) {
       const { x, y, angle = 0 } = entity;
       const color = !hostile ? entity.trailColor! :
-        entity.key === 'spore' ? 0xeeff54 : entity.key === 'stinger' ? 0xffbf33 : 0xff305d;
+        entity.key === 'spore' ? 0xeeff54 : entity.key === 'stinger' ? 0xffbf33 : hue ?? 0xff305d;
       const g = hostile ? warning : trail;
       const dx = Math.cos(angle), dy = Math.sin(angle);
       const length = hostile ? 13 : Math.min(30, (entity.speed ?? 0) * 0.066);
@@ -690,6 +699,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const hostile = key.startsWith('windup-') || key.startsWith('release-');
       playSfx(scene, key, gain, hostile ? enemyPitch[districtFor(floor())] : 1);
     });
+    auraLabels=0;
     for (const effect of effects) animate(effect);
   }
 

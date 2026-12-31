@@ -10,7 +10,12 @@ export type Barrier = Position & { id: number; radius: number; until: number; hp
 // Reach is the distance at which an enemy commits. The separate radius
 // describes the actual damage area shown during the entire windup.
 export const SWORD_HALF_ANGLE = 55 * Math.PI / 180, LUNGE_MS = 200, BURST_MS = 145;
+export const FLAIL_SAFE = 19, AXE_SPREAD = .36;
 export const attacks = {
+  brute: { tell: 'flail', reach: 56, radius: 59, windup: 1020, recovery: 1120 },
+  charger: { tell: 'ram', reach: 126, radius: 9, windup: 790, recovery: 1320 },
+  blinker: { tell: 'warp', reach: 138, radius: 23, windup: 920, recovery: 1080 },
+  warlord: { tell: 'axes', reach: 188, radius: 3, windup: 1050, recovery: 1340 },
   swordsman: { tell: 'slash', reach: 41, radius: 41, windup: 670, recovery: 940 },
   spearman: { tell: 'lunge', reach: 80, radius: 6, windup: 850, recovery: 1260 },
   mauler: { tell: 'hammer', reach: 53, radius: 32, windup: 1140, recovery: 1500 },
@@ -48,8 +53,8 @@ const offset = (p: Position, angle: number, amount: number) =>
   ({x:p.x + amount * Math.cos(angle), y:p.y + amount * Math.sin(angle)});
 const standing = (p: Fighter) => p.connected && p.run.hp > 0;
 const close = (c: Combat, e: Enemy) => c.players().some(p => standing(p) && distance(p,e) < 37);
-const ranged = (style: Style) => style.tell === 'draw' || style.tell === 'burst';
-const thrust = (style: Style) => style.tell === 'lunge' || style.tell === 'flank';
+const ranged = (style: Style) => style.tell === 'axes' || style.tell === 'draw' || style.tell === 'burst';
+const thrust = (style: Style) => style.tell === 'ram' || style.tell === 'lunge' || style.tell === 'flank';
 
 function approach(c: Combat, e: Enemy, target: Position, seconds: number, blocked: boolean) {
   const angle = bearing(e,target);
@@ -72,7 +77,8 @@ function approach(c: Combat, e: Enemy, target: Position, seconds: number, blocke
 function commit(c: Combat, e: Enemy, target: Position, style: Style) {
   const facing = bearing(e,target);
   const range = style.tell === 'hammer' ? 29 : style.tell === 'build' ? distance(e,target)*.5 : style.reach;
-  const to = style.tell === 'bomb' ? point(target) : offset(e,facing,range);
+  const to = style.tell === 'bomb' || style.tell === 'warp' ? point(target) :
+    style.tell === 'flail' ? point(e) : offset(e,facing,range);
   if (thrust(style)) {
     to.x = Math.max(LEFT+12, Math.min(RIGHT-12, to.x));
     to.y = Math.max(c.top+13, Math.min(BOTTOM-13, to.y));
@@ -95,12 +101,20 @@ function impact(c: Combat, e: Enemy, a: Attack) {
   }
   if (tell !== 'slash') {
     if (c.barrierBetween(e,a.to)) return;
-    c.effect(a.to, {kind:'blast',radius,color:tell === 'bomb' ? 0xff7032 : 0xf8b378});
+    if (tell === 'warp') {
+      c.effect(e,{kind:'chain',to:a.to,color:0xda92ff});
+      Object.assign(e,a.to);
+    }
+    if (tell !== 'flail') c.effect(a.to, {kind:'blast',radius,color:
+      tell === 'warp' ? 0xda92ff : tell === 'bomb' ? 0xff7032 : 0xf8b378});
   }
   for (const p of c.players()) {
     if (!standing(p)) continue;
     const center = tell === 'slash' ? e : a.to;
-    if (distance(center,p) > radius + hitbox(p.run) || c.barrierBetween(center,p)) continue;
+    const d = distance(center,p);
+    // The visible annulus is exact. Even a melee build can duck inside the chain.
+    if (tell === 'flail' ? d < FLAIL_SAFE || d > radius : d > radius + hitbox(p.run)) continue;
+    if (c.barrierBetween(center,p)) continue;
     if (tell === 'slash' && Math.cos(bearing(e,p)-a.facing) < Math.cos(SWORD_HALF_ANGLE)) continue;
     c.hurt(p,damage(c,e),c.damageSource(e),tell === 'bomb' ? undefined : e);
   }
@@ -134,9 +148,18 @@ function shoot(c: Combat, e: Enemy, a: Attack, elapsed: number) {
   if (fired >= count || elapsed < fired * BURST_MS) return;
   // Closing the gap interrupts even an in-progress burst.
   if (close(c,e)) { a.stopped = true; return; }
+  if (a.style.tell === 'axes') {
+    for (const offset of [-AXE_SPREAD,0,AXE_SPREAD]) {
+      c.launchShot(e,{key:'danger-warAxe',angle:a.facing+offset,speed:139,damage:damage(c,e),
+        source:c.damageSource(e),pierce:1,expires:c.time+1000*a.style.reach/139});
+    }
+    c.sounds.add('release-warlord');
+    a.stopped=true;
+    return;
+  }
   const speed = burst ? 205 : 147;
   c.launchShot(e,{
-    key:'ebullet', angle:a.facing, speed, damage:damage(c,e), source:c.damageSource(e),
+    key:burst?'danger-rifleSlug':'danger-arrowHead', angle:a.facing, speed, damage:damage(c,e), source:c.damageSource(e),
     pierce:1, expires:c.time + 1000*a.style.reach/speed,
   });
   c.sounds.add('release-'+e.def.id);
