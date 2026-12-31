@@ -1,8 +1,12 @@
 import { readStored, writeStored } from './playerStorage';
-import { attachmentCount } from './data/modifiers';
-import { heroes, type RunState } from './run';
-import { rollStock, rerollCost, type Stock } from './data/stock';
-import { catalog } from './collection';
+import { attachmentCount, MODIFIER_BY_ID } from './data/modifiers';
+import { heroes, modLimit, type RunState } from './run';
+import { cleanLocks, rollStock, rerollCost, type Stock } from './data/stock';
+import { abilities, items, isCurse } from './data/gear';
+import { gearRules, knownOffer, validOffer } from './data/eligibility';
+import { paths } from './evolutions';
+
+const version = 2;
 const key = 'dougtato.checkpoint.v1';
 export type Resume = { shopped?: boolean; reward?: boolean; cleared?: boolean; ambush?: boolean; stock?: Stock };
 export function checkpoint(run: RunState, stage: Resume) {
@@ -10,7 +14,7 @@ export function checkpoint(run: RunState, stage: Resume) {
   try {
     writeStored(
       key,
-      JSON.stringify({ run, stage, sold: stage.stock?.offers.map((o) => stage.stock!.sold.has(o)) }),
+      JSON.stringify({ version, run, stage, sold: stage.stock?.offers.map((o) => stage.stock!.sold.has(o)) }),
     );
   } catch {
     /* Storage disabled. */
@@ -23,11 +27,12 @@ export function discard() {
 }
 export function resume() {
   try {
-    const { run: r, stage, sold } = JSON.parse(readStored(key) ?? 'null') ?? {};
+    const { version: savedVersion = 1, run: r, stage, sold } = JSON.parse(readStored(key) ?? 'null') ?? {};
     if (
+      !Number.isInteger(savedVersion) || savedVersion < 1 || savedVersion > version ||
       !r ||
       !stage ||
-      !heroes[r.hero] ||
+      !Number.isInteger(r.hero) || !heroes[r.hero] ||
       !r.runId ||
       r.testing ||
       !(r.hp > 0 && r.hp <= r.maxHp) ||
@@ -43,40 +48,55 @@ export function resume() {
       const hasMend = r.equipped.includes('heal');
       r.equipped = r.equipped.map((id: string | null) => id === 'renew' ? (hasMend ? null : 'heal') : id);
     }
-    const retired = (id?: string) => id === 'bloodMoney' || id === 'renew';
-    r.locks = r.locks.map((o?: {id:string}) => retired(o?.id) ? null : o);
-    const valid = (id: string) => catalog.some((o) => o.id === id);
+    const run = r as RunState;
     if (
-      attachmentCount(r.modifiers) > 3 ||
-      ![...r.modifiers, ...r.abilities, ...Object.keys(r.items)].every(valid) ||
-      !Array.isArray(r.flags) ||
-      r.locks.length !== 4
-    )
-      return;
-    if (
-      !r.base ||
-      !Number.isFinite(r.gold) ||
-      !Number.isFinite(r.base.hp) ||
-      !Array.isArray(r.equipped) ||
-      !r.encounters ||
-      !r.defeats ||
-      !r.casts ||
-      !r.purchases
-    )
-      return;
+      !Array.isArray(run.modifiers) || attachmentCount(run.modifiers) > 3 ||
+      run.modifiers.length > modLimit(run) || new Set(run.modifiers).size !== run.modifiers.length ||
+      !run.modifiers.every(id => typeof id === 'string' && Object.hasOwn(MODIFIER_BY_ID, id)) ||
+      !Array.isArray(run.abilities) || !run.abilities.every(id => typeof id === 'string' && Object.hasOwn(abilities, id)) ||
+      !Array.isArray(run.equipped) || run.equipped.length !== 2 ||
+      !run.equipped.every(id => id === null || run.abilities.includes(id)) ||
+      (run.equipped[0] && run.equipped[0] === run.equipped[1]) ||
+      !Object.entries(run.items).every(([id, count]) => Object.hasOwn(items, id) &&
+        Number.isSafeInteger(count) && count >= 0 && (!isCurse(id) || count <= 1)) ||
+      (run.evolution && !paths[heroes[run.hero].name].some(path => path === run.evolution)) ||
+      !Array.isArray(run.flags) || !Array.isArray(run.locks) || run.locks.length !== 4 ||
+      !run.base || !Number.isFinite(run.gold) || !Number.isFinite(run.base.hp) ||
+      !run.encounters || !run.defeats || !run.casts || !run.purchases
+    ) return;
+    // Carry forward specific offers from before a gear restriction, never an
+    // exemption for later draws. Ownership alone already allows re-equipping.
     const stock = stage.stock as Stock | undefined;
-    if (stock) {
-      if (stock.offers.some(o => retired(o.id))) {
-        const fresh = rollStock(r, stock.refreshes, stock.reward);
-        stock.offers = stock.offers.map((o,i) => retired(o.id) ? fresh.offers[i] : o);
+    if (savedVersion < version) {
+      for (const card of [...run.locks, ...(stock?.offers ?? [])]) {
+        if (card && gearRules[card.id]) card.legacy = true;
       }
-      if (!Array.isArray(sold) || !stock.offers.every((o) => valid(o.id))) return;
-      stock.refreshCost = rerollCost(r, stock.refreshes);
-      stock.sold = new Set(stock.offers.filter((_, i) => sold[i]));
-      stock.canUndo = false;
-      if (!stock.reward) r.locks = r.locks.map((o: unknown, i: number) => (o ? stock.offers[i] : null));
     }
-    return { run: r as RunState, stage: stage as Resume };
+    cleanLocks(run);
+    if (stock) {
+      if (!Array.isArray(sold) || !Array.isArray(stock.offers) || sold.length !== stock.offers.length ||
+          typeof stock.reward !== 'boolean' || stock.offers.length > (stock.reward ? 3 : 4) ||
+          !Number.isSafeInteger(stock.refreshes) || stock.refreshes < 0) return;
+      stock.sold = new Set(stock.offers.filter((_, i) => sold[i]));
+      const stale = new Set(stock.offers.filter(card => !knownOffer(card, stock.reward) ||
+        (!stock.sold.has(card) && !validOffer(run, card, stock.reward))));
+      if (stale.size) {
+        const fresh = rollStock(run, stock.refreshes, stock.reward).offers.filter(o =>
+          !stock.offers.some(card => !stale.has(card) && card.id === o.id));
+        stock.offers = stock.offers.flatMap(card => {
+          if (!stale.has(card)) return card;
+          const next = fresh.shift();
+          if (!next) return [];
+          if (stock.sold.delete(card)) stock.sold.add(next);
+          return next;
+        });
+      }
+      stock.refreshCost = rerollCost(run, stock.refreshes);
+      stock.canUndo = false;
+      if (!stock.reward) run.locks = run.locks.map((o, i) =>
+        o && o.id === stock.offers[i]?.id && !stock.sold.has(stock.offers[i]) ? stock.offers[i] : null);
+    }
+    return { run, stage: stage as Resume };
   } catch {
     return;
   }

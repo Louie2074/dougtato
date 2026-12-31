@@ -13,7 +13,9 @@ import { button, gold, label, fitLabel } from './style';
 export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: { shopped: boolean; secret?: number; ambush?: boolean; training?: boolean }) => void) {
   const run = getRun();
   const draft = structuredClone(run);
-  const mods = [...run.modifiers];
+  draft.gold = 1000;
+  draft.hp = draft.maxHp;
+  const mods = draft.modifiers;
   const root = scene.add.container(0, 0);
   const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false) => {
     run.testing = true;
@@ -25,7 +27,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
     run.modifiers = mods;
     refreshMaxHp();
     run.floor = floor;
-    run.gold = 1000;
+    run.gold = draft.gold;
     run.hp = run.maxHp;
     if (secret !== undefined) prepareSecretTest(run, secret);
     jump({ shopped: direct, secret, ambush, training });

@@ -1,4 +1,5 @@
 import { abilityIds, abilities, items, itemIds, isCurse } from './data/gear';
+import { canAcquire, rewardItems } from './data/eligibility';
 import { MODIFIER_BY_ID } from './data/modifiers';
 import { luck } from './stats';
 import { healPlayer, refreshMaxHp, spendGold, type RunState } from './run';
@@ -116,7 +117,7 @@ function gear(r: RunState, k: number) {
   if (k === 29)
     return sample(
       r,
-      owned.filter((id) => items[id][3] < 4),
+      owned.filter((id) => items[id][3] < 4 && canAcquire(r, id)),
       3,
     );
   if (k === 24 || k === 26) {
@@ -125,13 +126,13 @@ function gear(r: RunState, k: number) {
       const copies = owned
         .filter((id) => items[id][3] === tier)
         .flatMap((id) => Array<Item>(Math.min(count, r.items[id]!)).fill(id));
-      if (copies.length >= count) return sample(r, copies, count);
+      if (copies.length >= count && rewardItems(r, k === 24 ? 4 : tier + 1).length) return sample(r, copies, count);
     }
     return [];
   }
   return sample(
     r,
-    itemIds.filter((id) => !isCurse(id) && (k === 36 ? items[id][3] === 3 : items[id][3] <= 2)),
+    k === 36 ? rewardItems(r, 3) : rewardItems(r).filter(id => items[id][3] <= 2),
     k === 36 ? 1 : 3,
   );
 }
@@ -153,7 +154,7 @@ export function offering(r: RunState, k: number) {
   }
   if (k === 36) {
     const id = gear(r, k)[0];
-    return items[id][1];
+    return id ? items[id][1] : '';
   }
   if (k === 33) return '+10% damage while equipped';
   if (k === 11 && r.modifiers.length) return MODIFIER_BY_ID[sample(r, [...r.modifiers], 1)[0]].name;
@@ -162,17 +163,18 @@ export function offering(r: RunState, k: number) {
 export function choices(r: RunState, k: number) {
   switch (k) {
     case 0:
-      return r.maxHp >= 2 ? ['Sacrifice max HP'] : [];
+      return r.maxHp >= 2 && rewardItems(r, 4).length ? ['Sacrifice max HP'] : [];
     case 1:
-      return r.gold >= 35 ? ['Pay 35 gold'] : [];
+      return r.gold >= 35 && gear(r, k).length ? ['Pay 35 gold'] : [];
     case 2:
-      return ['Open chest'];
+      return rewardItems(r, 4).length ? ['Open chest'] : [];
     case 3:
       return r.gold < 45 ? [] : r.modifiers.map((id) => (r.tempered?.includes(id) ? '' : MODIFIER_BY_ID[id].name));
     case 4:
       return r.gold >= 25 ? ['Bet 25 gold'] : [];
     case 5: {
-      const pool = abilityIds.filter((id) => !r.abilities.includes(id) && abilities[id][4] <= (r.floor <= 20 ? 2 : 3));
+      const pool = abilityIds.filter((id) => canAcquire(r, id) && !r.locks.some(o => o?.id === id) &&
+        abilities[id][4] <= (r.floor <= 20 ? 2 : 3));
       const offer = pool[Math.floor(roll(r.runId + '/library', r.floor) * pool.length)];
       return abilityIds.map((id) => (id === offer ? 'Learn ' + abilities[id][0] : ''));
     }
@@ -231,9 +233,8 @@ function temper(r: RunState, id: RunState['modifiers'][number]): RoomReward {
 }
 
 export function grant(r: RunState, legendary = true) {
-  const pool = itemIds.filter((id) => !isCurse(id) && (legendary ? items[id][3] === 4 : items[id][3] <= 2));
-  const id = sample(r, pool, 1)[0];
-  return giveItem(r, id);
+  const id = legendary ? sample(r, rewardItems(r, 4), 1)[0] : gear(r, 1)[0];
+  return id ? giveItem(r, id) : 'No eligible items';
 }
 // Resolve the same seeded choice on a copy. The server still applies the real
 // payment and validates ownership when it receives the confirmed index.
@@ -341,11 +342,7 @@ export function deal(r: RunState, k: number, index: number): RoomResult {
           if (left) r.items[cost] = left;
           else delete r.items[cost];
         }
-        id = sample(
-          r,
-          itemIds.filter((a) => !isCurse(a) && items[a][3] === tier),
-          1,
-        )[0];
+        id = sample(r, rewardItems(r, tier), 1)[0];
       }
       return giveItem(r, id);
     }

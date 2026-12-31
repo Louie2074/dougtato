@@ -4,7 +4,7 @@ import { isAttachment } from '../data/modifiers';
 import Phaser from 'phaser';
 import { achievements, catalog, foes, parseCollection, readCollection, regions, restoreCollection, type Badge, type Collection } from '../collection';
 import { clock } from '../records';
-import { masks } from '../art/icons';
+import { gearIcons } from '../art/icons';
 import { enemyTexture } from '../art/enemies';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { abilities } from '../data/gear';
@@ -131,6 +131,39 @@ const bossTips=[
   'Watch the seals to identify the next attack. Save your escape for a charge or sweeping breath.'
 ];
 const notes: Record<string,string>={
+  lastRound:'Counts volleys, including missed shots. Extra projectiles do not advance the counter.',
+  hotStreak:'Each kill refreshes the 2.5s timer. Five kills give +20% fire rate per copy.',
+  deadMansSwitch:'Hits enemies within 46px. Fully shielded hits do not trigger it.',
+  ricochetCoin:'Targets a second enemy within 120px. Two copies give a 43.75% chance. All copies share one cooldown.',
+  huntingTrophy:'Another elite kill refreshes the timer.',
+  volatilePowder:'Secondary blasts cannot trigger another powder blast.',
+  emergencyBubble:'Each copy adds 12 shield on the same trigger. The hit must leave you alive.',
+  thornedCrown:'Reflects damage after armor and shield absorption.',
+  ghostBoots:'Phasing protects against contact only.',
+  stoneSkin:'Moving resets the bonus. Each copy adds up to 4 armor.',
+  spareBattery:'Each copy raises the food shield limit by 12. Food stays on the ground when your shield is full.',
+  piggyBank:'Paid rerolls count as spending. Boss rewards do not pay out.',
+  bargainBin:'Two copies give a 36% chance per fresh offer. A lock keeps its original price.',
+  tradingStamp:'Buy three cards from one row. A reroll resets the count.',
+  treasureMap:'Teammates can break the crate. Four copies reach the 24% limit.',
+  scrapCollector:'Teammates can break the object. Two copies give a 43.75% chance of a single payout.',
+  collectorsBadge:'Each copy counts up to 15 different basic items.',
+  leadBoots:'Each copy multiplies speed by 0.9, down to 40% of normal.',
+  tunnelVision:'Each copy multiplies shot lifetime by 0.8, down to 40% of normal.',
+  heavyTrigger:'Each copy multiplies fire rate by 0.88, down to 40% of normal.',
+  starvingHeart:'Each copy multiplies healing by 0.8, down to 20% of normal.',
+  brokenCompass:'Each copy multiplies enemy gold by 0.92, down to 40% of normal. Luck caps at 100.',
+  flashFreeze:'Freezes non-boss enemies within 55px for up to 2.1s at three copies.',
+  capacitor:'Only one charge can be held at a time. Copies increase its power.',
+  cinderBox:'Spreads within 40px for 5 damage per second per copy. Further spreads refresh the burn.',
+  longFuse:'An echo cannot create another echo.',
+  flywheel:'Each copy reaches full power at 180 speed.',
+  lodestone:'Each copy reaches full power at 6 armor.',
+  spellInk:'Counts up to five learned abilities, including unequipped ones.',
+  tuningFork:'Counts up to six active mods, including attachments.',
+  ironRoot:'Each copy reaches full power at 300 max HP.',
+  windSail:'Includes your starting 100% pickup range. Each copy reaches full power at 300%.',
+  starChart:'Each copy reaches full power at 50 Luck. Total critical chance caps at 100%.',
   tiny:'Each stack multiplies the hitbox radius by 0.7 down to 1.6px.',
   overclock:'Each stack multiplies shot damage by 0.85.',
   glass:'Each stack multiplies maximum HP by 0.6, rounded to at least 1.',
@@ -164,7 +197,7 @@ function rule(g:typeof catalog[number]){
   const base=g.kind==='ability'?abilities[g.id][2]+'s base cooldown. Equip on Q or E. Recharge shortens cooldowns.':
     g.kind==='mod'?(isAttachment(g.id)?'Attachment. Uses one weapon slot. Max 3 attachments.':'Bullet mod. Uses one weapon slot.'):
     g.category==='Curses'?'Once per run.': 'Stackable without a purchase limit.';
-  const extra=['spring','trigger','adrenaline','drink','magazine','overclock'].includes(g.id)?
+  const extra=['spring','trigger','adrenaline','drink','magazine','overclock','hotStreak','flywheel'].includes(g.id)?
     'Rifle delay bottoms out at 75ms.':'';
   return [base,notes[g.id],extra].filter(Boolean).join(' ');
 }
@@ -197,10 +230,12 @@ function atlas(scene:Phaser.Scene,p:Collection) {
     lines:[b.hint], progress:p.badges[b.id]?1:b.progress/b.goal
   }));
   const gear=catalog.map((g):Entry=>{
+    const mask=gearIcons[g.id];
+    const color=g.category==='Curses'?'#ff7097':g.kind==='mod'&&isAttachment(g.id)?'#ff9554':colors[g.kind==='mod'?0:g.kind==='item'?1:2];
     const seen=!!t['seen:'+g.id],done=!!t['found:'+g.id];
     return {
       name:seen?g.name:'Unknown '+g.category.slice(0,-1).replace('Abilitie','Ability'),
-      category:g.category, image:pixel(masks[g.id],g.category==='Curses'?'#ff7097':g.kind==='mod'&&isAttachment(g.id)?'#ff9554':colors[g.kind==='mod'?0:g.kind==='item'?1:2]),
+      category:g.category, image:typeof mask==='string'?pixel(mask,color):texture('item-'+g.id),
       seen,done, tier:seen?g.tier:0, subtitle:seen?rarity[g.tier]+' · '+g.cost+'g base':'Undiscovered',
       lines:seen?[g.desc,done?rule(g):'Acquire this upgrade to reveal its interactions.',
         ...(done?['Purchased '+(t['buy:'+g.id]??0)+' times · Highest stack '+(t['stack:'+g.id]??1)]:[])]:

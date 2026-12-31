@@ -1,8 +1,9 @@
-import { abilityPreview } from '../preview';
+import { icon } from '../art/icons';
+import { abilityPreview, preview } from '../preview';
 import Phaser from 'phaser';
 import type { ShopAction } from '../data/shopActions';
 import { isCurse, abilities, abilityIds, gearColors, itemCount, itemIds, items } from '../data/gear';
-import { equipAbility, type RunState } from '../run';
+import { equipAbility, refreshMaxHp, type RunState } from '../run';
 import { button, fitLabel, gold, label, muted } from './style';
 
 export function gearPanel(
@@ -36,27 +37,34 @@ export function gearPanel(
         back();
       }),
     );
-    const page = Math.floor(index / 25);
-    if (entries.length > 25) panel.add(button(scene, 277, 16, 136,
-      page ? '< Items  2 / 2' : 'Items  1 / 2 >', () => render(page ? 0 : 25)));
-    entries.slice(page * 25, page * 25 + 25).forEach((name, i) => {
+    const size = passive ? 25 : 10;
+    const page = Math.floor(index / size);
+    const pages = Math.ceil(entries.length / size);
+    const start = page * size;
+    if (pages > 1) panel.add([
+      button(scene, 215, 15, 60, '< Prev', () => render(((page + pages - 1) % pages) * size)),
+      label(scene, 277, 15, (page + 1) + ' / ' + pages, 10, color),
+      button(scene, 339, 15, 60, 'Next >', () => render(((page + 1) % pages) * size)),
+    ]);
+    entries.slice(start, start + size).forEach((name, i) => {
+      const entry = start + i;
       const cols = 5;
       const x = 240 + ((i % cols) - (cols - 1) / 2) * 93;
       const y = (passive ? 42 : 48) + Math.floor(i / cols) * (passive ? 26 : 32);
-      const selected = index === i + page * 25;
-      const owned = passive ? run.items[itemList[i + page * 25]] : run.abilities.includes(powerList[i]);
+      const selected = index === entry;
+      const owned = passive ? run.items[itemList[entry]] : run.abilities.includes(powerList[entry]);
       const bg = scene.add
         .rectangle(x, y, 88, 22, selected ? 0x46395e : 0x28223e)
         .setStrokeStyle(1, selected ? parseInt(color.slice(1), 16) : 0x524662)
         .setInteractive({ useHandCursor: true })
-        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(i + page * 25));
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => render(entry));
       const caption = label(
         scene,
         x,
         y,
         name + (passive && owned ? ' x' + owned : ''),
         9,
-        passive && isCurse(itemList[i + page * 25]) ? '#ff829c' : owned || selected ? color : muted,
+        passive && isCurse(itemList[entry]) ? '#ff829c' : owned || selected ? color : muted,
       );
       fitLabel(caption, 82);
       panel.add([bg, caption]);
@@ -66,20 +74,27 @@ export function gearPanel(
       const [name, desc] = items[id];
       const count = run.items[id] ?? 0;
       const cursed = isCurse(id);
+      const accent = cursed ? '#ff829c' : color;
+      const change = cursed ? '' : preview(id, run);
+      const detail = cursed ? 'CURSED   /   Once per run' : change && change !== desc
+        ? 'Next copy   /   ' + change : 'Passive   /   Stackable';
       panel.add([
-        label(scene, 240, 175, name + '   /   x' + count, 11, color),
-        label(scene, 240, 193, cursed ? desc : desc + ' per copy', 10),
-        label(scene, 240, 212, cursed ? 'CURSED   /   Once per run' : 'Passive   /   Unlimited stacks   /   No rifle slots used', 9, cursed ? '#ff829c' : muted),
+        icon(scene, id, 41, 193, accent).setScale(2.4),
+        label(scene, 260, 175, name + '   /   x' + count, 11, accent),
+        fitLabel(label(scene, 260, 193, desc, 10), 388),
+        fitLabel(label(scene, 260, 212, detail, 9, cursed ? accent : muted), 388),
       ]);
       if (free) {
         panel.add([
           button(scene, 349, 243, 220, cursed ? 'Take curse' : 'Add copy', () => {
             run.items[id] = count + 1;
+            refreshMaxHp(run);
             addedItem?.();
             render(index);
           }, true, !cursed || !count),
           button(scene, 177, 243, 96, 'Remove 1', () => {
             run.items[id] = count - 1;
+            refreshMaxHp(run);
             render(index);
           }, false, count > 0),
         ]);

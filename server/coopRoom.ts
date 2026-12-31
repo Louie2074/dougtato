@@ -11,8 +11,8 @@ import { COMBAT_STEP, Combat, createFighter, returnTeammate, fighterView, freshI
 import { shopBefore, MAX_FLOOR } from '../client/src/game/data/floors';
 import { finalBoss } from '../client/src/game/data/minibosses';
 import { rollStock, type Stock } from '../client/src/game/data/stock';
-import { applyShopAction, type ShopAction } from '../client/src/game/data/shopActions';
-import { createRun, healPlayer, heroes } from '../client/src/game/run';
+import { applyShopAction, leaveShop, type ShopAction } from '../client/src/game/data/shopActions';
+import { createRun, heroes } from '../client/src/game/run';
 import type { CampaignState, Position, ShopView } from '../client/src/game/campaign';
 
 type Player = Fighter & {
@@ -272,7 +272,6 @@ export class CoopRoom extends Room {
       const shop = player?.shop;
       if (this.phase !== 'shop' || !player || player.ready || !shop ||
           !action || message.revision !== shop.revision) return;
-      if (action.type === 'ready' && shop.stock.reward) return;
       const stock = applyShopAction(player.run, shop.stock, action);
       if (!stock) return invalidCommand('invalid');
       if (action.type === 'buy' || action.type === 'reroll') {
@@ -435,7 +434,6 @@ export class CoopRoom extends Room {
     for (const player of this.players.values()) {
       player.run.floor = this.floor;
       player.ready = false;
-      if (this.floor && !reward && player.run.hp > 0) healPlayer(25, player.run);
       returnTeammate(player.run, true);
       player.shop = { stock: rollStock(player.run, 0, reward), revision: 0 };
     }
@@ -731,6 +729,7 @@ export class CoopRoom extends Room {
       client.send('shop', view);
     }
     if (advance && connected.length && !waiting) {
+      for (const player of connected) if (player.shop) leaveShop(player.run, player.shop.stock);
       const replayFloor = this.floor !== 0 && !connected[0].shop?.stock.reward;
       this.openFloor(replayFloor ? this.floor : this.floor + 1);
     }

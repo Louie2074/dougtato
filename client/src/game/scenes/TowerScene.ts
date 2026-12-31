@@ -17,7 +17,8 @@ import { COMBAT_STEP, Combat, createFighter, fighterView, touchesStairs, type Fi
 import { shopBefore } from '../data/floors';
 import { stageMusic } from '../data/maps';
 import { rollStock, type Stock } from '../data/stock';
-import { getRun, healPlayer } from '../run';
+import { leaveShop } from '../data/shopActions';
+import { getRun } from '../run';
 import { playMusic } from '../audio/sfx';
 import { bindPause } from './PauseScene';
 import { createHud } from '../ui/hud';
@@ -144,7 +145,6 @@ export class TowerScene extends GameScene {
     const bazaar = run.floor === 0;
     if (bazaar || reward || (!shopped && shopBefore(run.floor))) {
       playMusic(this, reward ? stageMusic(run.floor, true) : 'music-shop');
-      if (!bazaar && !reward && !stock) healPlayer(25);
       this.stock = stock ?? rollStock(run, 0, !!reward);
       if (!bazaar) saveProgress(run, 1, undefined, run.choices ? [] : this.stock.offers);
       this.renderShop();
@@ -208,6 +208,7 @@ export class TowerScene extends GameScene {
       () => {
         if (this.phase === 'ending') return;
         this.phase = 'ending';
+        leaveShop(run, this.stock);
         if (bazaar) run.floor = 1;
         saveProgress(run);
         if (this.stock.reward) run.floor++;

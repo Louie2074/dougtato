@@ -24,9 +24,9 @@ function volley(...mods: ModifierId[]) {
 }
 
 test('all upgrades have unique IDs and items have positive prices', () => {
-  assert.equal(itemIds.length, 79);
+  assert.equal(itemIds.length, 121);
   assert.equal(MODIFIERS.length, 55);
-  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 134);
+  assert.equal(new Set([...itemIds, ...MODIFIERS.map(m => m.id)]).size, 176);
   for (const id of itemIds) assert.ok(items[id][2] > 0, id);
 });
 

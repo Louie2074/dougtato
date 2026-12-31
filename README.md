@@ -97,10 +97,16 @@ In co-op shops, use Builds to inspect any player's equipment, abilities and stat
 The rifle is your only gun. Each shop mixes three kinds of upgrades in one row.
 
 - **Weapon mods** include 40 bullet mods (gold) and 15 attachments (orange). Up to three attachments can occupy weapon slots, including on Engineer. At the cap, swap an existing attachment to equip another. Open **Inspect rifle** to see your attachment wheel. Buying a mod when all slots are full opens a replacement picker.
-- **Items** (green) add passive stats. The 75 standard items stack without a copy limit or slot cost, including health, armor and boots.
+- **Items** (green) add passive stats. The 117 standard items stack without a copy limit or slot cost, including health, armor and boots.
 - **Abilities** (purple) unlock for the run. Mend is the only direct heal and restores 30 HP on a 16-second base cooldown. Equip two abilities at a time and press **Q** or **E** in combat. You can swap unlocked abilities for free at shops. Cooldowns reset each floor. Fire Dash moves you toward the cursor and leaves a burning path for three seconds. Battery adds 8 damage to Shockwave and 8 damage per second to Fire Dash.
 
 Each armor point reduces remaining incoming damage by 4%. Five points block about 18.5%. Fractional reductions carry over between hits, with a minimum of 1 damage.
+
+### Building around items
+
+Check the Collection for the full catalog. Passives stack, including event effects. Last Round counts whole volleys, so piercing, delayed bursts and extra projectiles do not spend extra charges. Casting stores one Capacitor boost. Hot Streak rewards kills chained within 2.5 seconds, up to five, with a minimum firing interval of 75 ms. Secondary blasts from items cannot recursively trigger another powder blast or echo. Stone Skin builds up to four armor per copy while stationary and resets on movement.
+
+Piggy Bank pays once on leaving an ordinary shop without spending gold. Trading Stamp refunds up to the third card’s price in one row. Rerolling starts a new row. Treasure Map and Scrap Collector work even when a teammate breaks the object. Tradeoff items can improve one stat at another’s expense. Inspect the preview before buying.
 
 ### Cursed items
 
@@ -117,7 +123,7 @@ Each run starts at level 1. Survival pays 60% of each regular floor's XP budget.
 
 The blue strip fills as you earn XP and turns gold when a level is available. Spend banked levels before shopping or choosing a boss reward. The first costs 340 XP and each subsequent one costs 40 more. Pick one of four different stats and confirm, or spend 15 gold to redraw. Each Ancient Tome adds a choice up to six. Progress in the Stats menu shows your current bonuses and rarity odds.
 
-Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Each HP regen point restores 1 HP over 16 seconds, including points from Bandage and Dragon Heart. Lifesteal restores at most 3 HP per second including healing bonuses. One First Aid Kit adds 15% healing. Each extra kit adds 75% of the preceding bonus, approaching +60% total.
+Each player has a separate chance to find healing drops from scheduled enemies. Move within 22 pixels at base range to collect one when injured. Apples restore 5 HP, meat 10, potions 20 and golden apples 15% of maximum HP. Drops flash for the last two of their ten seconds. Luck improves drop frequency and quality. Surviving players collect their unexpired food at wave end. In solo, if no enemy has dropped food and HP is below 75%, a scheduled kill during the last nine seconds drops one apple. Entering a shop no longer restores HP to living players. Bandage gives one regen, increased to six below half health. Each HP regen point restores 1 HP over 16 seconds, including points from Bandage and Dragon Heart. Lifesteal restores at most 3 HP per second including healing bonuses. One First Aid Kit adds 15% healing. Each extra kit adds 75% of the preceding bonus, approaching +60% total.
 
 ## Shop rolls
 

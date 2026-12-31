@@ -2,7 +2,7 @@ import { haptic } from '../mobile';
 import { playSfx } from '../audio/sfx';
 import { shopCue } from '../audio/mix';
 import { reducedEffects,touchControls } from '../preferences';
-import { applyShopAction, type ShopAction } from '../data/shopActions';
+import { applyShopAction, stampRefund, type ShopAction } from '../data/shopActions';
 import { icon } from '../art/icons';
 import { statsOpen, showStats } from './stats';
 import { mapForFloor } from '../data/maps';
@@ -388,11 +388,15 @@ export function drawShop(
     }
     const bg = scene.add.rectangle(x, 102, 106, 116, 0x2a233f).setStrokeStyle(1, 0x554865);
     const affordable = canBuy(run, offer.cost);
+    const netCost = offer.cost - stampRefund(run, stock, offer);
     const ability = offer.kind === 'ability' ? abilityPreview(offer.id, run) : undefined;
-    const detail = sold ? '' : ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run, offer.cost) : offer.kind === 'mod' ? modPreview(offer.id, run) : '');
+    const detail = sold ? '' : ability?.cooldown ?? (offer.kind === 'item' ? preview(offer.id, run, netCost) : offer.kind === 'mod' ? modPreview(offer.id, run) : '');
     const diff=detail.match(/(-?[0-9.]+) > (-?[0-9.]+)/);
     const loss=diff&&Number(diff[2])<Number(diff[1]);
-    const detailLabel = label(scene, x, 130, detail, 8, loss || /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7');
+    const description = label(scene, x, 107, offer.kind === 'item' ? items[offer.id][1] : ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(99);
+    if (description.height > 33) description.setFontSize(8);
+    description.setScale(Math.min(1, 33 / description.height, 100 / description.width));
+    const detailLabel = label(scene, x, 131, detail, 8, loss || /capped|cap!|overrides/.test(detail) ? '#ff998b' : '#86e9c7');
     fitLabel(detailLabel, 100);
     root.add([
       bg,
@@ -407,9 +411,8 @@ export function drawShop(
         cursed ? color : attachment ? '#ff9554' : gearColors[category],
       ).setFontStyle('bold'),
       label(scene, x + 10, 69, ['', offer.kind === 'mod' ? 'COMMON' : 'BASIC', 'RARE', 'EPIC', 'LEGENDARY'][offer.tier], 8, color),
-      label(scene, x, 84, offer.name, offer.name.length > 17 ? 8 : offer.name.length > 15 ? 9 : 10).setFontStyle('bold'),
-      label(scene, x, 107, offer.kind === 'item' ? items[offer.id][1] : ability?.desc ?? offer.desc, 9, muted).setWordWrapWidth(98),
-      detailLabel,
+      fitLabel(label(scene, x, 82, offer.name, 10).setFontStyle('bold'), 99),
+      description, detailLabel,
       label(
         scene,
         x - (sold || stock.reward ? 0 : 23),
@@ -425,16 +428,20 @@ export function drawShop(
       return;
     }
     if(offer.kind==='item'){
-      const changes=itemDiff(offer.id,run,offer.cost);
+      const changes=itemDiff(offer.id,run,netCost);
       if(changes.length>1){
+        const spacing = Math.min(14, 104 / changes.length);
+        const height = changes.length * spacing;
         const hint=scene.add.container(x,161).setVisible(false);
-        hint.add(scene.add.rectangle(0,changes.length*7,113,changes.length*14+4,0x100e21).setStrokeStyle(1,0x9d86b3));
+        hint.add(scene.add.rectangle(0,height/2,113,height+4,0x100e21).setStrokeStyle(1,0x9d86b3));
         changes.forEach(({text,loss},i)=>{
-          const line=label(scene,0,i*14+7,text,9,loss?'#ff829b':'#86efbc');
+          const line=label(scene,0,(i+.5)*spacing,text,9,loss?'#ff829b':'#86efbc');
           hint.add(line.setScale(Math.min(1,108/line.width)));
         });
         root.add(hint);
-        bg.setInteractive().on('pointerover',()=>root.bringToTop(hint)&&hint.setVisible(true)).on('pointerout',()=>hint.setVisible(false));
+        bg.setInteractive()
+          .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => root.bringToTop(hint) && hint.setVisible(true))
+          .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => hint.setVisible(false));
       }
     }
     if(!reducedEffects()){
@@ -462,9 +469,10 @@ export function drawShop(
   });
 
   if (stock.reward) {
-    confirm = button(scene, 240, 232, 204, 'Confirm reward', () => {}, false, false);
+    confirm = offers.length ? button(scene, 240, 232, 204, 'Confirm reward', () => {}, false, false)
+      : button(scene, 240, 232, 204, 'Continue', leave, true);
     root.add([
-      label(scene, 240, 181, 'Choose one free upgrade', 14, gold),
+      label(scene, 240, 181, offers.length ? 'Choose one free upgrade' : 'No upgrades available', 14, gold),
       label(scene, 240, 201, 'Your locked shop cards are safe.', 10, muted),
       confirm,
     ]);

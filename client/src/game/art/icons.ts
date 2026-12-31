@@ -1,8 +1,10 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { itemIcons } from './itemIcons';
 import type { Offer } from '../data/stock';
 
-// Eight rows of eight pixels per upgrade, high bit on the left.
-export const masks: Record<Offer['id'], string> = {
+// Color sprites or eight-row monochrome masks, high bit on the left.
+export const gearIcons: Record<Offer['id'], string | string[]> = {
+  ...itemIcons,
   coin: '3c4299bdbd99423c',
   magnet: '666666660642423c',
   herbs: '064e762c18381810',
@@ -148,8 +150,9 @@ export const masks: Record<Offer['id'], string> = {
   blackhole: '3c429da5b981423c',
 };
 export function icon(scene: Phaser.Scene, id: Offer['id'], x: number, y: number, color: string) {
+  const mask = gearIcons[id];
+  if (typeof mask !== 'string') return scene.add.image(x, y, 'item-' + id);
   const g = scene.add.graphics({ x, y });
-  const mask = masks[id];
   for (let row = 0; row < 8; row++) {
     const bits = parseInt(mask.slice(row * 2, row * 2 + 2), 16);
     for (let col = 0; col < 8; col++)
