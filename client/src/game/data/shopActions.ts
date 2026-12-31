@@ -1,5 +1,6 @@
 import { MODIFIER_BY_ID } from './modifiers';
-import { items, itemIds, isCurse, type Ability } from './gear';
+import type { Ability } from './gear';
+import { canAcquire, rewardItems, validOffer } from './eligibility';
 import { rerollCost, upgrades, levelCost, applyLevelBonus, rollStock, type Stock, type Offer } from './stock';
 import { heroName, modLimit, buyModifier, equipAbility, refreshMaxHp, spendGold, type RunState } from '../run';
 
@@ -16,15 +17,38 @@ export type ShopAction =
 
 // Keep random grants tied to the original card, even through undo and locks.
 const grants = new WeakMap<Offer, ReturnType<typeof pickLegendaries>>();
-function pickLegendaries() {
-  const pool = itemIds.filter(id => items[id][3] === 4 && !isCurse(id));
+function pickLegendaries(run: RunState) {
+  const pool = rewardItems(run, 4);
+  if (pool.length < 2) return [];
   return [0, 1].map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
 }
 export function grantLegendaries(run: RunState, offer?: Offer) {
-  const rewards = (offer && grants.get(offer)) ?? pickLegendaries();
+  const saved = offer && grants.get(offer);
+  const rewards = saved?.every(id => canAcquire(run, id)) ? saved : pickLegendaries(run);
   if (offer) grants.set(offer, rewards);
   for (const id of rewards) {
     run.items[id] = (run.items[id] ?? 0) + 1;
+  }
+}
+
+// Calculate before purchase, including the copy on the third card itself.
+export function stampRefund(run: RunState, stock: Stock, offer: Offer) {
+  if (stock.reward || stock.sold.size !== 2) return 0;
+  const copies = (run.items.tradingStamp ?? 0) + Number(offer.id === 'tradingStamp');
+  return Math.min(offer.cost, 6 * copies);
+}
+
+function credit(run: RunState, amount: number) {
+  run.gold += amount;
+  run.earned += amount;
+}
+
+// Settle once on actual departure. A co-op player can toggle ready while
+// waiting, and paid refreshes must still count after the row is replaced.
+export function leaveShop(run: RunState, stock: Stock) {
+  if (!stock.reward && stock.spentAtEntry === run.spent) {
+    credit(run, 4 * (run.items.piggyBank ?? 0));
+    stock.spentAtEntry = -1;
   }
 }
 
@@ -51,9 +75,11 @@ export function applyShopAction(run: RunState, stock: Stock, action: ShopAction)
     run.level = (run.level ?? 1) + 1;
     run.choices = undefined;
     applyLevelBonus(run, card);
-    return rollStock(run, 0, stock.reward);
+    credit(run, 3 * (run.items.studyGrant ?? 0));
+    return rollStock(run, 0, stock.reward, stock.spentAtEntry);
   }
   if (action.type === 'level' || action.type === 'redraw') return;
+  if (stock.reward && !stock.offers.length && action.type === 'ready') return stock;
   if (stock.reward && (action.type !== 'buy' || stock.sold.size)) return;
   const history = undoHistory.get(stock) ?? [];
   if (action.type === 'undo') {
@@ -96,9 +122,9 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
       if (!run.locks.every(Boolean) && spendGold(stock.refreshCost, run)) {
         if (run.freeRolls) {
           run.freeRolls--;
-          return rollStock(run,stock.refreshes);
+          return rollStock(run, stock.refreshes, false, stock.spentAtEntry);
         }
-        return rollStock(run, stock.refreshes + 1);
+        return rollStock(run, stock.refreshes + 1, false, stock.spentAtEntry);
       }
       return;
     case 'sell': {
@@ -113,21 +139,21 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
     case 'buy': {
       if (!Number.isInteger(action.index) || action.index < 0 || action.index >= stock.offers.length) return;
       const offer = stock.offers[action.index];
-      if (!offer || stock.sold.has(offer)) return;
+      if (!offer || stock.sold.has(offer) || !validOffer(run, offer, stock.reward)) return;
       if (action.type === 'lock') {
         run.locks[action.index] = run.locks[action.index] ? null : offer;
         return stock;
       }
-      if (action.slot !== undefined && !Number.isInteger(action.slot)) return;
+      if (action.slot !== undefined && (!Number.isInteger(action.slot) || action.slot < 0 || action.slot >= modLimit(run))) return;
+      const refund = stampRefund(run, stock, offer);
       if (offer.kind === 'mod') {
-        if (!buyModifier(offer.id, action.slot, offer.cost, run)) return;
+        if (!buyModifier(offer.id, action.slot, offer.cost, run, offer.legacy)) return;
       } else if (offer.kind === 'ability') {
-        if ((action.slot !== 0 && action.slot !== 1) || run.abilities.includes(offer.id) ||
+        if ((action.slot !== 0 && action.slot !== 1) ||
             !spendGold(offer.cost, run)) return;
         run.abilities.push(offer.id);
         run.equipped[action.slot] = offer.id;
       } else {
-        if (isCurse(offer.id) && run.items[offer.id]) return;
         const sacrifice = offer.id === 'broken' && run.modifiers.length >= modLimit(run);
         if (sacrifice && (action.slot === undefined || !run.modifiers[action.slot])) return;
         if (!spendGold(offer.cost, run)) return;
@@ -137,6 +163,7 @@ function execute(run: RunState, stock: Stock, action: ShopAction): Stock | undef
         refreshMaxHp(run);
       }
       if (!stock.reward) {
+        if (refund) credit(run, refund);
         run.locks[action.index] = null;
         run.purchases[offer.id] = (run.purchases[offer.id] ?? 0) + 1;
       }

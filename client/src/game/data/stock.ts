@@ -1,6 +1,7 @@
 import { luck } from '../stats';
 import { modLimit, refreshMaxHp, shopPrice, type RunState } from '../run';
-import { isCurse, items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
+import { canAcquire, validOffer } from './eligibility';
+import { items, abilities, itemIds, abilityIds, type Item, type Ability } from './gear';
 import { MODIFIERS, type Modifier, shopWeights, type Tier } from './modifiers';
 import { districtIndex } from './floors';
 
@@ -31,10 +32,10 @@ function pick<T>(ids: T[], tier: (id: T) => Tier, floor: number, count: number, 
 }
 
 type Details = { name: string; desc: string; cost: number; tier: Tier };
-export type Offer =
+export type Offer = { legacy?: boolean } & (
   | (Modifier & { kind: 'mod' })
   | (Details & { kind: 'item'; id: Item })
-  | (Details & { kind: 'ability'; id: Ability });
+  | (Details & { kind: 'ability'; id: Ability }));
 
 export function itemOffer(id: Item): Extract<Offer, { kind: 'item' }> {
   const [name, desc, cost, tier] = items[id];
@@ -50,19 +51,27 @@ const recoveryItems: readonly Offer['id'][] = ['herbs', 'parasite', 'kit', 'vial
 
 export const rerollCost = (run: RunState, refreshes: number) => run.freeRolls || refreshes < (run.items.jackpot ?? 0) ? 0 : shopPrice(run, 20 + 3 * districtIndex(run.floor) + 8 * refreshes);
 
-export function rollStock(run: RunState, refreshes = 0, reward = false) {
+export function cleanLocks(run: RunState) {
+  const held = new Set<Offer['id']>();
+  run.locks = run.locks.map(card => {
+    if (!card || held.has(card.id) || !validOffer(run, card)) return null;
+    held.add(card.id);
+    return card;
+  });
+}
+
+export function rollStock(run: RunState, refreshes = 0, reward = false, spentAtEntry = run.spent) {
+  cleanLocks(run);
   if (!run.choices && (run.xp ?? 0) >= levelCost(run)) run.choices = upgrades(run);
   const locks = reward ? [null, null, null] : run.locks;
   const held = locks.filter((o): o is Offer => !!o);
   const locked = new Set(run.locks.map(offer => offer?.id));
-  const eligible = (id: Offer['id']) => !locked.has(id);
-  const powers = abilityIds.filter(
-    (id) => eligible(id) && !run.abilities.includes(id) && (!reward || abilities[id][4] > 1),
-  );
-  const mods = MODIFIERS.filter(
-    (m) => eligible(m.id) && !run.modifiers.includes(m.id) && (!reward || m.tier > 1),
-  );
-  const passives = itemIds.filter((id) => eligible(id) && !(isCurse(id) && run.items[id]) && (!reward || items[id][3] > 1));
+  const dice = luck(run);
+  const weights = oddsFor(run.floor, dice, reward);
+  const eligible = (id: Offer['id'], tier: Tier) => weights[tier] > 0 && !locked.has(id) && canAcquire(run, id);
+  const powers = abilityIds.filter(id => eligible(id, abilities[id][4]));
+  const mods = MODIFIERS.filter(m => eligible(m.id, m.tier));
+  const passives = itemIds.filter(id => eligible(id, items[id][3]));
   const count = (kind: Offer['kind']) => held.filter((o) => o.kind === kind).length;
   const slots = locks.length - held.length;
   const modChance = run.modifiers.length < modLimit(run) ? 0.75 : 0.4;
@@ -75,7 +84,6 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
     ? 1 - powerCount
     : Number(room > powerCount && !count('mod') && Math.random() < modChance);
 
-  const dice = luck(run);
   const fresh: Offer[] = [];
   for (const m of pick(mods, (m) => m.tier, run.floor, modCount, reward, dice)) fresh.push({ ...m, kind: 'mod' });
   let itemCount = slots - fresh.length - powerCount;
@@ -92,19 +100,31 @@ export function rollStock(run: RunState, refreshes = 0, reward = false) {
   }
   fresh.push(...pick(passives, id => items[id][3], run.floor, itemCount, reward, dice).map(itemOffer));
   fresh.push(...pick(powers, id => abilities[id][4], run.floor, powerCount, reward, dice).map(abilityOffer));
-  // When every unlocked ability is gated, fill the slot with a passive.
-  while (fresh.length < slots) {
-    const id = passives.find(id => items[id][3] === (reward ? 2 : 1) && !fresh.some(o => o.id === id))!;
-    fresh.push(itemOffer(id));
+  // A gated category can be empty. Fill from other legal cards without
+  // bypassing rarity, repeating an ID or manufacturing an invalid offer.
+  if (fresh.length < slots) {
+    const fallback: Offer[] = [...powers.map(abilityOffer), ...mods.map(m => ({ ...m, kind: 'mod' as const }))];
+    fresh.push(...pick(fallback.filter(o => !fresh.some(f => f.id === o.id)),
+      o => o.tier, run.floor, slots - fresh.length, reward, dice));
   }
   const district = districtIndex(run.floor);
-  for (const offer of fresh) offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
+  for (const offer of fresh) {
+    offer.cost = reward ? 0 : shopPrice(run, offer.cost * (1 + district * 0.1 + Math.max(0, district - 2) * 0.08));
+    if (!reward && offer.tier === 1 && run.items.bargainBin && Math.random() < 1 - 0.8 ** run.items.bargainBin) {
+      offer.cost = Math.max(1, Math.round(offer.cost / 2));
+      offer.name = '½ ' + offer.name;
+    }
+  }
   if (!reward && run.evolution==='Smuggler' && fresh.length) {
     fresh[0].cost=Math.max(1,Math.round(fresh[0].cost*.6));
     fresh[0].name='★ '+fresh[0].name;
   }
-  const offers = locks.map((lock) => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1)[0]);
-  return { offers, reward, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: rerollCost(run, refreshes) };
+  const offers = locks.flatMap(lock => lock ?? fresh.splice(Math.floor(Math.random() * fresh.length), 1));
+  if (!reward && offers.length < locks.length) {
+    // If the entire pool is exhausted, keep held cards aligned in a shorter row.
+    run.locks = locks.map((_, i) => held.includes(offers[i]) ? offers[i] : null);
+  }
+  return { offers, reward, spentAtEntry, canUndo: false, sold: new Set<Offer>(), refreshes, refreshCost: rerollCost(run, refreshes) };
 }
 export type Stock = ReturnType<typeof rollStock>;
 

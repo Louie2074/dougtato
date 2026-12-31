@@ -1,5 +1,6 @@
 import { scatter,reachOf,type Breakable } from './breakables';
-import {items,itemIds,isCurse} from './data/gear';
+import { rewardItems } from './data/eligibility';
+import {items} from './data/gear';
 import { LEFT, RIGHT, TOP, BOTTOM, WIDTH, WINDOW_HEIGHT } from './field';
 import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
@@ -9,7 +10,7 @@ import { districtFor, outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
 import { bossSpeed, finalBoss, minibossAt, minibosses, partnerAt } from './data/minibosses';
-import { hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, healingFactor, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, refreshMaxHp, stacks, type RunState } from './run';
+import { criticalMultiplier, incomingDamageFactor, hex,pact,bulletPower,dashTickDamage, pulseDamage, abilitySeconds, healingFactor, lifestealPercent, pulseRadius, damageFactor, hasMod, gunStats, healPlayer, refreshMaxHp, stacks, type RunState } from './run';
 import type { CombatEffect, EntityView, PlayerView, Position } from './campaign';
 
 export const RESCUE_RADIUS = 26;
@@ -56,6 +57,10 @@ export function moveSpeed(player: Fighter, time: number) {
 export type Fighter = Position & {
   run: RunState; connected: boolean; aim: number; input?: Input;
   volley?:number; nextFire: number; cooldown: number[]; invuln: number; guard: number; sprint: number;
+  passives: {
+    charged?: boolean; bubbleUsed?: boolean; stationaryMs?: number;
+    trophyUntil?: number; ghostUntil?: number; nextCoin?: number;
+  };
   nextRam?:number; nextBonus?:number; vanished?:number;
   drainStart?: number; drained?: number;
   reviveMs?: number; rescued: boolean;
@@ -80,13 +85,14 @@ export function returnTeammate(run: RunState, shop = false) {
 }
 
 export function createFighter(run: RunState, x = 240, y = 135): Fighter {
-  return { run, x, y, volley:0, rounds:0, hitCount:0, nextTesla:0, nextWave:0, firedAt:undefined, flameAt:undefined,
+  return { run, x, y, passives:{}, volley:0, rounds:0, hitCount:0, nextTesla:0, nextWave:0, firedAt:undefined, flameAt:undefined,
     drift: { x: 0, y: 0 }, ground: undefined, reviveMs: 0, rescued: false, connected: true, aim: 0, nextFire: 280, cooldown: [0, 0],
     invuln: 0, guard: 0, sprint: 0 };
 }
 
-function fortified(p:Fighter){
-  return p.run.evolution==='Fortress' && !p.input?.x && !p.input?.y && !p.dash &&
+const fortified = (p:Fighter) => p.run.evolution==='Fortress' && stationary(p);
+function stationary(p:Fighter){
+  return !p.input?.x && !p.input?.y && !p.dash &&
     Math.hypot(p.drift?.x??0,p.drift?.y??0)<.05;
 }
 export function fighterView(player: Fighter, name: string, time: number): PlayerView {
@@ -103,6 +109,9 @@ export function fighterView(player: Fighter, name: string, time: number): Player
       player.guard>time?'Guard '+Math.ceil((player.guard-time)/1000)+'s':'',
       player.sprint>time?'Sprint '+Math.ceil((player.sprint-time)/1000)+'s':'',
       fortified(player)?'Fortress +10':'',
+      (player.passives.stationaryMs ?? 0) >= 1000 ? 'Stone +' + Math.floor(player.passives.stationaryMs! / 1000) * stacks('stoneSkin', run) : '',
+      (player.passives.trophyUntil ?? 0) > time ? 'Trophy' : '',
+      player.passives.charged ? 'Charged' : '',
     ].filter(Boolean).join('  '), shield:run.shield,evolution:run.evolution,hexes:run.hexes, pacts:run.pacts, clock:run.clock, freeRolls:run.freeRolls, level:run.level, xp:run.xp, bonuses:run.bonuses, runId:run.runId, tempered:run.tempered, altar:run.altar, base: run.base, abilities: run.abilities, gold: run.gold, modifiers: run.modifiers, items: run.items, equipped: run.equipped,
       cooldowns: player.cooldown.map(readyAt => Math.max(0, readyAt - time)) },
   };
@@ -121,6 +130,7 @@ function hitAlongPath(from: Position, to: Position, center: Position, radius: nu
 type Enemy = Position & {
   golden?: boolean;
   charge?: number;
+  embers?: { owner:Fighter; until:number; dps:number };
   burningUntil?:number; chargedUntil?:number;
   boosted?:boolean; reflectedAt?:number; flashUntil?:number; impact?:number;
   chilled?: number; shred?: number; bleed?: {player:Fighter; until:number; dps:number};
@@ -182,6 +192,7 @@ export class Combat {
   private pending: number;
   private cleared = false;
   private readonly plan;
+  private soloFood = false;
   private drops: (Position & {owner: Fighter; id:number; food:number; ends:number})[] = [];
   private waveKills = 0;
   private goldPaid = 0;
@@ -264,7 +275,7 @@ export class Combat {
     this.mini = minibossAt(floor);
     if(!ambush && floor%10)this.objects=scatter(floor,this.top);
     const party = Math.max(1, players().filter((p) => p.connected).length);
-    for(const {run} of players()) if(!ambush && run.evolution==='Paladin')run.shield=20;
+    for(const {run} of players()) if(!ambush && run.evolution==='Paladin')run.shield=Math.max(20, run.shield ?? 0);
     this.plan = wavePlan(floor, party, ambush);
     if (!ambush && floor%10) {
       const run = players()[0]?.run;
@@ -479,11 +490,20 @@ export class Combat {
     if (text) this.effect(player, { kind: 'aura', heal: source, color: gain ? 0x78e4b4 : absorbed ? 0x86dfff : 0xb9b2ca, text });
   }
 
-  private pickUpDrops() {
+  private pickUpDrops(sweep = false) {
     if (this.drops.length) this.drops = this.drops.filter(drop => {
       const p = drop.owner, r = p.run;
       if (drop.ends <= this.time) return false;
-      if (r.hp <= 0 || r.hp >= r.maxHp || !p.connected || distance(drop,p) > 22*reach(r)/100) return true;
+      if (!activeFighter(p) || (!sweep && distance(drop,p) > 22*reach(r)/100)) return true;
+      if (r.hp >= r.maxHp) {
+        const copies = stacks('spareBattery', r);
+        const gain = Math.min(3 * copies, 12 * copies - (r.shield ?? 0));
+        if (gain <= 0) return true;
+        r.shield = (r.shield ?? 0) + gain;
+        this.effect(p, {kind:'aura', text:'+' + gain + ' shield', color:0x86dfff});
+        this.sounds.add('pickup');
+        return false;
+      }
       const base = [5,10,20,r.maxHp*0.15][drop.food];
       this.healing(p, (base + 2*(r.items.lunch ?? 0))*(1 + 0.5*(r.items.rations ?? 0) + (r.items.fork ?? 0)), 'Food');
       this.sounds.add('pickup');
@@ -564,6 +584,7 @@ export class Combat {
 
   private finishFloor() {
     if (!this.boss) {
+      this.pickUpDrops(true);
       this.clearWave();
       if (this.plan.survivalGold) this.pay(this.plan.survivalGold);
     }
@@ -813,6 +834,10 @@ export class Combat {
         if (Math.cos(angleTo(zone, player) - direction(zone, this.time)) >= Math.cos(0.23)) this.hurt(player, 10);
       } else if (zone.kind !== 'bloom') this.hurt(player, zone.kind === 'blight' ? 6 : 12);
     }
+    if (run.items.stoneSkin) {
+      player.passives.stationaryMs = stationary(player)
+        ? Math.min(4000, (player.passives.stationaryMs ?? 0) + ms) : 0;
+    }
     const dash = player.dash;
     if (dash) {
       const progress = Math.min(1, (this.time - dash.start) / 160);
@@ -876,9 +901,15 @@ export class Combat {
     if (this.time < player.nextFire) return;
     // Preserve sub-frame time during held fire, but never bank shots while idle.
     const late = this.time - player.nextFire;
-    player.nextFire = (late < ms ? player.nextFire : this.time) + stats.fireDelay;
+    const streak = run.items.hotStreak && this.streaks.get(player);
+    const bonus = streak && this.time - streak.time <= 2500
+      ? .04 * stacks('hotStreak', run) * Math.min(5, streak.count) : 0;
+    player.nextFire = (late < ms ? player.nextFire : this.time) + Math.max(75, stats.fireDelay / (1 + bonus));
     const volley = player.volley ?? 0;
     player.volley = volley + 1;
+    const powerBonus = (player.volley % 10 === 0 ? 2 * stacks('lastRound', run) : 0) +
+      (player.passives.charged ? .8 * stacks('capacitor', run) : 0);
+    player.passives.charged = false;
     const layer = accent(run.modifiers.filter(id=>hasMod(id,run)), volley);
     const beam = volley % 3 === 0 && hasMod('rail', run);
     const bomb = volley % 5 === 0 && hasMod('grenade', run);
@@ -889,6 +920,7 @@ export class Combat {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       player.rounds = (player.rounds ?? 0) + 1;
       const tracer = hasMod('tracer', run) && player.rounds % 5 === 0;
+      power *= 1 + powerBonus;
       if (tracer) {
         power *= 1.5;
         this.sounds.add('mod-tracer');
@@ -1025,19 +1057,42 @@ export class Combat {
     }
   }
 
+  private cratePrize(p: Fighter) {
+    // Breaking scenery should never silently impose a tradeoff.
+    const r = p.run, pool = rewardItems(r, 2).filter(id => !['leadBoots','unstableReactor','tunnelVision','heavyTrigger','starvingHeart'].includes(id));
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    if (!id) {
+      r.gold += 5;
+      r.earned += 5;
+      return '+5 gold';
+    }
+    r.items[id] = stacks(id, r) + 1;
+    refreshMaxHp(r);
+    return items[id][0] + ' • ' + items[id][1];
+  }
+
   private breakObject(obj: Breakable, owner: Fighter) {
     obj.hp = 0;
     this.sounds.add('block');
+    // Each owner rolls once even when a teammate breaks the object.
+    for (const p of this.players()) {
+      if (!activeFighter(p)) continue;
+      const bag = p.run.items;
+      if (bag.scrapCollector && Math.random() < 1 - .75 ** bag.scrapCollector) {
+        p.run.gold += 2;
+        p.run.earned += 2;
+        this.effect(p,{kind:'aura',text:'+2g',color:0xffdf76});
+      }
+      if (obj.kind === 'crate' && bag.treasureMap && Math.random() < Math.min(.24,.06 * bag.treasureMap)) {
+        this.effect(p,{kind:'aura',text:this.cratePrize(p),color:0xffdf76});
+      }
+    }
     if (obj.kind === 'crate') {
       const roll = Math.random();
       const r = owner.run;
       let text = '+5 gold';
       if (roll < 0.04) {
-        const pool = itemIds.filter((id) => items[id][3] === 2 && !isCurse(id));
-        const id = pool[Math.floor(Math.random() * pool.length)];
-        r.items[id] = (r.items[id] ?? 0) + 1;
-        refreshMaxHp(r);
-        text = items[id][0] + ' • ' + items[id][1];
+        text = this.cratePrize(owner);
       } else if (roll < 0.44) {
         this.drops.push({ id: ++this.id, x: obj.x, y: obj.y, food: 1, owner, ends: this.time + 10000 });
         text = 'Food';
@@ -1227,6 +1282,7 @@ export class Combat {
         player.sprint = this.time + 4000;
         break;
     }
+    if (run.items.capacitor) player.passives.charged = true;
     run.casts[id] = (run.casts[id] ?? 0) + 1;
     player.cooldown[slot] = this.time + abilitySeconds(id, run) * 1000;
     const effectRadius = id === 'pulse' ? radius : id === 'frost' ? 80 : id === 'purge' ? 110 : 20;
@@ -1249,19 +1305,23 @@ export class Combat {
     }
   }
 
-  private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard') {
+  private hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard', contact?: Enemy) {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
+    const buffs = player.passives;
+    if (contact && (buffs.ghostUntil ?? 0) > this.time) return;
     if (dodge(run)>0 && Math.random() * 100 >= 100 - dodge(run)) {
       player.invuln = this.time + (run.evolution==='Phantom'?1200:500);
+      if (run.items.ghostBoots) buffs.ghostUntil = this.time + 1000 + 600 * run.items.ghostBoots;
       if(run.evolution==='Phantom')player.vanished=player.invuln;
       this.effect(player, { kind: 'aura', text: 'DODGE', color: 0x78e4b4 });
       return;
     }
     const healthBefore = run.hp;
-    const incoming = Math.max(1, damage - (player.guard > this.time ? 8 : 0));
+    const incoming = Math.max(1, Math.round(damage * incomingDamageFactor(run)) - (player.guard > this.time ? 8 : 0));
     // Bank fractional mitigation so small hits still benefit from one point of armor.
     const credit = (run.armorCredit ?? 0) + incoming * armorReduction(gunStats(run).armor +
+      Math.floor((buffs.stationaryMs ?? 0) / 1000) * stacks('stoneSkin', run) +
       (fortified(player) ? 10 : 0));
     const blocked = Math.floor(credit + 1e-9);
     run.armorCredit = Math.max(0, credit - blocked);
@@ -1279,6 +1339,21 @@ export class Combat {
     const lost = healthBefore - run.hp;
     this.reviveFeather(player);
     this.recordHit(run, lost);
+    if (!lost) return;
+    if (run.items.emergencyBubble && !buffs.bubbleUsed && healthBefore >= run.maxHp / 4 && run.hp > 0 && run.hp < run.maxHp / 4) {
+      buffs.bubbleUsed = true;
+      run.shield = (run.shield ?? 0) + 12 * run.items.emergencyBubble;
+      this.effect(player, {kind:'aura', radius:19, color:0x86dfff, text:'BUBBLE'});
+    }
+    if (run.items.flashFreeze) {
+      this.effect(player, {kind:'aura', radius:55, color:0x95ecff});
+      for (const e of this.enemies) if (e.def.id !== 'boss' && distance(player,e) <= 55)
+        e.frozen = Math.max(e.frozen, this.time + 700 * Math.min(3,run.items.flashFreeze));
+    }
+    if (contact && run.items.thornedCrown)
+      this.damage(contact, lost * 1.5 * run.items.thornedCrown, player, true, false, items.thornedCrown[0]);
+    if (run.items.deadMansSwitch)
+      this.itemBlast(player, player, 46, 18 * run.items.deadMansSwitch, items.deadMansSwitch[0]);
   }
 
   private reviveFeather(player: Fighter) {
@@ -1293,6 +1368,10 @@ export class Combat {
   }
 
   private stepEnemy(enemy: Enemy, ms: number) {
+    if (enemy.embers && enemy.embers.until > this.time) {
+      this.damage(enemy, enemy.embers.dps * ms / 1000, enemy.embers.owner, false, false, items.cinderBox[0]);
+      if (enemy.hp <= 0) return;
+    }
     if (enemy.bleed && enemy.bleed.until >= this.time) {
       this.damage(enemy, enemy.bleed.dps * ms / 1000, enemy.bleed.player, false);
       if (enemy.hp <= 0) return;
@@ -1307,7 +1386,7 @@ export class Combat {
       if (enemy.x < LEFT || enemy.x > RIGHT) enemy.hp = 0;
       else for (const player of this.players()) {
         if (activeFighter(player) && distance(enemy, player) < this.enemyRadius(enemy) + hitbox(player.run))
-          this.hurt(player, enemy.def.damage, 'Stampede');
+          this.hurt(player, enemy.def.damage, 'Stampede', enemy);
       }
       return;
     }
@@ -1475,7 +1554,7 @@ export class Combat {
           this.damage(enemy,40,player, true, false, 'Abilities');
           if(enemy.hp<=0)break;
         }
-        this.hurt(player, enemy.def.damage+(enemy.boosted?3:0), this.damageSource(enemy));
+        this.hurt(player, enemy.def.damage+(enemy.boosted?3:0), this.damageSource(enemy), enemy);
       }
   }
 
@@ -1971,11 +2050,20 @@ export class Combat {
       const power = (shot.power ?? 1) * 0.85 ** stacks('overclock', run);
       this.damage(
         enemy,
-        (critical ? damage * (run.evolution==='Deadeye'?3:2) + stacks('fang', run) * 5 : damage) * power,
+        (critical ? damage * criticalMultiplier(run) + stacks('fang', run) * 5 : damage) * power,
         player,
         true,
         critical,
       );
+      if (critical && run.items.ricochetCoin && this.time >= (player.passives.nextCoin ?? 0) &&
+          Math.random() < 1 - .75 ** run.items.ricochetCoin) {
+        const other = this.nextTarget(enemy);
+        if (other && targetable(other) && distance(other, enemy) <= 120) {
+          player.passives.nextCoin = this.time + 250;
+          this.effect(enemy, {kind:'chain', to:{x:other.x,y:other.y},color:0xffdc69});
+          this.damage(other, 12, player, true, false, items.ricochetCoin[0]);
+        }
+      }
       damage *= power;
       if (hasMod('leech',run) && run.hp > 0) {
         player.hitCount = (player.hitCount ?? 0) + 1;
@@ -2068,6 +2156,14 @@ export class Combat {
     return nearest(enemy, this.enemies.filter(other => other !== enemy && other.hp > 0));
   }
 
+  // Item reactions deal damage directly. They never start another blast, cluster or echo.
+  private itemBlast(point: Position, owner: Fighter, radius: number, amount: number, source: string) {
+    this.effect(point, {kind:'blast', radius});
+    this.sounds.add('detonate');
+    for (const e of [...this.enemies]) if (targetable(e) && distance(e, point) <= radius + this.enemyRadius(e))
+      this.damage(e, amount, owner, true, false, source);
+  }
+
   private splash(point: Position, radius: number, damage: number, owner: Fighter, cluster=true, source='Rifle & mods') {
     if(cluster && owner.run.evolution==='Cluster' && radius>=30){
       const {x,y}=point;
@@ -2080,8 +2176,18 @@ export class Combat {
         });
       }
     }
-    for (const enemy of [...this.enemies])
-      if (enemy !== point && distance(point, enemy) <= radius + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0)) this.damage(enemy, damage, owner, true, false, source);
+    const explosive = source !== 'acid' && source !== 'Abilities' && source !== 'Terrain';
+    const fuse = owner.run.items.longFuse;
+    if (explosive && cluster && fuse) {
+      const at = {x:point.x, y:point.y};
+      this.later(500, () => this.itemBlast(at, owner, radius, damage * .25 * fuse, items.longFuse[0]));
+    }
+    for (const enemy of [...this.enemies]) {
+      if (enemy === point || enemy.hp <= 0 || distance(point, enemy) > radius + (this.isGuardian(enemy) ? this.enemyRadius(enemy) : 0)) continue;
+      this.damage(enemy, damage, owner, true, false, source);
+      if (explosive && enemy.hp <= 0 && owner.run.items.volatilePowder)
+        this.itemBlast(enemy, owner, 32, 14 * owner.run.items.volatilePowder, items.volatilePowder[0]);
+    }
   }
 
   private timekeeperBonus(run: RunState) {
@@ -2124,7 +2230,11 @@ export class Combat {
     const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
     const evolutionBonus=run.evolution==='Reaper' && enemy.hp<max/2 ? 1.5 :
       run.evolution==='High Roller' && Math.random()<.25 ? 2 : 1;
-    const effective = amount * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
+    const extra = (this.time <= 5000 ? .4 * stacks('openingSalvo',run) : 0)
+      + ((owner.passives.trophyUntil ?? 0) > this.time ? .35 * stacks('huntingTrophy',run) : 0)
+      + (enemy.frozen > this.time || (enemy.chilled ?? 0) > this.time ? .3 * stacks('icePick',run) : 0)
+      + ((enemy.bleed?.until ?? 0) > this.time || (enemy.poison?.until ?? 0) > this.time ? .22 * stacks('bloodhound',run) : 0);
+    const effective = amount * (1 + extra) * evolutionBonus * damageFactor(run) * (1 + execute) * ((enemy.shred ?? 0) > this.time ? 1.15 : 1);
     const exposure = this.isGuardian(enemy) ? this.core?.multiplier ?? 1 : 1;
     let damage = round ? Math.round(effective * exposure) : effective * exposure;
     // Late co-op only. The first 10% is always unguarded, then resistance
@@ -2138,7 +2248,7 @@ export class Combat {
         this.effect(enemy, { kind: 'aura', text: 'BURST GUARD', color: 0x96d9ff, radius: 36 });
       }
     }
-    if (source === 'flamethrower') enemy.burningUntil = this.time + 340;
+    if (source === 'flamethrower') enemy.burningUntil = Math.max(enemy.burningUntil ?? 0, this.time + 340);
     if (source === 'tesla' || source === 'spark') enemy.chargedUntil = this.time + 230;
     if(damage>0){enemy.flashUntil=this.time+75;enemy.impact=angleTo(owner,enemy);}
     const dealt = Math.min(damage, enemy.hp);
@@ -2174,6 +2284,21 @@ export class Combat {
       return;
     }
     this.defeat(enemy, owner);
+    if (enemy.elite) {
+      if (run.items.huntingTrophy) owner.passives.trophyUntil = this.time + 8000;
+      if (run.items.fieldManual) {
+        const cut = 2000 * run.items.fieldManual;
+        owner.cooldown = owner.cooldown.map(t => Math.max(0, t - cut));
+      }
+    }
+    if (critical && run.items.executionersBell)
+      this.itemBlast(enemy, owner, 45, 20 * run.items.executionersBell, items.executionersBell[0]);
+    if (run.items.cinderBox && (enemy.burningUntil ?? 0) > this.time) {
+      for (const e of this.enemies) if (targetable(e) && distance(e, enemy) <= 40) {
+        e.embers = { owner, until:this.time+2000, dps:5 * run.items.cinderBox };
+        e.burningUntil = e.embers.until;
+      }
+    }
   }
 
   private defeat(enemy: Enemy, owner: Fighter) {
@@ -2202,7 +2327,16 @@ export class Combat {
         for (const p of this.players()) {
           const r = p.run, quality = luck(r)/100;
           const chance = Math.min(0.08,0.02*(1+quality)*(1+0.25*(r.items.fertilizer ?? 0))*Math.min(1,50/this.plan.size));
-          if (!p.connected || Math.random() >= chance) continue;
+          if (!p.connected) continue;
+          if (Math.random() >= chance) {
+            // Solo has no revive. A late scheduled kill offers one apple in a dry wave.
+            if (!this.soloFood && this.players().length === 1 && r.hp < r.maxHp * .75 && this.plan.duration - this.time <= 9000) {
+              this.soloFood = true;
+              this.drops.push({id:++this.id,x:enemy.x,y:enemy.y,food:0,owner:p,ends:this.time+10000});
+            }
+            continue;
+          }
+          this.soloFood = true;
           const roll = Math.random();
           const food = roll < 0.02+quality*0.04 ? 3 : roll < 0.12+quality*0.1 ? 2 : roll < 0.4+quality*0.2 ? 1 : 0;
           this.drops.push({id:++this.id,x:enemy.x,y:enemy.y,food,owner:p,ends:this.time+10000});

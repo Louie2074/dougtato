@@ -3,7 +3,7 @@ import { levelCost, oddsFor, upgradesByStat } from '../data/stock';
 import Phaser from 'phaser';
 import { abilities, gearColors, itemIds, items, isCurse } from '../data/gear';
 import { MODIFIER_BY_ID, isAttachment } from '../data/modifiers';
-import { healingFactor, heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
+import { criticalMultiplier, badgeDamagePercent, incomingDamageFactor, healingFactor, heroName, heroes, abilityPower, abilitySeconds, lifestealPercent, modLimit, stacks, type RunState } from '../run';
 import { armorReduction, xpBonus, regen, reach, blastRadius, bullets, dodge, goldPercent, hitbox, lifetime, luck, rifle, targets } from '../stats';
 import { button, fitLabel, label, muted, cream, gold } from './style';
 import { icon } from '../art/icons';
@@ -55,6 +55,7 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Base damage', s.damage], ['≤ 60px', '+' + n('boxing') * 4], ['≥ 140px', '+' + n('lens') * 4],
       ['Against elites', '+' + n('stone') * 8], ['Against bosses', '+' + n('medal') * 6],
       ['Extra on crit', '+' + n('fang') * 5], ['Foe <25% HP', '+' + n('axe') * 25 + '%'],
+      ['Crit multiplier', fmt(criticalMultiplier(run)) + 'x'], ['Damage taken', fmt(100 * incomingDamageFactor(run)) + '%', n('unstableReactor') ? pink : muted],
       ['Overclock', fmt(100 * 0.85 ** n('overclock')) + '%', n('overclock') ? pink : muted],
     ]],
     ['CONDITIONS', mint, [
@@ -63,6 +64,8 @@ function sections(run: RunState, details: boolean): [string, string, Row[]][] {
       ['Max HP bonus', '+' + n('titan') * Math.floor(max / 20)],
       ['Glass Cannon', '+' + n('glass') * 100 + '%'], ['Skull bonus', '+' + n('skull') * 30 + '%'],
       ['Rate <50% HP', '+' + n('adrenaline') * 15 + '%', n('adrenaline') && hp < max / 2 ? mint : muted],
+      ['Damage <50% HP', '+' + n('starvingHeart') * 45 + '%', n('starvingHeart') && hp < max / 2 ? mint : muted],
+      ['Badge damage', '+' + badgeDamagePercent(run) + '%'], ['Reactor damage', '+' + n('unstableReactor') * 28 + '%'],
       ['Hero damage', has('Gunslinger') || has('Engineer') ? '80%' : '100%'],
     ]],
     ['CURSES', pink, [
@@ -80,27 +83,32 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
   panels.set(scene, root);
   let tab = inspected?4:0, page = 0;
   const sources: Record<string, (keyof RunState['items'])[]> = {
-    'Hit damage':['whet','gloves','rounds','core','evolution','glass','skull','titan','blood','crown'],
-    'Shots / sec':['spring','trigger','drink','overclock','adrenaline','magazine'],
-    'Crit chance':['clover'],'Critical hit':['fang'],'Bullet speed':['powder'],Lifetime:['range'],
-    Health:['vitality','reserve','vest','heart','skull','glass','carrot','secondHeart','tree','forbidden','serum'],
-    Armor:['vest','plating'],Dodge:['rabbit'],Lifesteal:['vampire','parasite','vial','batFang'],
-    'Regen / 16s':['bandage','heart','herbs','kit','tree','secondHeart','batFang','aid'],
-    Healing:['aid'], 'Hit radius':['tiny'],'Revives left':['feather'],'Hazard resist':['goggles'],
-    'After-hit guard':['charm'],'Move speed':['boots','newboots','ultraboots','drink','socks','shackles'],
-    'Enemy gold':['penny','idol','charmLuck','purse','shackles'],'Boss bonus':['bounty'],
-    Luck:['coin','dice','carrot','foot','charmLuck','orbLuck','fortune','royal'],
-    'Ability power':['battery','reactor'],Recharge:['clock','reactor'],
+    'Hit damage':['whet','gloves','rounds','core','evolution','glass','skull','titan','blood','crown','heavyTrigger','collectorsBadge','unstableReactor','starvingHeart'],
+    'Shots / sec':['spring','trigger','drink','overclock','adrenaline','magazine','flywheel','heavyTrigger'],
+    'Crit chance':['clover','starChart'],'Critical hit':['fang','tunnelVision'],'Bullet speed':['powder'],Lifetime:['range','tunnelVision'],
+    Health:['vitality','reserve','vest','heart','skull','glass','carrot','secondHeart','tree','forbidden','serum','hollowBones'],
+    Armor:['vest','plating','leadBoots'],Dodge:['rabbit'],Lifesteal:['vampire','parasite','vial','batFang'],
+    'Regen / 16s':['bandage','heart','herbs','kit','tree','secondHeart','batFang','aid','starvingHeart','ironRoot','secondWind'],
+    Healing:['aid','starvingHeart'], 'Hit radius':['tiny'],'Revives left':['feather'],'Hazard resist':['goggles'],
+    'After-hit guard':['charm'],'Move speed':['boots','newboots','ultraboots','drink','socks','shackles','leadBoots','hollowBones','windSail','secondWind'],
+    'Enemy gold':['penny','idol','charmLuck','purse','shackles','brokenCompass'],'Boss bonus':['bounty'],
+    Luck:['coin','dice','carrot','foot','charmLuck','orbLuck','fortune','royal','brokenCompass'],
+    'Ability power':['battery','reactor','spellInk'],Recharge:['clock','reactor','tuningFork'],
+    'Crit multiplier':['tunnelVision'], 'Damage taken':['unstableReactor'], 'Reactor damage':['unstableReactor'],
+    'Badge damage':['collectorsBadge'], 'Damage <50% HP':['starvingHeart'],
   };
   const hints: Record<string,string> = {
     'Hit damage':'Base rifle hit after damage bonuses, before critical hits and range effects.',
-    'Shots / sec':'Fire rate stops increasing at a 75 ms interval.',
+    'Shots / sec':'75 ms minimum interval. Heavy Trigger slows fire by up to 60%.',
     'Crit chance':'Chance for a rifle hit to deal critical damage.',
     'Critical hit':'Damage of one critical hit before range and enemy bonuses.',
+    'Crit multiplier':'Multiplies shot damage before Wolf Fang adds its flat bonus.',
+    'Damage taken':'Incoming damage multiplier from Unstable Reactor, separate from armor.',
+    'Badge damage':'One point per different common item, up to 15% per badge.',
     'Rounds / volley':'Number of forward rounds fired together.',
     'Targets / round':'Enemies a round can hit before it disappears.',
     'Bullet speed':'Travel speed of a standard rifle round in pixels per second.',
-    Lifetime:'Time until a rifle round expires.',
+    Lifetime:'Time until a rifle round expires. Tunnel Vision cuts lifetime by up to 60%.',
     'Blast radius':'Distance from the impact where explosions deal damage.',
     'Est. DPS*':'Forward shots with crits and echoes. Excludes secondary effects.',
     Health:'Max HP includes level choices, gear, shrines and curses.',
@@ -108,13 +116,13 @@ export function showStats(scene: Phaser.Scene, run: RunState, live?: () => RunSt
     Dodge:'Chance to avoid a hit and gain brief immunity.',
     Lifesteal:'Heal from damage dealt. Capped at 3 HP/s including healing bonuses.',
     'Regen / 16s':'Average over 16 seconds, including healing bonuses and gear.',
-    Healing:'Each kit adds 75% of the previous bonus. Fractions carry over.',
+    Healing:'First Aid Kit bonuses diminish. Starving Heart cuts healing by up to 80%.',
     'Hit radius':'Smaller hitboxes make hostile projectiles easier to dodge.',
     'Revives left':'Phoenix Feathers revive you at half health.',
     'Hazard resist':'Reduces fire and poison damage from the floor.',
     'After-hit guard':'Time you cannot be hit again after taking damage.',
-    'Move speed':'Movement speed before ice, honey and active abilities.',
-    'Enemy gold':'Multiplier on enemy gold and wave survival payouts.',
+    'Move speed':'Before terrain and abilities. Lead Boots slow you by up to 60%.',
+    'Enemy gold':'Enemy and survival payouts. Broken Compass cuts income by up to 60%.',
     'Boss bonus':'Extra gold after a boss defeat.',
     'Shop discount':'Discount on normal cards and shop rerolls.',
     Luck:'Affects rarity and healing drops. See Progress for current odds.',

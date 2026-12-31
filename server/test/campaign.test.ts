@@ -82,8 +82,12 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     const bazaar = shops.get(host.sessionId)!;
     const index = bazaar.stock.offers.findIndex(offer => offer.cost <= bazaar.run.gold);
     assert.notEqual(index, -1);
-    send(host, { type: 'buy', index, slot: 0 });
+    // A client can choose only an index and slot. Server stock owns price,
+    // equipment and whether a run is eligible for normal progression.
+    send(host, { type: 'buy', index, slot: 0, cost: -100, testing: true, items: { piggyBank: 100 } } as ShopAction);
     await waitFor(() => shops.get(host.sessionId)?.sold.includes(index) === true);
+    assert.equal(match.players.get(host.sessionId)!.run.testing, false);
+    assert.ok((match.players.get(host.sessionId)!.run.items.piggyBank ?? 0) <= 1);
     assert.equal(shops.get(host.sessionId)!.run.gold, bazaar.run.gold - bazaar.stock.offers[index].cost);
     assert.equal(shops.get(guest.sessionId)!.run.gold, 100);
     assert.equal(shops.get(host.sessionId)!.stock.canUndo, true);
@@ -108,11 +112,23 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     assert.deepEqual(resumed.sold, ready.sold);
     assert.deepEqual(resumed.stock, ready.stock);
     assert.deepEqual(resumed.run, ready.run);
+    const saver = match.players.get(guest.sessionId)!.run;
+    saver.items.piggyBank = 2;
+    send(guest, { type: 'equip', id: 'heal', slot: 0 });
+    send(guest, { type: 'ready' });
+    await waitFor(() => shops.get(guest.sessionId)?.ready === true);
+    assert.deepEqual(saver.equipped, [null, null]);
+    assert.equal(saver.gold, 100);
+    guest.send('unready', { phase: view(guest).revision, revision: shops.get(guest.sessionId)!.revision });
+    await waitFor(() => !shops.get(guest.sessionId)?.ready);
     send(host, { type: 'ready' });
     await waitFor(() => shops.get(host.sessionId)?.ready === true);
     host.send('unready', undoReady); // Stale click must not undo the second confirmation.
     send(guest, { type: 'ready' });
     await waitFor(() => view(host).floor === 1 && view(host).phase === 'playing');
+    assert.equal(saver.gold, 108);
+    assert.equal(saver.earned, 8);
+    delete saver.items.piggyBank;
     await assert.rejects(sdk.joinById(host.roomId));
     const hostFighter = match.players.get(host.sessionId)!;
     const hostX = hostFighter.x;
@@ -194,8 +210,9 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
           // Check the revive before a level choice can change maximum and current HP.
           const entry = shops.get(room.sessionId)!;
           assert.ok(entry.team?.every(member=>Array.isArray(member.build.modifiers) && member.build.items));
-          if (room === guest && view(host).floor === 10 && !entry.stock.reward) {
-            assert.equal(entry.run.hp, Math.ceil(entry.run.maxHp * 0.2), 'return before shopping without the free heal');
+          if (view(host).floor === 10 && !entry.stock.reward) {
+            if (room === host) assert.equal(entry.run.hp, 40, 'entering a shop grants no healing');
+            else assert.equal(entry.run.hp, Math.ceil(entry.run.maxHp * 0.2), 'downed teammates still return');
           }
           while (shops.get(room.sessionId)!.run.choices) {
             const rev = shops.get(room.sessionId)!.revision;
@@ -269,6 +286,7 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
         }
         // Force both room types so socket coverage is independent of the room ID.
         match.entrance = combat.floor === 4 ? 5 : combat.floor === 6 && visits === 1 ? 2 : combat.floor===7 ? 30 : combat.floor===8 ? 27 : combat.floor===12 ? 31 : combat.floor===18 ? 8 : -1;
+        if (combat.floor === 9) shooter.run.hp = 40;
         // Exercise a downed guest entering both a normal floor and a shop.
         if (combat.floor === 1 || combat.floor === 9) {
           const ally = match.players.get(guest.sessionId)!;

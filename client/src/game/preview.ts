@@ -1,5 +1,5 @@
-import { healingFactor, abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, modLimit, spendGold, refreshMaxHp, stacks } from './run';
-import { armorReduction, regen, blastRadius, bullets, dodge, goldPercent, hitbox, luck, reach, rifle, targets, xpBonus } from './stats';
+import { incomingDamageFactor, badgeDamagePercent, healingFactor, abilityPower, dashTickDamage, pulseDamage, abilitySeconds, lifestealPercent, pulseRadius, type RunState, getRun, modLimit, spendGold, refreshMaxHp, stacks } from './run';
+import { lifetime, armorReduction, regen, blastRadius, bullets, dodge, goldPercent, hitbox, luck, reach, rifle, targets, xpBonus } from './stats';
 import { attachmentFull, type ModifierId } from './data/modifiers';
 import { items, abilities, type Ability, type Item } from './data/gear';
 import { applyLevelBonus, levelCost } from './data/stock';
@@ -19,30 +19,48 @@ export function preview(id: Item, run = getRun(), price = 0) {
   const next = withItem(run, id, price);
   const after = rifle(next);
   switch (id) {
+    case 'leadBoots': return delta('Armor', before.armor, after.armor);
+    case 'tunnelVision': return delta('Crit hit', before.critical, after.critical);
+    case 'starvingHeart': {
+      const lowHit = (r: RunState) => rifle({ ...r, hp: Math.floor(.49 * r.maxHp) }).hit;
+      return delta('Low HP hit', lowHit(run), lowHit(next));
+    }
+    case 'collectorsBadge': return delta('Badge %', badgeDamagePercent(run), badgeDamagePercent(next));
+    case 'magnet': case 'horse': case 'lodestone': return delta('Pickup %', reach(run), reach(next));
+    case 'bargainBin': case 'ricochetCoin': case 'scrapCollector': {
+      const miss = id === 'bargainBin' ? .8 : .75;
+      return delta('Chance %', 100 * (1 - miss ** n), 100 * (1 - miss ** (n + 1)));
+    }
+    case 'ghostBoots': return delta('Phase s', n ? 1 + .6 * n : 0, 1.6 + .6 * n);
+    case 'flashFreeze': return n >= 3 ? 'Freeze capped' : delta('Freeze s', .7 * n, .7 * (n + 1));
+    case 'treasureMap': return n >= 4 ? 'Loot capped' : delta('Loot %', 6 * n, 6 * (n + 1));
+    case 'range': return delta('Life s', lifetime(run) / 1000, lifetime(next) / 1000);
     case 'aid': return delta('Healing %', 100 * healingFactor(run), 100 * healingFactor(next));
     case 'magazine': return after.fireDelay === 75 ? 'Rate cap! Half dmg' : delta('Shots/s', before.rate, after.rate);
-    case 'bandage': return delta('HP/16s', regen(run), regen(next));
+    case 'ironRoot': case 'herbs': case 'kit': case 'bandage': return delta('HP/16s', regen(run), regen(next));
     case 'broken': return delta('Slots', modLimit(run), modLimit(next));
     case 'heart': case 'vest': case 'skull': case 'glass': case 'reserve': case 'vitality':
       return delta('HP', run.maxHp, next.maxHp);
-    case 'shackles': case 'drink': case 'boots': case 'newboots': case 'ultraboots':
+    case 'hollowBones': case 'windSail': case 'shackles': case 'drink': case 'boots': case 'newboots': case 'ultraboots':
       return delta('Speed', before.moveSpeed, after.moveSpeed);
-    case 'devil': case 'titan': case 'rounds': case 'core': case 'gloves':
+    case 'heavyTrigger': case 'unstableReactor': case 'devil': case 'titan': case 'rounds': case 'core': case 'gloves':
       return delta('Hit', before.hit, after.hit);
-    case 'battery': case 'reactor':
+    case 'spellInk': case 'battery': case 'reactor':
       return delta('Power', abilityPower(run), abilityPower(next));
-    case 'spring': case 'trigger': case 'overclock':
+    case 'flywheel': case 'spring': case 'trigger': case 'overclock':
       if (before.fireDelay === after.fireDelay) return 'Fire rate capped';
       return delta('Shots/s', before.rate, after.rate);
     case 'rabbit':
       return delta('Dodge %', dodge(run), dodge(next));
     case 'vampire':
       return delta('Lifesteal %', lifestealPercent(run), lifestealPercent(next));
+    case 'brokenCompass': case 'coin': case 'foot': case 'orbLuck': case 'royal':
+      return luck(run) >= 100 ? 'Luck capped' : delta('Luck pts', luck(run), luck(next));
     case 'dice':
       return luck(run) >= 100 || n >= 6 ? 'Luck capped' : delta('Luck pts', luck(run), luck(next));
-    case 'clover':
+    case 'starChart': case 'clover':
       return before.critPercent === 100 ? 'Crit capped' : delta('Crit %', before.critPercent, after.critPercent);
-    case 'clock':
+    case 'tuningFork': case 'clock':
       return delta('Charge %', before.rechargePercent, after.rechargePercent);
     case 'plating':
       return delta('Block %', 100*armorReduction(before.armor), 100*armorReduction(after.armor));
@@ -63,7 +81,13 @@ export function preview(id: Item, run = getRun(), price = 0) {
           fang: ['Crit bonus', 0, 5],
           medal: ['Boss dmg +', 0, 6],
           charm: ['Guard ms', 500, 50],
-          range: ['Life s', 1.8, 0.6],
+          piggyBank: ['Save g', 0, 4], studyGrant: ['Gold/lvl', 0, 3], tradingStamp: ['Refund cap', 0, 6],
+          lastRound: ['10th %', 100, 200], executionersBell: ['Pulse', 0, 20], hotStreak: ['Max rate +%', 0, 20],
+          bloodhound: ['Bonus %', 0, 22], deadMansSwitch: ['Blast', 0, 18], huntingTrophy: ['Bonus %', 0, 35],
+          volatilePowder: ['Blast', 0, 14], emergencyBubble: ['Shield', 0, 12], thornedCrown: ['Return %', 0, 150],
+          stoneSkin: ['Max armor +', 0, 4], secondWind: ['Low HP speed +', 0, 12], spareBattery: ['Shield cap', 0, 12],
+          capacitor: ['Volley %', 100, 80], cinderBox: ['Fire DPS', 0, 5], openingSalvo: ['Bonus %', 0, 40],
+          fieldManual: ['Refund s', 0, 2], longFuse: ['Echo %', 0, 25], icePick: ['Bonus %', 0, 30],
         } as const
       );
       if (!Object.hasOwn(details, id)) return items[id][1];
@@ -74,6 +98,7 @@ export function preview(id: Item, run = getRun(), price = 0) {
 }
 
 export function abilityPreview(id: Ability, run: RunState) {
+  if (run.items.spellInk && !run.abilities.includes(id)) run = { ...run, abilities: [...run.abilities, id] };
   const cooldown = Number(abilitySeconds(id, run).toFixed(2)) + 's cooldown';
   const desc = id === 'pulse' ? `Base ${pulseDamage(run)} dmg within ${pulseRadius(run)}px`
     : id === 'dash' ? `Dash, burn trail ${4 * dashTickDamage(run)} base DPS for 3s`
@@ -102,7 +127,7 @@ export function pendingLevels(run: RunState) {
 }
 export function levelPreview(run: RunState,card:NonNullable<RunState['choices']>[number]){
  const { stat } = card;
- const after = { ...run, bonuses: { ...run.bonuses } };
+ const after = { ...run, bonuses: { ...run.bonuses }, level: (run.level ?? 1) + 1, gold: run.gold + 3 * stacks('studyGrant', run) };
  applyLevelBonus(after, card);
  const val=(r:RunState)=>{
   const s=rifle(r);
@@ -112,12 +137,20 @@ export function levelPreview(run: RunState,card:NonNullable<RunState['choices']>
  return Number(val(run).toFixed(2))+' → '+Number(val(after).toFixed(2))+' '+unit;
 }
 
-export function itemDiff(id: Item,run:RunState,cost:number){
- const next = withItem(run, id, cost);
- function rows(r:RunState){
-  const s=rifle(r);
-  return {HP:r.maxHp,Damage:s.hit,'Shots/s':s.rate,Armor:s.armor,Speed:s.moveSpeed,'Crit %':s.critPercent,Luck:luck(r),Regen:regen(r),'Drain %':lifestealPercent(r),'Gold %':goldPercent(r),'XP %':xpBonus(r),'Dodge %':dodge(r),Slots:modLimit(r)};
- }
- const a=rows(run),b=rows(next);
- return (Object.keys(a) as (keyof typeof a)[]).filter(k=>a[k]!==b[k]).map(k=>({text:k+' '+Number(a[k].toFixed(2))+' → '+Number(b[k].toFixed(2)),loss:b[k]<a[k]}));
+export function itemDiff(id: Item, run: RunState, cost: number) {
+  function rows(r: RunState) {
+    const s = rifle(r);
+    return {
+      HP: r.maxHp, Damage: s.hit, 'Shots/s': s.rate, Armor: s.armor, Speed: s.moveSpeed, 'Crit %': s.critPercent,
+      Luck: luck(r), Regen: regen(r), 'Drain %': lifestealPercent(r), 'Gold %': goldPercent(r), 'XP %': xpBonus(r),
+      'Dodge %': dodge(r), Slots: modLimit(r), 'Heal %': 100 * healingFactor(r), 'Taken %': 100 * incomingDamageFactor(r),
+      'Pickup %': reach(r), 'Charge %': s.rechargePercent, Power: abilityPower(r), 'Life s': lifetime(r) / 1000,
+      'Crit hit': s.critical,
+    };
+  }
+  const a = rows(run), b = rows(withItem(run, id, cost));
+  const fmt = (n: number) => Number(n.toFixed(2));
+  return (Object.keys(a) as (keyof typeof a)[]).filter(k => fmt(a[k]) !== fmt(b[k])).map(k => ({
+    text: k + ' ' + fmt(a[k]) + ' → ' + fmt(b[k]), loss: k === 'Taken %' ? b[k] > a[k] : b[k] < a[k],
+  }));
 }
