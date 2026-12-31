@@ -1,3 +1,4 @@
+import { tierNames } from '../modes';
 import { biomes, themeFloor, type Biome } from '../route';
 import { regionEnd } from '../journey';
 import { waveIds, waveRules } from '../waves';
@@ -29,6 +30,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   const root = scene.add.container(0, 0);
   const start = (floor: number, direct: boolean, secret?: number, ambush = false, training = false, biome?:Biome) => {
     run.testing = true;
+    run.rules={mode:'tower',tier};
     run.route=undefined;
     run.practiceBiome=biome;
     run.practiceWave = draft.practiceWave;
@@ -63,6 +65,7 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
   const floors = Array.from({ length: MAX_FLOOR }, (_, i) => i + 1).filter(f => f % 10);
   let index = Math.max(0, floors.indexOf(run.floor));
   let page = 0;
+  let tier=run.rules?.tier??1;
   let depth=Math.min(60,Math.max(1,draft.floor));
   const waveOptions=['normal',...waveIds] as const;
   const enemyOptions=['mixed',...ENEMY_IDS] as const;
@@ -134,14 +137,15 @@ export function playtest(scene: Phaser.Scene, back: () => void, jump: (options: 
       const wave=waveOptions[waveIndex], enemy=enemyOptions[enemyIndex];
       const biome=depth<=50?biomes[biomeIndex-1]:undefined;
       const theme=themeFloor({floor:depth,testing:true,practiceBiome:biome});
-      cycle(49,'Depth','Floor '+depth+' • '+mapForFloor(theme).name,d=>depth=wrap(depth-1+d,60)+1);
-      cycle(77,'Region',depth>50?'Prism Sanctum':biome?mapForFloor(regionEnd(biome)-1).name:'Original route',
+      cycle(45,'Depth','Floor '+depth+' • '+mapForFloor(theme).name,d=>depth=wrap(depth-1+d,60)+1);
+      cycle(69,'Region',depth>50?'Prism Sanctum':biome?mapForFloor(regionEnd(biome)-1).name:'Original route',
         d=>{if(depth<=50)biomeIndex=wrap(biomeIndex+d,biomes.length+1);});
-      cycle(105,'Event',wave==='normal'?'Standard':waveRules[wave].name,d=>waveIndex=wrap(waveIndex+d,waveOptions.length));
-      cycle(133,'Enemy',enemy==='mixed'?'Mixed':ENEMIES[enemy].name,d=>enemyIndex=wrap(enemyIndex+d,enemyOptions.length));
-      cycle(161,'Boss phase',Math.round(phases[phaseIndex]*100)+'% HP',d=>phaseIndex=wrap(phaseIndex+d,phases.length));
-      root.add([label(scene,240,185,depth%10?'Enemy selection overrides the event roster.':'Boss floors ignore event and enemy selection.',10),
-        button(scene,145,209,140,'Reset',()=>{waveIndex=enemyIndex=phaseIndex=biomeIndex=0;show(tab);}),
+      cycle(93,'Event',wave==='normal'?'Standard':waveRules[wave].name,d=>waveIndex=wrap(waveIndex+d,waveOptions.length));
+      cycle(117,'Enemy',enemy==='mixed'?'Mixed':ENEMIES[enemy].name,d=>enemyIndex=wrap(enemyIndex+d,enemyOptions.length));
+      cycle(141,'Boss phase',Math.round(phases[phaseIndex]*100)+'% HP',d=>phaseIndex=wrap(phaseIndex+d,phases.length));
+      cycle(165,'Difficulty',tier+' • '+tierNames[tier],d=>tier=wrap(tier+d,6));
+      root.add([label(scene,240,188,depth%10?'Enemy selection overrides the event roster.':'Boss floors ignore event and enemy selection.',10),
+        button(scene,145,209,140,'Reset',()=>{waveIndex=enemyIndex=phaseIndex=biomeIndex=0;tier=1;show(tab);}),
         button(scene,320,209,175,'Start floor '+depth,()=>{
           draft.practiceEnemy=enemy==='mixed'?undefined:enemy;
           draft.practiceWave=wave;

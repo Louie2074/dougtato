@@ -1,3 +1,4 @@
+import {ruleId,type Rules} from './modes';
 import { random, startRoute, type Route, type Biome } from './route';
 import { meleeWeapon, weaponOf } from './data/weapons';
 import { pathArmor, pathDamage, pathHealing, pathRecharge } from './evolutions';
@@ -32,6 +33,8 @@ export const canBuy = (run: RunState, cost: number) =>
   run.gold >= cost;
 
 export type RunState = {
+  rules?:Rules;
+  dailyProgress?:number;
   salvage?: number;
   signatureSeen?: "hero" | "evolution";
   weapon?: import('./data/weapons').WeaponId;
@@ -134,15 +137,27 @@ export function getRun(): RunState {
 
 // Only a fresh playable campaign opts in. Drafts, legacy saves and the
 // original-route playtest can still use the fixed tower.
-export function startCampaign(run: RunState, seed = run.runId, slot = 0) {
+export function startCampaign(run: RunState, seed = run.runId, slot = 0,rules?:Rules) {
+  if(rules){
+    run.rules={...rules};
+    if(rules.weapon)run.weapon=rules.weapon;
+    if(rules.mode==='daily'){
+      run.hero=0;run.items={};run.weapon='rifle';
+    }
+    if(rules.mode==='daily'||rules.mode==='weekly')seed=ruleId(rules);
+  }
   startRoute(run,seed,slot);
   run.base = startingStats(run.hero, () => random(run,'events'));
   run.hp = run.maxHp = run.base.hp;
+  if(rules?.mode==='rush')run.gold=460;
+  if(rules?.rule==='legendary')run.modifiers=['rail','plasma','mortar','storm','singularity','fractal'];
+  if(rules?.rule==='cursed')Object.assign(run.items,{shackles:1,magazine:1});
+  if(rules?.rule==='fragile'){run.hp=run.maxHp=1;run.shield=32;}
 }
 
-export function resetRun(hero = 0): RunState {
+export function resetRun(hero = 0,rules?:Rules): RunState {
   run = createRun(hero);
-  startCampaign(run);
+  startCampaign(run,run.runId,0,rules);
   return run;
 }
 
@@ -255,6 +270,7 @@ export function gunStats(state: RunState = run) {
 }
 
 function maxHealth(state: RunState) {
+  if(state.rules?.rule==='fragile')return 1;
   return Math.max(
     1,
     Math.round(
@@ -301,7 +317,7 @@ export const healingFactor = (state: RunState) => pathHealing(state) * (1 + (her
   .15*stacks('medicalLicense',state) + (state.hp<state.maxHp*.3?.5*stacks('emergencyKit',state):0)) * (1 + .6 * (1 - .75 ** stacks('aid', state))) * Math.max(.2, .8 ** stacks('starvingHeart', state));
 
 export function healPlayer(amount: number, state: RunState = run, source='Shop'): number {
-  if (amount <= 0) return 0;
+  if (amount <= 0 || (state.rules?.rule==='famine' && source!=='Boss clear')) return 0;
   const scaled = (hex(state,10) ? .5 : 1) * amount * healingFactor(state);
   const total = state.healCredit + (source === 'Boss clear' ? Math.max(amount, scaled) : scaled);
   if (state.hp >= state.maxHp && state.evolution !== 'Blood Lord' && state.evolution !== 'Surgeon') return Math.floor(total);

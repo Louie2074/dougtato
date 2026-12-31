@@ -29,6 +29,13 @@ export const atLimit = (run: RunState, id: Item) => (run.items[id] ?? 0) >= item
 
 function allowed(run: RunState, id: Offer['id']) {
   if (heroName(run) === 'Golem' && ['herbs', 'kit', 'bandage', 'ironRoot'].includes(id)) return false;
+  const challenge=run.rules?.rule;
+  if((challenge==='fragile'||challenge==='famine')&&
+    ['herbs','kit','bandage','ironRoot','heal','leech','lunch','parasite','vial','batFang','fork','vampire','rations','aid'].includes(id))
+    return false;
+  if(challenge==='fragile' && ['vitality','reserve','tree','heart','titan','serum','secondHeart',
+    'deadMansSwitch','emergencyBubble','thornedCrown','secondWind','starvingHeart','flashFreeze','blood','adrenaline'].includes(id))
+    return false;
   const rule = gearRules[id];
   if (!rule) return true;
   const hero = heroName(run);

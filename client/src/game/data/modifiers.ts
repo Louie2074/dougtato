@@ -69,13 +69,13 @@ export const MODIFIERS: readonly Modifier[] = modifiers;
 const attachments = new Set<ModifierId>(['sidecar', 'spark', 'dart', 'pocket', 'scatter', 'acid', 'wavegun', 'cryo', 'tesla', 'missile', 'mortar', 'plasma', 'flamethrower', 'grenade', 'rail']);
 export const isAttachment = (id: ModifierId) => attachments.has(id);
 export const attachmentCount = (mods: readonly ModifierId[]) => mods.filter(isAttachment).length;
-type Owner = Pick<RunState, 'hero'>;
+type Owner = Pick<RunState, 'hero'|'rules'>;
 export const attachmentLimit = (run: Owner) => heroes[run.hero].name === 'Gunsmith' ? 4 : 3;
 export const attachmentFull = (mods: readonly ModifierId[], id: ModifierId, run?: Owner) =>
   isAttachment(id) && attachmentCount(mods) >= (run ? attachmentLimit(run) : 3);
 export const slotConflict = (mods: readonly ModifierId[], id: ModifierId, run: Owner) =>
   isAttachment(id) ? attachmentFull(mods, id, run)
-    : heroes[run.hero].name === 'Gunsmith' && mods.length - attachmentCount(mods) >= 2;
+    : heroes[run.hero].name === 'Gunsmith' && mods.length - attachmentCount(mods) >= (run.rules?.rule==='legendary'?3:2);
 
 export const MODIFIER_BY_ID: Record<ModifierId, Modifier> = Object.fromEntries(
   MODIFIERS.map((mod) => [mod.id, mod]),

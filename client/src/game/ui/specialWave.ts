@@ -4,7 +4,7 @@ import { waveRules, type WaveId, type WaveView } from '../waves';
 import { label, fitLabel } from './style';
 
 const colors:Record<WaveId,number> = {
-  swarm:0xc4f67c, eliteHunt:0xffb291, stampede:0xffcf76, lastStand:0xffce5c, doubleTrouble:0xe3a2ff,
+  procession:0x70ebcc, swarm:0xc4f67c, eliteHunt:0xffb291, stampede:0xffcf76, lastStand:0xffce5c, doubleTrouble:0xe3a2ff,
   treasureRush:0xffde68, siege:0xfda593, nightfall:0x98cbff, mutations:0x87efff, survival:0x88ecc2,
 };
 

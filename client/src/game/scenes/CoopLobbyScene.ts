@@ -1,3 +1,7 @@
+import { progress } from '../mastery';
+import { heroGate, weaponGate } from '../unlocks';
+import { modeLabel, modePicker, standard } from '../ui/modePicker';
+import { ruleDescriptions, type Rules } from '../modes';
 import { isWeapon, weaponIds, weaponKey, weapons, weaponStats, type WeaponId } from '../data/weapons';
 import { portraitKeys } from '../avatars';
 import Phaser from 'phaser';
@@ -18,6 +22,8 @@ export class CoopLobbyScene extends GameScene {
 
   create(data?: { inviteCode?: string; party?: CoopRoom }) {
     skyline(this);
+    const unlocked=progress();
+    let rules:Rules=standard;
     const page = document.createElement('main');
     page.id = 'coop-page';
     const backdrop = this.textures.get('skyline').getSourceImage() as HTMLCanvasElement;
@@ -36,11 +42,27 @@ export class CoopLobbyScene extends GameScene {
           <nav aria-label="Online co-op">
             <button id="coop-play-tab">Play</button>
             <button id="coop-friends-tab">Friends</button>
+            <button id="coop-daily-tab">Daily scores</button>
           </nav>
+          <div class="coop-columns" id="coop-daily-view" hidden>
+            <section class="coop-card">
+              <h2>Daily Tower · Friends</h2>
+              <p id="coop-daily-empty">Checking scores…</p>
+              <ul class="coop-list" id="coop-daily"></ul>
+            </section>
+            <section class="coop-card">
+              <h2>Today's challenge</h2>
+              <p>Everyone starts as Doug with a rifle. The same UTC seed sets today's tower.</p>
+              <p>Sign in and finish together. Wins and defeats count. Each team size has its own ranking. Ties share a rank.</p>
+              <p>10,000 per clear. Partial points for survival or boss damage. Victory adds 9,999 minus combat seconds, down to zero.</p>
+              <p>Retry freely. The server keeps your best score until midnight UTC or a server restart.</p>
+              <button class="coop-gold" id="coop-host-daily">Host Daily Tower</button>
+            </section>
+          </div>
           <div class="coop-columns" id="coop-play-view">
           <div class="coop-stack">
             <section class="coop-card coop-host">
-              <div><h2>Host a run</h2><p>Bring up to three friends into the tower.</p></div>
+              <div><h2>Host a run</h2><p>Set the mode after creating a lobby. Daily Tower also supports solo play.</p></div>
               <button type="button" class="coop-gold" id="coop-create">Create lobby <span aria-hidden="true">›</span></button>
             </section>
             <section class="coop-card">
@@ -83,11 +105,15 @@ export class CoopLobbyScene extends GameScene {
             </div>
           </div>
         </div>
+        <div id="coop-rules" hidden>
+          <div><strong id="coop-mode"></strong><p id="coop-rule-detail"></p><p id="coop-rule-warning"></p></div>
+          <button id="coop-change-mode">Change mode</button>
+        </div>
         <div class="coop-columns coop-lobby" id="coop-lobby" hidden>
           <section class="coop-card">
             <label class="coop-weapon">Weapon <img id="coop-weapon-art" alt=""><select id="coop-weapon"></select></label>
             <p id="coop-weapon-stats"></p>
-            <h2>Choose your hero</h2>
+            <h2 id="coop-hero-label">Choose your hero</h2>
             <div class="coop-heroes" id="coop-heroes" role="group" aria-label="Heroes"></div>
             <div class="coop-hero-detail" id="coop-hero-detail">
               <h3 id="coop-hero-name"></h3><p id="coop-hero-description"></p><p id="coop-hero-stats"></p>
@@ -153,25 +179,37 @@ export class CoopLobbyScene extends GameScene {
     let pending = false;
     let ready = false;
     let hero = Math.max(0, heroes.findIndex(h => h.name === preference('hero')));
+    if(!unlocked.heroes.includes(hero))hero=0;
     let socialSignature: string | undefined;
     let socialPending = false;
     let socialBusy = false;
     let rosterSignature = '';
 
-    function switchView(friends: boolean) {
-      get('play-view').hidden = friends;
-      get('friends-view').hidden = !friends;
-      get('play-tab').setAttribute('aria-pressed', String(!friends));
-      get('friends-tab').setAttribute('aria-pressed', String(friends));
+    function switchView(view:string){
+      for(const id of ['play','friends','daily']){
+        get(id+'-view').hidden=id!==view;
+        get(id+'-tab').setAttribute('aria-pressed',String(id===view));
+      }
     }
-    get('play-tab').onclick = () => switchView(false);
-    get('friends-tab').onclick = () => switchView(true);
-    switchView(false);
+    for(const id of ['play','friends','daily'])get(id+'-tab').onclick=()=>switchView(id);
+    switchView('play');
+    get('host-daily').onclick=()=>void connect(undefined,true);
+    get('change-mode').onclick=()=>modePicker(this,rules,choice=>{
+      if(room?.connection.isOpen)room.send('rules',choice);
+    },true);
     const social = playerSupabase();
     const renderSocial = (state: CoopSocial) => {
       const signature = JSON.stringify(state);
       if (signature === socialSignature) return;
       socialSignature = signature;
+      const scores=state.daily??[];
+      get('daily-empty').textContent=scores.length?'Best scores · '+scores[0].day+' UTC':'No verified scores yet today.';
+      get('daily').replaceChildren(...scores.map(entry=>{
+        const line=row('#'+entry.rank+'  '+(entry.self?'You':entry.username)+'  ·  '+entry.score.toLocaleString(),
+          [entry.party===1?'Solo':entry.party+' players',entry.won?'Victory':'Floor '+entry.floor].join(' · '));
+        line.classList.toggle('online',entry.self);
+        return line;
+      }));
       const lobbies = get('friend-lobbies');
       lobbies.replaceChildren(...state.lobbies.map(lobby => {
         const item = row(lobby.host, lobby.players + ' / ' + lobby.capacity + ' players');
@@ -303,6 +341,7 @@ export class CoopLobbyScene extends GameScene {
       } catch {
         if (!active || room) return;
         socialSignature = undefined;
+        get('daily').replaceChildren();get('daily-empty').textContent='Scores unavailable. Retrying…';
         get('friends').replaceChildren();
         get('count').textContent = get('friends-tab').textContent = 'Friends';
         get('friends-empty').hidden = false;
@@ -433,7 +472,7 @@ export class CoopLobbyScene extends GameScene {
       room = undefined;
       get('title').textContent = 'Online Co-op';
       get('back').textContent = '‹ Main menu';
-      get('lobby').hidden = get('code').hidden = true;
+      get('rules').hidden = get('lobby').hidden = get('code').hidden = true;
       get('hub').hidden = false;
       notice(message, Boolean(message));
       void refreshSocial();
@@ -450,17 +489,44 @@ export class CoopLobbyScene extends GameScene {
       const host = snapshot.host === joined.sessionId;
       ready = snapshot.players[joined.sessionId]?.lobbyStatus === 'ready';
       const allReady = players.every(([, player]) => player.lobbyStatus === 'ready');
-      readyButton.disabled = !joined.connection.isOpen;
+      rules=snapshot.rules??standard;
+      const daily=rules.mode==='daily';
+      const custom=rules.mode==='custom';
+      const seats=players.length<(daily?1:2);
+      const blocked=!!snapshot.ruleBlock;
+      readyButton.disabled = !joined.connection.isOpen || blocked;
       readyButton.textContent = ready ? 'Unready' : 'Ready up';
       startButton.hidden = !host;
-      startButton.disabled = !joined.connection.isOpen || players.length < 2 || !allReady;
+      startButton.disabled = !joined.connection.isOpen || seats || !allReady || blocked;
       get('party-count').textContent = players.length + ' / 4';
-      get('ready-hint').textContent = players.length < 2 ? 'Share the code or have a friend join.'
+      get('ready-hint').textContent = snapshot.ruleBlock || (seats ? 'Share the code or have a friend join.'
         : !allReady ? 'Everyone must ready up before entering.'
-          : host ? 'The party is ready.' : 'Waiting for the host to enter the Bazaar.';
-      const fingerprint = JSON.stringify([snapshot.host, players.map(([id, p]) => [id, p.name, p.hero, p.weapon, p.lobbyStatus])]);
+          : host ? 'The party is ready.' : 'Waiting for the host to enter the Bazaar.');
+      const fingerprint = JSON.stringify([snapshot.host,rules,snapshot.ruleBlock,players.map(([id, p]) => [id, p.name, p.hero, p.weapon, p.lobbyStatus])]);
       if (fingerprint === rosterSignature) return;
       rosterSignature = fingerprint;
+      get('change-mode').hidden=!host;
+      get('mode').textContent=modeLabel(rules);
+      get('rule-detail').textContent=daily?'Doug + rifle · '+rules.day+' UTC · Signed-in teams only for scores. Solo allowed.':
+        custom?[rules.weapon?weapons[rules.weapon].name:'Any weapon',(rules.density??1)+'× density',rules.classic?'Original route':'Portals','No records or unlocks'].join(' · '):
+        rules.rule?ruleDescriptions[rules.rule]:'All players must unlock this difficulty.';
+      get('rule-warning').textContent=snapshot.ruleBlock??'';
+      picker.disabled=!!rules.weapon;
+      get('hero-label').textContent=daily?'Daily hero':'Choose your hero';
+      get('heroes').hidden=daily;
+      for(const option of picker.options){
+        const id=option.value as WeaponId;
+        option.disabled=!custom&&!unlocked.weapons.includes(id);
+        option.textContent=weapons[id].name+(option.disabled?' · F'+weaponGate(id):'');
+      }
+      hero=snapshot.players[joined.sessionId]?.hero??0;
+      heroButtons.forEach((button,index)=>{
+        const locked=!custom&&!unlocked.heroes.includes(index);
+        button.disabled=daily||locked;
+        button.title=locked?'Reach floor '+heroGate(index):daily?'Daily Tower uses Doug':heroes[index].name;
+        button.lastChild!.textContent=heroes[index].name+(locked?' · F'+heroGate(index):'');
+      });
+      renderHero();
       showWeapon(snapshot.players[joined.sessionId]?.weapon ?? 'rifle');
       members = players.map(([, p]) => p.name);
       invitePanel.hidden = !social || players.length >= 4;
@@ -492,7 +558,7 @@ export class CoopLobbyScene extends GameScene {
     }
     const thisScene = this;
 
-    async function connect(code?: string) {
+    async function connect(code?: string,daily=false) {
       if (pending || room || !active) return;
       pending = true;
       notice(code ? 'Joining lobby…' : 'Creating lobby…');
@@ -520,7 +586,8 @@ export class CoopLobbyScene extends GameScene {
         get('title').textContent = 'Co-op Lobby';
         get('back').textContent = '‹ Leave lobby';
         get('hub').hidden = true;
-        get('lobby').hidden = get('code').hidden = false;
+        get('rules').hidden = get('lobby').hidden = get('code').hidden = false;
+        page.scrollTop=0;
         notice('');
         messages.replaceChildren();
         input.value = '';
@@ -559,7 +626,8 @@ export class CoopLobbyScene extends GameScene {
           joined.onReconnect.remove(reconnected);
           joined.onLeave.remove(closed);
         };
-        joined.send('hero', hero);
+        if(daily)joined.send('rules',{mode:'daily',tier:1});
+        else if(unlocked.heroes.includes(hero))joined.send('hero', hero);
         joined.send('snapshot');
       } catch (error) {
         const message = error instanceof Error && error.message !== '[object Object]' ? error.message : '';
@@ -589,6 +657,7 @@ export class CoopLobbyScene extends GameScene {
     get('back').focus({ preventScroll: true });
     if (!social) {
       get('friends-empty').textContent = 'Sign in to see friends.';
+      get('daily-empty').textContent='Sign in to compare scores with friends. Guest runs stay unranked.';
       get('lobbies-empty').textContent = 'Sign in to see friend lobbies.';
       get('requests-empty').textContent = 'Sign in to see friend requests.';
       for (const input of addForm.querySelectorAll('button,input')) input.setAttribute('disabled', '');

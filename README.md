@@ -6,7 +6,38 @@ A 2D pixel-art tower shooter built with Phaser 4. Choose a character, upgrade yo
 
 Outdoor floors can roll rain with lightning and puddles, falling leaves, sandstorms, snowfall, fireflies or shooting stars. Weather is cosmetic. Reduced Effects disables these overlays.
 
-Floor 60 banks the win. Choose Finish Run for results or Endless to carry your build to floor 61. In co-op, anyone can finish and the remaining players continue when all are ready. Shops continue every fifth floor. Every tenth floor pairs the Butcher with a rotating guardian. The Lifetime page tracks your highest floor.
+## Choose a run
+
+Select Single Player or let the online host set the rules. Review the hero and starting weapon, then enter the bazaar. A rule or loadout change clears readiness. Everyone needs access to the host's mode and tier. Choose a shared difficulty or use Custom to practice together.
+
+| Mode | What changes |
+| --- | --- |
+| Tower | 60 floors. Bank the victory at 60, then finish or continue into Endless. |
+| Daily Tower | Everyone starts with Doug and an assault rifle on Veteran. The UTC date seeds the tower, initial shop offers and events. Later choices, luck, locks and purchases can change the shop. |
+| Weekly Challenge | Reach floor 10. Every Monday at 00:00 UTC the next preset begins on Veteran. Choose your own gear. |
+| Blitz | 30 fights, about 15–20 minutes. Five per district, with shops before fights three and five. Evolution follows fight 15. |
+| Boss Rush | Reach floor 30. Start with 460 gold. Face six guardians including the Convergence. Visit a paid shop between each pair, receive the normal five boss rewards and evolve after fight three. |
+| Custom | Choose any hero and weapon, difficulty, spawn density, classic or shifting route, and any challenge rule. Private practice only. No progression or competitive scores. |
+
+Blitz maps each district to standard depths 2, 4, 5, 8 and 10. The timer starts at 20 seconds, increasing a second at depths 20 and 40. Special waves and room bargains can change that. Faster gold and XP growth and shorter guard windows help the build keep pace. The survival timer, boss order and user decision time all affect the final duration. The standard target is 30–45 minutes.
+
+### Mastery
+
+Open Mastery to review trophies, records and unlocks, or equip cosmetics. The first ten heroes, five guns and knight's sword are available immediately. Additional heroes, their signature gear, starting weapons and wardrobe styles unlock through play. Old character and weapon usage counts. Skins, weapon finishes, pet variants, profile borders and backdrops are cosmetic.
+
+Tower 0 Adventurer reduces incoming damage and density. Tower 1 Veteran is the standard climb. Winning that Tower opens Tower 2 Dangerous with paired elites. Keep clearing the highest unlocked Tower. Brutal adds guardian crossfire and more frequent hazards. Nightmare introduces extra wave events and mixed squads. Cataclysm adds mutations, enrage and two fracture phases at the summit. Earlier Tower victories count as Veteran wins. Only Tower clears advance the difficulty ladder.
+
+### Challenge rules and records
+
+Weekly cycles through blast damage, 1 HP with renewable shields, two starting curses, double spawn budgets, healing restricted to boss clears, six legendary starting mods and all-elite waves. The shield preset renews up to 32 shield on entry and adds 8 every four seconds. Devil's Contract cannot drain the last point under this rule. Famine provides up to 16 shield at the start of a fight and still permits rescues and revivals. Double Density gives the extra crowd 28% less health. Relic Vault allows the Gunsmith three ordinary mods to fit the starting six. Double density and all-elites still respect simultaneous enemy caps.
+
+Daily rules v1 award 10,000 points per cleared floor. A defeat earns up to 9,999 additional points based on the fraction of the last timer survived or boss health removed. A victory instead adds 9,999 less whole combat seconds, with the bonus bounded below at zero. No kill or currency bonus. Each UTC day has its own seed. Retries are allowed. Only the best verified result for each party size appears on the friends board. Equal scores share rank. Local runs and guest results stay unverified. Use Online Co-op to start a ranked Daily alone or together. Every original player must be signed in and present at the finish before UTC rollover. The room computes the shared score directly. Accepted friends and the player can see those results. The board is temporary per server process and clears on restart or UTC rollover. Personal records save with the existing player data.
+
+### Endless
+
+After banking the Tower win each co-op player can finish individually. The remaining party continues when everyone staying is ready. Shops continue every fifth floor. New climbs cycle through all twelve regions with changing boss pairs, escalating swift and giant mutations, and a Bone Procession on the eighth floor of each Endless district. Break the shield line to reach the lich and commander. The initial win and finishing time remain banked.
+
+## Controls and co-op
 
 Each arena spans 720×364 world units. The 480×270 view follows your character while the HUD stays fixed. Health bars travel with players, and colored arrows point to off-screen teammates. A green cross marks a teammate you can revive. A red cross marks a downed teammate who cannot currently be rescued.
 
@@ -14,7 +45,7 @@ Online co-op supports two to four players from the bazaar through the floor 60 b
 
 In co-op, stand inside a downed teammate’s green ring for 1.5 seconds to revive them at 40% HP. Leaving the ring resets progress if nobody else is inside. The closest living helper gets the revive. Each player can be rescued once per fight. Each player gets one automatic return at 20% HP between shops. If you finish another wave down, you start the next fight in the middle of the team with a fresh rescue ring. Shops bring downed players back at 20% HP instead of giving them the free shop heal, and refresh everyone’s automatic return. A boss victory restores everyone to full health. Phoenix Feather does not use a teammate rescue. The results screen shows damage, kills, HP restored by healing (including shops), and teammate revives.
 
-Both modes run the same fixed-step combat engine for movement, hits, abilities, enemy attacks, and bosses. Single player runs it locally. Fly runs it for co-op and sends authoritative snapshots and combat effects to every browser over Colyseus 0.17. Each browser immediately displays its own movement and aim, replays unacknowledged movement after server corrections, and interpolates teammates and enemies between snapshots. Fly resolves damage, abilities, purchases, and floor transitions.
+All modes use the same fixed-step combat engine for movement, hits, abilities, enemy attacks, and bosses. Single player runs it locally. Fly runs it for co-op and sends authoritative snapshots and combat effects to every browser over Colyseus 0.17. Each browser immediately displays its own movement and aim, replays unacknowledged movement after server corrections, and interpolates teammates and enemies between snapshots. Fly resolves damage, abilities, purchases, and floor transitions.
 
 Move with WASD and shoot toward the mouse.
 Open **Settings** on the main menu (or press Escape) to change music, sound effects, screen shake, damage numbers, reduced effects and control mode. Auto uses keyboard and mouse on touchscreen laptops. Choose Desktop or Touch to override detection. Preferences are saved in this browser.
@@ -56,7 +87,7 @@ Open **Collection** from the main menu to browse achievements, the bestiary, the
 
 Guest progress stays in this browser. Signed-in progress also syncs to Supabase. Use **Lifetime → Export** to take a copy with you. Import asks before replacing your collection and keeps the previous version under **Restore backup**.
 
-Press **Tab** or tap **Stats** to inspect your weapon, bonuses and loadout. This pauses solo combat. Online, your character stops moving while teammates and enemies keep playing. Switching away from a solo fight pauses it until you resume.
+Press **Tab** or tap **Build** to inspect your weapon, bonuses and loadout. This pauses solo combat. Online, your character stops moving while teammates and enemies keep playing. Switching away from a solo fight pauses it until you resume.
 
 In a regular shop, **Undo** reverses up to 16 recent actions, including purchases, locks and equipment changes. Rerolling or leaving ends the undo history. Boss rewards require confirmation and cannot be undone.
 
@@ -192,11 +223,11 @@ Railgun adds a piercing beam on the first volley and every third volley afterwar
 
 Survive each regular floor until its countdown reaches zero. Remaining enemies, projectiles and hazards disappear and the stairs open. Outdoor waves last 30, 31, 31, 32, 33 and 34 seconds by district. Dungeon waves last two seconds longer. The 54 standard timers total 29 minutes and 27 seconds before event adjustments. Boss fights have no timer. Shops, stairs and bosses determine the rest of the run time. Optional Cursed Chest ambushes last 20 seconds and award each player a legendary item on a clear.
 
-A new climb includes ten special events across its 54 regular floors. The Swarm sends packs of smaller enemies. Elite Hunt and Double Trouble prioritize dangerous targets. Stampede warns before charging, Last Stand contracts the arena and Treasure Rush rewards breaking crates. Siege uses shield formations, Nightfall dims the arena, Mutations changes enemy traits and Survival shortens the timer by nine seconds. The opening banner explains the rule before enemies arrive. Existing runs keep their former event schedule.
+A standard Veteran climb includes ten special events across its 54 regular floors. The Swarm sends packs of smaller enemies. Elite Hunt and Double Trouble prioritize dangerous targets. Stampede warns before charging, Last Stand contracts the arena and Treasure Rush rewards breaking crates. Siege uses shield formations, Nightfall dims the arena, Mutations changes enemy traits and Survival shortens the timer by nine seconds. The opening banner explains the rule before enemies arrive. Existing runs keep their former event schedule.
 
 Read the attack marks. Sidestep blades, spears and flankers. Move out of the hammer circle. Interrupt archers and riflemen up close. Dodge marked bombs, strike shields from the side and break a mason's wall or use it as cover. Weapons on enemies don't replace yours. Settings → Playtest → Encounter lab lets you choose an enemy, event, floor and boss phase.
 
-Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9 and 19. On floors 19 and 20, honey wears off 250 ms after leaving a puddle. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Starting on floor 11, regular enemies move and shoot faster as you climb. Arrivals favor opposite edges in pairs. Starting on floor 31, some existing arrivals can intercept a moving player. Look for the warning ahead of you. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget.
+Enemy arrivals accelerate during each wave. The opening 20 floors have a 15% density bonus, eased by 8% on floors 6–9 and 19. In the last two Hive fights, honey wears off 250 ms after leaving a puddle. The base budget increases by 10% on floors 21–40 and 15% on floors 41–59. Each additional player increases the enemy budget by 55% of the solo count and enemy health by 20% of base health. Starting on floor 11, regular enemies move and shoot faster as you climb. Arrivals favor opposite edges in pairs. Starting on floor 31, some existing arrivals can intercept a moving player. Look for the warning ahead of you. From floor 31, rush and volley elites arrive in pairs when space and time allow, with more frequent pairs above floor 50. All party sizes share the same wave times and per-player gold budget.
 
 Solo boss HP stays fixed. For two, three and four players respectively, boss HP scales by 2.15×, 3.6× and 5× on floors 10 and 20, by 2.65×, 4.4× and 5.6× on floors 30 through 50, and by 2.45×, 4.05× and 5.4× on floor 60. In co-op, bosses on floors 30–60 can resist rapid opening damage after losing 10% HP. The health bar shows the current reduction, up to 65%. It fades with time and always ends within 26 seconds, or 55 seconds for the Convergence. Endless bosses retain their original scaling.
 
@@ -275,3 +306,7 @@ For rollout:
 In Online Co-op, enter a player's exact username to send a friend request. The recipient can accept or decline it on the same screen. Accepted friends can see and join each other's open hosted lobbies. A lobby drops out of the list when it fills, starts the run, or loses its connected host. The lobby also has a shareable code for direct joins.
 
 The friend migration stores requests in Supabase. Fly finds joinable rooms using the live room state and the signed-in player's accepted friendships. Friend activity refreshes while the co-op hub is open.
+
+## Updating from a previous tower
+
+Checkpoint v5 adds the mode and rules. Previous checkpoints keep their route and eligible owned equipment, including learned Mend. Saved challenge runs keep their original UTC key. Guest progress stays in browser storage. Signed-in collection, mastery and wardrobe data use the existing Supabase player storage and retry path. This release needs no new database table. Playtest is excluded from progression. To roll back, drain active sessions, revert the release squash and retain newer checkpoints until compatible code is running again. Avoid resuming a newer run under an older client.

@@ -17,7 +17,11 @@ export function friendStatus(friend: Friend) {
 }
 
 export type FriendLobby = { code: string; host: string; players: number; capacity: number };
-export type CoopSocial = { invites?: { id: string; name: string }[]; friends: Friend[]; lobbies: FriendLobby[] };
+export type DailyScore = {
+  username: string; self: boolean; score: number; party: number;
+  floor: number; won: boolean; rank: number; day: string;
+};
+export type CoopSocial = { daily?: DailyScore[]; invites?: { id: string; name: string }[]; friends: Friend[]; lobbies: FriendLobby[] };
 
 export async function loadSocial(): Promise<CoopSocial> {
   const token = await playerAccessToken();

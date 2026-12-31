@@ -208,6 +208,9 @@ export class Combat {
   private id = 0;
   private graves: (Position & { kind: EnemyId })[] = [];
   private lastEdge?: number;
+  private tier=1;
+  private formation=0;
+  private rupture=0;
   private cursedSpawns = 0;
   private nextElite?: Enemy['elite'];
   private spawnAt = 200;
@@ -301,8 +304,10 @@ export class Combat {
   ) {
     // The terrace parapet ends at row 29 of the 203px background.
     const host=this.seedOwner=players()[0]?.run;
+    this.tier=training?1:host?.rules?.tier??1;
+    const rules=host?.rules;
     this.theme=host?themeFloor(host,floor):floor;
-    this.biome=host && floor<=60?biomeAt(host,floor):floor;
+    this.biome=host && (floor<=60||host.route)?biomeAt(host,floor):floor;
     if(host?.route && floor>=51 && floor<=60 && host.route.visited.length===5)this.deck=host.route.visited.slice();
     this.top = outdoors(floor) ? TOP + WINDOW_HEIGHT : TOP;
     if (outdoors(floor)) this.nextTerrain = Infinity;
@@ -313,6 +318,12 @@ export class Combat {
     this.mini = guardianAt(this.theme,floor);
     for(const p of players()){
       const r=p.run, b=p.buffs;
+      if(r.rules?.rule==='famine' && !ambush)r.shield=Math.max(16,r.shield??0);
+      if(r.rules?.rule==='fragile' && !ambush){
+        r.shield=Math.max(32,r.shield??0);
+        r.maxHp=1;
+        r.hp=Math.min(r.hp,1);
+      }
       const ward=pathItem(r,'ward');
       if(ward) r.shield=Math.max(r.shield??0,Math.round(ward*(1+.25*stacks('sacredPendant',r))));
       if(heroName(r)==='Gambler'){
@@ -333,13 +344,28 @@ export class Combat {
     this.plan = wavePlan(floor, party, ambush);
     if (!ambush && floor%10) {
       const run = players()[0]?.run;
+      const blitz=rules?.mode==='blitz';
+      if(blitz){
+        this.plan.duration=20000+Math.floor(floor/20)*1000;
+        this.plan.gold=Math.round(this.plan.gold*2.12);
+        this.plan.survivalGold=Math.round(this.plan.gold*.34);
+      }
+      const density=(this.tier===0?.77:1)*(rules?.density??1)*(rules?.rule==='double'?2:1);
+      this.plan.size=Math.max(4,Math.round(this.plan.size*density*(blitz?.82:1)));
+      if(this.tier===0)this.plan.hp*=.85;
+      if(rules?.rule==='elite')this.plan.hp*=.54;
+      if(rules?.rule==='double')this.plan.hp*=.72;
+      if(density>1)this.plan.limit=Math.min(56,Math.ceil(this.plan.limit*Math.sqrt(density)));
       if (run?.clock?.includes(floor)) this.plan.duration += 10000;
       if (run && hex(run,15)) this.plan.size = Math.round(1.25*this.plan.size);
       this.plan.interval = (this.plan.duration-1800)/(this.plan.size-1);
     }
 
     if (!training && !ambush && floor%10) {
-      const wave=host?.testing && host.practiceWave || pickWave(host?.waveSeed, floor);
+      const wave=host?.testing && host.practiceWave ||
+        (floor>60 && host?.route && floor%10===8?'procession':pickWave(host?.waveSeed, floor)) ||
+        (this.tier>=4 && floor%10===7 ? (floor%20===7?'nightfall':'siege') :
+          floor>60 && host?.route && floor%10===4?'mutations':undefined);
       if (wave && wave!=='normal') {
         this.special=new SpecialWave(wave, floor, party, this.plan, this.top, this.objects);
         this.spawnAt=2400;
@@ -378,8 +404,9 @@ export class Combat {
       // opening pair, solo, Endless and the core exposure timers unchanged.
       const scaling = floor >= 30 && floor <= 50 ? [1, 2.65, 4.4, 5.6]
         : floor === 60 ? [1, 2.45, 4.05, 5.4] : [1, 2.15, 3.6, 5];
-      const multiplier = scaling[party - 1];
+      const multiplier = scaling[party - 1]*(this.tier===0?.78:1)*(rules?.mode==='blitz'?.82:1);
       if (party > 1 && floor >= 30 && floor <= 60) this.burstWindow = floor === 60 ? 55000 : 26000;
+      if(rules?.mode==='blitz')this.burstWindow*=.72;
       const hp = Math.round((mini?.hp ?? finalBoss.hp) * multiplier);
       const boss: Enemy = {
         id: ++this.id,
@@ -390,7 +417,7 @@ export class Combat {
         def: {
           id: 'boss',
           hp,
-          speed: bossSpeed(this.theme)*(this.mini && floor!==this.theme ? .88+floor*.004:1),
+          speed: bossSpeed(this.theme)*(this.mini && floor!==this.theme ? .88+Math.min(60,floor)*.004:1),
           damage: mini ? 10 + floor / 5 : 18,
           scale: mini ? 5.4 : 4.8,
         },
@@ -409,7 +436,7 @@ export class Combat {
         boss.x = 100;
         boss.def.speed = 49;
         boss.def.damage = 22;
-        this.partner = { ...boss, id: ++this.id, x: 380, next: 1100, key: partner.key,
+        this.partner = { ...boss, id: ++this.id, x: 380, next: host?.route?2750:1100, key: partner.key,
           def: { ...boss.def, speed: 36 } };
         this.enemies.push(this.partner);
       }
@@ -479,7 +506,15 @@ export class Combat {
     this.companions.step(ms);
     this.advanceProjectiles(ms);
 
-    if (!this.players().some(player => player.run.hp > 0)) return 'defeated';
+    if (!this.players().some(player => player.run.hp > 0)) {
+      // Reward survival on a failed Daily, never a faster wipe. An ambush
+      // follows a cleared floor, so losing it cannot erase that clear.
+      if(this.seedOwner?.rules?.mode==='daily'){
+        const part=this.plan.ambush?1:this.boss?1-this.bossHealth.hp/this.bossHealth.maxHp:this.time/this.plan.duration;
+        for(const player of this.players())player.run.dailyProgress=part;
+      }
+      return 'defeated';
+    }
     if (this.won || (this.boss ? !this.enemies.length : this.waveSeconds === 0)) return this.finishFloor();
     this.rescue(ms);
     return 'playing';
@@ -576,6 +611,22 @@ export class Combat {
     if(this.barriers.length)this.barriers=this.barriers.filter(b=>b.hp>0 && b.until>this.time);
     this.special?.step(this.time,this.players(),this.enemies,(p,n)=>this.hurt(p,n,'Last Stand'));
     this.stampede();
+    if(this.tier===5 && this.boss && this.boss.hp>0){
+      const boss=this.boss,life=boss.hp/boss.def.hp;
+      if(this.rupture<(this.mini?1:2) && life<=(this.rupture===0?.65:.28)){
+        // Separate phase breaks replace the next action, rather than stacking
+        // a second guardian on top of the normal five-seal rotation.
+        this.rupture++;
+        boss.next=Math.max(boss.next,this.time+2600);
+        this.effect(boss,{kind:'aura',text:this.mini?'ENRAGE':'FRACTURE '+this.rupture,color:0xff7657,radius:70});
+        this.sounds.add('phase');
+        const turn=this.rupture,aim=angleTo(boss,this.players().find(activeFighter)??boss);
+        for(let n=0;n<turn+(this.mini?0:1);n++)this.later(1000+n*450,()=>{
+          if(boss.hp<=0)return;
+          for(let j=2;j<=10;j++)this.enemyShot(boss,aim+j*Math.PI/6+n*.38,86+n*8);
+        });
+      }
+    }
     if (this.boss && (this.floor >= 20 || this.players().some(p=>meleeWeapon(p.run)))) {
       const exposed = this.time >= (this.mini ? 55000 : 90000);
       const phase = !this.mini && this.time >= 120000 ? meltdown : exposedCore;
@@ -591,6 +642,8 @@ export class Combat {
       // In the finale the attack scheduler owns displacement and the ice mechanic.
       if(this.deck && this.boss)this.patches=this.patches.filter(p=>!['ice','gravity','current','belt','sand','honey'].includes(p.kind)).slice(0,2);
       this.nextTerrain = Math.max(this.time+2600,...this.patches.map((p) => p.ends)) + FADE + this.random() * 650;
+      if(this.tier>=3)this.nextTerrain-=Math.min(720,Math.max(0,this.nextTerrain-this.time-2200));
+      if(this.tier===0)this.nextTerrain+=1400;
     }
     if (
       this.pending && this.time < this.plan.duration - 500 &&
@@ -630,6 +683,14 @@ export class Combat {
         const kind=(run?.testing && run.practiceEnemy) || profile?.id || this.pickFamily();
         const enemy=this.spawn(kind,{x,y},true,false,profile?.elite);
         this.special?.prepare(enemy,this.time);
+        if(!this.special && (this.tier===5||this.floor>60 && this.seedOwner?.route)){
+          const step=this.tier===5?3:Math.max(2,7-Math.floor((this.floor-61)/10));
+          if(this.formation%step===0){
+            enemy.mutation=this.formation%(step*2)?'swift':'giant';
+            enemy.def=enemy.mutation==='swift'?{...enemy.def,speed:enemy.def.speed*1.28}:
+              {...enemy.def,scale:enemy.def.scale*1.25,damage:enemy.def.damage+3};
+          }
+        }
         if (++this.midasSpawn%5===0 && this.players().some(p=>p.run.items.midasTouch)) enemy.midas=true;
         if (this.goldSpawn > 0 && --this.goldSpawn === 0) enemy.golden = true;
       }
@@ -904,6 +965,10 @@ export class Combat {
       ['spitter','spearman','digger'],['runner','archer','charger'],['digger','mimic','flanker'],
       ['nest','splitter','brute'],['rifleman','mason','plated'],['mender','commander','swordsman'],
       ['lich','caller','shade']];
+    if(this.tier>=4 && this.floor>=11 && this.formation%14<3){
+      const team:EnemyId[]=this.floor%2?['shield','rifleman','flanker']:['commander','swordsman','mender'];
+      return team[this.formation%14];
+    }
     if(this.seedOwner?.route && this.random()<.23){
       const local=families[districtFor(this.theme)].filter(id=>ENEMIES[id].unlock<=this.floor);
       if(local.length)return local[Math.floor(this.random()*local.length)];
@@ -930,6 +995,11 @@ export class Combat {
       }
     }
     if(!this.special && !this.plan.ambush && this.floor<13 && tacticalId(id))elite=undefined;
+    if(wave && !this.plan.ambush){
+      const pos=this.formation++%16;
+      if(this.seedOwner?.rules?.rule==='elite' || (this.tier>=2 && !this.special && (pos===3||pos===4)))
+        elite=pos%2?'rush':'volley';
+    }
     if (elite) for (const { run } of this.players()) run.encounters[elite] = (run.encounters[elite] ?? 0) + 1;
     if (!pod) this.encounter(id);
     const location = { ...position };
@@ -1018,7 +1088,11 @@ export class Combat {
     const stats = gunStats(run);
     const previous = run.time;
     run.time += ms;
-    if (run.items.devil && Math.floor(run.time / 5000) > Math.floor(previous / 5000)) {
+    if(run.rules?.rule==='fragile' && Math.floor(run.time/4000)>Math.floor(previous/4000) && (run.shield??0)<32){
+      run.shield=Math.min(32,(run.shield??0)+8);
+      this.effect(player,{kind:'aura',text:'WARD',color:0x9cdfef});
+    }
+    if (run.items.devil && run.rules?.rule!=='fragile' && Math.floor(run.time / 5000) > Math.floor(previous / 5000)) {
       run.taken++;
       this.damaged.add(player);
       run.cause = 'Devil curse';
@@ -1713,6 +1787,7 @@ export class Combat {
       this.effect(player, { kind: 'aura', text: 'DODGE', color: 0x78e4b4 });
       return;
     }
+    if(this.tier===0)damage*=.7;
     const healthBefore = run.hp;
     const resist = contact ? 2*stacks('royalArmor',run)+3*stacks('reinforcedSkull',run)+2*stacks('ironJaw',run)+
       ((contact.chilled??0)>this.time?2*stacks('sleetMantle',run):0) :
@@ -2166,6 +2241,14 @@ export class Combat {
       this.effect(boss,{kind:'aura',text:attack.name,color:parseInt(attack.color.slice(1),16),radius:54});
     }
     if (mini?.key === 'plague' && this.overgrown) boss.next -= 550;
+    if(this.tier===0)boss.next+=540;
+    if(this.tier>=3 && !this.partner && this.attackIndex%2===0){
+      const heading=angle;
+      this.effect(boss,{kind:'aura',text:'CROSSFIRE',color:0xff9c53,radius:62});
+      this.later(720,()=>{
+        if(boss.hp>0)for(const sign of [-1,1])this.enemyShot(boss,heading+sign*(this.rupture?.41:.68),94);
+      });
+    }
     this.sounds.add('attack-' + attack.key);
     switch (attack.key) {
       case 'butcher': {
@@ -2305,7 +2388,8 @@ export class Combat {
     this.launchShot(origin, {
       key,
       angle,
-      speed: enemy.def.id === 'boss' ? speed*(this.mini && this.theme!==this.floor?.82+.006*this.floor:1) : speed * (1 + 0.4 * this.plan.pressure),
+      speed: speed*(this.tier===0?.84:1)*(enemy.def.id==='boss'?
+        (this.mini && this.theme!==this.floor?.82+.006*Math.min(60,this.floor):1) : (1+.4*this.plan.pressure)),
       source: this.damageSource(enemy),
       damage: (this.plan.ambush ? 5 : 8) + Math.floor(this.floor / 10) + bonus,
       pierce: 1,
@@ -2714,7 +2798,8 @@ export class Combat {
   }
 
   private get floorXp() {
-    return 100 + this.floor * 3;
+    const mode=this.seedOwner?.rules?.mode;
+    return (100 + this.floor * 3)*(mode==='blitz'?(this.boss?1:2.25):mode==='rush'?6:1);
   }
 
   private gainXp(amount: number) {
@@ -2746,6 +2831,21 @@ export class Combat {
   damage(enemy: Enemy, amount: number, owner: Fighter, round = true, critical = false, source = 'Rifle & mods') {
     if (enemy.hp <= 0) return;
     const run = owner.run;
+    if(run.rules?.rule==='explosive' && source!=='Powder burst' && amount>0){
+      // Convert once. A machine gun still hurts its target on every hit,
+      // but secondary hits cannot detonate again or flood the network.
+      this.damage(enemy,amount,owner,round,critical,'Powder burst');
+      if((owner.buffs.powder??0)<=this.time){
+        owner.buffs.powder=this.time+115;
+        const radius=blastRadius(run);
+        this.effect(enemy,{kind:'blast',radius});
+        this.sounds.add('detonate');
+        for(const other of [...this.enemies])if(other!==enemy && targetable(other) &&
+            distance(enemy,other)<radius+this.enemyRadius(other))
+          this.damage(other,amount*.52,owner,round,false,'Powder burst');
+      }
+      return;
+    }
     const max = this.maxHealth(enemy);
     const execute = enemy.hp < max / 4 ? 0.25 * stacks('axe', run) : 0;
     const evolutionBonus=run.evolution==='Reaper' && enemy.hp<max/2 ? 1.5 :
@@ -2877,6 +2977,7 @@ export class Combat {
     // Pay only scheduled enemies. Summons cannot be farmed or dilute the wave budget.
     const bossClear = this.isGuardian(enemy) && this.bossHealth.hp === 0;
     let reward = bossClear ? (this.mini ? 20 + this.floor / 2 : 60) : 0;
+    if(bossClear && this.seedOwner?.rules?.mode==='rush')reward=245+this.floor*2;
     if (enemy.wave) {
       if (!this.plan.ambush) {
         this.gainXp(this.floorXp * 0.4 * (enemy.elite && !this.special ? 2 : 1) / this.plan.size);

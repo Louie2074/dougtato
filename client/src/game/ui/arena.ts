@@ -75,6 +75,7 @@ export function drawArena(
   seed = String(Math.random()),
   keys: readonly string[] = [],
   depth = floor,
+  display = depth,
 ) {
   const theme = mapForFloor(floor);
   // A room seed keeps scenery aligned across clients and redraws.
@@ -98,5 +99,5 @@ export function drawArena(
   ground?.add(detail);
   const air = ambience(scene, theme, rng).setDepth(-1).setPosition(LEFT, TOP);
   ground?.add([image, air]);
-  if (announce) announceFloor(scene, depth, theme);
+  if (announce) announceFloor(scene, display, theme);
 }

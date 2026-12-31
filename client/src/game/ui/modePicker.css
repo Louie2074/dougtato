@@ -1,0 +1,41 @@
+#main-menu #mastery{position:absolute;top:27%;right:3%;width:16cqw;color:#e2b7ff;border-color:#bb8edf;font-size:1.8cqw}
+#run-rules{
+  --u:min(1vw,1.77778vh);margin:auto;box-sizing:border-box;width:calc(92 * var(--u));
+  padding:calc(1.9 * var(--u));border:calc(.3 * var(--u)) solid #8c74af;
+  font:calc(1.93 * var(--u))/1.18 'Courier New',monospace;
+  color:#fff4df;background:#19142a;box-shadow:0 .3em #0b081a;touch-action:pan-y;
+}
+#run-rules::backdrop{background:#080617d9}
+#run-rules header,#run-rules footer{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+#run-rules :is(h2,h3,p){margin:0}
+#run-rules h2{font-size:1.5em;color:#ffda83;text-transform:uppercase}
+#run-rules .rules-grid{display:grid;grid-template-columns:33% minmax(0,1fr);gap:1em;margin:.65em 0}
+#run-rules nav{display:grid;gap:.38em}
+#run-rules button,#run-rules select{
+  font:inherit;color:inherit;background:#332945;border:.12em solid #796590;padding:.38em;cursor:pointer;
+  min-width:0;box-shadow:0 .14em #100d1c;font-weight:bold;
+}
+#run-rules :is(button,select):focus-visible{outline:.14em solid white;outline-offset:.05em}
+#run-rules button:hover:enabled{filter:brightness(1.18)}
+#run-rules button:disabled{opacity:.58;cursor:default}
+#run-rules nav button{display:flex;align-items:center;gap:.8em;padding-left:.7em}
+#run-rules canvas{width:1.85em;height:1.85em;image-rendering:pixelated}
+#run-rules nav small{margin-left:auto;color:#ddd8eb;white-space:nowrap;font-size:.78em}
+#run-rules button[aria-pressed=true]{border-color:#ffca67;background:#563742;color:#ffda84}
+#run-rules section{padding:.9em;background:#28213a;border-top:.2em solid #594d73}
+#run-rules h3{font-size:1.34em;color:#ffd378}
+#run-rules p{margin:.35em 0 .58em;font-size:.93em;color:#ddd8f0}
+#run-rules .hint{color:#a6efd7;margin:.75em 0 0}
+#run-rules .settings{display:grid;grid-template-columns:1fr 1fr;gap:.42em;font-size:.94em}
+#run-rules .settings label{display:grid;grid-template-columns:4.5em 1fr;align-items:center;gap:.3em;font-size:.95em;min-width:0}
+#run-rules .settings label:last-child,#run-rules strong{grid-column:span 2}
+#run-rules strong{color:#ffdb7a;background:#151124;padding:.72em}
+#run-rules select{padding:.3em;width:100%}
+#run-rules footer span{font-size:.87em;color:#bbb3d3}
+#run-rules .proceed{background:#ffcc67;color:#241328;border-color:#fff1af;width:12.4em;padding:.61em}
+#run-rules .return{width:6em}
+@media (orientation:portrait) {
+  #run-rules{--u:1vw;font-size:3.1vw}
+  #run-rules .rules-grid{grid-template-columns:1fr}
+  #run-rules nav{grid-template-columns:1fr 1fr}
+}

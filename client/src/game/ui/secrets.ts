@@ -333,9 +333,9 @@ function revealDoor(s: Phaser.Scene, root: Phaser.GameObjects.Container, group: 
   root.once('destroy', () => tween.remove());
 }
 
-export function intro(s: Phaser.Scene, floor: number, theme=floor, visited?:Biome[]) {
+export function intro(s: Phaser.Scene, floor: number, theme=floor, visited?:Biome[], display=floor) {
   const guardians=signaturesFor(visited);
-  const i = floor > 60 ? 0 : districtFor(theme),
+  const i = districtFor(theme),
     b = minibossAt(theme)??finalBoss,
     c = parseInt(b.color.slice(1), 16);
   playSfx(s, 'boss-' + b.key, 0.46);
@@ -350,8 +350,8 @@ export function intro(s: Phaser.Scene, floor: number, theme=floor, visited?:Biom
   }
   banner.add([
     s.add.rectangle(0, 0, 284, 44, 0x130e20, 0.96).setStrokeStyle(2, c),
-    label(s, 0, -10, 'FLOOR ' + floor, 8, gold).setVisible(i<6),
-    label(s, 0, 7, floor > 60 ? 'BUTCHER + ' + partnerAt(floor)!.name.toUpperCase() : b.name.toUpperCase(), floor > 60 ? 11 : 15, b.color),
+    label(s, 0, -10, 'FLOOR ' + display, 8, gold).setVisible(i<6),
+    fitLabel(label(s, 0, 7, floor > 60 ? b.name.toUpperCase() + ' + ' + partnerAt(floor)!.name.toUpperCase() : b.name.toUpperCase(), floor > 60 ? 11 : 15, b.color),196),
   ]);
   if (i===5) {
     guardians.forEach((guardian,n)=>{
@@ -362,7 +362,7 @@ export function intro(s: Phaser.Scene, floor: number, theme=floor, visited?:Biom
       if(!reducedEffects())s.tweens.add({targets:face,alpha:{from:0,to:1},delay:n*90,duration:250});
     });
   } else if(i>=6){
-    banner.add(fitLabel(label(s,0,-10,'FLOOR '+floor+'  •  '+threat[((i+1)*10) as Biome],9,gold),260));
+    banner.add(fitLabel(label(s,0,-10,'FLOOR '+display+'  •  '+threat[((i+1)*10) as Biome],9,gold),260));
   }
   for (const side of [-1, 1])
     for (let n = 0; n < 8; n++) {

@@ -1,3 +1,4 @@
+import { floorNumber, floorCount, isAssisted } from '../modes';
 import { biomeAt, themeFloor } from '../route';
 import { sourceName, guardianKeys } from '../journey';
 import { fusionTexture } from '../art/fusion';
@@ -39,7 +40,7 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
     box(240, 135, 480, 270, 0x100f21).setInteractive();
     root.add(s.add.image(23, 18, r.evolution ?? heroName(r)).setDisplaySize(26, 26));
     text(106, 17, r.evolution ?? heroName(r), 13, gold, 130);
-    text(275, 17, 'F' + r.floor + '   /   LV ' + r.level + '   /   ' + clock(r.time), 11, ice, 193);
+    text(275, 17, 'F' + floorNumber(r) + '   /   LV ' + r.level + '   /   ' + clock(r.time), 11, ice, 193);
     root.add(button(s, 430, 17, 76, 'Back', () => root.destroy()));
     tabs.forEach((t, i) =>
       root.add(
@@ -94,11 +95,13 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
         const head = s.add.image(24, y, key).setVisible(known);
         root.add(head.setScale(17 / Math.max(head.width, head.height)).setAlpha(done ? 1 : 0.4));
         text(99, y, known?boss.name:'Uncharted', 9, done ? boss.color : muted, 116);
-        for (let j = 0; j < 10; j++) {
-          const n = i * 10 + j + 1,
-            x = 173 + j * 22;
-          ink.fillStyle(n < r.floor || done ? color : n === r.floor ? 0xffffff : 0x37314a).fillRect(x, y - 6, 19, 12);
-          text(x + 9, y, String(n), 8, n <= r.floor ? '#151324' : '#948cab', 19);
+        const count=floorCount(r)/6;
+        const width=220/count;
+        for (let j = 0; j < count; j++) {
+          const n = i * count + j + 1,
+            x = 173 + j * width;
+          ink.fillStyle(n < floorNumber(r) || done ? color : n === floorNumber(r) ? 0xffffff : 0x37314a).fillRect(x, y - 6, width-3, 12);
+          text(x+(width-3)/2, y, String(n), 8, n <= floorNumber(r) ? '#151324' : '#948cab', width-3);
         }
         text(
           432,
@@ -123,12 +126,12 @@ export function report(s: Phaser.Scene, r: RunState, records: readonly string[])
         text(
           86 + 154 * i,
           232,
-          String(Math.floor(r[k as 'floor' | 'kills' | 'damage'])) + ' ' + k,
+          String(k==='floor'?floorNumber(r):Math.floor(r[k as 'kills' | 'damage'])) + ' ' + k,
           12,
           newBest ? gold : ice,
           140,
         );
-        text(86 + 154 * i, 250, newBest ? 'NEW BEST' : r.testing ? 'PLAYTEST' : 'THIS RUN', 8, newBest ? gold : muted);
+        text(86 + 154 * i, 250, newBest ? 'NEW BEST' : isAssisted(r) ? 'PRACTICE' : 'THIS RUN', 8, newBest ? gold : muted);
       });
     } else if (tab === 1) {
       [damage, healing].forEach((rows, col) => {

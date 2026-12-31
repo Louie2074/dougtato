@@ -1,3 +1,4 @@
+import { advanceFloor, floorCount, floorNumber } from '../modes';
 import { fusionTexture } from '../art/fusion';
 import { signaturesFor, guardianKeys } from '../journey';
 import type { Biome } from '../route';
@@ -20,7 +21,7 @@ import type { PlayerView } from '../campaign';
 const BAR_W = 64;
 const BAR_H = 7;
 
-type HudStats = Pick<RunState, 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level' | 'clock' | 'shield' | 'hexes'>;
+type HudStats = Pick<RunState, 'rules' | 'hp' | 'maxHp' | 'floor' | 'gold' | 'xp' | 'level' | 'clock' | 'shield' | 'hexes'>;
 type CombatHudState = {
   theme?:number;visited?:Biome[];
   wave?:WaveView;
@@ -105,7 +106,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
         const color = !waveSeconds ? '#81edc1' : urgent ? '#ff967d' : '#ffcf62';
         const ink = parseInt(color.slice(1), 16);
         band.setFillStyle(!waveSeconds ? 0x16373a : urgent ? 0x522337 : 0x33263c);
-        const warning = run.floor % 10 === 9;
+        const warning = advanceFloor(run) % 10 === 0;
         const name=special && waveSeconds ? waveRules[special.id].name.toUpperCase() : undefined;
         objective.setText(name ?? (warning ? 'BOSS NEXT' : waveSeconds ? 'SURVIVE' : 'SURVIVED'))
           .setColor(warning ? '#ffaf83' : color);
@@ -142,19 +143,21 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
       lastTheme=theme??run.floor;
       lastVisited=visited?.join()??'';
       const map = mapForFloor(theme??run.floor);
-      location.setText(map.name + ' ' + map.stage + '/10');
+      const perRegion=floorCount(run)/6;
+      const stage=(floorNumber(run)-1)%perRegion+1;
+      location.setText(map.name+(perRegion>1?' '+stage+'/'+perRegion:''));
       fitLabel(location, 104);
       const boss = map.boss;
       nextBoss.setTexture(boss===finalBoss?fusionTexture(scene,guardianKeys(visited)):boss.key).setScale(12 / Math.max(nextBoss.width, nextBoss.height));
       root.bringToTop(nextBoss);
       route.clear().fillStyle(0x514467).fillRect(120, 263, 54, 1);
-      for (let i = 1; i <= 10; i++) {
-        const x = 114 + i * 6;
-        if (i === map.stage) {
+      for (let i = 1; i <= perRegion; i++) {
+        const x = 120 + (i-1) * 54 / Math.max(1,perRegion-1);
+        if (i === stage) {
           route.fillStyle(0xffcf62).fillRect(x - 2, 260, 5, 7).fillRect(x - 3, 261, 7, 5);
           route.fillStyle(0xfff3d5).fillRect(x - 1, 262, 3, 3);
         } else {
-          route.fillStyle(i < map.stage ? 0x80d7d2 : 0x68577e).fillRect(x - 1, 262, 3, 3);
+          route.fillStyle(i < stage ? 0x80d7d2 : 0x68577e).fillRect(x - 1, 262, 3, 3);
         }
       }
     }
@@ -191,7 +194,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
     if(coins>=0&&run.gold!==coins&&!reducedEffects())scene.tweens.add({targets:goldText,scale:1.16,yoyo:true,duration:94});
     coins=run.gold;
     goldText.setText(run.gold < 0 ? '-' : String(run.gold));
-    floorText.setText(run.floor > MAX_FLOOR ? `∞ ${run.floor}` : `Floor ${run.floor}/${MAX_FLOOR}`);
+    floorText.setText(run.floor > MAX_FLOOR ? `∞ ${run.floor}` : `${run.rules?.mode==='rush'?'Boss':'Floor'} ${floorNumber(run)}/${floorCount(run)}`);
   };
 
   refresh();

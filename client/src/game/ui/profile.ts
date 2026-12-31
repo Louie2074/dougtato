@@ -1,3 +1,4 @@
+import { dressed } from '../art/wardrobe';
 import type Phaser from 'phaser';
 import { avatar, chooseAvatar, playerName } from '../../playerAuth';
 import { avatarOptions, portraitKeys } from '../avatars';
@@ -15,9 +16,15 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
     img.alt = '';
     return img;
   }
+  const active=()=>{
+    const img=portrait(avatar);
+    const key=dressed(scene,portraitKeys[avatar]??portraitKeys[0],readCollection().wardrobe?.border);
+    img.src=(scene.textures.get(key).getSourceImage() as HTMLCanvasElement).toDataURL();
+    return img;
+  };
   const open = document.createElement('button');
   open.id = 'profile-button';
-  open.append(portrait(avatar), 'Profile');
+  open.append(active(), 'Profile');
   const panel = document.createElement('dialog');
   panel.id = 'profile-panel';
   panel.setAttribute('aria-label', 'Edit profile');
@@ -34,7 +41,7 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
   panel.querySelector('strong')!.textContent = playerName || 'Local player';
   const status = panel.querySelector('.avatars small')!;
   function preview() {
-    panel.querySelector('img')!.src = portraits[avatar];
+    panel.querySelector('img')!.src = active().src;
     panel.querySelector('p')!.textContent = choices[avatar].name;
   }
   preview();
@@ -54,7 +61,7 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
         await chooseAvatar(i);
         buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === avatar)));
         preview();
-        open.replaceChildren(portrait(avatar), 'Profile');
+        open.replaceChildren(active(), 'Profile');
         status.textContent = name + ' avatar saved';
       } catch {
         status.textContent = 'Could not save avatar. Try again.';
@@ -110,6 +117,18 @@ export function profileMenu(scene: Phaser.Scene, menu: HTMLElement) {
     picker.querySelector('section')!.append(button);
   }
   refreshPet();
+  const styleChange=()=>{
+    preview();
+    open.replaceChildren(active(),'Profile');
+    const variant=readCollection().wardrobe?.pet;
+    picker.querySelectorAll('section img').forEach((img,i)=>{
+      const key=dressed(scene,pets[i].key,variant);
+      (img as HTMLImageElement).src=(scene.textures.get(key).getSourceImage() as HTMLCanvasElement).toDataURL();
+    });
+  };
+  styleChange();
+  scene.events.on('style-change',styleChange);
+  scene.events.once('shutdown',()=>scene.events.off('style-change',styleChange));
   open.onclick = () => panel.showModal();
   panel.querySelector('button')!.onclick = () => panel.close();
 }

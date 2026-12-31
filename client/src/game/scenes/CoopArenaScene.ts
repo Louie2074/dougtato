@@ -1,3 +1,5 @@
+import { modeLabel } from '../ui/modePicker';
+import { floorNumber, advanceFloor, type Rules } from '../modes';
 import { guardianKeys } from '../journey';
 import { portals } from '../ui/portals';
 import { weaponOf } from '../data/weapons';
@@ -29,7 +31,7 @@ import { createHud } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
 import { drawArena } from '../ui/arena';
 import { spent,merchantReaction,drawShop } from '../ui/shop';
-import { button, gold, graphicsButton, label } from '../ui/style';
+import { button, gold, graphicsButton, label,fitLabel } from '../ui/style';
 
 const markerColors = [0x49ddff, 0xffcb39, 0xff72bd, 0x77f572];
 const markerColor = (slot?: number) => markerColors[slot ?? 0] ?? markerColors[0];
@@ -53,6 +55,7 @@ export class CoopArenaScene extends GameScene {
   private board!: Phaser.GameObjects.Container;
   private hud!: ReturnType<typeof createHud>;
   private endlessPanel?: Phaser.GameObjects.Container;
+  private victoryShown=false;
   private watching='';
   private spectate!:Phaser.GameObjects.Container;
   private status!: Phaser.GameObjects.Text;
@@ -71,6 +74,7 @@ export class CoopArenaScene extends GameScene {
     this.room = room;
     this.state = snapshot;
     this.gates=undefined;
+    this.victoryShown=false;
     this.shop = undefined;
     this.shopView = undefined;
     this.leavePanel = undefined;
@@ -93,7 +97,7 @@ export class CoopArenaScene extends GameScene {
     this.board = this.add.container(0, 0).setDepth(-5);
     this.hud = createHud(this, () => {
       const player = this.state.players[this.room.sessionId];
-      return { hexes:player?.loadout?.hexes,clock:player?.loadout?.clock,shield:player?.loadout?.shield,hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
+      return {rules:this.state.rules, hexes:player?.loadout?.hexes,clock:player?.loadout?.clock,shield:player?.loadout?.shield,hp: player?.hp ?? 0, maxHp: player?.maxHp ?? 1, floor: this.state.floor,
         xp: player?.loadout?.xp, level: player?.loadout?.level,
         gold: player?.loadout?.gold ?? -1 };
     }, () => {
@@ -111,7 +115,7 @@ export class CoopArenaScene extends GameScene {
       if (this.state.shrine || this.state.introMs || this.leavePanel || this.state.phase === 'portal' || this.state.phase === 'shop') return;
       const p = this.state.players[this.room.sessionId];
       if (!p?.loadout) return;
-      return { ...template, ...p.loadout, hero: p.hero, hp: p.hp, maxHp: p.maxHp, floor: this.state.floor };
+      return { ...template, ...p.loadout, rules:this.state.rules, hero: p.hero, hp: p.hp, maxHp: p.maxHp, floor: this.state.floor };
     }, true);
     this.escape = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     const progress = this.room.onMessage('progress', ({run, party, outcome}: {run: ProgressRun; party: number; outcome?: 'won'|'lost'|'abandoned'}) => {
@@ -241,10 +245,14 @@ export class CoopArenaScene extends GameScene {
     }
   }
 
-  private finish(title: string) {
+  private finish(title: string,exitParty=false) {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('CoopResultScene', { title, room: this.room.connection.isOpen ? this.room : undefined, run: this.latest, floor: this.state.floor, players: this.state.players, local: this.room.sessionId });
+    const {floor,rules,players,dailyVerified,partySize}=this.state;
+    this.scene.start('CoopResultScene', {title,floor,rules,players,dailyVerified,partySize,
+      room: !exitParty && this.room.connection.isOpen ? this.room : undefined,
+      run:this.latest,local:this.room.sessionId});
+    if(exitParty)void this.room.leave();
   }
 
   private toggleLeave() {
@@ -298,8 +306,8 @@ export class CoopArenaScene extends GameScene {
     }
     if (!floor || phase === 'won') return;
     const {theme=floor,visited}=this.state;
-    drawArena(this,theme,phase==='playing' && !boss,this.board,this.room.roomId,guardianKeys(visited),floor);
-    if(this.state.introMs)intro(this,floor,theme,visited);
+    drawArena(this,theme,phase==='playing' && !boss,this.board,this.room.roomId,guardianKeys(visited),floor,floorNumber(this.state));
+    if(this.state.introMs)intro(this,floor,theme,visited,floorNumber(this.state));
     playMusic(this,stageMusic(theme,!!boss));
   }
 
@@ -359,29 +367,34 @@ export class CoopArenaScene extends GameScene {
       const floor = previous.floor;
       bossAftermath(this, previous.theme??floor, previous.entities, () => {
         if (state.phase === 'shop' && this.state.phase === 'shop' && this.state.revision === state.revision)
-          bossPhoto(this,floor,Object.values(state.players),undefined,previous.visited);
+          bossPhoto(this,floor,Object.values(state.players),undefined,previous.visited,previous.theme,floorNumber(previous));
       },guardianKeys(previous.visited));
     }
     this.previous = changed ? undefined : previous;
     this.previousEntities = new Map(this.previous?.entities.map(entity => [entity.id, entity]));
     this.received = performance.now();
-    if (state.phase === 'defeated') return this.finish(state.floor > 60 ? 'ENDLESS COMPLETE' : 'TEAM DOWN');
+    if (state.phase === 'defeated') return this.finish(state.floor > 60 ? 'ENDLESS COMPLETE' : state.partySize===1?'GAME OVER':'TEAM DOWN');
     if (state.phase === 'won') {
-      if (changed) {
+      const endless=!state.rules || ['tower','custom'].includes(state.rules.mode);
+      if (!this.victoryShown) {
+        this.victoryShown=true;
         this.leavePanel?.destroy();
         this.leavePanel = undefined;
         this.setPhase();
-        finale(this,Object.values(state.players),()=>{},state.visited);
+        finale(this,Object.values(state.players),()=>{
+          if(!endless)this.finish('THE CONVERGENCE DEFEATED');
+        },state.visited);
       }
       this.endlessPanel?.destroy();
+      if(!endless)return;
       const votes = state.endlessReady ?? [];
       const ready = votes.includes(this.room.sessionId);
       this.endlessPanel = this.add.container(240, 135, [
         this.add.rectangle(0, 0, 350, 148, 0x171226).setStrokeStyle(2, 0xffcf62),
         label(this, 0, -47, 'TOWER CLEARED', 20, gold),
-        label(this, 0, -17, 'Win saved  •  Keep your build for floor 61', 10),
+        label(this, 0, -17, (state.rules?.mode==='custom'?'Practice only':'Win saved')+'  •  Keep your build for floor 61', 10),
         label(this, 0, 3, votes.length + ' / ' + Object.keys(state.players).length + ' ready for Endless', 10, gold),
-        button(this, -80, 39, 142, 'FINISH RUN', () => this.finish('THE CONVERGENCE DEFEATED')),
+        button(this, -80, 39, 142, 'FINISH RUN', () => this.finish('THE CONVERGENCE DEFEATED',true)),
         button(this, 80, 39, 142, ready ? 'WAITING…' : 'ENDLESS', () => {
           if (!ready) this.room.send('endless', state.revision);
         }, true),
@@ -394,7 +407,7 @@ export class CoopArenaScene extends GameScene {
     }
     if (state.phase === 'portal') {
       if (state.portal) {
-        this.gates??=portals(this,state.floor,state.portal.options,index=>{
+        this.gates??=portals(this,floorNumber(state),state.portal.options,index=>{
           if(!this.leavePanel && this.room.connection.isOpen && this.state.phase==='portal')
             this.room.send('portal',{revision:this.state.revision,index});
         },this.room.sessionId);
@@ -414,7 +427,7 @@ export class CoopArenaScene extends GameScene {
       if (player?.down) {
         if (player.revive !== undefined) message = 'DOWN • WAIT FOR A TEAMMATE';
         else if (state.boss) message = 'RESCUE USED • BOSS CLEAR HEALS ALL';
-        else if (player.autoReturnUsed && !shopBefore(state.floor + 1)) message = 'DOWN • RESCUE AGAIN NEXT FIGHT';
+        else if (player.autoReturnUsed && !shopBefore(advanceFloor(state))) message = 'DOWN • RESCUE AGAIN NEXT FIGHT';
         else message = 'RESCUE USED • RETURN AT 20% HP';
       } else if (Object.values(state.players).some(p => p.down && p.revive !== undefined)) {
         message = 'STAND IN RING 1.5s • REVIVE AT 40% HP';
@@ -473,15 +486,20 @@ export class CoopArenaScene extends GameScene {
 export class CoopResultScene extends GameScene {
   constructor() { super('CoopResultScene'); }
 
-  create({ title, floor, players, local, run, room }: {
+  create({ title, floor, players, local, run, room, rules, dailyVerified, partySize }: {
+    rules?:Rules; dailyVerified?:boolean; partySize?:number;
     room?: CoopRoom;
     run?: ProgressRun;
     title: string; floor: number; players: CoopState['players']; local: string;
   }) {
     playMusic(this, 'music-menu');
     this.cameras.main.setScroll(0, 0).setBackgroundColor(0x110f25);
-    label(this, 240, 29, title, 16, gold);
-    if (floor) label(this, 240, 51, 'FLOOR ' + floor, 10);
+    label(this,240,17,title,16,gold);
+    if(floor)fitLabel(label(this,240,36,modeLabel(rules)+' · Floor '+floorNumber({floor,rules}),10),450);
+    const points=players[local]?.score?.points;
+    const meta=rules?.mode==='daily'?[dailyVerified?'Verified':'Unranked',rules.day,partySize===1?'Solo':partySize+' players',points!==undefined?points+' points':''].join(' · '):
+      rules?.mode==='custom'?'Practice only · No records or unlocks':'';
+    if(meta)fitLabel(label(this,240,51,meta,10,'#8fe7cb'),450);
     const rows = Object.entries(players).filter(([, p]) => p.score);
     if (rows.length) {
       const columns=[66,157,211,254,302,354,422];
@@ -493,13 +511,13 @@ export class CoopResultScene extends GameScene {
         this.add.rectangle(240,y,450,30,id===local?0x403452:0x231e39);
         this.add.rectangle(18,y,3,24,markerColor(player.slot));
         const badges:string[]=awards.filter(([key])=>s[key]>0 && rows.every(([,p])=>p.score![key]<=s[key])).map(([,name])=>name);
-        if(rows.every(([,p])=>p.score!.taken>=s.taken))badges.push('Survivor');
-        if(s.taken>0 && badges.includes('Heavy Hitter') && rows.every(([,p])=>p.score!.taken<=s.taken))badges.push('Glass Cannon');
+        if(rows.length>1 && rows.every(([,p])=>p.score!.taken>=s.taken))badges.push('Survivor');
+        if(rows.length>1 && s.taken>0 && badges.includes('Heavy Hitter') && rows.every(([,p])=>p.score!.taken<=s.taken))badges.push('Glass Cannon');
         [player.name,s.damage,s.kills,s.healing,s.revives,s.taken,s.earned].forEach((v,i)=>{
           const text=label(this,columns[i],y-5,String(v),10);
           text.setScale(Math.min(1,(i===0?82:i===1?66:42)/text.width));
         });
-        const award=label(this,240,y+7,badges.join('  •  ')||'Tower Climber',8,'#ffde81');
+        const award=label(this,240,y+7,rows.length===1 && rules?.mode==='daily' ? run ? heroes[run.hero].name+'  •  '+weaponOf(run).name+'  •  Level '+(run.level??1) : 'Daily Tower' : badges.join('  •  ')||'Tower Climber',8,'#ffde81');
         award.setScale(Math.min(1,425/award.width));
       });
     }
@@ -509,9 +527,9 @@ export class CoopResultScene extends GameScene {
     }
     if (room) {
       let transferred = false;
-      const again = button(this,240,255,240,'PLAY AGAIN TOGETHER', () => {
+      const again = button(this,240,255,240,partySize===1?'PLAY AGAIN':'PLAY AGAIN TOGETHER', () => {
         room.send('rematch');
-        (again.list[2] as Phaser.GameObjects.Text).setText('WAITING FOR PARTY…');
+        (again.list[2] as Phaser.GameObjects.Text).setText(partySize===1?'RESTARTING…':'WAITING FOR PARTY…');
       },true);
       const off = room.onMessage('snapshot', (s: CoopState) => {
         if (s.phase !== 'lobby' || transferred) return;

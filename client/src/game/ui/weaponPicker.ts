@@ -1,21 +1,30 @@
+import { dressed } from '../art/wardrobe';
+import { readCollection } from '../collection';
+import { weaponGate } from '../unlocks';
 import Phaser from 'phaser';
 import { playSfx } from '../audio/sfx';
 import { weaponIds, weaponKey, weapons, weaponStats, type WeaponId } from '../data/weapons';
 import { button, fitLabel, gold, label, muted } from './style';
 
-export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id: WeaponId) => void, back: () => void) {
+export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id: WeaponId) => void, back: () => void, unlocked?:readonly WeaponId[]) {
   const root = scene.add.container(0, 0).setDepth(140).setScrollFactor(0);
+  const style=readCollection().wardrobe?.weapon;
   const details = scene.add.container(0, 0);
   let index = weaponIds.indexOf(current);
   const cancel = () => { root.destroy(); back(); };
-  const confirm = () => { root.destroy(); select(weaponIds[index]); };
+  const owned=(id:WeaponId)=>!unlocked || unlocked.includes(id);
+  const confirm = () => {
+    if(!owned(weaponIds[index]))return;
+    root.destroy();
+    select(weaponIds[index]);
+  };
   root.add([
     scene.add.rectangle(240, 135, 480, 270, 0x100f21).setInteractive(),
     label(scene, 240, 15, 'CHOOSE YOUR WEAPON', 14, gold).setFontStyle('bold'),
     scene.add.rectangle(370, 127, 198, 192, 0x231d38),
     details, button(scene, 60, 246, 98, 'Back', cancel),
     label(scene, 188, 246, 'Hold center for auto-aim', 10, muted),
-    button(scene, 370, 246, 198, 'Equip weapon', confirm, true),
+
   ]);
   const slots = weaponIds.map((weapon, i) => {
     const x = 40 + i % 4 * 64, y = 54 + Math.floor(i / 4) * 49;
@@ -25,6 +34,10 @@ export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id
     const name = w.name.replace('Assault ', '').replace("Knight's ", '').replace(' Launcher', '');
     root.add([box, scene.add.image(x, y - 5, weaponKey({ weapon })).setScale(1.9),
       fitLabel(label(scene, x, y + 13, name, 9, w.reach ? '#ffac88' : '#96dcff'), 56)]);
+    if(!owned(weapon)){
+      root.add([scene.add.rectangle(x,y-6,57,30,0x160f27,.6),
+        label(scene,x,y-6,'F'+weaponGate(weapon),10,'#ffdf88').setFontStyle('bold')]);
+    }
     return box;
   });
   function inspect(i: number, sound = true) {
@@ -37,8 +50,9 @@ export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id
     details.removeAll(true);
     const stats = weaponStats(weapon).split(' · ');
     details.add([
+      button(scene,370,246,198,owned(weapon)?'Equip weapon':'Reach floor '+weaponGate(weapon)+' to unlock',confirm,owned(weapon),owned(weapon)),
       label(scene, 370, 45, w.reach ? 'MELEE' : 'RANGED', 10, accent),
-      scene.add.image(370, 83, weaponKey({ weapon })).setScale(4.6).setAngle(-10),
+      scene.add.image(370, 83, dressed(scene,weaponKey({ weapon }),style)).setScale(4.6).setAngle(-10),
       fitLabel(label(scene, 370, 119, w.name, 14, gold).setFontStyle('bold'), 188),
       label(scene, 370, 145, w.desc, 10).setWordWrapWidth(180),
       scene.add.rectangle(370, 165, 162, 1, 0x493f62),

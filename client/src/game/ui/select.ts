@@ -1,3 +1,6 @@
+import { dressed } from '../art/wardrobe';
+import { floorNumber } from '../modes';
+import { heroGate } from '../unlocks';
 import Phaser from 'phaser';
 import { icon } from '../art/icons';
 import { playSfx } from '../audio/sfx';
@@ -8,7 +11,7 @@ import { reducedEffects } from '../preferences';
 import { heroes, heroTexture } from '../run';
 import { button, fitLabel, gold, label, muted } from './style';
 
-export const evolutionPrompt = 'Choose an evolution after clearing Floor 30';
+export const evolutionPrompt = 'Evolve after the third guardian';
 export const heroColumns = 4;
 const accents = [
   0xffc05d, 0x68e5a2, 0x83bdff, 0xff8c51, 0xfa617e, 0xffda73, 0x84e5ee, 0xff7161, 0xc398fc,
@@ -29,17 +32,18 @@ export function heroLine(hero: number) {
 export function biography(index: number) {
   const name = heroes[index].name;
   const book = readCollection();
-  const high = Math.max(book.totals['floor:' + name] ?? 0, ...book.history.filter(r => r.hero === name).map(r => r.floor));
+  const high = Math.max(book.totals['floor:' + name] ?? 0, ...book.history.filter(r => r.hero === name).map(r => floorNumber({floor:r.floor,rules:{mode:r.mode??'tower',tier:r.tier??1}})));
   const wins = book.totals['win:' + name] ?? 0;
   const record = high ? `Best Floor ${high}  •  ${wins} ${wins === 1 ? 'win' : 'wins'}` : 'No runs yet';
   const gear = catalog.filter(card => signatures[card.id]?.hero === name);
   return { record, paths: paths[name], gear };
 }
 
-export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (hero: number) => void) {
+export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (hero: number) => void, unlocked?:readonly number[]) {
   const root = scene.add.container();
   const details = scene.add.container();
-  const portrait = scene.add.image(217, 69, heroTexture(selected)).setScale(4);
+  const style=readCollection().wardrobe?.hero;
+  const portrait = scene.add.image(217, 69, dressed(scene,heroTexture(selected),style)).setScale(4);
   root.add([
     scene.add.rectangle(240, 135, 480, 270, 0x0d0c1c, .85).setInteractive(),
     scene.add.rectangle(325, 68, 288, 83, 0x211b35),
@@ -57,6 +61,10 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
         onPick(i);
       });
     root.add([box, scene.add.image(x, y, heroTexture(i) + '-head').setScale(2)]);
+    if(unlocked && !unlocked.includes(i)){
+      root.add([scene.add.rectangle(x,y,35,27,0x150f27,.6),
+        label(scene,x,y+6,'F'+heroGate(i),9,'#ffdc93').setFontStyle('bold')]);
+    }
     return box;
   });
   const counter = label(scene, 132, 206, '', 10, muted);
@@ -68,7 +76,7 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
     const h = heroLine(i), bio = biography(i), ink = accents[i], color = '#' + ink.toString(16);
     selected = i;
     counter.setText((i + 1) + ' / ' + heroes.length);
-    portrait.setTexture(heroTexture(i));
+    portrait.setTexture(dressed(scene,heroTexture(i),style));
     details.removeAll(true);
     boxes.forEach((b, n) => b.setStrokeStyle(n === i ? 2 : 1, n === i ? ink : 0x554969)
       .setFillStyle(n === i ? 0x50384e : 0x28233c));
@@ -80,12 +88,12 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
     line(360, 84, rest.join(' • '), 9, muted, 208);
     line(360, 100, bio.record, 9, gold, 208);
     const tab = (gear: boolean) => button(scene, gear ? 398 : 252, 126, 141,
-      gear ? 'Signature gear' : 'Paths  /  Floor 30', () => { gearOpen = gear; setSelected(i); }, gear === gearOpen);
+      gear ? 'Signature gear' : 'Paths  /  Boss 3', () => { gearOpen = gear; setSelected(i); }, gear === gearOpen);
     details.add([tab(false), tab(true)]);
     if (!gearOpen) {
       bio.paths.forEach((id, j) => {
         const y = 164 + j * 41, [c, a, b] = evolutions[id];
-        details.add([scene.add.rectangle(325, y, 288, 38, 0x211b35), scene.add.image(204, y, id).setScale(2)]);
+        details.add([scene.add.rectangle(325, y, 288, 38, 0x211b35), scene.add.image(204, y, dressed(scene,id,style)).setScale(2)]);
         line(345, y - 11, id, 11, c, 238);
         line(345, y + 1, a, 9, muted, 238);
         line(345, y + 12, b, 9, muted, 238);

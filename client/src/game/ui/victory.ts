@@ -5,7 +5,7 @@ import { heroTexture } from '../run';
 import { fusionTexture } from '../art/fusion';
 import { guardianKeys, originalRoute } from '../journey';
 import type { Biome } from '../route';
-import { minibosses, guardians, finalBoss, partnerAt } from '../data/minibosses';
+import { minibossAt, minibosses, guardians, finalBoss, partnerAt } from '../data/minibosses';
 import { reducedEffects } from '../preferences';
 import { isAttachment } from '../data/modifiers';
 import { icon } from '../art/icons';
@@ -89,10 +89,10 @@ export function lineup(s: Phaser.Scene, root: Phaser.GameObjects.Container, part
   });
 }
 
-export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?: () => void,visited:readonly Biome[]=originalRoute) {
+export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?: () => void,visited:readonly Biome[]=originalRoute,theme=floor,display=floor) {
   const root = s.add.container(0,0).setScrollFactor(0).setDepth(128);
   const back = s.add.rectangle(240,135,480,270,0x110d21,.96).setScrollFactor(0).setInteractive();
-  const boss = floor > 60 ? minibosses[10] : guardians[visited[floor/10-1]]??finalBoss;
+  const boss = floor > 60 ? minibossAt(theme)??minibosses[10] : guardians[visited[floor/10-1]]??finalBoss;
   const name = floor > 60 ? boss.name + ' + ' + partnerAt(floor)!.name : boss.name;
   root.add(back);
   const ink = parseInt(boss.color.slice(1),16);
@@ -103,7 +103,7 @@ export function bossPhoto(s: Phaser.Scene, floor: number, party: Victor[], done?
       282+220*Math.cos(a+.17),155+150*Math.sin(a+.17));
     rays.fillStyle(ink,.65).fillRect(111+(i*53)%348,99+(i*37)%60,2,2);
   }
-  root.add([rays, label(s,282,48,'FLOOR ' + floor + ' CLEARED',17,gold),
+  root.add([rays, label(s,282,48,'FLOOR ' + display + ' CLEARED',17,gold),
     label(s,282,73,name + ' defeated',11,'light' in boss ? boss.light : gold),
     label(s,282,248,'Tap or click to continue',9,'#c8badc')]);
   lineup(s,root,party,floor,visited);

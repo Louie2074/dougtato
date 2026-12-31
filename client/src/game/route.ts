@@ -8,6 +8,7 @@ const starters = [10,20,70] as const;
 type Stream = 'routes' | 'shops' | 'events' | 'encounters';
 export type Route = {
   version: 1;
+  classic?: true;
   seed: string;
   slot: number;
   states: Record<Stream,number>;
@@ -16,6 +17,7 @@ export type Route = {
 
 type Routed = Pick<RunState,'floor'|'route'|'practiceBiome'|'testing'>;
 export function biomeAt(run: Routed, depth = run.floor): Biome | 60 {
+  if(depth>60 && run.route)return endlessBiome(depth);
   if (depth > 50) return 60;
   if (run.testing && run.practiceBiome) return run.practiceBiome;
   const slot = Math.max(0,Math.ceil(depth/10)-1);
@@ -25,9 +27,15 @@ export function biomeAt(run: Routed, depth = run.floor): Biome | 60 {
 // Only art, bosses and thematic rules use this number. Timers, progression,
 // prices and eligibility always use the actual depth, including in Endless.
 export function themeFloor(run: Routed, depth = run.floor) {
-  if (depth < 1 || depth > 50) return depth;
+  if (depth < 1 || (depth > 50 && (depth<=60 || !run.route))) return depth;
   const theme = biomeAt(run,depth);
   return (theme > 60 ? 1000 : 0) + theme - 9 + (depth - 1) % 10;
+}
+
+// Twelve distinct districts per Endless cycle. Partner selection is shared
+// with the UI, so recovery and spectator snapshots need no extra seed.
+export function endlessBiome(depth:number){
+  return biomes[((Math.floor((depth-61)/10)*5+6)%12+12)%12];
 }
 
 function initial(key: string) {
@@ -60,6 +68,11 @@ function newRoute(seed: string, slot: number): Route {
 
 export function startRoute(run: RunState, seed = run.runId, slot = 0) {
   run.route = newRoute(seed,slot);
+  if(run.rules?.mode==='daily')run.route.states.shops=initial('tower/1/'+seed+'/shops/0');
+  if(run.rules?.mode==='custom' && run.rules.classic){
+    run.route.classic=true;
+    run.route.visited=[10,20,30,40,50];
+  }
   run.waveSeed = 'tower/1/' + seed + '/waves';
 }
 
@@ -92,13 +105,17 @@ export function portalWinner(route: Route, votes: number[]) {
 export function validRoute(route: Route, floor: number) {
   if (!route || route.version !== 1 || typeof route.seed !== 'string' || !route.seed || route.seed.length > 128 ||
     !Number.isInteger(route.slot) || route.slot < 0 || route.slot > 3 ||
-    !Array.isArray(route.visited) || route.visited.length !== Math.min(5,Math.max(1,Math.ceil(floor/10))) ||
+    !Array.isArray(route.visited) || route.visited.length !== (route.classic?5:Math.min(5,Math.max(1,Math.ceil(floor/10)))) ||
     !route.states) return false;
   const replay = newRoute(route.seed,route.slot);
+  if(route.classic!==undefined){
+    if(route.classic!==true||route.visited.some((x,i)=>x!==biomes[i]))return false;
+  }else{
   if (replay.visited[0] !== route.visited[0]) return false;
   for (const choice of route.visited.slice(1)) {
     if (!drawPair(replay,replay.states).includes(choice)) return false;
     replay.visited.push(choice);
+  }
   }
   return replay.states.routes === route.states.routes &&
     (Object.keys(replay.states) as Stream[]).every(k=> Number.isInteger(route.states[k]) &&

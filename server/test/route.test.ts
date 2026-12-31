@@ -42,7 +42,9 @@ test('seeded choices visit five unique regular biomes then Prism with no extra d
     assert.equal(new Set(r.visited).size,5);
     assert.equal(themeFloor(run,51),51);
     assert.equal(biomeAt(run),60);
-    assert.equal(themeFloor(run,71),71);
+    assert.equal(themeFloor({...run,route:undefined},71),71);
+    assert.equal(new Set(Array.from({length:12},(_,i)=>biomeAt(run,61+i*10))).size,12);
+    assert.equal(themeFloor(run,71)%10,1);
     for (const id of r.visited) seen.add(id);
   }
   assert.deepEqual(first,new Set([10,20,70]));

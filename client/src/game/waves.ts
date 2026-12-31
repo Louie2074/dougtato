@@ -6,8 +6,9 @@ import { LEFT, RIGHT, BOTTOM } from './field';
 
 export const waveIds = ['swarm','eliteHunt','stampede','lastStand','doubleTrouble','treasureRush',
   'siege','nightfall','mutations','survival'] as const;
-export type WaveId = typeof waveIds[number];
+export type WaveId = typeof waveIds[number] | 'procession';
 export const waveRules = {
+  procession: {name:'Bone Procession', rule:'Slip behind the shields. Strike the lich and its escorts.'},
   swarm: {name:'The Swarm', rule:'Small, weak enemies arrive in packs. Keep moving.'},
   eliteHunt: {name:'Elite Hunt', rule:'Fewer enemies. Every foe can rush or fire a volley.'},
   stampede: {name:'Stampede', rule:'Watch for arrows. Stand in a gap as runners charge.'},
@@ -64,7 +65,7 @@ export class SpecialWave {
     if (this.suppressTerrain) {
       for(let i=objects.length-1;i>=0;i--) if(objects[i].kind!=='crate') objects.splice(i,1);
     }
-    this.pack=id==='swarm'?5+extra:id==='siege'?4:id==='doubleTrouble'?2:id==='survival'?3:1;
+    this.pack=id==='swarm'?5+extra:(id==='siege'||id==='procession')?4:id==='doubleTrouble'?2:id==='survival'?3:1;
     this.mixture=(['runner','shambler','swordsman','runner','shambler','spitter','shield','spearman',
       'shambler','archer','brute','runner','flanker'] as EnemyId[]).filter(key=>ENEMIES[key].unlock<=floor);
     switch (id) {
@@ -117,8 +118,8 @@ export class SpecialWave {
     const sign=alongX?(edge.y<135?1:-1):(edge.x<240?1:-1);
     const size=Math.min(room,this.pack);
     for(let i=0;i<size;i++) {
-      const front=this.id==='siege' && (index+i)%4<2;
-      const line=this.id==='siege'?(i%2-.5)*32:(i-(size-1)/2)*23;
+      const front=(this.id==='siege'||this.id==='procession') && (index+i)%4<2;
+      const line=(this.id==='siege'||this.id==='procession')?(i%2-.5)*32:(i-(size-1)/2)*23;
       const inward=front?sign*28:0;
       const spot={
         x:Math.min(RIGHT-12,Math.max(LEFT+12,edge.x+(alongX?line:inward))),
@@ -140,6 +141,7 @@ export class SpecialWave {
       case 'swarm': return {id:'swarmling'};
       case 'eliteHunt': return {id,elite};
       case 'doubleTrouble': if(order<2) return {id:'commander',elite}; break;
+      case 'procession': return {id:(['shield','spearman','lich','runner','shield','archer','commander','mender'] as const)[order%8],elite:order%8===7?'volley':undefined};
       case 'siege': return {id:(['shield','spearman','archer','swordsman'] as const)[order%4]};
     }
     return {id};
@@ -149,6 +151,7 @@ export class SpecialWave {
     if(this.id==='swarm') {
       enemy.def={...enemy.def,damage:3,scale:.67,speed:47};
     }
+    if(this.id==='procession')this.mutate(enemy,time);
     if(this.id==='mutations') this.mutate(enemy,time);
   }
 
