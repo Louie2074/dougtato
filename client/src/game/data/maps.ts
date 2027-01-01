@@ -79,5 +79,6 @@ export function mapForFloor(floor: number) {
 }
 
 export function stageMusic(floor: number, boss = false) {
+  if (boss && floor%10===0 && districts[districtFor(floor)]?.boss.key==='warden') return 'music-warden-boss';
   return `music-${districts[districtFor(floor)]?.track}${boss ? '-boss' : ''}`;
 }
