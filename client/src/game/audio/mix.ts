@@ -47,6 +47,9 @@ function channel(key: string): [string, number, number] {
   if (key.startsWith('release-')) return ['release', 80, 0.34];
   if (key.startsWith('attack-')) return ['attack', 170, 0.36];
   if (['laser', 'buried', 'veil', 'hurt', 'revive', 'block'].includes(key)) return [key, 120, 0.42];
+  if (key === 'absorb' || key === 'shatter' || key === 'evade') return ['defense', 105, .39];
+  if (key === 'spin' || key === 'vent') return [key, 320, .31];
+  if (key === 'phoenix') return [key, 420, .42];
   if (key === 'crit') return ['crit', 125, 0.28];
   if (key === 'melee-impact') return ['impact', 77, .34];
   if (key === 'hit') return ['impact', 77, 0.15];

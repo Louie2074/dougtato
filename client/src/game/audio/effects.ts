@@ -337,6 +337,31 @@ for (const [id, [windup, release]] of Object.entries(enemyCues)) {
   patches['release-' + id] = release;
 }
 
+// Short transients leave room for enemy windups. The three streak calls use
+// one voice at increasing pitch, just like the two feet alternate their pitch.
+const accents = {
+  absorb: [[146, 290, 175, .32, 'sine'], [165, 1280, 1050, .21], [105, 1920, 1840, .16, 'sine', 24], snap],
+  shatter: [snap, [96, 340, 56, .39], [164, 4800, 610, .22, 'dust'], [132, 2060, 900, .19, 'sine', 20],
+    [155, 1390, 580, .19, 'triangle', 66], [128, 2530, 1760, .1, 'sine', 110]],
+  evade: [[112, 380, 3300, .27, 'dust'], [116, 1800, 210, .19, 'dust', 54], [128, 960, 241, .2, 'sine', 16]],
+  vent: [[68, 380, 146, .25, 'pulse', 24], [365, 3300, 180, .36, 'dust', 52],
+    [270, 1370, 185, .15, 'triangle', 60, 60], [60, 560, 197, .2, 'pulse', 414], [99, 921, 987, .15, 'sine', 443]],
+  spin: [[172, 145, 440, .22, 'pulse', 0, 17], [144, 800, 2500, .15, 'dust'], [87, 860, 430, .2, 'triangle', 108]],
+  phoenix: [[448, 120, 1940, .28, 'dust'], [265, 104, 520, .33], [277, 411, 828, .21, 'pulse', 115],
+    [404, 1240, 1250, .19, 'sine', 242], [310, 2480, 2510, .1, 'sine', 275]],
+  streak: [[55, 320, 125, .25, 'pulse'], [124, 510, 990, .2, 'triangle', 15],
+    [204, 1470, 1490, .19, 'sine', 87], [99, 2940, 2970, .1, 'sine', 98]],
+  stepGrass: [[84, 2300, 570, .2, 'dust'], [48, 168, 86, .19], [38, 3100, 890, .15, 'dust', 31]],
+  stepSnow: [[114, 1380, 220, .3, 'dust'], [65, 750, 3200, .18, 'dust', 23], [48, 220, 106, .16]],
+  stepWater: [[99, 1770, 420, .21, 'dust'], [63, 270, 660, .19, 'sine'], [72, 460, 960, .13, 'sine', 44]],
+  stepIce: [[125, 2600, 720, .19, 'dust'], [102, 1470, 1650, .14, 'sine'], [45, 298, 140, .21]],
+  stepMud: [[69, 156, 68, .24], [92, 123, 420, .17, 'pulse', 22], [109, 1120, 244, .23, 'dust']],
+  stepMetal: [[60, 238, 88, .28], [96, 847, 790, .14, 'triangle'], [51, 1650, 1410, .12, 'sine', 9], snap],
+  stepDust: [[69, 168, 69, .25], [102, 1530, 340, .28, 'dust'], [50, 3480, 840, .1, 'dust', 31]],
+  stepVoid: [[124, 330, 102, .2, 'sine'], [122, 540, 1030, .14, 'triangle', 26], [60, 1900, 840, .14, 'dust']],
+} satisfies Record<string, Patch>;
+Object.assign(patches, accents);
+
 // Independent noise generator so loading effects never changes gameplay randomness.
 export function effects(rate: number) {
   let seed = 173;

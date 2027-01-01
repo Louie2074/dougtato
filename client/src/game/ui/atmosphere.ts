@@ -145,6 +145,19 @@ export const flecks = {
   mud: 0x988454, violet: 0xb695f0, ash: 0xb4a7a0, prism: 0xa4eaff, ice: 0xbbeeff,
 };
 
+const footsteps = {
+  grass: 'stepGrass', petal: 'stepGrass', pollen: 'stepGrass', water: 'stepWater', snow: 'stepSnow',
+  ice: 'stepIce', mud: 'stepMud', dust: 'stepDust', cinder: 'stepDust', ash: 'stepDust',
+  violet: 'stepVoid', prism: 'stepVoid',
+};
+const dungeonSteps = ['stepMetal', 'stepMud', 'stepIce', 'stepMud', 'stepVoid', 'stepVoid',
+  'stepWater', 'step', 'stepDust', 'stepGrass', 'stepMetal', 'step', 'step'];
+
+export function footstep(floor: number) {
+  const { index, stage } = mapForFloor(floor);
+  return stage > 5 ? dungeonSteps[index] : footsteps[surfaces[index][stage - 1]];
+}
+
 export function tracks(scene: Phaser.Scene) {
   const marks = scene.add.graphics().setDepth(0.4);
   const last = new Map<string, { x: number; y: number; foot: number }>();
@@ -180,8 +193,13 @@ export function tracks(scene: Phaser.Scene) {
           .fillRect(x - 2, y, 4, 5)
           .fillStyle(0xe2faff, 1 - a)
           .fillRect(x - 2, y + 5, 4, 1);
-      else if (kind === 'water') marks.lineStyle(1, 0xc0f6ff, 0.7 * (1 - a)).strokeEllipse(x, y, 6 + a * 28, 3 + a * 12);
-      else if (kind !== 'grass') {
+      else if (kind === 'water') {
+        marks.lineStyle(1, 0xc0f6ff, 0.7 * (1 - a)).strokeEllipse(x, y, 6 + a * 28, 3 + a * 12);
+        if (a < .5) for (const side of [-1, 1])
+          marks.fillStyle(0xcffaff, .8 - a).fillRect(x + side * Math.round(2 + 13 * a), y - Math.round(6 * Math.sin(a * 6.28)), 2, 2);
+      } else if (kind === 'mud') {
+        marks.fillStyle(0x392433, .55 * (1 - a)).fillRect(x - 2, y, 4, 3).fillRect(x - 1, y + 4, 3, 1);
+      } else if (kind !== 'grass') {
         marks.fillStyle(flecks[kind], 0.65 * (1 - a));
         for (const side of [-1, 1])
           marks.fillRect(x + side * Math.round(2 + a * 5), y - Math.round(4 * Math.sin(a * Math.PI)), 2, 2);

@@ -6,8 +6,9 @@ import { LEFT, RIGHT, TOP, BOTTOM, WINDOW_HEIGHT, HEIGHT, ART_HEIGHT } from '../
 import { mapForFloor } from '../data/maps';
 import { quality, reducedEffects, preference } from '../preferences';
 import { surfaces, flecks } from './atmosphere';
+import { drawReaction, type Reaction } from './reactions';
 
-type Kind = 'chips' | 'case' | 'blast' | 'mark' | 'heal' | 'star' | 'spawn' | 'dust';
+type Kind = Reaction | 'chips' | 'case' | 'blast' | 'mark' | 'heal' | 'star' | 'spawn' | 'dust';
 type Dot = Position & { kind: Kind; at: number; life: number; color: number; size: number };
 const materials = [0xf6974b, 0xffc748, 0xabebff, 0x9bda67, 0xc392ff, 0xffdf85, 0x39dcce, 0xad9bff, 0xffd465, 0x93df69, 0xffa563, 0xff406f, 0x68eaaa];
 const residue = {
@@ -91,7 +92,8 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number, keys: ()
       add('star', e, 0xffdf55, 245, 21);
       add('chips', e, 0xfff4bc, 260, 13);
     }
-    if (e.kind === 'revive') add('star', e, 0x76ffd5, 530, 26);
+    if (e.kind === 'revive') add(e.cue ?? 'rescue', e, 0, 680);
+    else if (e.cue) add(e.cue, e, 0, e.cue === 'vent' ? 550 : e.cue === 'shatter' ? 380 : 255);
     if (e.heal) {
       const drain = e.heal === 'Leech' || e.heal === 'Lifesteal';
       add(
@@ -141,7 +143,7 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number, keys: ()
           .fillRect(a - 3, b, 7, 2)
           .fillRect(a, b - 3, 2, 8);
       }
-    } else {
+    } else if (d.kind === 'chips' || d.kind === 'dust') {
       const ink = d.kind === 'dust' ? ground : air;
       for (let i = 0; i < (quality === 2 ? 5 : 3); i++)
         ink
@@ -152,7 +154,7 @@ export function battleDetails(scene: Phaser.Scene, floor: () => number, keys: ()
             3,
             2,
           );
-    }
+    } else drawReaction(air, d.kind, x, y, t);
   }
   function shadow(p: Position, w: number) {
     const offset =

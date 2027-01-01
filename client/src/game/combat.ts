@@ -1265,7 +1265,7 @@ export class Combat {
     player.volley = volley + 1;
     if (run.weapon==='plasmaRifle' && player.volley%6===0) {
       player.nextFire+=550;
-      this.effect(player,{kind:'aura',text:'VENT',color:w.color});
+      this.effect(player,{kind:'aura',cue:'vent',text:'VENT',color:w.color});
     }
     const powerBonus = (run.weapon==='plasmaRifle' ? (volley%6)*.135 : 0) +
       (player.volley%3===0?.6*stacks('pendulum',run):0) + (player.volley % 10 === 0 ? 2 * stacks('lastRound', run) : 0) +
@@ -1287,6 +1287,9 @@ export class Combat {
     }
     if(meleeWeapon(run))return this.swing(player,aim,volley,1+powerBonus,moving,stats);
     if (layer) this.sounds.add(layer);
+    // Use the actual volley and spin clocks, including pauses and fire-rate buffs.
+    const charge = run.weapon === 'plasmaRifle' ? volley % 6 / 5 : run.weapon === 'minigun' ? spin : undefined;
+    let spunUp = spin === 1 && (player.firedAt ?? 0) - (buffs.start ?? 0) < spinUpMs;
     const shoot = (angle: number, power = 1) => {
       if (run.hp <= 0 || !this.players().includes(player)) return;
       player.rounds = (player.rounds ?? 0) + 1;
@@ -1300,7 +1303,8 @@ export class Combat {
       player.firedAt = this.time;
       this.sounds.add(run.weapon && run.weapon!=='rifle'?'weapon-'+run.weapon:'rifle');
       this.effect({ x: player.x + 16 * Math.cos(angle), y: player.y + 16 * Math.sin(angle) },
-        { kind: 'muzzle', weapon:run.weapon, to: { x: player.x, y: player.y } });
+        { kind: 'muzzle', weapon:run.weapon, charge, cue: spunUp ? 'spin' : undefined, to: { x: player.x, y: player.y } });
+      spunUp = false;
       this.launchShot(player, {
         key: 'bullet', weapon:run.weapon,
         tracer,
@@ -1812,7 +1816,7 @@ export class Combat {
       player.invuln = this.time + (run.evolution==='Phantom'?1200:500);
       if (run.items.ghostBoots) player.passives.ghostUntil = this.time + 1000 + 600 * run.items.ghostBoots;
       if(run.evolution==='Phantom')player.vanished=player.invuln;
-      this.effect(player, { kind: 'aura', text: 'DODGE', color: 0x78e4b4 });
+      this.effect(player, { kind: 'aura', cue: 'evade', text: 'DODGE', color: 0x78e4b4 });
       return;
     }
     if(this.tier===0)damage*=.7;
@@ -1834,7 +1838,11 @@ export class Combat {
     if(absorbed)run.shield!-=absorbed;
     run.hp = Math.max(0, run.hp - hit + absorbed);
     run.taken += healthBefore - run.hp;
-    if (run.hp > 0) this.effect(player, { kind: 'damage', color: 0xff5484, text: healthBefore===run.hp?'BLOCK':'-' + (healthBefore - run.hp) });
+    if (run.hp > 0) this.effect(player, {
+      kind: 'damage', cue: absorbed ? run.shield ? 'absorb' : 'shatter' : undefined,
+      color: healthBefore === run.hp ? 0x86eaff : 0xff5484,
+      text: healthBefore === run.hp ? 'BLOCK' : '-' + (healthBefore - run.hp),
+    });
     run.cause = cause;
     this.damaged.add(player);
     player.invuln = this.time + (this.plan.ambush ? 750 : 500) + 50 * stacks('charm', run) + 80*stacks('splitSecond',run);
@@ -1843,9 +1851,11 @@ export class Combat {
       run.taken--;
       buffs.endure=0;
     }
-    this.sounds.add('hurt');
-    player.hurtUntil = this.time + 120;
     const lost = healthBefore - run.hp;
+    if (lost) {
+      this.sounds.add('hurt');
+      player.hurtUntil = this.time + 120;
+    }
     this.reviveFeather(player);
     this.recordHit(run, lost);
     if (!lost) return;
@@ -1879,8 +1889,7 @@ export class Combat {
       run.items.feather = stacks('feather', run) - 1;
       run.hp = Math.ceil(run.maxHp / 2);
       player.invuln = this.time + 2000;
-      this.sounds.add('revive');
-      this.effect(player, { kind: 'revive', radius: 40, color: 0xffcd60, text: 'PHOENIX / REVIVED' });
+      this.effect(player, { kind: 'revive', cue: 'phoenix', radius: 40, color: 0xffcd60, text: 'PHOENIX / REVIVED' });
     }
   }
 
