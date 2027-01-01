@@ -424,7 +424,9 @@ export class CoopArenaScene extends GameScene {
     const player = state.players[this.room.sessionId];
     if (player) this.motion.reconcile(player);
     let message = '';
-    if (state.phase === 'playing') {
+    if (state.partyState === 'reconnecting') {
+      message = 'WAITING FOR TEAMMATE TO RECONNECT';
+    } else if (state.phase === 'playing') {
       if (player?.down) {
         if (player.revive !== undefined) message = 'DOWN • WAIT FOR A TEAMMATE';
         else if (state.boss) message = 'RESCUE USED • BOSS CLEAR HEALS ALL';
@@ -442,6 +444,7 @@ export class CoopArenaScene extends GameScene {
       waveSeconds: state.waveSeconds,
       loadout: player?.loadout,
       cleared: state.phase === 'cleared',
+      stranded: state.partyState === 'stranded',
       boss: state.phase === 'playing' ? state.boss : undefined,
     });
   }

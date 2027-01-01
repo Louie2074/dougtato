@@ -158,7 +158,7 @@ export class CoopRoom extends Room {
     },
     takeStairs(client: Client, revision: unknown) {
       const player = this.connectedPlayer(client, revision);
-      if (player && player.run.hp > 0 && this.phase === 'cleared' && !this.shrine) this.takeStairs();
+      if (player && this.phase === 'cleared' && !this.shrine && (player.run.hp > 0 || this.partyState() === 'stranded')) this.takeStairs();
     },
     trial(client: Client, msg?: { revision: number; x: number; y: number }) {
       const room = this.shrine;
@@ -432,7 +432,9 @@ export class CoopRoom extends Room {
       log('player_reconnected', { ...this.logContext(), slot: player.slot + 1 });
     }
     this.publish();
-    this.publishShop();
+    // The last connected seat may have been waiting on a player who
+    // dropped after it. Reward shops cannot be un-readied.
+    this.publishShop(this.clients, true);
   }
 
   onLeave(client: Client, closeCode?: number) {
@@ -485,6 +487,20 @@ export class CoopRoom extends Room {
   }
   private playerRecord<T>(read: (player: Player) => T): Record<string, T> {
     return Object.fromEntries(Array.from(this.players, ([id, player]) => [id, read(player)]));
+  }
+
+  // Reserve the last survivor's place during reconnect. After a permanent
+  // departure, a cleared party can still use Continue under normal revive rules.
+  private partyState(): CampaignState['partyState'] {
+    if (this.shrine || (this.phase !== 'playing' && this.phase !== 'cleared')) return;
+    let reserved = false;
+    for (const player of this.players.values()) {
+      if (player.run.hp <= 0) continue;
+      if (player.connected) return;
+      reserved = true;
+    }
+    if (reserved) return 'reconnecting';
+    if (this.phase === 'cleared') return 'stranded';
   }
 
   private connectedPlayer(client: Client, revision: unknown) {
@@ -593,7 +609,9 @@ export class CoopRoom extends Room {
     if (this.portal) return this.stepPortal(this.portal,dt);
     const combat = this.combat;
     if (!combat) return;
-    for (const player of this.connected()) {
+    const party = this.connected();
+    if (!party.length || this.partyState() === 'reconnecting') return;
+    for (const player of party) {
       if (!player.moves) continue;
       const command = player.moves.shift();
       player.input = command && { ...command, at: combat.time };
@@ -781,6 +799,7 @@ export class CoopRoom extends Room {
       visited: run?.route?.visited,
       diagnosticsId: this.diagnosticsId,
       shrine: this.shrine,
+      partyState: this.partyState(),
       introMs: this.introMs,
       phase: this.phase,
       host: this.host,
