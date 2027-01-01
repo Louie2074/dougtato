@@ -87,26 +87,51 @@ const regions:Record<string,[Band,Battle]> = {
     [170,'bone','k.kksh.t.k.ks.th','8.67.864 5.34.531 4.13.410 1.0.10..']],
 };
 
-// A detuned pair, breath noise or a struck overtone gives each instrument
-// its own articulation. Tables keep the audio thread free of synthesis.
-const cycle = 2048;
-function timbre(...partials:number[]) {
-  return Float32Array.from({length:cycle}, (_,i) =>
-    partials.reduce((v,a,n)=>v+a*Math.sin(i*2*Math.PI*(n+1)/cycle),0));
+// Cartridge voices. Blend a stepped triangle with a DC-balanced pulse.
+// A short ramp at each edge keeps high pulse notes from sounding brittle.
+const cycle=2048;
+function chip(duty:number, pulse:number, steps=16) {
+  return Float32Array.from({length:cycle},(_,i)=>{
+    const t=i/cycle;
+    const triangle=Math.round((1-4*Math.abs(t-.5))*steps)/steps;
+    const ramp=(x:number)=>Math.min(1,Math.max(0,x*48));
+    const square=1.45*(ramp(t)-ramp(t-duty)-duty);
+    return triangle*(1-pulse)+square*pulse;
+  });
 }
+const vibratoWave=Float32Array.from({length:cycle},(_,i)=>Math.sin(2*Math.PI*i/cycle));
 const waves = {
-  bass:timbre(.74,.23,.11), bell:timbre(.78,.1,0,.11,0,.08),
-  reed:timbre(.62,.06,.33,0,.18,0,.08), flute:timbre(.87,.14,.05),
-  lute:timbre(.67,.26,.13,.06), steel:timbre(.58,0,.17,.14,0,.12),
-  pulse:timbre(.67,.29,.04,-.12,-.08), organ:timbre(.55,.29,0,.17,.04,0,0,.1),
-  glass:timbre(.78,0,.06,0,.13), sub:timbre(.86,.06,.08),
-  horn:timbre(.46,.36,.26,.19,.13,.07,.03), choir:timbre(.49,.06,.2,.27,.08,.035),
-  strings:timbre(.52,.24,.19,.08,.11,.09,.05,.04,.06),
-  buzz:timbre(.52,0,.24,0,.19,0,.11,0,.065), anvil:timbre(.56,.08,0,.16,0,0,.1),
-  pipe:timbre(.63,.08,.17,.05,.13), bone:timbre(.85,0,0,.17),
-  oud:timbre(.63,.27,-.18,-.19,.03,.12), accordion:timbre(.51,.29,.19,.19,.06,.09),
-  chug:timbre(.61,.23,.31,.14,.2,0,.1), wind:timbre(.71,.1,.14,.06),
+  bass:chip(.5,.35), bell:chip(.125,.25), reed:chip(.25,.84),
+  flute:chip(.5,.08), lute:chip(.25,.62), steel:chip(.125,.91),
+  pulse:chip(.5,1), organ:chip(.5,.65), glass:chip(.125,.08,32),
+  sub:chip(.5,.12), horn:chip(.375,.85), choir:chip(.5,.38),
+  strings:chip(.25,.69), buzz:chip(.125,1), anvil:chip(.125,.94,4),
+  bone:chip(.25,.18,6), pipe:chip(.375,.67), oud:chip(.1875,.7),
+  accordion:chip(.375,.78), chug:chip(.5,.96,4), wind:chip(.5,.18),
 };
+
+// A second chip channel answers the lead. Each pattern is one bar of
+// sixteenths relative to the harmony. Dots leave space for the main tune.
+const flourishes:Record<string,[Voice,string,string]>={
+  menu:['flute','....47..9...74..','....97..4...20..'],
+  shop:['pulse','..24..74..24..97','..42..07..42..10'],
+  secret:['glass','047b....b74.....','....1246....7641'],
+  summit:['horn','0...247...9.b...','b...974...7.4...'],
+  foundry:['chug','00.0..40.00.4.20','00..00..40.420..'],
+  hive:['buzz','47974797..979747','79747974..424024'],
+  citadel:['bell','7...b..9....4...','....9..7....b.9.'],
+  marsh:['reed','..01..4...6..10.','..32..0..60...1.'],
+  rift:['sub','0......10...1...','....10......8.1.'],
+  sanctum:['organ','047b9742047b9742','0247679b97674210'],
+  leviathan:['accordion','0..47.0..47.2.4.','7..42.7..42.4.2.'],
+  roc:['wind','..0479b.....974.','..02479.....b97.'],
+  pharaoh:['oud','0102..4542..101.','4542..3101..210.'],
+  treant:['flute','....79b..97...4.','..42...47...979.'],
+  automaton:['steel','0.7.0.4.0.7.0.2.','7.0.4.0.2.0.4.0.'],
+  bishop:['organ','0...4...7...6.4.','3...5...4...1.0.'],
+  lichKing:['bone','01..41..81..64..','..10..41..86..10'],
+};
+
 // Attack (ms), falloff, secondary partial ratio, depth, vibrato/bend.
 const articulation:Record<Voice,number[]> = {
   bass:[4,1], bell:[2,3,2.76,.27], reed:[15,.9,1.009,.22,.016],
@@ -153,17 +178,17 @@ export function arrangement(key:string) {
       const offset=Math.round(start*step), frames=Math.min(out.length-offset-1,Math.floor(duration*step));
       const wave=waves[voice];
       const [rise,fall,ratio,depth,vibrato]=articulation[voice];
-      const attack=sampleRate*rise/1000;
+      const attack=sampleRate*Math.min(10,rise)/1000;
       const speed=cycle*(voice==='buzz'?13:5.4)/sampleRate;
       const breath=voice==='wind'||voice==='flute'||voice==='pipe';
       const bent=voice==='reed'||voice==='oud'||voice==='pipe';
       let pos=0,env=1,air=0;
       for (let i=0;i<frames;i++) {
         const onset=Math.min(1,i/attack);
-        const mod=vibrato?vibrato*(waves.flute[(i*speed)&2047]-(bent?3*(1-onset):0)):0;
+        const mod=vibrato?vibrato*(vibratoWave[(i*speed)&2047]-(bent?3*(1-onset):0)):0;
         pos+=increment*(1+mod);
         let value=wave[pos&2047];
-        if(ratio)value+=depth*wave[(pos*ratio)&2047];
+        if(ratio)value+=.48*depth*wave[(pos*ratio)&2047];
         if(breath) {
           air+=.32*(random()-air);
           value+=air*(voice==='wind'?.32:.14);
@@ -183,7 +208,7 @@ export function arrangement(key:string) {
       const offset=Math.round(at*step);
       let noise=0,pos=0;
       for(let i=0;i<length;i++) {
-        const env=1-i/length, n=random();
+        const env=1-i/length, n=random()<0?-0.58:0.58;
         noise+=(n-noise)*.48;
         const cube=env*env*env;
         const freq=kick?48+135*cube*cube*cube:snare?182:(wood?196:102)+(16-at)*6+57*cube;
@@ -197,9 +222,22 @@ export function arrangement(key:string) {
       }
     }
     const phrase=section%2, line=phrases[phrase][index%4];
+    const [echo,first,second]=flourishes[id];
+    const answerLine=turn || phrase ? second : first;
+    const lowAnswer=id==='foundry'||id==='rift'||id==='bishop';
+    if(!drop && (boss || lift || index%2===0 || id==='secret')) {
+      for(let n=0;n<16;n++){
+        const degree=parseInt(answerLine[n],16);
+        if(!Number.isFinite(degree))continue;
+        const at=n+(n%4>=2?swing:0);
+        const sustained=answerLine[n+1]==='.' && answerLine[n+2]==='.';
+        play(echo,chord+degree+(lowAnswer?-7:id==='secret'||id==='citadel'?7:0),
+          at,sustained?2.52:.84,(boss?.084:.094)*(line[n>>1]==='.'?1.25:.78));
+      }
+    }
     const solo=boss?battle[1]:lead;
     // The second half trades the theme between soloist and orchestra.
-    const instrument=section>=4 && !lift?reply:solo;
+    const instrument=(boss?section>=4 && !lift:section===3)?reply:solo;
     if(boss && index%4===0) {
       drum(0,'c');
       play('sub',-14,0,7,.21);
@@ -216,7 +254,13 @@ export function arrangement(key:string) {
         while(line[end]==='-')end++;
         const length=end*2+(end%2)*swing-at;
         const octave=section===7 && note<5?7:0;
-        play(instrument,note+octave,at,length*.96,.197);
+        // Move the tune above the bass. Buzzing wings and desert grace
+        // notes retrigger quickly, while the organ sustains across beats.
+        const pitch=note+octave+(id==='rift' && !boss?0:7);
+        const grace=id==='pharaoh' || id==='hive' || (id==='marsh' && turn);
+        const pick=grace && i%3===0?.4:0;
+        if(pick)play(instrument,pitch+(id==='pharaoh'?-1:1),at,pick,.14);
+        play(instrument,pitch,at+pick,(length-pick)*(id==='bishop'?.99:.91),.185);
         if(boss && (lift || intensity || i%4===0)) {
           play(phrase?'strings':'horn',note-7,at,length*.85,.117);
           if(intensity===2 || section===7)play('strings',note+4,at,length*.86,.064);
@@ -233,7 +277,7 @@ export function arrangement(key:string) {
         play('strings',chord-7+(i%4===3?4:0),at,1.46,i%2?.077:.12);
         if(intensity===2 || (lift && turn))play('strings',chord-3,at+.95,.87,.088);
       }
-      if(i%2 && (!drop || i>=5)) {
+      if(i%2 && !lift && (!drop || i>=5) && id!=='secret') {
         const arp=[4,2,7,4][(i>>1)^(phrase?1:0)];
         play(reply,chord+arp,at,next-at,.083);
       }
@@ -265,7 +309,7 @@ export function arrangement(key:string) {
       if(i>=2*delay)out[i]+=.057*out[i-2*delay];
     }
     // Soften only the transients. Fade the far end of the reverb tail.
-    const gain=(boss?.87-.041*intensity:1)*(trim[id]??1);
+    const gain=(boss?.78-.041*intensity:.91)*(trim[id]??1);
     for(let i=0;i<out.length;i++){
       const x=out[i]*gain;
       out[i]=x/(1+.54*Math.abs(x))*Math.min(1,(out.length-1-i)/450);
