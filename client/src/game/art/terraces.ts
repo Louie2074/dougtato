@@ -1,3 +1,4 @@
+import { scenery } from './scenery';
 import { paintLands } from './newLands';
 import type Phaser from 'phaser';
 import type { mapForFloor } from '../data/maps';
@@ -110,9 +111,11 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
     box(0, y, 360, 1, dawn);
   }
   ctx.globalAlpha = 1;
-  oval(209, 11, 7, 7, dawn);
-  oval(209, 11, 5, 5, '#fff5cb');
-  if (region >= 4) oval(211, 9, 5, 5, sky);
+  if (!(region === 4 && (stage === 1 || stage === 4))) {
+    oval(64, 11, 7, 7, dawn);
+    oval(64, 11, 5, 5, '#fff5cb');
+    if (region >= 4 && !(region === 5 && stage === 4)) oval(66, 9, 5, 5, sky);
+  }
   for (let j = 0; j < 40; j++) box(roll(360), roll(15), region < 4 ? roll(14) + 3 : 1, 1, '#fff4da75');
   for (let layer = 0; layer < 2; layer++) {
     for (let x = 0; x < 360; x++) {
@@ -124,7 +127,7 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
   const ruins = region === 5 || (region === 4 && stage === 2);
   for (let x = 6; x < 360; x += 16 + roll(8)) {
     const h = 6 + roll(9);
-    if ((stage >= 4 && region === 0) || stage === 5) {
+    if (stage >= 4 && region === 0) {
       box(x, 24 - h, 8, h, dark);
       box(x - 1, 23 - h, 10, 2, ink);
       if (region === 0) box(x + 3, 17 - h, 3, 7, dark);
@@ -515,38 +518,9 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
       }
       break;
   }
-  // Six distinct thresholds into the dungeons.
+  // Vines and refracted light continue down from the gate.
   if (stage === 5) {
-    for (let i = 0; i < 5; i++) {
-      const y = 28 + i * 4;
-      box(145 - i * 5, y, 70 + i * 10, 4, ink);
-      box(145 - i * 5, y, 70 + i * 10, 2, bevel);
-    }
     switch (region) {
-      case 0:
-        box(145, 1, 70, 28, stone);
-        box(154, 5, 52, 24, ink);
-        for (let x = 157; x < 205; x += 6) {
-          box(x, 8, 4, 21, '#f46a2c');
-          box(x, 22, 4, 7, '#ffbf53');
-        }
-        for (let y = 51; y < 203; y += 9)
-          for (const x of [100, 240]) {
-            box(x, y, 20, 8, dark);
-            box(x + 1, y + 1, 18, 1, bevel);
-            box(x + 5, y + 4, 10, 2, '#c5592e');
-          }
-        break;
-      case 1:
-        for (let j = 5; j > 0; j--) honeycomb(180, 22, j * 5, j === 1 ? petal : j % 2 ? dark : leaf);
-        for (let i = 0; i < 8; i++)
-          for (const d of [-1, 1]) honeycomb(180 + d * (32 + 18 * i), 60 + i * 16, 10, '#734622');
-        break;
-      case 2:
-        for (let i = -5; i <= 5; i++) crystal(180 + i * 8, 31, 33 - Math.abs(i) * 3);
-        for (let i = 0; i < 9; i++)
-          for (const d of [-1, 1]) line(180, 51 + i * 18, 180 + d * 150, 119 + i * 18, '#6798c160', 3);
-        break;
       case 3:
         for (let i = 0; i < 12; i++) {
           const x = 132 + 8 * i;
@@ -561,10 +535,6 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
             box(x + 2, 48 + j, 3, 1, '#486832');
             if (j % 13 === 0) line(x, 48 + j, x - d * 16, 59 + j, '#547039', 2);
           }
-        break;
-      case 4:
-        for (let i = 24; i > 0; i--) oval(180, 22, i, i, i > 21 ? light : i > 16 ? leaf : ink);
-        for (let i = 0; i < 9; i++) ring(180, 114, 25 + i * 20, 10 + i * 8, '#8c4cb4');
         break;
       case 5:
         for (let i = 0; i < 5; i++) {
@@ -632,4 +602,5 @@ export function paintTerrace(ctx: CanvasRenderingContext2D, theme: Theme, rng: P
     box(x, 203 - h, 7, 2, region >= 4 ? leaf : bevel);
     if ((region === 1 || region === 3 || id <= 2) && roll(3)) bush(x, 204, 4 + roll(4));
   }
+  scenery(ctx,theme);
 }

@@ -12,13 +12,32 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
   if (reducedEffects()) return;
   const t = time / 1000,
     { index, stage } = theme;
+  if (stage === 5) {
+    // Bee flights stay in the cliff face above the playfield.
+    if (index === 1) for (const side of [-1, 1]) {
+      for (let j = 0; j < 4; j++) {
+        const u = t * (1.1 + j * .24) + j * 2 + side;
+        const x = WIDTH/2 + side * (42 + 18*j + Math.round(14*Math.sin(u)));
+        const y = 16 + 9*(j%2) + Math.round(9*Math.sin(2*u));
+        g.fillStyle(0x311329).fillRect(x-3,y,7,4);
+        g.fillStyle(0xffce39).fillRect(x-2,y,2,4).fillRect(x+1,y,1,4);
+        g.fillStyle(0xfff8dd,.9).fillRect(x-2,y-2,Math.sin(24*u)>0?5:2,2);
+      }
+      for (const offset of [60,96]) {
+        const x = WIDTH/2 + side*offset, u = (t*.6 + offset/50 + side*.2)%1;
+        glow(g,x,46,0xffad17,15,.13);
+        g.fillStyle(0xffdd64,1-u).fillRect(x-1,44+Math.floor(17*u*u),2,4);
+      }
+    }
+    return;
+  }
   if (index >= 6) {
     const c=parseInt(theme.boss.color.slice(1),16);
-    if(stage<=5){
+    if(stage<5){
       for(let i=0;i<6;i++){
         const x=Math.floor((t*(6+index)+137*i)%(WIDTH+80))-40;
         const y=12+Math.round(4*Math.sin(i*7+t));
-        if(index===6){
+        if(index===6 && stage===3){
           g.fillStyle(0x0c2544,.7).fillEllipse(x,37+y*.18,10,4).fillTriangle(x-3,39,x-8,37,x-8,42);
         } else if(index===7||index===8||index===10){
           g.fillStyle(c,.2).fillRect(x,y,33,3).fillRect(x+11,y-3,14,4);
@@ -38,7 +57,7 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
     }
     return;
   }
-  if (stage <= 5) {
+  if (stage < 5) {
     const ink=parseInt(theme.boss.color.slice(1),16);
     // Keep silhouettes inside the strip of sky above the playable floor.
     for(let i=0;i<6;i++){
@@ -50,13 +69,6 @@ export function landscape(g: Ink, theme: ReturnType<typeof mapForFloor>, time: n
       const x=Math.floor((t*19+14*i)%(WIDTH+200))-20,y=14+Math.round(3*Math.sin(t+i));
       const wing=Math.round(Math.sin(t*5+i)*2);
       g.lineStyle(1,index<4?0x251933:ink,.7).lineBetween(x-4,y+wing,x,y).lineBetween(x,y,x+4,y+wing);
-    }
-    // Each successive terrace lights another pair of district sigils.
-    for(let i=0;i<stage;i++)for(const side of [-1,1]){
-      const x=WIDTH/2+side*(46+54*i);
-      if (theme.waterfalls.some(fall => Math.abs(2*fall-x) < 18)) continue;
-      g.fillStyle(ink,.8).fillRect(x-2,45,5,3).fillRect(x-1,42,3,8);
-      glow(g,x,46,ink,8+stage,.12);
     }
     return;
   }

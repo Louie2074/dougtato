@@ -3,7 +3,7 @@ import { quality, reducedEffects } from '../preferences';
 import { weather } from './weather';
 import { LEFT, TOP, WIDTH, HEIGHT, ART_HEIGHT } from '../field';
 import Phaser from 'phaser';
-import { mapForFloor } from '../data/maps';
+import { districts, mapForFloor } from '../data/maps';
 import { paintArena } from '../art/arena';
 import { paintTerrace } from '../art/terraces';
 import { label, gold } from './style';
@@ -12,9 +12,11 @@ type Theme = ReturnType<typeof mapForFloor>;
 
 function announceFloor(scene: Phaser.Scene, floor: number, theme: Theme) {
   const title = floor > 60 ? 'Endless Floor ' : 'Floor ';
-  const notice = label(scene, 240, 28, title + floor + '  •  ' + theme.name, 10, gold)
+  const district = districts[theme.index].name;
+  const place = district === theme.name ? district : district + '  /  ' + theme.name;
+  const notice = label(scene, 240, 28, title + floor + '  •  ' + place, 10, gold)
     .setPadding(7, 3).setBackgroundColor('#100d20').setDepth(35).setScrollFactor(0);
-  scene.tweens.add({ targets: notice, alpha: 0, delay: 700, duration: 200, onComplete: () => notice.destroy() });
+  scene.tweens.add({ targets: notice, alpha: 0, delay: 1300, duration: 300, onComplete: () => notice.destroy() });
 }
 
 function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomDataGenerator) {

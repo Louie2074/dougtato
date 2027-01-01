@@ -1,3 +1,4 @@
+import { scenery } from './scenery';
 import type Phaser from 'phaser';
 import type { mapForFloor } from '../data/maps';
 
@@ -20,7 +21,7 @@ const inks = [
     '1f194d ab72cd 3b2764 201a3b 37305b 655191 bb93ff ffe89d',
   ],
   [
-    'f8865c ffe8a4 b0584f 683532 995637 b36c43 e99d55 fce09d',
+    'f8865c ffe8a4 b0584f 425972 849ea7 c8cab4 e8dbab fff6d6',
     '4285ac f9f0c1 b6754a 563039 744139 9b5840 c98949 f8c96f',
     'e7644f ffb96d 983947 522540 793e40 984643 e77b5b ffcc75',
     '484280 e58f99 633e6c 412a44 63415a 80536c ba7177 f4c791',
@@ -168,9 +169,9 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       rect(0,j*2+6,360,2,horizon);
     }
     ctx.globalAlpha=1;
-    const sun=26+((i*53+s*107)%301);
+    const sun=s===5 ? 86 : 28+((i*53+s*107)%80);
     oval(sun,12,9,9,glow);
-    if(s>=4)oval(sun+4,10,8,8,sky);
+    if(s>=4 && i!==2)oval(sun+4,10,8,8,sky);
     for(let j=0;j<35;j++)rect(rand(359),rand(16),rand(12)+1,1,glow+'85');
     for(let j=0;j<10;j++) {
       const x=j*40-4+rand(8), h=6+rand(13);
@@ -195,7 +196,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
         rect(x-2,18-h,5,1,ridge);rect(x,15-h,1,6,ridge);
       } else {
         for(let n=0;n<5;n++)rect(x+n*5,29-h+n*2,5,h,ridge);
-        if(j%2===1)skull(x+6,17,ridge);
+        if(s===5 && j%2===1)skull(x+6,17,ridge);
       }
     }
     // Landmarks progress from the outskirts to the guardian gate.
@@ -215,7 +216,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       if(i===4 && s<=2)gear(x,17,6,dark);
       if(i===5 && (s===1||s===4))rose(x,15,6,dark);
       if(i===6 && s===4)for(let k=0;k<4;k++)oval(x,22-k*4,10-k*2,2,dark);
-      if(s===5){arch(x,27,16,dark);mark(x,11);}
+
     }
     rect(0,24,360,4,dark);
     rect(0,24,360,1,trim);
@@ -232,9 +233,9 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       rect(x,y,2,1,dark);
       if(Math.sin(phase)>.45)rect(x,y+1,2,1,mid);
     }
-    if(!chamber)for(let n=0;n<(s%3)+2;n++){
+    if(!open && !chamber)for(let n=0;n<(s%3)+2;n++){
       const x=(51*s+127*n)%358,y=39+(s*37+n*49)%140;
-      if(s===2||s===6||s===9){
+      if(s===6||s===9){
         for(let j=-6;j<=6;j++)rect(x-19,y+j*5,40,4,j%2?dark:mid);
       } else for(let k=1;k<=4;k++)ring(x,y,13*k,8*k,mid);
     }
@@ -256,7 +257,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       const y=j+(s%2?1:-1)*Math.sin((x+j*.54)/(15+s*3))*9+Math.cos(x/52)*8;
       rect(x,y,2,1,j%3?mid:dark);
     }
-    if(!chamber)for(let j=0;j<(s%4)+1;j++){
+    if(!open && !chamber)for(let j=0;j<(s%4)+1;j++){
       const x=35+((s*79+j*177)%290), y=51+((s*61+j*53)%107);
       for(let k=0;k<12;k++){
         const a=k*Math.PI/6;
@@ -277,7 +278,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       rect(x,y,35,36,dark);rect(x+1,y+1,33,32,tile);rect(x+2,y+1,31,1,mid);
       for(const n of [2,31])rect(x+n,y+4,2,2,mid);
     }
-    if(!chamber)for(let j=0;j<9;j++)gear((j*83+29*s)%345,(j*61+40*s)%191,8+rand(16),mid);
+    if(s===1 || (!open && !chamber))for(let j=0;j<9;j++)gear((j*83+29*s)%345,(j*61+40*s)%191,8+rand(16),mid);
   } else if(i===5){
     for(let x=-220;x<580;x+=20){
       line(x,0,x+203,203,dark);line(x,0,x-203,203,dark);
@@ -289,7 +290,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       const v=y-(x%2===0?14:0);
       rect(x,v,12,29,dark);rect(x+1,v+1,10,27,tile);rect(x+2,v+1,8,1,mid);
     }
-    if(!chamber)for(let j=0;j<7;j++)skull(16+rand(315),30+rand(158),mid);
+    if(!open && !chamber)for(let j=0;j<7;j++)skull(16+rand(315),30+rand(158),mid);
   }
   // Ruins and pilgrimage sites. These are floor inlays rather than obstacles.
   const relic=(x:number,y:number)=>{
@@ -301,10 +302,6 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
     if(i===5) rose(x,y,10,mid);
     if(i===6) skull(x,y,mid);
   };
-  const dais=(x:number,y:number)=>{
-    oval(x,y,32,18,dark);
-    ring(x,y,30,16,mid,2);mark(x,y-7,2);
-  };
   if(!chamber){
     if(s===2){
       // Wharf jetties, orchard, oasis, treetop planks, stalls, tents and crags.
@@ -315,8 +312,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       }
       if(i===2)for(const d of [-1,1]){
         const x=180+d*87,y=108+d*28;
-        oval(x,y,62,32,dark);oval(x,y,57,28,ridge);ring(x,y,53,25,mid);
-        for(let k=0;k<4;k++)tree(x+40-k*26,y+22,13,mid);
+        oval(x,y,62,32,dark);oval(x,y,57,28,'#147c90');ring(x,y,53,25,'#65ede0');
       }
       if(i===3)for(let x=0;x<=360;x+=7){
         const y=101+42*Math.sin(x/57+3);
@@ -338,7 +334,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       }
     } else if(s===6){
       // Encircling tidal bands, fractured vaults or intermeshed wheels.
-      if(i%3===0)for(let j=0;j<3;j++){
+      if(i===0)for(let j=0;j<3;j++){
         const x=74+j*108,y=101+52*Math.cos(j*2+i);
         for(let r=16;r<=60;r+=11)ring(x,y,r,r*.7,mid,2);
         relic(x,y);
@@ -352,14 +348,6 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
       }
       if(i===4)for(let j=0;j<5;j++)gear(35+j*72,101-31*Math.cos(j*2),34,mid);
       if(i===2)for(let j=0;j<6;j++)pyramid(26+j*61,103+36*Math.cos(j*2),41,mid);
-    } else if(s===7){
-      const count=6+i;
-      for(let j=0;j<count;j++){
-        const t=j*Math.PI*2/count+i;
-        const x=180+128*Math.cos(t),y=101+70*Math.sin(t);
-        line(180,101,x,y,dark,2);oval(x,y+5,17,9,dark);relic(x,y);
-      }
-      dais(180,101);
     } else if(s===4){
       for(let j=0;j<6;j++)for(const side of [-1,1]){
         const x=40+j*56,y=106+side*(49+15*Math.cos(j+i));
@@ -372,22 +360,6 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
         else if(i===6)for(let k=0;k<4;k++)oval(x,y-k*4,10-k*2,2,mid);
         else relic(x,y);
       }
-    } else if(s===8){
-      for(let j=0;j<5+i%3;j++){
-        const x=47+j*268/(4+i%3),y=102+54*Math.cos(j*2.5+i);
-        dais(x,y);
-        relic(x,202-y);
-      }
-    } else if(s===9){
-      // Processional mosaics break at the guardian seal in the next chamber.
-      for(let j=0;j<12;j++){
-        const t=j*Math.PI/6;
-        const r=1+.4*Math.cos((i+2)*t+i);
-        const x=180+100*r*Math.cos(t),y=101+57*r*Math.sin(t);
-        line(180,101,x,y,dark,4);
-        ring(x,y,18,10,mid,2);relic(x,y);
-      }
-      dais(180,101);
     } else if(s===3){
       if(i===0)for(let j=0;j<28;j++)coral(rand(360),48+rand(144),mid);
       if(i===3){
@@ -424,8 +396,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
         oval(x,y,8,5,mid);
         for(const d of [-1,1])line(x,y,x+5,y+d*(21+12*Math.sin(j/5)),mid,3);
       }
-    } else if(s===5){
-      for(let x=24;x<360;x+=52)for(const y of [54,176])mark(x,y,2);
+
     }
   }
   ctx.restore();
@@ -434,7 +405,7 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
     rect(x,0,17,9,dark);rect(x,7,17,2,mid);
     if(x%36===0)mark(x+8,0);
   }
-  for(const d of [-1,1]){
+  if(!open)for(const d of [-1,1]){
     const x=d===1?348:11;
     rect(x-2,open?26:0,5,203,dark);
     for(let j=0;j<5;j++){
@@ -539,4 +510,5 @@ export function paintLands(ctx: CanvasRenderingContext2D, theme: Theme, rng: Pha
     }));
     ctx.restore();
   }
+  scenery(ctx,theme);
 }
