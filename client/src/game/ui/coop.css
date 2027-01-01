@@ -279,6 +279,18 @@
   #coop-page #coop-roster img { width:30px; height:22px }
   #coop-page .coop-crown { display:none }
 }
+/* In the single-column lobby, put Ready above the scrolling hero picker. */
+@media(max-width:710px) and (orientation:portrait) {
+  #coop-page .coop-lobby { gap:10px }
+  #coop-page .coop-party { display:contents }
+  #coop-page .coop-party-heading, #coop-page #coop-ready-hint,
+  #coop-page .coop-party > .coop-actions { order:-1; margin:0 }
+  #coop-page .coop-party > .coop-actions button { padding-inline:8px }
+  #coop-page .coop-heroes { grid-template-columns:repeat(3,minmax(0,1fr)); max-height:26dvh }
+}
+@media(max-width:640px) and (orientation:landscape) {
+  #coop-page .coop-weapon img { display:none }
+}
 @media(max-width:519px) {
   #coop-page .coop-shell { margin:10px auto }
   #coop-page h1 { font-size:24px }

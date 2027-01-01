@@ -18,7 +18,8 @@ export function touchControls() {
   // does not make a Windows, Linux or ChromeOS laptop a mobile device.
   const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  return mobile && navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches;
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+  return mobile && touch && !matchMedia('(pointer: fine)').matches;
 }
 
 export function setControlMode(mode: ControlMode) {
