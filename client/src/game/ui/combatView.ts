@@ -11,7 +11,7 @@ import { selectedPet, readCollection } from '../collection';
 import { scenery } from './scenery';
 import { haptic } from '../mobile';
 import { battleDetails } from './details';
-import {glow,tracks} from './atmosphere';
+import {footstep, glow, tracks} from './atmosphere';
 import {quality} from '../preferences';
 import {isAttachment} from '../data/modifiers';
 import { LEFT, WIDTH, TOP, BOTTOM, HEIGHT, ART_HEIGHT } from '../field';
@@ -136,7 +136,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const before = walk.distance;
       walk.distance = (before + delta) % 36;
       if (id === localId && Math.floor(before / 18) !== Math.floor((before + delta) / 18)) {
-        playSfx(scene, 'step', 0.08);
+        playSfx(scene, footstep(floor()), .1, walk.distance < 18 ? .94 : 1.04);
       }
     }
     if (delta > 0) walk.lastMove = now;
@@ -217,8 +217,9 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   let localRun: string | undefined;
   const message = scene.add.text(240, 47, '', { ...textStyle, fontSize: '11px', stroke: '#171226', strokeThickness: 3 })
     .setOrigin(.5).setDepth(39).setScrollFactor(0).setVisible(false);
-  let messageUntil = 0;
+  let messageUntil = 0, streakTier = 0;
   function announce(text: string, color: string, duration = 1100) {
+    streakTier = 0;
     message.setY(47).setText(text).setColor(color).setVisible(true);
     messageUntil = scene.time.now + duration;
   }
@@ -236,6 +237,7 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     details.event(effect);
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
+    if (effect.cue) mix([effect.cue], scene.time.now, (key, gain) => playSfx(scene, key, gain));
     if (effect.ability) return castFx(scene, effect.ability, effect, calm);
     if (kind === 'swing') return strikes.begin(effect, scene.time.now);
     if (kind === 'stampede') {
@@ -261,8 +263,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       }
       return;
     }
-    if (!wasClear && effect.streak && effect.owner === localRun && !lanesUntil)
+    if (!wasClear && effect.streak && effect.owner === localRun && !lanesUntil) {
       announce(effect.streak + ' KILL STREAK', '#ffdc70');
+      streakTier = effect.streak === 10 ? 1 : effect.streak === 25 ? 2 : 3;
+      playSfx(scene, 'streak', .32, [1, 1.2, 1.5][streakTier - 1]);
+    }
     if (kind === 'pool') {
       const pool = scene.add.graphics().setDepth(3);
       pool.fillStyle(0xa8ff39, 0.24).fillCircle(x,y,25).lineStyle(1,0xb0ff4a,0.75).strokeCircle(x,y,25);
@@ -307,10 +312,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const w=weapons[effect.weapon ?? 'rifle'];
       const width=Math.min(1.85, Math.max(.55,w.damage/12));
       const height=w.pellets>1?1.6:w.pierce>1?.42:Math.min(1,w.delay/280);
-      flash.setTint(w.color).setScale(width,height);
+      const energy = effect.charge ?? 0;
+      flash.setTint(energy === 1 ? 0xfff4db : w.color).setScale(width + energy * .45, height + energy * .42);
       finishTween(flash, { scaleX: 0.35, scaleY: 0.15, alpha: 0, duration: Math.min(110,50+w.damage*2) });
     }
-    if (!calm && (kind === 'spark' || (kind === 'damage' && color !== 0xff5484))) {
+    if (!calm && (kind === 'spark' || (kind === 'damage' && !effect.cue && color !== 0xff5484))) {
       const w=effect.weapon && weapons[effect.weapon];
       const burst=kind==='spark' || color===0xff667a ? 6 : w ? Math.min(7,Math.ceil(w.damage/4)) : 3;
       chips.setParticleTint(w?.color ?? (kind==='spark'?color:undefined) ?? 0xffce85);
@@ -422,12 +428,15 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
         const offset=10+13*(auraLabels++%3);
         caption.setFontStyle('bold').setStroke('#140e26',3).setY(y-offset);
       }
+      const reaction = effect.cue || kind === 'revive';
+      const below = reaction && y - scene.cameras.main.scrollY < 57;
+      if (reaction) caption.setStroke('#171226', 2).setY(y + (below ? 22 : localId === 'solo' ? -27 : -36));
       if (effect.heal) caption.setStroke('#102237', 2).setY(y - 20);
       if(crit){
         caption.setColor('#ffdb65').setFontStyle('bold').setStroke('#671735',2);
         if(!calm)scene.tweens.add({targets:caption,scale:{from:1.45,to:1},duration:160});
       }
-      finishTween(caption, { y: caption.y - 17, alpha: 0, duration: 620 });
+      finishTween(caption, { y: caption.y + (below ? 17 : -17), alpha: 0, duration: 620 });
     }
   }
 
@@ -726,6 +735,16 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       const me=players[localId];
       localRun = me?.loadout?.runId;
       if (message.visible && scene.time.now >= messageUntil) message.setVisible(false);
+      if (message.visible && streakTier && !lowFX) {
+        const age = 1100 + scene.time.now - messageUntil;
+        for (let i = 0; i < streakTier; i++) {
+          const u = Math.min(1, Math.max(0, (age - 65 * i) / 170));
+          const gap = message.width / 2 + 8 + i * 7 + 10 * (1 - u) ** 2;
+          edge.fillStyle(i ? 0xffab46 : 0xffe386, u);
+          for (const side of [-1, 1]) for (let row = -2; row <= 2; row++)
+            edge.fillRect(Math.round(239 + side * (gap + Math.abs(row) * 2)), 46 + row * 2, 3, 2);
+        }
+      }
       if (lanesUntil && scene.time.now >= lanesUntil) { lanes.clear(); lanesUntil = 0; }
       if (cleared && !wasClear && me && me.hp > 0 && me.hp < me.maxHp * .05) {
         announce('BARELY ALIVE', '#ff9280', 1700);

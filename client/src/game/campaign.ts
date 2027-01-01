@@ -38,6 +38,8 @@ export type CombatEffect = Position & {
   id: number;
   ability?: Ability;
   weapon?: WeaponId; aim?: number; arc?: number; duration?: number; active?: number; reverse?: boolean;
+  cue?: 'absorb' | 'shatter' | 'evade' | 'vent' | 'spin' | 'phoenix';
+  charge?: number;
   owner?: string; streak?: number; overkill?: boolean;
   kind: 'swing' | 'graze' | 'stampede' | 'cryo' | 'pool' | 'grenade' | 'muzzle' | 'spark' | 'rail' | 'damage' | 'kill' | 'blast' | 'chain' | 'aura' | 'revive';
   heal?: string;
