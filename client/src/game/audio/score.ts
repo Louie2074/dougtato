@@ -274,83 +274,30 @@ export function arrangement(key:string) {
   }};
 }
 
-// Preserve the original Ice Throne timing, envelopes and echo at every HP level.
+// Ben's original Frost Citadel boss loop from #52. Preserve the note
+// boundaries, phase resets and 16-bit WAV rounding of the chip renderer.
 function wardenTheme() {
-  const organ=timbre(.55,.29,0,.17,.04);
-  const decay={bass:1,bell:3,glass:2,organ:.6};
-  const [tempo, root, scale, , , chords, beat, call, answer, fight] = scores.citadel;
-  const lead="glass", reply="bell";
-  const bpm = tempo+24;
-  const barLength = Math.round(sampleRate*240/bpm);
-  const a = call.split(' '), b = answer.split(' '), c = fight?.split(' ') ?? a;
-  const bars = [...c,...a,...b,...c];
-  return { barLength, bars:16, render(bar:number, _phase=0) {
-    const index = bar%16, turn = index%4===3, high = index>=8;
-    const chord = Number(chords[index%8]);
-    const step = barLength/16;
-    // Leave a tail for the last pick and its two echoes to spill over the bar line.
-    const out = new Float32Array(Math.ceil(barLength+step*8));
-    function play(voice:keyof typeof decay, degree:number, start:number, duration:number, level:number) {
-      const pitch = root + scale[(degree%7+7)%7] + 12*Math.floor(degree/7);
-      const increment = cycle * 440 * 2**((pitch-69)/12)/sampleRate;
-      const offset = Math.round(start*step), frames = Math.floor(duration*step);
-      const wave = voice==='organ'?organ:waves[voice], fall = decay[voice];
-      const attack = sampleRate * (voice==='glass'||voice==='organ' ? .032 : .004);
-      let phase=0, env=1;
-      for (let i=0;i<frames;i++) {
-        phase+=increment;
-        const amp = level*env*Math.min(1,i/attack,(frames-i)/440);
-        let value = wave[phase & (cycle-1)];
-        if (voice==='glass'||voice==='bell')
-          value += .22*waves.flute[(phase*(voice==='bell'?2.76:2.013)) & (cycle-1)];
-        out[offset+i]+=value*amp;
-        env*=1-fall/frames;
+  const lead = [76, 79, 83, 79, 81, 84, 83, 79, 74, 78, 81, 78, 76, 79, 83, 86];
+  const bass = [52, 59, 52, 59, 50, 57, 50, 57, 48, 55, 48, 55, 52, 59, 55, 59];
+  const beat = 60 / 92;
+  const loop = new Float32Array(Math.floor(sampleRate * beat * 8));
+  const length = Math.floor(sampleRate * (.5 * beat * .92));
+  for (const notes of [lead, bass]) {
+    const triangle = notes === lead;
+    notes.forEach((note, index) => {
+      const start = Math.floor(index * .5 * beat * sampleRate);
+      const step = 440 * 2 ** ((note - 69) / 12) / sampleRate;
+      let phase = 0;
+      for (let i = 0; i < length; i++) {
+        phase += step;
+        const f = phase - Math.floor(phase);
+        const wave = triangle ? (f < .5 ? f * 4 - 1 : 3 - f * 4) : (f < .5 ? 1 : -1);
+        const t = i / length;
+        const env = t < .04 ? t / .04 : (1 - t) ** 1.4;
+        loop[start+i] += Math.fround(wave * (triangle ? .12 : .07) * env);
       }
-    }
-    let seed = (index+1)*root;
-    function drum(at:number,type:string) {
-      if(type==='.')return;
-      const kick=type==='k', hat=type==='h', snare=type==='s';
-      const length=Math.floor(sampleRate*(kick?.18:hat?.044:.104));
-      let noise=0,phase=0;
-      for(let i=0;i<length;i++) {
-        const env=1-i/length;
-        const n=(seed=seed*16807%2147483647)/1073741824-1;
-        noise+=(n-noise)*.47;
-        phase+=cycle*(kick?51+124*env**8:snare?167:270)/sampleRate;
-        const body=waves.flute[phase & (cycle-1)];
-        const sample=kick?.28*body:hat?.079*(n-noise):snare?.17*noise+.07*body:.103*body+.052*noise;
-        out[Math.round(at*step)+i]+=sample*env*env*Math.min(1,i/16);
-      }
-    }
-    const line=bars[index];
-    for(let i=0;i<8;i++) {
-      const at=i*2;
-      const note=parseInt(line[i],16);
-      if(Number.isFinite(note)) {
-        let end=i+1;
-        while(line[end]==='-')end++;
-        const change=high && (i===0||turn);
-        play(change?reply:lead, note+(change && note<3?7:0),at,(end-i)*1.94,.18);
-      }
-      if(i%2===0 || (i===7 && turn))
-        play('bass', chord-7+(i===4? -3:0),at,3.65,i===0?.22:.17);
-      {
-        const arp=(high?[4,2,7,4,2,0,4,2]:[0,4,2,7,4,2,0,4])[i];
-        play(reply, chord+arp,at,1.89,i%2===1?.079:.044);
-      }
-      drum(at,i%4===2?'s':i===4?'k':beat[i]);
-      if(i%2===1)drum(at+1,turn&&i>=5?'t':'h');
-    }
-    {
-      play('organ',chord,0,15.8,.046);
-      play('organ',chord+2,0,15.8,.039);
-    }
-    const delay=Math.round(step*3);
-    for(let i=out.length-1;i>=delay;i--) {
-      out[i]+=.17*out[i-delay];
-      if(i>=2*delay)out[i]+=.065*out[i-2*delay];
-    }
-    return out;
-  }};
+    });
+  }
+  for (let i = 0; i < loop.length; i++) loop[i] = Math.trunc(loop[i] * 32767) / 32768;
+  return { bars: 1, barLength: loop.length, render: () => loop };
 }

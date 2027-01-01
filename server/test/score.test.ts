@@ -48,11 +48,11 @@ test('the orchestra enters at half health and doubles the pulse at one quarter',
   assert.deepEqual([1,.51,.5,.26,.25,.1].map(musicPhase),[0,0,1,1,2,2]);
 });
 
-test('Ice Throne keeps the original 112 BPM loop through every phase',()=>{
+test('Ice Throne keeps the original 92 BPM loop through every phase',()=>{
   assert.equal(stageMusic(29,true),'music-citadel-boss');
   assert.equal(stageMusic(30),'music-citadel');
   const song=arrangement(stageMusic(30,true))!;
-  assert.equal(song.barLength,Math.round(sampleRate*240/112));
-  assert.equal(song.bars,16);
-  assert.deepEqual(song.render(0),song.render(16,2));
+  assert.equal(song.barLength,Math.floor(sampleRate*480/92));
+  assert.equal(song.bars,1);
+  assert.deepEqual(song.render(0),song.render(1,2));
 });
