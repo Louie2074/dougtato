@@ -86,7 +86,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
   const bus = ctx.createGain();
   bus.connect(sound.masterMuteNode);
   bus.gain.setValueAtTime(0, ctx.currentTime);
-  bus.gain.linearRampToValueAtTime(.29, ctx.currentTime+(key.endsWith('-boss')?.066:.32));
+  bus.gain.linearRampToValueAtTime(.29, ctx.currentTime+(key.endsWith('-boss') && key!=='music-warden-boss'?.066:.32));
   const playing = new Set<AudioBufferSourceNode>();
   let bar = positions.get(key) ?? 0;
   let next = ctx.currentTime+.04;
