@@ -85,8 +85,9 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
   active = key;
   const bus = ctx.createGain();
   bus.connect(sound.masterMuteNode);
-  bus.gain.setValueAtTime(0, ctx.currentTime);
-  bus.gain.linearRampToValueAtTime(.29, ctx.currentTime+(key.endsWith('-boss') && key!=='music-warden-boss'?.066:.32));
+  const warden = key === 'music-warden-boss';
+  bus.gain.setValueAtTime(warden ? .28 : 0, ctx.currentTime);
+  if (!warden) bus.gain.linearRampToValueAtTime(.29, ctx.currentTime + (key.endsWith('-boss') ? .066 : .32));
   const playing = new Set<AudioBufferSourceNode>();
   let bar = positions.get(key) ?? 0;
   let next = ctx.currentTime+.04;
@@ -98,6 +99,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
   function queue() {
     const src = ctx.createBufferSource();
     src.buffer = buffer(ctx, render(bar++,phase));
+    src.loop = warden;
     src.connect(bus);
     playing.add(src);
     src.onended = () => {
@@ -111,7 +113,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
     next += barLength / sampleRate;
   }
   queue();
-  queue();
+  if (!warden) queue();
   fadeOut = () => {
     if (ending) return;
     ending = true;
