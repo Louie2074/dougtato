@@ -71,6 +71,7 @@ export type CampaignState = {
   diagnosticsId?: string;
   introMs?:number;
   shrine?:{previews?:Record<string,ReturnType<typeof import('./secrets').rewardPreviews>>; trials?:Record<string,import('./trials').Trial>; costs?:Record<string,string>; resolved?:boolean; kind:number; voting:boolean; ack?:string[]; answers:Record<string,import('./secrets').RoomResult>; options:Record<string,string[]>};
+  partyState?: 'reconnecting' | 'stranded';
   endlessReady?: string[];
   theme?: number; visited?: Biome[];
   portal?: { options: [Biome,Biome]; votes: Record<string, number>; seconds: number; winner?: number };

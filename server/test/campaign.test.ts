@@ -525,7 +525,23 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     await waitFor(() => view(survivor).phase === 'playing' && view(survivor).floor === 1);
     const combat = secondMatch.combat;
     const floorRevision = view(survivor).revision;
+    // Losing the last survivor pauses a live wave only through the reservation.
+    secondAuthority.setSimulationInterval();
+    const remaining = secondMatch.players.get(survivor.sessionId)!;
+    remaining.run.hp = 0;
+    const nextToken = reconnected.reconnectionToken;
     await drop(reconnected);
+    await waitFor(() => view(survivor).partyState === 'reconnecting');
+    const frozen = combat!.time;
+    secondMatch.step(1000);
+    assert.equal(combat!.time, frozen);
+    const back = add(await sdk.reconnect<CampaignState>(nextToken));
+    await waitFor(() => view(survivor).players[back.sessionId].connected === true && !view(survivor).partyState);
+    secondMatch.step(COMBAT_STEP);
+    assert.ok(combat!.time > frozen);
+    remaining.run.hp = remaining.run.maxHp;
+    secondAuthority.setSimulationInterval(() => secondMatch.step(COMBAT_STEP), COMBAT_STEP);
+    await drop(back);
     expire!();
     await waitFor(() => view(survivor).host === survivor.sessionId && !view(survivor).players[reconnected.sessionId]);
     assert.equal(view(survivor).revision, floorRevision);
@@ -534,6 +550,8 @@ test('two clients progress from the bazaar through the floor 60 victory', async 
     survivor.send('moves', { revision: floorRevision, commands: [{ seq: 1, x: 1, y: 0, aim: 0, fire: false }] });
     await waitFor(() => view(survivor).players[survivor.sessionId].movement?.ack === 1);
     assert.equal(view(survivor).phase, 'playing');
+    secondMatch.players.get(survivor.sessionId)!.run.hp = 0;
+    await waitFor(() => view(survivor).phase === 'defeated');
     await survivor.leave();
     await waitFor(() => !matchMaker.getLocalRoomById(survivor.roomId));
   } finally {

@@ -28,6 +28,7 @@ type CombatHudState = {
   waveSeconds?: number;
   loadout?: PlayerView['loadout'];
   cleared?: boolean;
+  stranded?: boolean;
   boss?: { hp: number; maxHp: number; guard?: number; partnerHp?: number };
 };
 
@@ -93,7 +94,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
   scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER).on(Phaser.Input.Keyboard.Events.DOWN, go);
   let bossHud: ReturnType<typeof createBossHud> | undefined;
   const event=specialWaveHud(scene);
-  const refresh = ({ theme,visited,wave:special, waveSeconds, loadout, cleared = false, boss }: CombatHudState = {}): void => {
+  const refresh = ({ theme,visited,wave:special, waveSeconds, loadout, cleared = false, stranded = false, boss }: CombatHudState = {}): void => {
     event(waveSeconds && !cleared ? special : undefined);
     if (loadout) {
       gear.refresh(loadout);
@@ -101,7 +102,7 @@ export function createHud(scene: Phaser.Scene, read: () => HudStats = getRun, pr
     }
     gear.setVisible(!!loadout);
     const run = read();
-    next.setVisible(cleared && run.hp > 0);
+    next.setVisible(cleared && (run.hp > 0 || stranded));
     if (lastFloor !== run.floor || waveSeconds !== lastSecond) {
       wave.setVisible(waveSeconds !== undefined);
       if (waveSeconds !== undefined) {
