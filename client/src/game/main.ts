@@ -37,6 +37,16 @@ function syncViewport(game: Phaser.Game) {
   let frame = 0;
   let timer = 0;
 
+  // An interrupted gesture can lose its touchend. Phaser has just three
+  // touch slots, and browsers may immediately reuse a lost finger's ID.
+  function releaseTouches(event?: TouchEvent) {
+    const held = new Set(Array.from(event?.touches ?? [], touch => touch.identifier));
+    for (const touch of event?.changedTouches ?? []) held.delete(touch.identifier);
+    for (const p of game.input.pointers) {
+      if (p.active && p.wasTouch && !held.has(p.identifier)) p.reset();
+    }
+  }
+
   function alignMenu() {
     const bounds = game.canvas.getBoundingClientRect();
     document.body.style.setProperty("--canvas-margin", "0");
@@ -75,6 +85,17 @@ function syncViewport(game: Phaser.Game) {
 
   const observer = new ResizeObserver(schedule);
   observer.observe(container);
+  observer.observe(game.canvas);
+  const releaseAll = () => releaseTouches();
+  window.addEventListener('pagehide', releaseAll, options);
+  window.addEventListener('blur', releaseAll, options);
+  window.addEventListener('orientationchange', releaseAll, options);
+  window.matchMedia('(orientation: portrait)').addEventListener('change', releaseAll, options);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseAll();
+    else schedule();
+  }, options);
+  window.addEventListener('touchstart', releaseTouches, { ...options, capture: true, passive: true });
   game.scale.on(Phaser.Scale.Events.RESIZE, alignMenu);
   for (const event of ['resize', 'orientationchange', 'pageshow', 'focus', 'scroll']) {
     window.addEventListener(event, schedule, options);
@@ -85,7 +106,6 @@ function syncViewport(game: Phaser.Game) {
   viewport?.addEventListener('resize', schedule, options);
   viewport?.addEventListener('scroll', schedule, options);
   document.addEventListener('fullscreenchange', schedule, options);
-  document.addEventListener('visibilitychange', schedule, options);
   schedule();
   game.events.once(Phaser.Core.Events.DESTROY, () => {
     observer.disconnect();

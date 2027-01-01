@@ -30,6 +30,8 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
       hint.setVisible(true);
     }
     const release = (p: Phaser.Input.Pointer) => { if (finger === p) reset(); };
+    // A recycled pointer may have belonged to the other stick before an interruption.
+    scene.input.on(Phaser.Input.Events.POINTER_DOWN, release);
     scene.input.on(Phaser.Input.Events.POINTER_UP, release);
     scene.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, release);
     return {

@@ -67,7 +67,7 @@ body {
   display: block;
   background: #302945;
   color: #fff3d5;
-  border: .28cqw solid #78658c;
+  border: max(1px, .28cqw) solid #78658c;
   box-shadow: 0 .5cqw #0c0b19;
   font: bold 2.15cqw/1 "Courier New", monospace;
   height: 4.8cqw;
@@ -134,8 +134,10 @@ body {
   touch-action: pan-y;
 }
 #main-menu button { touch-action: manipulation; }
+select { color-scheme: dark; }
 @media (pointer: coarse) {
-  input, select, textarea { font-size: 16px; }
+  /* Keep Safari from zooming into small text fields and shifting the canvas. */
+  input, select, textarea, #field-book .book-tools input { font-size: 16px; }
 }
 #options .visuals { display: flex; gap: .5cqw; }
 #options .visuals button { flex: 1; height: auto; padding: .6cqw 0; font-size: 1.6cqw; }
@@ -187,8 +189,8 @@ body {
   pointer-events: none;
 }
 #main-menu #sign-out { margin-top: 1.2cqw; }
-#main-menu dialog:has(#options:not([hidden])) {padding:1.3cqw 3cqw;width:56cqw}
-#main-menu dialog:has(#options:not([hidden])) h2 {margin-bottom:1cqw;font-size:2.7cqw}
+#main-menu dialog:has(#options:where(:not([hidden]))) {padding:1.3cqw 3cqw;width:56cqw}
+#main-menu dialog:has(#options:where(:not([hidden]))) h2 {margin-bottom:1cqw;font-size:2.7cqw}
 #options > button {height:4.35cqw;margin-bottom:.75cqw}
 #main-menu .control-label {margin:1cqw 0 .55cqw}
 #main-menu .modes button {height:4.5cqw}
@@ -246,3 +248,39 @@ body {
 #main-menu #customize { justify-content: center; color: #ffcf62; }
 #detected:empty { display: none; }
 #options .modes { margin-bottom: .8cqw; }
+
+/* On phones there's room above and below the artwork for full-size tap targets. */
+@media (max-width: 640px) and (max-aspect-ratio: 2/3) and (min-height: 540px) {
+  body.touch-controls:has(#main-menu)::after { bottom: auto; top: 8%; }
+  #main-menu .selection { top: calc(100% + 2dvh); left: 5%; width: 90%; }
+  #main-menu .actions { width: 100%; gap: 1.2dvh 2vw; }
+  #main-menu .actions button { height: clamp(36px, 5.8dvh, 50px); }
+  #main-menu .actions :is(#continue,#solo,#online,#help,#settings),
+  #main-menu .actions:has(#continue) :is(#solo,#online),
+  #main-menu #online:has(#online-count:not(:empty)) { font-size: clamp(12px, 3.7vw, 18px); }
+  #main-menu .actions #online #online-count { font-size: 11px; }
+  #request-count { font-size: 12px; line-height: 16px; min-width: 16px; }
+  #best { margin-top: 1.5dvh; font-size: clamp(10px, 3vw, 15px); }
+  #main-menu > button:is(#profile-button,#collection,#mastery) {
+    top: auto; bottom: calc(100% + 2dvh); width: 30%; height: 44px;
+    font-size: clamp(11px, 3.2vw, 16px);
+  }
+  #lobby-invite { top: 50%; translate: 0 -50%; right: 5%; width: 86%; padding: 2%; font-size: 14px; }
+  #main-menu #lobby-invite button { height: 40px; font-size: 14px; }
+  #main-menu #profile-button { left: 3%; }
+  #profile-button img { width: 22px; height: 22px; }
+  #main-menu #collection { left: 35%; }
+  #main-menu #mastery { left: 67%; }
+}
+
+@media (orientation: portrait) and (max-width: 640px) {
+  #main-menu dialog:is([aria-labelledby="heading"],#mobile-settings) {
+    width: 84vw; padding: 4vw; font-size: 15px; max-height: calc(94dvh - 8vw);
+  }
+  #main-menu dialog:is([aria-labelledby="heading"],#mobile-settings) h2 { font-size: 20px; margin-bottom: 14px; }
+  #main-menu dialog:is([aria-labelledby="heading"],#mobile-settings) button {
+    min-height: 42px; font-size: clamp(12px, 3.5vw, 16px);
+  }
+  #main-menu .control-label { margin: 12px 0 6px; }
+  #main-menu .menu-footer button { flex: 1; }
+}
