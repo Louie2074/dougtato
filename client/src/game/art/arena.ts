@@ -1,3 +1,4 @@
+import { scenery } from './scenery';
 import { paintLands } from './newLands';
 import type Phaser from 'phaser';
 import type { mapForFloor } from '../data/maps';
@@ -137,7 +138,7 @@ export function paintArena(
         for (let j = -6; j <= 6; j++) {
           const span = 7 - Math.floor(Math.abs(j) * 0.55);
           rect(x - span, y + j, 2 * span + 1, 1, edge);
-          if (Math.abs(j) < 6) rect(x - span + 1, y + j, 2 * span - 1, 1, honey ? '#73411a' : tile);
+          if (Math.abs(j) < 6) rect(x - span + 1, y + j, 2 * span - 1, 1, honey ? '#894816' : tile);
         }
         if (honey) rect(x - 3, y - 4, 4, 1, '#a86521');
       }
@@ -360,4 +361,5 @@ export function paintArena(
     }
   }
   if (stage === 10 && 'art' in boss) crest(boss.art, 180, 101, 3, color, .16);
+  scenery(ctx,theme);
 }
