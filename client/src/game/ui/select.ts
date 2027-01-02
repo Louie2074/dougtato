@@ -57,7 +57,6 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
     const x = 30 + i % heroColumns * 41, y = 41 + Math.floor(i / heroColumns) * 33;
     const box = scene.add.rectangle(x, y, 37, 29, 0x28233c).setInteractive({ useHandCursor: true });
     onTap(box, () => {
-      playSfx(scene, 'click');
       onPick(i);
     });
     root.add([box, scene.add.image(x, y, heroTexture(i) + '-head').setScale(2)]);
@@ -73,8 +72,11 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
   const line = (x: number, y: number, text: string, size: number, color: string, width: number) =>
     details.add(fitLabel(label(scene, x, y, text, size, color), width));
   let gearOpen = false;
-  function setSelected(i: number, card?: number) {
+  let activeFlair: Phaser.GameObjects.Container | undefined;
+  function setSelected(i: number, card?: number, preview = true) {
     const h = heroLine(i), bio = biography(i), ink = accents[i], color = '#' + ink.toString(16);
+    activeFlair?.destroy();
+    activeFlair = undefined;
     selected = i;
     counter.setText((i + 1) + ' / ' + heroes.length);
     portrait.setTexture(dressed(scene,heroTexture(i),style));
@@ -89,8 +91,28 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
     line(360, 84, rest.join(' • '), 9, muted, 208);
     line(360, 100, bio.record, 9, gold, 208);
     const tab = (gear: boolean) => button(scene, gear ? 398 : 252, 126, 141,
-      gear ? 'Signature gear' : 'Evolve after boss 3', () => { gearOpen = gear; setSelected(i); }, gear === gearOpen);
+      gear ? 'Signature gear' : 'Evolve after boss 3', () => { gearOpen = gear; setSelected(i,undefined,false); }, gear === gearOpen);
     details.add([tab(false), tab(true)]);
+    if (preview && card === undefined) {
+      playSfx(scene, 'hero-' + h.name, .24);
+      if (!reducedEffects()) {
+        const vampire = h.name === 'Vampire', gun = h.name === 'Gunslinger';
+        const flair = scene.add.container(217,70);
+        root.add(flair);
+        if (vampire) {
+          for (const x of [-21,0,21]) flair.add(scene.add.image(x, x ? -8 : -19,'petBat').setScale(1.25));
+          portrait.setAlpha(.2);
+        } else if (gun) flair.add(scene.add.image(0,0,'weapon-revolver').setScale(1.7));
+        else flair.add(icon(scene,h.name === 'Doug' ? 'shield' : bio.gear[0]?.id ?? 'guard',0,0,color).setScale(1.25));
+        if (!vampire) flair.setPosition(236,85);
+        const anim = scene.tweens.add({targets:flair, y:flair.y-16, angle:gun?360:0,
+          scale:{from:vampire ? .5 : .8,to:1.2}, duration:390,ease:'Quad.out',
+          onUpdate:t => {flair.alpha=Math.min(1,(1-t.progress)*4); if (vampire) portrait.alpha=.2+.8*t.progress;},
+          onComplete:()=>flair.destroy()});
+        flair.once('destroy',()=>{anim.remove(); if (portrait.active) portrait.setAlpha(1);});
+        activeFlair = flair;
+      }
+    }
     if (!gearOpen) {
       bio.paths.forEach((id, j) => {
         const y = 164 + j * 41, [c, a, b] = evolutions[id];
@@ -120,6 +142,6 @@ export function characterGrid(scene: Phaser.Scene, selected: number, onPick: (he
       details.add(desc.setScale(Math.min(1, 48 / desc.height)));
     }
   }
-  setSelected(selected);
-  return { root, setSelected, toggleGear: () => { gearOpen = !gearOpen; setSelected(selected); } };
+  setSelected(selected,undefined,false);
+  return { root, setSelected, toggleGear: () => { gearOpen = !gearOpen; setSelected(selected,undefined,false); } };
 }

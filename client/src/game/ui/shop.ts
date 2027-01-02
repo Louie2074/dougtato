@@ -40,6 +40,7 @@ export function spent(scene:Phaser.Scene,amount:number){
  scene.tweens.add({targets:value,y:52,alpha:0,duration:760,onComplete:()=>value.destroy()});
 }
 
+const lockChange = new WeakMap<Phaser.Scene,{index:number; closed:boolean; floor:number}>();
 const bubbles = new WeakMap<Phaser.Scene, Phaser.GameObjects.Container>();
 // Only play the flight after a successful local purchase or server acknowledgement.
 const purchases = new WeakMap<Phaser.Scene, { id:string; x:number; dest:number; y:number }>();
@@ -59,13 +60,24 @@ export function merchantReaction(scene: Phaser.Scene, offer: Offer | null) {
   const line = !offer ? 'Fresh stock!' : isCurse(offer.id) ? 'A risky bargain…'
     : legendary ? 'One of a kind!' : rare ? 'Fine choice!' : 'Sold!';
   bubbles.get(scene)?.destroy();
+  const keeper = scene.add.image(-92,0,'Merchant').setScale(1.7);
   const bubble = scene.add.container(240,18,[
     scene.add.rectangle(0,0,228,33,0x211830).setStrokeStyle(1,ink),
-    scene.add.image(-92,0,'Merchant').setScale(1.7),
+    keeper,
     label(scene,14,-7, rare ? (legendary ? '★ LEGENDARY ★' : '◆ EPIC ◆') : line,9,color),
     label(scene,14,6,offer?.name ?? 'Take another look',10),
   ]).setDepth(110).setScrollFactor(0);
   bubbles.set(scene,bubble);
+  if (!reducedEffects()) {
+    const wary = offer && isCurse(offer.id);
+    const celebrate = offer && !wary && (rare || offer.cost >= 50);
+    if (!offer || wary || celebrate) {
+      const gesture = scene.tweens.add({targets:keeper,angle:wary?-15:celebrate?7:10,
+        y:celebrate?-6:wary?-1:4, x:wary?-96:-92, duration:celebrate?115:220,
+        yoyo:true,repeat:celebrate?1:0,ease:'Sine.inOut'});
+      bubble.once('destroy',()=>gesture.remove());
+    }
+  }
   if (rare) {
     playSfx(scene,legendary ? 'legendBuy' : 'epicBuy',0.4);
     flourish(scene,legendary ? 144 : 240,21,ink);
@@ -102,6 +114,7 @@ export function drawShop(
         dest:offer.kind==='mod'?16+((action.slot??run.modifiers.length)+.5)*268/modLimit(run):378,
         y:offer.kind==='item'?181:208});
     }
+    if (action.type === 'lock') lockChange.set(scene, { index:action.index, closed:!run.locks[action.index], floor });
     if (online) return controller.send(action);
 
     const before=run.gold;
@@ -114,7 +127,7 @@ export function drawShop(
     spent(scene,before-run.gold);
     if (action.type === 'buy') merchantReaction(scene,stock.offers[action.index]);
     if (action.type === 'reroll') merchantReaction(scene,null);
-    playSfx(scene, shopCue(action.type, stock.reward));
+    playSfx(scene, action.type === 'lock' && !run.locks[action.index] ? 'unlock' : shopCue(action.type, stock.reward));
     if (choices || action.type === 'evolve' || action.type === 'reroll') controller(updated);
     else if (claimReward) leave();
     else controller();
@@ -477,6 +490,27 @@ export function drawShop(
         .setInteractive({ useHandCursor: true });
       onTap(lock, () => act({ type: 'lock', index: i }));
       root.add([lock, label(scene, x + 25, 147, locked ? 'UNLOCK' : 'LOCK', 9, locked ? '#20152d' : muted)]);
+      const change = lockChange.get(scene);
+      const toggled = change?.floor === floor && change.index === i && locked === change.closed;
+      if (change?.index === i) lockChange.delete(scene);
+      if (locked || (toggled && !reducedEffects())) {
+        const clasp = scene.add.graphics().setPosition(x+46,40);
+        clasp.lineStyle(2,0xffe599).beginPath().arc(0,0,3,Math.PI,2*Math.PI).strokePath()
+          .lineBetween(-3,0,-3,3).lineBetween(3,0,3,3);
+        const body = scene.add.graphics().setPosition(x+46,43).fillStyle(0x21172c).fillRect(-6,-2,12,9)
+          .fillStyle(0xffbc43).fillRect(-5,-1,10,7).fillStyle(0xffe995).fillRect(-5,-1,10,2)
+          .fillStyle(0x4b303b).fillRect(-1,2,2,3);
+        root.add([clasp,body]);
+        if (toggled && !reducedEffects()) {
+          const snap = scene.tweens.add({targets:clasp,y:{from:locked?36:40,to:locked?40:36},
+            angle:{from:locked?-24:0,to:locked?0:-24},duration:160,ease:'Quad.out'});
+          clasp.once('destroy',()=>snap.remove());
+          if (!locked) {
+            const fade = scene.tweens.add({targets:[clasp,body],alpha:0,duration:130,delay:180});
+            body.once('destroy',()=>fade.remove());
+          }
+        }
+      }
       if (locked) {bg.setStrokeStyle(2, 0xffcf62);root.add(label(scene,x,45,' HELD ',8,gold).setBackgroundColor('#211b33'))}
     }
     if (affordable) {

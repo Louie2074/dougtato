@@ -1,6 +1,7 @@
 import { landscape } from './atmosphere';
 import { quality, reducedEffects } from '../preferences';
-import { weather } from './weather';
+import { playSfx } from '../audio/sfx';
+import { Gust, weather } from './weather';
 import { LEFT, TOP, WIDTH, HEIGHT, ART_HEIGHT } from '../field';
 import Phaser from 'phaser';
 import { districts, mapForFloor } from '../data/maps';
@@ -30,17 +31,33 @@ function ambience(scene: Phaser.Scene, theme: Theme, rng: Phaser.Math.RandomData
   const motes = Array.from({ length: 44 }, () => ({
     x: rng.between(0, WIDTH - 1), y: rng.between(0, HEIGHT - 1), speed: rng.between(6, 19),
   }));
-  const sky = air && index < 6 ? weather(index, rng, stage) : undefined;
+  const gust = new Gust();
+  const blast = (x:number, y:number, radius:number) => gust.start(x-LEFT,y-TOP,radius,scene.time.now);
+  scene.events.on('blast-wind',blast);
+  g.once('destroy',()=>scene.events.off('blast-wind',blast));
+  const sky = air && index < 6 ? weather(index, rng, stage, gust) : undefined;
+  let nextSound = scene.time.now + 1100, cycle = stage;
   function tick(time: number) {
+    if (time >= nextSound && g.visible) {
+      cycle++;
+      nextSound = time + 4300 + (cycle * 1051 % 2700);
+      playSfx(scene,'habitat-'+index,stage===10 ? .12 : .22,.91 + (cycle%5)*.045,Math.sin(cycle*2)*.33);
+    }
     if (reducedEffects()) {g.clear();return}
+    gust.tick(time);
     if (sky) return sky(g, time);
     const t = time / 1000;
     g.clear();
     motes.forEach((m, i) => {
       const wave = Math.sin(t * 2 + i);
-      const x = Math.round(m.x + 5 * wave);
+      let x = Math.round(m.x + 5 * wave);
       const fall = snow || (air && index === 0);
-      const y = Math.floor((m.y + (fall ? 1 : -1) * m.speed * t % HEIGHT + HEIGHT) % HEIGHT);
+      let y = Math.floor((m.y + (fall ? 1 : -1) * m.speed * t % HEIGHT + HEIGHT) % HEIGHT);
+      if (gust.strength) {
+        const push = gust.push(x,index===9 ? HEIGHT-y : y);
+        x += Math.round((x-gust.x)*push);
+        y += Math.round((y-(index===9 ? HEIGHT-gust.y : gust.y))*push);
+      }
       g.fillStyle(color, 0.36 + 0.22 * wave);
       if (index >= 6) {
         const across = Math.floor((m.x + t*m.speed*2) % WIDTH);

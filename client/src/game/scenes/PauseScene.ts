@@ -3,7 +3,7 @@ import {graphicsButton} from '../ui/style';
 import { showStats, closeStats } from '../ui/stats';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
-import { isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sfx';
+import { softenMusic, isMusicOn, isSfxOn, setMusicOn, setSfxOn, stopMusic } from '../audio/sfx';
 import { playtest } from '../ui/playtest';
 import { record } from '../records';
 import { getRun, resetRun } from '../run';
@@ -18,6 +18,8 @@ export class PauseScene extends GameScene {
 
   create(data: { from: string }): void {
     this.from = data.from;
+    softenMusic(true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => softenMusic(false));
     this.add.rectangle(240, 135, 480, 270, 0x090718, 0.78).setInteractive();
     this.add.rectangle(240, 135, 220, 218, 0x211c36).setStrokeStyle(1, 0x917099);
     label(this, 240, 48, 'PAUSED', 16, gold).setFontStyle('bold');

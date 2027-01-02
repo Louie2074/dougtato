@@ -176,6 +176,16 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       sprite.y += dy * step;
     }
     if (Math.abs(dx) > 3) sprite.setFlipX(dx > 0);
+    // Keep the extra motion out of firefights. Use the follower sprite itself.
+    const still = scene.time.now - (walks.get(id)?.lastMove ?? scene.time.now);
+    const u = !lowFX && !player.firing && still > 1800 ? ((still-1800) % 8000) / 1100 : 0;
+    if (u > 0 && u < 1) {
+      const pose = Math.sin(Math.PI*u);
+      if (pet.floor === 10) sprite.setScale(1 + pose*.2, 1 - pose*.15);
+      else if (pet.floor === 30) sprite.setAngle(9*pose*Math.sin(u*10*Math.PI));
+      else if (flying) sprite.setAngle(16*pose*Math.sin(u*2*Math.PI));
+      else sprite.setScale(1,1+pose*.14);
+    } else if (sprite.angle || sprite.scaleX !== 1 || sprite.scaleY !== 1) sprite.setScale(1).setAngle(0);
     sprite.setVisible(true).setAlpha(id === localId ? 1 : .75);
     sprite.setDisplayOrigin(9, Math.round(flying ? 11 + beat * 2 : 1 + (distance > 21 ? Math.abs(beat)*3 : 0)));
     shadows.fillStyle(0x100b1e,.33).fillEllipse(sprite.x,sprite.y+10,12,4);
@@ -230,6 +240,9 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     scene.tweens.add({ ...config, targets: target, onComplete: () => target.destroy() });
   }
 
+  let injuryUntil = 0, bearing = 0;
+  let listenerX = 240;
+  const pan = (x: number) => (x - listenerX) / 260;
   let auraLabels=0;
   function animate(effect: CombatEffect) {
     if (effect.id <= lastEffect) return;
@@ -238,6 +251,17 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     const { x, y, kind, color, radius, text, to } = effect;
     const calm = minimal();
     if (effect.cue) mix([effect.cue], scene.time.now, (key, gain) => playSfx(scene, key, gain));
+    if (kind === 'damage' && effect.aim !== undefined && effect.owner && effect.owner === localRun) {
+      bearing = effect.aim;
+      injuryUntil = scene.time.now + 310;
+    }
+    if (kind === 'blast' && !calm) scene.events.emit('blast-wind',x,y,radius ?? 32);
+    if (effect.parry && !calm) {
+      const slash = scene.add.graphics().setPosition(x,y).setDepth(16).setRotation((effect.aim ?? 0) + 1.1);
+      slash.fillStyle(0x82efff,.7).fillTriangle(-15,1,3,-3,15,0)
+        .fillStyle(0xffffff).fillRect(-13,-1,29,2).fillRect(-1,-6,2,12);
+      finishTween(slash, { alpha:0, scaleX:1.5, scaleY:.2, duration:165 });
+    }
     if (effect.ability) return castFx(scene, effect.ability, effect, calm);
     if (kind === 'swing') return strikes.begin(effect, scene.time.now);
     if (kind === 'stampede') {
@@ -254,7 +278,8 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
     }
     if (kind === 'graze') {
       if (to && effect.owner === localRun) {
-        playSfx(scene, 'graze', .18);
+        playSfx(scene, effect.heavy ? 'flyby' : 'graze', effect.heavy ? .31 : .18, 1,
+          effect.heavy ? Math.sign(x-to.x) * .48 : pan(x));
         if (!calm) {
           const angle = Math.atan2(y - to.y, x - to.x);
           const line = scene.add.rectangle(x, y, 22, 1, 0xffffff).setRotation(angle).setDepth(16);
@@ -703,10 +728,21 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
   }
 
   const mix = mixer();
-  function play(sounds: readonly string[] = [], effects: readonly CombatEffect[] = []) {
+  function play(sounds: readonly string[] = [], effects: readonly CombatEffect[] = [], entities: readonly EntityView[] = []) {
     mix(sounds, scene.time.now, (key, gain) => {
       const hostile = key.startsWith('windup-') || key.startsWith('release-');
-      playSfx(scene, key, gain, hostile ? enemyPitch[districtFor(floor())] : 1);
+      // A snapshot can coalesce several identical warnings. Pan to the closest source.
+      let offset = 0, best = Infinity;
+      const bossAttack = key.startsWith('attack-');
+      if (hostile || bossAttack || key === 'laser' || key === 'buried' || key === 'veil') {
+        const id = key.slice(key.indexOf('-')+1);
+        for (const e of entities) {
+          if (e.key !== id && e.tell !== id && !(bossAttack && e.key === finalBoss.key)) continue;
+          const d = Math.abs(e.x-listenerX);
+          if (d < best) { best = d; offset = pan(e.x); }
+        }
+      }
+      playSfx(scene, key, gain, hostile ? enemyPitch[districtFor(floor())] : 1, offset);
     });
     auraLabels=0;
     for (const effect of effects) animate(effect);
@@ -734,6 +770,18 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       traces(floor(),players);
       const me=players[localId];
       localRun = me?.loadout?.runId;
+      if (me) listenerX = me.x;
+      if (scene.time.now < injuryUntil && !cleared && me && !me.down) {
+        const dx = Math.cos(bearing), dy = Math.sin(bearing);
+        const radius = 1 / Math.max(Math.abs(dx)/221, Math.abs(dy)/104);
+        const x = 240 + dx*radius, y = 135 + dy*radius;
+        const alpha = .82 * (injuryUntil-scene.time.now)/310;
+        for (let i=-4;i<=4;i++) {
+          const bend = i*i*.39, w = 5 - Math.abs(i);
+          edge.fillStyle(0xff5161,alpha).fillRect(Math.round(x-dy*i*4-dx*bend)-2,Math.round(y+dx*i*4-dy*bend)-2,
+            Math.abs(dx)>.7 ? w : 5, Math.abs(dx)>.7 ? 5 : w);
+        }
+      }
       if (message.visible && scene.time.now >= messageUntil) message.setVisible(false);
       if (message.visible && streakTier && !lowFX) {
         const age = 1100 + scene.time.now - messageUntil;
@@ -824,10 +872,11 @@ export function createCombatView(scene: Phaser.Scene, floor: () => number, local
       warning.clear();
       arms.reset();
       for (const [id, entry] of entries) renderEntity(id, entry);
-      play(sounds, effects);
+      play(sounds, effects, entities);
     },
     clear(preserveFloor = false) {
       if (!preserveFloor) { details.reset(); props.clear(); }
+      injuryUntil = 0;
       message.setVisible(false);
       lanes.clear();
       lanesUntil = 0;

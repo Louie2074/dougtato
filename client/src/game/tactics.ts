@@ -116,7 +116,7 @@ function impact(c: Combat, e: Enemy, a: Attack) {
     if (tell === 'flail' ? d < FLAIL_SAFE || d > radius : d > radius + hitbox(p.run)) continue;
     if (c.barrierBetween(center,p)) continue;
     if (tell === 'slash' && Math.cos(bearing(e,p)-a.facing) < Math.cos(SWORD_HALF_ANGLE)) continue;
-    c.hurt(p,damage(c,e),c.damageSource(e),tell === 'bomb' ? undefined : e);
+    c.hurt(p,damage(c,e),c.damageSource(e),tell === 'bomb' ? undefined : e, bearing(p,center));
   }
 }
 

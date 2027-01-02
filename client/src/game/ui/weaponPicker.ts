@@ -1,5 +1,5 @@
 import { dressed } from '../art/wardrobe';
-import { touchControls } from '../preferences';
+import { touchControls, reducedEffects } from '../preferences';
 import { readCollection } from '../collection';
 import { weaponGate } from '../unlocks';
 import Phaser from 'phaser';
@@ -50,11 +50,27 @@ export function weaponPicker(scene: Phaser.Scene, current: WeaponId, select: (id
     slots.forEach((box, j) => box.setFillStyle(j === index ? 0x45334d : 0x25213b)
       .setStrokeStyle(j === index ? 2 : 1, j === index ? w.color : 0x504965));
     details.removeAll(true);
+    const preview = scene.add.image(370,83,dressed(scene,weaponKey({weapon}),style)).setScale(4.6).setAngle(-10);
+    if (sound && !reducedEffects()) {
+      const move = scene.tweens.add({ targets:preview, angle:{from:w.reach ? -52 : -17,to:-10},
+        x:{from: w.reach ? 354 : 370-Math.min(12,4+w.damage/3),to:370}, duration:w.reach ? 210 : 145,ease:'Quad.out' });
+      preview.once('destroy',()=>move.remove());
+      const glint = scene.add.graphics().setPosition(370,83);
+      if (w.reach) glint.lineStyle(3,w.color,.85).beginPath().arc(0,0,38,-.95,.38).strokePath();
+      else for (let i=0;i<Math.min(w.pellets,5);i++) {
+        const dy = (i-(w.pellets-1)/2)*4;
+        glint.lineStyle(2,w.color).lineBetween(39,-6,65+5*(i%2),-9+dy);
+        glint.fillStyle(0xfff5ce).fillRect(36,-8,7,4);
+      }
+      details.add(glint);
+      const fade = scene.tweens.add({targets:glint,alpha:0,x:384,duration:215});
+      glint.once('destroy',()=>fade.remove());
+    }
     const stats = weaponStats(weapon).split(' · ');
     details.add([
       button(scene,370,246,198,owned(weapon)?'Equip weapon':'Reach floor '+weaponGate(weapon)+' to unlock',confirm,owned(weapon),owned(weapon)),
       label(scene, 370, 45, w.reach ? 'MELEE' : 'RANGED', 10, accent),
-      scene.add.image(370, 83, dressed(scene,weaponKey({ weapon }),style)).setScale(4.6).setAngle(-10),
+      preview,
       fitLabel(label(scene, 370, 119, w.name, 14, gold).setFontStyle('bold'), 188),
       label(scene, 370, 145, w.desc, 10).setWordWrapWidth(180),
       scene.add.rectangle(370, 165, 162, 1, 0x493f62),

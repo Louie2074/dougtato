@@ -6,7 +6,71 @@ import { arrangement, musicPhase, sampleRate } from './score';
 const lastPlayed = new Map<string, number>();
 let musicKey = '';
 let musicOn = preference('music') !== 'off';
-let sfxOn = preference('sfx') !== 'off';
+const saved = preference('sfx');
+const levels = { music: 100, combat: 100, interface: 100, ambience: 70 };
+type Channel = keyof typeof levels;
+let sfxOn = saved !== 'off';
+// The account's existing sound preference also accepts the original on/off string.
+try {
+  const mix = JSON.parse(saved ?? 'null');
+  if (mix) {
+    sfxOn = mix.on !== false;
+    for (const key of Object.keys(levels) as Channel[]) {
+      if (Number.isFinite(mix[key])) levels[key] = Math.min(100, Math.max(0, Math.round(mix[key])));
+    }
+  }
+} catch { /* Legacy on/off toggle. */ }
+function saveMix() {
+  savePreference('sfx', JSON.stringify({ ...levels, on: sfxOn }));
+}
+const interfaceKeys = new Set(['hover','click','confirm','deny','buy','undo','equip','lock','unlock','reward','reroll','legendBuy','epicBuy','level']);
+let paused = false;
+let updateMusic = () => {};
+export function softenMusic(soft: boolean) {
+  paused = soft;
+  updateMusic();
+}
+
+export function volumePanel(scene: Phaser.Scene, menu: HTMLElement) {
+  const panel = document.createElement('dialog');
+  panel.id = 'audio-mix';
+  panel.setAttribute('aria-label','Volume');
+  panel.innerHTML = '<h2>Volume</h2>';
+  // WebKit touch sliders can send input without a final change event.
+  let pending: number | undefined;
+  const flush = () => {
+    if (pending === undefined) return;
+    window.clearTimeout(pending);
+    pending = undefined;
+    saveMix();
+  };
+  panel.onclose = flush;
+  for (const key of Object.keys(levels) as Channel[]) {
+    const row = document.createElement('label');
+    row.innerHTML = key + '<input type="range" min="0" max="100"><output></output>';
+    const input = row.querySelector('input')!, out = row.querySelector('output')!;
+    input.value = String(levels[key]);
+    out.value = input.value + '%';
+    input.oninput = () => {
+      levels[key] = input.valueAsNumber;
+      out.value = input.value + '%';
+      if (key === 'music') updateMusic();
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => {
+        flush();
+        if (key !== 'music') playSfx(scene, key === 'combat' ? 'rifle' : key === 'interface' ? 'click' : 'habitat-3', .26);
+      }, 180);
+    };
+    panel.append(row);
+  }
+  const done = document.createElement('button');
+  done.textContent = 'Done';
+  done.className = 'primary';
+  done.onclick = () => panel.close();
+  panel.append(done);
+  menu.append(panel);
+  menu.querySelector<HTMLButtonElement>('#volume')!.onclick = () => panel.showModal();
+}
 
 export function isMusicOn(): boolean {
   return musicOn;
@@ -31,7 +95,7 @@ export function setMusicOn(scene: Phaser.Scene, on: boolean): void {
 
 export function setSfxOn(on: boolean): void {
   sfxOn = on;
-  savePreference('sfx', on ? 'on' : 'off');
+  saveMix();
 }
 
 export function loadChipAudio(scene: Phaser.Scene, done: () => void): void {
@@ -50,16 +114,19 @@ function buffer(context: AudioContext, samples: Float32Array) {
   return clip;
 }
 
-export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34, rate = 1): void {
+export function playSfx(scene: Phaser.Scene, key: string, volume = 0.34, rate = 1, pan = 0): void {
   if (!sfxOn || !scene.cache.audio.exists(key)) {
     return;
   }
+  const lane = key.startsWith('habitat-') ? 'ambience' : interfaceKeys.has(key) || key.startsWith('hero-') ? 'interface' : 'combat';
+  volume *= levels[lane] / 100;
+  if (volume <= 0) return;
   const now = performance.now();
   if (now - (lastPlayed.get(key) ?? -Infinity) < (key === 'hover' ? 95 : 35)) {
     return;
   }
   lastPlayed.set(key, now);
-  scene.sound.play(key, { volume, rate });
+  scene.sound.play(key, { volume, rate, pan: Math.max(-.82, Math.min(.82, pan)) });
 }
 
 let fadeOut = () => {};
@@ -84,7 +151,18 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
   fadeOut();
   active = key;
   const bus = ctx.createGain();
-  bus.connect(sound.masterMuteNode);
+  const filter = ctx.createBiquadFilter();
+  const mix = ctx.createGain();
+  bus.connect(filter).connect(mix).connect(sound.masterMuteNode);
+  filter.type = 'lowpass';
+  filter.Q.value = -.5;
+  filter.frequency.value = ctx.sampleRate / 2;
+  updateMusic = () => {
+    filter.frequency.setTargetAtTime(paused ? 1100 : ctx.sampleRate / 2, ctx.currentTime, .055);
+    mix.gain.setTargetAtTime(levels.music / 100 * (paused ? .52 : 1), ctx.currentTime, .045);
+  };
+  mix.gain.value = levels.music / 100;
+  updateMusic();
   const warden = key === 'music-warden-boss';
   bus.gain.setValueAtTime(warden ? .28 : 0, ctx.currentTime);
   if (!warden) bus.gain.linearRampToValueAtTime(.29, ctx.currentTime + (key.endsWith('-boss') ? .066 : .32));
@@ -106,7 +184,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
       playing.delete(src);
       src.disconnect();
       if (!ending) queue();
-      else if (!playing.size) bus.disconnect();
+      else if (!playing.size) { bus.disconnect(); filter.disconnect(); mix.disconnect(); }
     };
     next = Math.max(next, ctx.currentTime);
     src.start(next);
@@ -126,6 +204,7 @@ export function playMusic(scene: Phaser.Scene, key: string): void {
     bus.gain.setValueAtTime(gain, now);
     bus.gain.linearRampToValueAtTime(0,end);
     for (const src of playing) src.stop(end);
+    updateMusic = () => {};
     fadeOut = () => {};
   };
 }
@@ -144,7 +223,7 @@ export function bindButtonSounds(scene: Phaser.Scene, root: HTMLElement): void {
   });
   root.addEventListener('click', event => {
     const button = (event.target as Element).closest('button');
-    if (!button || button.disabled || button.id === 'effects') return;
+    if (!button || button.disabled || button.id === 'effects' || button.closest('#coop-heroes')) return;
     playSfx(scene, button.classList.contains('primary') ? 'confirm' : 'click');
   }, true);
 }

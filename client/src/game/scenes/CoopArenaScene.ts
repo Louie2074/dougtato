@@ -25,7 +25,9 @@ import type { CoopRoom, CoopState } from '../coop';
 import { CoopMotion, interpolatePosition } from '../coopMotion';
 import type { ShopView } from '../campaign';
 import type { ShopAction } from '../data/shopActions';
-import { playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
+import { rescueCue } from '../audio/rescue';
+import { reducedEffects as calm } from '../preferences';
+import { softenMusic, playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { stageMusic } from '../data/maps';
 import { createHud } from '../ui/hud';
 import { createCombatView } from '../ui/combatView';
@@ -46,6 +48,7 @@ export class CoopArenaScene extends GameScene {
   private state!: CoopState;
   private markers!: Phaser.GameObjects.Graphics;
   private names = new Map<string, Phaser.GameObjects.Text>();
+  private downUntil = new Map<string,number>();
   private combatView!: ReturnType<typeof createCombatView>;
   private controls!: ReturnType<typeof combatControls>;
   private escape!: Phaser.Input.Keyboard.Key;
@@ -72,6 +75,7 @@ export class CoopArenaScene extends GameScene {
   init({ room, snapshot }: { room: CoopRoom; snapshot: CoopState }) {
     super.init();
     this.room = room;
+    this.downUntil.clear();
     this.state = snapshot;
     this.gates=undefined;
     this.victoryShown=false;
@@ -173,7 +177,7 @@ export class CoopArenaScene extends GameScene {
     if (this.leaving || (this.state.phase !== 'playing' && this.state.phase !== 'cleared')) return;
     const id = this.room.sessionId;
     const player = this.state.players[id];
-    const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 }, this.state.entities);
+    const controls = this.controls.read(player ? this.motion.pose(player) : { x: 0, y: 0 }, player && !player.down ? this.state.entities : []);
     const { target: { x, y }, casting } = controls;
     const aimAt = (position: { x: number; y: number }) => Math.atan2(y - position.y, x - position.x);
     const active = document.hasFocus() && !document.hidden && !!player && !player.down && this.room.connection.isOpen;
@@ -226,7 +230,10 @@ export class CoopArenaScene extends GameScene {
     const squad = Object.entries(players).sort(([a], [b]) => Number(b === target) - Number(a === target));
     for (const [session, player] of squad) {
       const color = markerColor(player.slot);
-      if (session !== target && edgeArrow(this.markers, camera, player, color, arrows)) continue;
+      const remaining = (this.downUntil.get(session) ?? 0) - this.time.now;
+      const pulse = player.down && remaining > 0 && !calm() ? remaining / 740 : 0;
+      if (session !== target && edgeArrow(this.markers, camera, player, color, arrows, pulse)) continue;
+      if (pulse) this.markers.lineStyle(2,0x91ffde,pulse).strokeCircle(player.x,player.y,23-11*pulse);
       let name = this.names.get(session);
       if (!name) {
         name = label(this, 0, 0, session === id ? 'YOU' : player.name, 8, markerText(player.slot))
@@ -263,6 +270,7 @@ export class CoopArenaScene extends GameScene {
       this.leavePanel = undefined;
       return;
     }
+    softenMusic(true);
     this.leavePanel = this.add.container(0, 0, [
       this.add.rectangle(240, 135, 480, 270, 0x090718, 0.85).setScrollFactor(0).setInteractive(),
       label(this, 240, 60, 'LEAVE THE RUN?', 11, gold),
@@ -277,6 +285,7 @@ export class CoopArenaScene extends GameScene {
       }),
       graphicsButton(this, 233),
     ]).setDepth(100).setScrollFactor(0);
+    this.leavePanel.once('destroy', () => softenMusic(false));
   }
 
   private setPhase() {
@@ -364,6 +373,22 @@ export class CoopArenaScene extends GameScene {
     const previous = this.state;
     const changed = state.revision !== previous.revision;
     this.state = state;
+    if (changed) this.downUntil.clear();
+    else if (state.phase === 'playing' && state.partyState !== 'reconnecting') {
+      const local = this.room.sessionId;
+      for (const [id, ally] of Object.entries(state.players)) {
+        const old = previous.players[id];
+        if (!old) continue;
+        const cue = rescueCue(old, ally);
+        if (!cue) continue;
+        if (cue.key === 'downed') {
+          if (id === local) continue;
+          this.downUntil.set(id,this.time.now + 740);
+        }
+        const dx = ally.x - (state.players[local]?.x ?? ally.x);
+        playSfx(this, cue.key, cue.key === 'downed' ? .36 : .22, cue.rate, dx/280);
+      }
+    }
     if (changed && previous.phase === 'playing' && previous.boss && (state.phase === 'shop' || state.phase === 'won')) {
       const floor = previous.floor;
       bossAftermath(this, previous.theme??floor, previous.entities, () => {
@@ -437,7 +462,7 @@ export class CoopArenaScene extends GameScene {
       }
     }
     this.status.setText(message);
-    this.combatView.play(state.sounds, state.effects);
+    this.combatView.play(state.sounds, state.effects, state.entities);
     this.hud.refresh({
       theme:state.theme,visited:state.visited,
       wave: state.wave,

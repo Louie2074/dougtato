@@ -18,6 +18,7 @@ import { GRENADE_MS, FLAME_RANGE, FLAME_SPREAD } from './data/modifiers';
 import { accent } from './audio/mix';
 import { deaths } from './audio/effects';
 import { armorReduction, luck, reach, regen, xpBonus, blastRadius, goldPercent, dodge, hitbox, lifetime } from './stats';
+import { breakSounds, materialHit } from './audio/contact';
 import { districtFor, outdoors } from './data/floors';
 import { terrainFor, patchRadius, WARNING, FADE, type Terrain, type Patch } from './terrain';
 import { ENEMIES, pickEnemy, scaledHp, wavePlan, type EnemyDef, type EnemyId } from './data/enemies';
@@ -1537,7 +1538,7 @@ export class Combat {
 
   breakObject(obj: Breakable, owner: Fighter) {
     obj.hp = 0;
-    this.sounds.add('block');
+    this.sounds.add(breakSounds[obj.kind]);
     if(obj.kind==='crate' && owner.run.items.oldCoin){
       owner.run.gold+=3*owner.run.items.oldCoin;
       owner.run.earned+=3*owner.run.items.oldCoin;
@@ -1803,7 +1804,7 @@ export class Combat {
     }
   }
 
-  hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard', contact?: Enemy) {
+  hurt(player: Fighter, damage: number, cause = this.boss ? this.species('boss') : 'Floor hazard', contact?: Enemy, incomingAngle = contact && angleTo(player, contact)) {
     const run = player.run;
     if (run.hp <= 0 || player.invuln > this.time) return;
     const buffs = player.buffs;
@@ -1839,7 +1840,8 @@ export class Combat {
     run.hp = Math.max(0, run.hp - hit + absorbed);
     run.taken += healthBefore - run.hp;
     if (run.hp > 0) this.effect(player, {
-      kind: 'damage', cue: absorbed ? run.shield ? 'absorb' : 'shatter' : undefined,
+      kind: 'damage', owner: run.runId, aim: healthBefore > run.hp ? incomingAngle : undefined,
+      cue: absorbed ? run.shield ? 'absorb' : 'shatter' : undefined,
       color: healthBefore === run.hp ? 0x86eaff : 0xff5484,
       text: healthBefore === run.hp ? 'BLOCK' : '-' + (healthBefore - run.hp),
     });
@@ -2255,7 +2257,7 @@ export class Combat {
         this.charge = undefined;
         boss.recoverUntil=this.time+660;
         this.effect(boss, { kind: 'blast', radius: 68, color: 0xff5349 });
-        for (const p of this.players()) if (distance(p, boss) <= 68) this.hurt(p, 15);
+        for (const p of this.players()) if (distance(p, boss) <= 68) this.hurt(p, 15, undefined, undefined, angleTo(p,boss));
       }
       return;
     }
@@ -2485,7 +2487,7 @@ export class Combat {
         if(p.buffs.wall>this.time && d<48){ shot.expires=0;return; }
         if(p.buffs.parry>this.time && d<=meleeReach(p.run) && Math.cos(angleTo(p,shot)-p.aim)>0) {
           p.buffs.parry=0;shot.expires=0;
-          this.effect(shot,{kind:'spark'});this.sounds.add('block');
+          this.effect(shot,{kind:'spark', parry:true, color:0xf2ffff, aim:shot.angle});this.sounds.add('parry');
           return;
         }
         if(p.buffs.slow>this.time && d<135)speed=.45;
@@ -2499,7 +2501,7 @@ export class Combat {
     else {
       const victim = this.players().find(p => p.run.hp > 0 && hitAlongPath(from, shot, p, hitbox(p.run) + 3));
       if (victim) {
-        this.hurt(victim, shot.damage, shot.source ?? 'Enemy projectile');
+        this.hurt(victim, shot.damage, shot.source ?? 'Enemy projectile', undefined, shot.angle + Math.PI);
         shot.expires = 0;
       } else {
         const dx = shot.x - from.x, dy = shot.y - from.y;
@@ -2509,7 +2511,8 @@ export class Combat {
           if ((from.x-p.x)*dx + (from.y-p.y)*dy >= 0 || (shot.x-p.x)*dx + (shot.y-p.y)*dy < 0) continue;
           if (!hitAlongPath(from, shot, p, hitbox(p.run) + 8)) continue;
           this.grazed.set(p, this.time + 450);
-          this.effect(shot, { kind: 'graze', owner: p.run.runId, to: { x: from.x, y: from.y } });
+          this.effect(shot, { kind: 'graze', owner: p.run.runId,
+            heavy: shot.key.startsWith('danger-') || shot.speed >= 190 || shot.damage >= 14, to: { x: from.x, y: from.y } });
         }
       }
     }
@@ -2955,7 +2958,7 @@ export class Combat {
     if (round) this.effect(enemy, { kind: 'damage', weapon: source==='Rifle & mods'?owner.run.weapon:undefined, text: String(damage), color: critical ? 0xff667a : 0xffdb86 });
     if (critical) this.sounds.add('crit');
     if (enemy.hp > 0) {
-      if (round && !critical) this.sounds.add('hit');
+      if (round && !critical) this.sounds.add(materialHit(enemy.def.id, districtFor(this.theme)));
       return;
     }
     this.defeat(enemy, owner);
@@ -3061,7 +3064,7 @@ export class Combat {
       this.effect(enemy, { kind: 'blast', radius: 24 });
       const blast = enemy.def.id === 'bomber' ? 12 : 6;
       this.splash(enemy, 24, blast, owner,true,'Terrain');
-      for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast, this.species(enemy.def.id));
+      for (const p of this.players()) if (distance(p, enemy) < 24) this.hurt(p, blast, this.species(enemy.def.id), undefined, angleTo(p,enemy));
     }
     if (enemy.def.id === 'splitter') {
       for(const dx of [-6,6])if(this.enemies.length+this.arrivals.length<this.plan.limit)

@@ -52,7 +52,9 @@ function channel(key: string): [string, number, number] {
   if (key === 'phoenix') return [key, 420, .42];
   if (key === 'crit') return ['crit', 125, 0.28];
   if (key === 'melee-impact') return ['impact', 77, .34];
-  if (key === 'hit') return ['impact', 77, 0.15];
+  if (key === 'parry') return [key, 120, .39];
+  if (key.startsWith('break')) return ['break', 110, .32];
+  if (key.startsWith('hit')) return ['impact', 77, .19];
   if (['enemyShot', 'pounce', 'summon'].includes(key)) return ['foe', 155, 0.23];
   if (key === 'pickup') return [key, 180, 0.31];
   if (key === 'phase') return [key, 300, 0.38];

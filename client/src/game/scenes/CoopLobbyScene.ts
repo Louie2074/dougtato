@@ -7,11 +7,11 @@ import { portraitKeys } from '../avatars';
 import Phaser from 'phaser';
 import { playerSupabase } from '../../playerAuth';
 import { skyline } from '../art/skyline';
-import { bindButtonSounds } from '../audio/sfx';
+import { bindButtonSounds, playSfx } from '../audio/sfx';
 import { createLobby, joinLobby, type CoopRoom, type CoopState } from '../coop';
 import { friendStatus, lobbyInvite, loadSocial, type CoopSocial } from '../coopFriends';
 import { GameScene } from '../display';
-import { preference, savePreference } from '../preferences';
+import { preference, reducedEffects, savePreference } from '../preferences';
 import { heroes, heroTexture } from '../run';
 import { signatures } from '../data/signatures';
 import { biography, heroLine, evolutionPrompt } from '../ui/select';
@@ -418,6 +418,10 @@ export class CoopLobbyScene extends GameScene {
     picker.onchange = () => {
       if (!room?.connection.isOpen || !isWeapon(picker.value)) return;
       showWeapon(picker.value);
+      playSfx(this, picker.value === 'rifle' ? 'rifle' : 'weapon-' + picker.value, .21);
+      if (!reducedEffects()) get('weapon-art').animate([
+        {transform:weapons[picker.value].reach ? 'rotate(-38deg)' : 'translateX(-5px)'}, {transform:'none'}
+      ], { duration:190, easing:'ease-out' });
       room.send('weapon', picker.value);
     };
     const heroButtons = heroes.map((character, index) => {
@@ -425,6 +429,10 @@ export class CoopLobbyScene extends GameScene {
         if (!room?.connection.isOpen) return;
         hero = index;
         renderHero();
+        playSfx(this,'hero-' + character.name,.24);
+        if (!reducedEffects()) get('hero-detail').querySelector('img')?.animate([
+          {transform:'scale(.9)'}, {transform:'scale(1.07)'}, {transform:'none'}
+        ], 260);
         savePreference('hero', character.name);
         room.send('hero', hero);
       });
