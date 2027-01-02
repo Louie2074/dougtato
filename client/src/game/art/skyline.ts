@@ -121,12 +121,15 @@ import {heroTexture} from '../run';
 export function camp(scene:Phaser.Scene,hero:number,best:number){
  const g=scene.add.graphics();
  const pet = scene.add.image(419,227,'fox').setScale(2);
+ const paw = scene.add.graphics();
+ let petKind = '';
  const body = scene.add.image(307,211,heroTexture(hero)).setScale(3.5);
  const weapon = scene.add.image(319,221,'gun').setScale(2).setAngle(14);
  function equip(){
    const p=readCollection(), style=p.wardrobe, choice=selectedPet(p);
    body.setTexture(dressed(scene,heroTexture(hero),style?.hero));
    weapon.setTexture(dressed(scene,'gun',style?.weapon));
+   petKind = choice?.key ?? '';
    pet.setVisible(!!choice);
    if(choice) pet.setTexture(dressed(scene,choice.key,style?.pet));
  }
@@ -155,9 +158,19 @@ export function camp(scene:Phaser.Scene,hero:number,best:number){
      if(lit)glow(g,x+1,y+4,tint,10,.18);
    }
    pennant(g, t);
+   paw.clear();
    if(pet.visible){
-     pet.setPosition(417+Math.round(Math.sin(t*.8)*5),227-Math.round(Math.max(0,Math.sin(t*2))*2));
+     const u = Math.max(0, (t%8-6.6)/1.4), action=Math.sin(Math.PI*u);
+     const stretch = petKind==='fox' ? action : 0;
+     const scratch = petKind==='petWolf' ? action*Math.sin(u*Math.PI*10) : 0;
+     const fly = ['petBee','petBat','petPrism','petLeviathan','petRoc','petBishop','petLichKing','petPharaoh'].includes(petKind);
+     const hop = fly ? 17 : petKind==='petFrog' ? 12 : (stretch || petKind==='petWolf') ? 0 : 4;
+     pet.setScale(2+stretch*.36,2-stretch*.32).setAngle(fly ? action*15*Math.sin(u*6.28) : scratch*6);
+     pet.setPosition(417+Math.round(Math.sin(t*.8)*5+(fly ? action*Math.cos(u*6.28)*11 : 0)),
+       227-Math.round(Math.max(0,Math.sin(t*2))*2+action*hop-stretch*2));
      pet.setFlipX(Math.cos(t*.8)>.55);
+     if (scratch) paw.fillStyle(0x719ac9).fillRect(pet.x-4,pet.y-2+Math.round(4*scratch),5,5)
+       .fillStyle(0xebffff).fillRect(pet.x-4,pet.y-2+Math.round(4*scratch),4,3);
    }
    glow(g,370,222,0xff6a24,68+Math.sin(t*9)*4,.13);
    for(const d of [-1,1])g.lineStyle(6,0x4a2634).lineBetween(370+d*19,238,370-d*16,230).lineStyle(2,0xc96b42).lineBetween(370+d*19,236,370-d*16,228);

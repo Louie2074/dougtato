@@ -323,7 +323,7 @@ export class CoopRoom extends Room {
       if (action.type === 'buy' || action.type === 'reroll') {
         client.send('merchant', action.type === 'buy' ? stock.offers[action.index] : null);
       }
-      client.send('shopCue', shopCue(action.type, stock.reward));
+      client.send('shopCue', action.type === 'lock' && !player.run.locks[action.index] ? 'unlock' : shopCue(action.type, stock.reward));
       shop.stock = stock;
       shop.revision++;
       if (action.type === 'ready' || (stock.reward && action.type === 'buy')) player.ready = true;

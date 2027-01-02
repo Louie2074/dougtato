@@ -42,7 +42,7 @@ export function placeTag(player: {x:number; y:number}, width: number,
 }
 
 export function edgeArrow(g: Phaser.GameObjects.Graphics, camera: Phaser.Cameras.Scene2D.Camera,
-  player: PlayerView, color: number, placed: { x: number; y: number }[]) {
+  player: PlayerView, color: number, placed: { x: number; y: number }[], pulse = 0) {
   const cx = camera.scrollX + 240, cy = camera.scrollY + 135;
   const dx = player.x - cx, dy = player.y - cy;
   if (Math.abs(dx) <= 234 && Math.abs(dy) <= 115) return false;
@@ -67,6 +67,7 @@ export function edgeArrow(g: Phaser.GameObjects.Graphics, camera: Phaser.Cameras
   g.fillStyle(0x110e20, 0.95).fillCircle(x, y, 9);
   g.fillStyle(color).fillTriangle(x + u * 7, y + v * 7,
     x - u * 4 + v * 5, y - v * 4 - u * 5, x - u * 4 - v * 5, y - v * 4 + u * 5);
+  if (pulse) g.lineStyle(2,0x91ffde,pulse).strokeCircle(x,y,14-4*pulse);
   if (player.down) {
     g.fillStyle(0x110e20).fillCircle(x - 7, y + 6, 5);
     g.fillStyle(player.revive === undefined ? 0xff7165 : 0x78e4b4)

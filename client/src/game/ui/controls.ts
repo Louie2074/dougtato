@@ -4,7 +4,7 @@ import { assistedTarget } from '../assist';
 import { touchLayout } from '../mobile';
 import { statsOpen } from './stats';
 import { resolution } from '../display';
-import { touchControls } from '../preferences';
+import { touchControls, reducedEffects } from '../preferences';
 import Phaser from 'phaser';
 import { label } from './style';
 
@@ -13,6 +13,13 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
   const mobile = touchControls();
   const layout = touchLayout();
   const panel = scene.add.container(0, 0).setDepth(65).setScrollFactor(0).setVisible(mobile).setAlpha(layout.alpha);
+  const reticle = mobile ? scene.add.graphics().setDepth(14).setVisible(false) : undefined;
+  if (reticle) {
+    for (const x of [-1,1]) for (const y of [-1,1]) {
+      reticle.fillStyle(0x142538,.85).fillRect(x*10-1,y*10-1,3,3)
+        .lineStyle(1,0xaaffea).lineBetween(x*10,y*10,x*6,y*10).lineBetween(x*10,y*10,x*10,y*6);
+    }
+  }
   const pending = [false, false];
   let angle = 0;
 
@@ -68,17 +75,33 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
     const art = scene.add.container(x,y);
     const hint = label(scene,x,y,text,12).setStroke('#171328',2);
     panel.add([disc,art,hint]);
-    return {disc,art,hint};
+    return {disc,art,hint,peak:0,spark:0};
   });
+  const arcs = mobile ? scene.add.graphics() : undefined;
+  if (arcs) panel.add(arcs);
   const refresh = ({equipped,cooldowns}:NonNullable<PlayerView['loadout']>) => {
+    arcs?.clear();
     equipped.forEach((id,i)=>{
       const {disc,art,hint} = pads[i];
       if (art.name !== (id ?? '')) {
+        pads[i].peak = pads[i].spark = 0;
         art.removeAll(true).setName(id ?? '');
         if(id) art.add(icon(scene,id,0,0,'#caa0ff'));
       }
       const seconds = Math.ceil((cooldowns[i] ?? 0)/1000);
       const x = buttons[i].x, y = buttons[i].y;
+      const pad = pads[i], ms = cooldowns[i] ?? 0;
+      if (ms > 0) {
+        pad.peak = Math.max(ms, pad.peak);
+        const end = Math.PI * (2 * (1 - ms / pad.peak) - .5);
+        if (ms < pad.peak) arcs?.lineStyle(2,0x89efd9).beginPath().arc(x,y,17,-Math.PI/2,end).strokePath();
+      } else if (pad.peak) {
+        pad.peak = 0;
+        pad.spark = scene.time.now + 240;
+      }
+      if (id && !ms && pad.spark > scene.time.now && !reducedEffects()) {
+        arcs?.fillStyle(0xfff8bb,(pad.spark-scene.time.now)/240).fillRect(x+8,y-13,9,1).fillRect(x+12,y-17,1,9);
+      }
       disc.setStrokeStyle(1,id && !seconds ? 0xffcf62 : 0x9983b1).setAlpha(id ? 1 : .52);
       art.setAlpha(seconds ? .25 : 1);
       hint.setText(id && seconds ? seconds+'s' : buttons[i].text)
@@ -94,6 +117,7 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
     else (p.x / resolution < 240 ? move : shoot).start(p);
   });
   function reset() {
+    reticle?.setVisible(false);
     move.reset();
     shoot.reset();
     pending.fill(false);
@@ -121,7 +145,10 @@ export function combatControls(scene: Phaser.Scene, menu: () => void) {
         : { x: mouse.x / resolution + scene.cameras.main.scrollX, y: mouse.y / resolution + scene.cameras.main.scrollY };
       const centered = touch ? aim && !aim.x && !aim.y :
         mouse.isDown && Math.hypot(manual.x-player.x,manual.y-player.y)<=16;
-      const target = centered ? assistedTarget(player, targets) ?? manual : manual;
+      const assisted = centered ? assistedTarget(player, targets) : undefined;
+      reticle?.setVisible(!!(touch && aim && assisted && panel.visible && !statsOpen(scene)));
+      if (assisted && reticle?.visible) reticle.setPosition(Math.round(assisted.x), Math.round(assisted.y));
+      const target = assisted ?? manual;
       const casting = [keys.Q, keys.E].map((key, i) => Phaser.Input.Keyboard.JustDown(key) || pending[i]);
       pending.fill(false);
       return {

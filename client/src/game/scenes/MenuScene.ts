@@ -12,7 +12,7 @@ import { playtest } from '../ui/playtest';
 import { GameScene } from '../display';
 import Phaser from 'phaser';
 import { skyline, camp } from '../art/skyline';
-import { bindButtonSounds, playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
+import { volumePanel, bindButtonSounds, playSfx, isMusicOn, isSfxOn, playMusic, setMusicOn, setSfxOn } from '../audio/sfx';
 import { bests, clock } from '../records';
 import { resume,discard } from '../checkpoint';
 import { heroes, resetRun } from '../run';
@@ -77,8 +77,8 @@ export class MenuScene extends GameScene {
       <dialog aria-labelledby="heading">
         <h2 id="heading" tabindex="-1"></h2>
         <section id="options">
-          <button id="music">Music <span></span></button>
-          <button id="effects">Sound FX <span></span></button>
+          <div class="audio-row"><button id="music">Music <span></span></button>
+          <button id="effects">Sound FX <span></span></button><button id="volume">Volume</button></div>
           <div class="visuals">
             <button id="shake">Shake <span></span></button>
             <button id="numbers">Damage text <span></span></button>
@@ -108,6 +108,7 @@ export class MenuScene extends GameScene {
     const dialog = menu.querySelector('dialog')!;
     profileMenu(this, menu);
     mobileSettings(menu);
+    volumePanel(this, menu);
     get('best').textContent = floor
       ? `Best Floor ${floor}\n${peak('kills')} kills • ${peak('damage')} dmg • ${clock(peak('time'))}`
       : 'No runs yet';

@@ -12,7 +12,25 @@ const skies = [
   ['sand', 'stars', 'rain', 'sand'],
 ] as const;
 
-export function weather(index: number, rng: Phaser.Math.RandomDataGenerator, stage = 1) {
+// One short pressure wave, sampled by the existing motes instead of spawning a second particle system.
+export class Gust {
+  x = 0; y = 0; radius = 0; strength = 0; at = -Infinity;
+  start(x:number, y:number, radius:number, time:number) {
+    if (time - this.at < 115) return;
+    this.x=x; this.y=y; this.radius=Math.min(94, radius + 44); this.at=time;
+  }
+  tick(time:number) {
+    const t = (time-this.at)/420;
+    this.strength = t >= 0 && t < 1 ? 1.8 * Math.sin(Math.PI*t) * (1-t) : 0;
+  }
+  push(x:number, y:number) {
+    if (!this.strength) return 0;
+    const dx=x-this.x, dy=y-this.y;
+    return this.strength * Math.max(0, 1 - (dx*dx + dy*dy)/(this.radius*this.radius));
+  }
+}
+
+export function weather(index: number, rng: Phaser.Math.RandomDataGenerator, stage = 1, gust?: Gust) {
   const roll = skies[index][rng.between(0, 4)];
   const sky = index === 0 && stage <= 3 && roll === "sand" ? "rain" : index === 5 && stage === 3 && roll === "sand" ? "snow" : roll;
   if (!sky) return;
@@ -61,15 +79,25 @@ export function weather(index: number, rng: Phaser.Math.RandomDataGenerator, sta
             .fillRect(px - 1, py + 4, 1, 3);
         }
       } else if (sky === 'sand') {
-        const px = Math.floor((x + u * 150 + 16 * wave + drift + 2 * WIDTH) % WIDTH),
+        let px = Math.floor((x + u * 150 + 16 * wave + drift + 2 * WIDTH) % WIDTH),
           py = Math.round(y + 5 * wave);
+        if (gust?.strength) {
+          const push=gust.push(px,py);
+          px+=Math.round((px-gust.x)*push);
+          py+=Math.round((py-gust.y)*push);
+        }
         g.fillStyle(0xffce74, 0.22)
           .fillRect(px, py, Math.round(16 * speed), 2)
           .fillRect(px - 6, py + 3, 4, 1);
         if (i < 5) g.fillStyle(0xe99841, 0.055).fillEllipse(px, py, 195, 37);
       } else if (sky === 'leaves' || sky === 'snow') {
-        const px = Math.floor((x + 14 * u + 10 * wave + drift + 2 * WIDTH) % WIDTH),
+        let px = Math.floor((x + 14 * u + 10 * wave + drift + 2 * WIDTH) % WIDTH),
           py = Math.floor((y + 28 * u) % HEIGHT);
+        if (gust?.strength) {
+          const push = gust.push(px,py);
+          px += Math.round((px-gust.x)*push);
+          py += Math.round((py-gust.y)*push);
+        }
         if (py > HEIGHT - 12) {
           g.fillStyle(sky === 'snow' ? 0xe5faff : 0xffbc55, 0.32).fillEllipse(px, py, 7, 2);
         } else if (sky === 'snow') {

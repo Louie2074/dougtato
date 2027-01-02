@@ -38,6 +38,7 @@ export type CombatEffect = Position & {
   id: number;
   ability?: Ability;
   weapon?: WeaponId; aim?: number; arc?: number; duration?: number; active?: number; reverse?: boolean;
+  parry?: boolean; heavy?: boolean;
   cue?: 'absorb' | 'shatter' | 'evade' | 'vent' | 'spin' | 'phoenix';
   charge?: number;
   owner?: string; streak?: number; overkill?: boolean;
